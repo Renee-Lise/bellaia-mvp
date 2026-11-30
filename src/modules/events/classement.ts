@@ -116,16 +116,86 @@ export function classerParNom(nom: string, dossier = "") {
   return { support, theme, couleurs, nature };
 }
 
+// ── Référentiel événementiel élargi (30/11) : tous les événements de la vie, pas seulement les fêtes calendaires.
+// Les entrées les plus précises sont placées AVANT les plus générales (la détection prend la première qui correspond).
+export type FamilleEvenement = "ceremonie" | "famille" | "calendaire" | "professionnel" | "privee" | "autre";
+export const FAMILLES_EVENEMENT: Record<FamilleEvenement, string> = {
+  ceremonie: "Cérémonies religieuses", famille: "Événements familiaux", calendaire: "Fêtes calendaires et traditionnelles",
+  professionnel: "Événements professionnels", privee: "Réceptions privées et thématiques", autre: "Autre événement",
+};
+type Prestation = { id: string; libelle: string; mots: string[]; supports: string[]; titre: (p: string, a?: string) => string; police?: string; famille?: FamilleEvenement };
+const SUP_CEREMONIE = ["invitation", "etiquette", "boite", "chocolat", "bonbons", "table", "banderole", "eau"];
+const SUP_RECEPTION = ["invitation", "table", "etiquette", "eau", "chocolat", "banderole", "goodies"];
+const SUP_PRO = ["invitation", "table", "etiquette", "eau", "goodies", "banderole"];
+const ev = (id: string, libelle: string, famille: FamilleEvenement, mots: string[], supports: string[], titreSans: string, de = "de", police?: string): Prestation =>
+  ({ id, libelle, famille, mots, supports, titre: (p: string) => p ? `${libelle} ${de} ${p}` : titreSans, police });
+const AVANT_MARIAGE: Prestation[] = [
+  ev("anniversaire_mariage", "Anniversaire de mariage", "famille", ["anniversaire de mariage", "noces d", "ans de mariage"], SUP_RECEPTION, "Joyeux anniversaire de mariage", "de", "Great Vibes"),
+  ev("renouvellement_voeux", "Renouvellement de vœux", "ceremonie", ["renouvellement", "voeux"], SUP_CEREMONIE, "Renouvellement de nos vœux", "de", "Great Vibes"),
+  ev("mariage_religieux", "Mariage religieux", "ceremonie", ["mariage religieux", "eglise", "benediction nuptiale"], SUP_CEREMONIE, "Notre mariage", "de", "Great Vibes"),
+  ev("mariage_civil", "Mariage civil", "famille", ["mariage civil", "mairie"], SUP_CEREMONIE, "Notre mariage", "de", "Great Vibes"),
+  ev("fiancailles", "Fiançailles", "famille", ["fiancailles", "fiance"], SUP_RECEPTION, "Nos fiançailles", "de", "Great Vibes"),
+  ev("arbre_noel", "Arbre de Noël d'entreprise", "professionnel", ["arbre de noel"], SUP_PRO, "Arbre de Noël"),
+];
+const REFERENTIEL_ELARGI: Prestation[] = [
+  ev("confirmation", "Confirmation", "ceremonie", ["confirmation religieuse", "sacrement de confirmation", "ma confirmation"], SUP_CEREMONIE, "Ma confirmation", "de", "Dancing Script"),
+  ev("profession_foi", "Profession de foi", "ceremonie", ["profession de foi"], SUP_CEREMONIE, "Ma profession de foi", "de", "Dancing Script"),
+  ev("presentation_enfant", "Présentation et dédicace d'enfant", "ceremonie", ["presentation d'enfant", "presentation au temple", "dedicace"], SUP_CEREMONIE, "Présentation de notre enfant", "de", "Dancing Script"),
+  ev("action_grace", "Célébration d'action de grâce", "ceremonie", ["action de grace", "actions de grace"], SUP_CEREMONIE, "Action de grâce"),
+  ev("naissance", "Naissance", "famille", ["naissance", "bienvenue bebe"], SUP_CEREMONIE, "Bienvenue bébé", "de"),
+  ev("reunion_familiale", "Réunion familiale", "famille", ["reunion familiale", "cousinade", "retrouvailles"], SUP_RECEPTION, "Réunion de famille"),
+  ev("diplome", "Remise de diplôme", "famille", ["diplome", "graduation", "remise des diplomes"], SUP_RECEPTION, "Félicitations, diplômé·e !", "de"),
+  ev("retraite", "Départ à la retraite", "famille", ["retraite"], SUP_RECEPTION, "Bonne retraite !", "de"),
+  ev("evjf", "Enterrement de vie de jeune fille", "famille", ["evjf", "enterrement de vie de jeune fille"], SUP_RECEPTION, "EVJF", "de"),
+  ev("evg", "Enterrement de vie de garçon", "famille", ["evg", "enterrement de vie de garcon"], SUP_RECEPTION, "EVG", "de"),
+  ev("noel", "Noël et réveillon", "calendaire", ["noel", "reveillon de noel", "christmas"], SUP_RECEPTION, "Joyeux Noël"),
+  ev("nouvel_an", "Nouvel An et Saint-Sylvestre", "calendaire", ["nouvel an", "saint-sylvestre", "saint sylvestre", "reveillon"], SUP_RECEPTION, "Bonne année"),
+  ev("saint_valentin", "Saint-Valentin", "calendaire", ["saint-valentin", "saint valentin", "valentin"], SUP_RECEPTION, "Saint-Valentin", "de", "Great Vibes"),
+  ev("epiphanie", "Épiphanie", "calendaire", ["epiphanie", "galette des rois"], SUP_RECEPTION, "Épiphanie"),
+  ev("paques", "Pâques", "calendaire", ["paques"], SUP_RECEPTION, "Joyeuses Pâques"),
+  ev("pentecote", "Pentecôte", "calendaire", ["pentecote"], SUP_RECEPTION, "Pentecôte"),
+  ev("carnaval", "Carnaval", "calendaire", ["carnaval", "touloulou", "vaval"], SUP_RECEPTION, "Carnaval"),
+  ev("fete_meres", "Fête des Mères", "calendaire", ["fete des meres"], SUP_RECEPTION, "Bonne fête Maman"),
+  ev("fete_peres", "Fête des Pères", "calendaire", ["fete des peres"], SUP_RECEPTION, "Bonne fête Papa"),
+  ev("fete_grands_parents", "Fête des Grands-Parents", "calendaire", ["grands-parents", "grand-mere", "grand-pere", "grands parents"], SUP_RECEPTION, "Bonne fête"),
+  ev("halloween", "Halloween", "calendaire", ["halloween"], SUP_RECEPTION, "Halloween"),
+  ev("fete_culturelle_guyane", "Fête culturelle guyanaise", "calendaire", ["fete culturelle", "patrimoine guyanais", "fete creole"], SUP_RECEPTION, "Fête culturelle"),
+  ev("inauguration", "Inauguration", "professionnel", ["inauguration"], SUP_PRO, "Inauguration", "de"),
+  ev("lancement_produit", "Lancement de produit", "professionnel", ["lancement de produit", "lancement"], SUP_PRO, "Lancement", "de"),
+  ev("seminaire", "Séminaire", "professionnel", ["seminaire"], SUP_PRO, "Séminaire"),
+  ev("conference", "Conférence", "professionnel", ["conference"], SUP_PRO, "Conférence"),
+  ev("gala", "Gala", "professionnel", ["gala"], SUP_PRO, "Soirée de gala", "de", "Great Vibes"),
+  ev("cocktail_pro", "Cocktail professionnel", "professionnel", ["cocktail d'entreprise", "cocktail professionnel", "afterwork"], SUP_PRO, "Cocktail"),
+  ev("repas_entreprise", "Repas d'entreprise", "professionnel", ["repas d'entreprise", "repas entreprise", "dejeuner d'affaires"], SUP_PRO, "Repas d'entreprise"),
+  ev("petit_dejeuner_pro", "Petit-déjeuner professionnel", "professionnel", ["petit-dejeuner professionnel", "petit dejeuner pro"], SUP_PRO, "Petit-déjeuner"),
+  ev("vernissage", "Vernissage", "professionnel", ["vernissage", "exposition d'art"], SUP_PRO, "Vernissage"),
+  ev("salon", "Salon et exposition", "professionnel", ["salon professionnel", "foire", "exposition professionnelle"], SUP_PRO, "Salon"),
+  ev("brunch", "Brunch", "privee", ["brunch"], SUP_RECEPTION, "Brunch"),
+  ev("garden_party", "Garden party", "privee", ["garden party", "garden-party"], SUP_RECEPTION, "Garden party"),
+  ev("pool_party", "Pool party", "privee", ["pool party", "piscine"], SUP_RECEPTION, "Pool party"),
+  ev("pique_nique", "Pique-nique chic", "privee", ["pique-nique", "pique nique", "picnic"], SUP_RECEPTION, "Pique-nique chic"),
+  ev("diner_romantique", "Dîner romantique", "privee", ["diner romantique", "diner aux chandelles"], SUP_RECEPTION, "Dîner romantique", "de", "Great Vibes"),
+  ev("soiree_theme", "Soirée à thème", "privee", ["soiree a theme", "soiree theme"], SUP_RECEPTION, "Soirée à thème"),
+  ev("soiree_blanche", "Soirée blanche", "privee", ["soiree blanche", "all white"], SUP_RECEPTION, "Soirée blanche"),
+  ev("bal_masque", "Bal masqué", "privee", ["bal masque", "mascarade"], SUP_RECEPTION, "Bal masqué", "de", "Great Vibes"),
+  ev("tea_party", "Tea party", "privee", ["tea party", "the dansant", "goûter chic"], SUP_RECEPTION, "Tea party"),
+  ev("barbecue", "Barbecue", "privee", ["barbecue", "bbq"], SUP_RECEPTION, "Barbecue"),
+  ev("repas_dominical", "Repas dominical", "privee", ["repas du dimanche", "repas dominical"], SUP_RECEPTION, "Repas du dimanche"),
+  ev("commemoration", "Réception commémorative", "privee", ["commemoration", "hommage", "souvenir"], SUP_RECEPTION, "En souvenir"),
+];
+
 // ── Proposition de pack à partir d'une demande client ────────
-export const PRESTATIONS: { id: string; libelle: string; mots: string[]; supports: string[]; titre: (p: string, a?: string) => string; police?: string }[] = [
-  { id: "anniv_enfant", libelle: "Anniversaire enfant", mots: ["anniversaire", "anniv", "birthday"], supports: ["invitation", "chips", "capri_sun", "eau", "compote", "bonbons", "popcorn", "boite", "topper", "banderole", "table", "goodies", "etiquette", "sac"], titre: () => "Joyeux anniversaire" },
-  { id: "anniv_adulte", libelle: "Anniversaire adulte", mots: ["30 ans", "40 ans", "50 ans", "anniversaire adulte"], supports: ["invitation", "eau", "bonbons", "chocolat", "chips", "topper", "banderole", "table", "etiquette"], titre: () => "Joyeux anniversaire" },
-  { id: "mariage", libelle: "Mariage", mots: ["mariage", "wedding", "noces", "mariee", "maries"], supports: ["invitation", "table", "etiquette", "eau", "chocolat", "banderole", "boite", "sac"], titre: (p) => p ? `Mariage de ${p}` : "Notre mariage", police: "Great Vibes" },
-  { id: "bapteme", libelle: "Baptême", mots: ["bapteme", "christening"], supports: ["invitation", "etiquette", "boite", "chocolat", "bonbons", "table", "banderole", "eau"], titre: (p) => p ? `Baptême de ${p}` : "Mon baptême", police: "Dancing Script" },
-  { id: "communion", libelle: "Communion", mots: ["communion"], supports: ["invitation", "etiquette", "boite", "bonbons", "table", "eau"], titre: (p) => p ? `Communion de ${p}` : "Ma communion", police: "Dancing Script" },
-  { id: "baby_shower", libelle: "Baby shower / gender reveal", mots: ["baby shower", "babyshower", "gender reveal", "naissance", "bebe"], supports: ["invitation", "eau", "bonbons", "chocolat", "etiquette", "banderole", "table", "boite"], titre: () => "Baby shower" },
-  { id: "cremaillere", libelle: "Crémaillère", mots: ["cremaillere", "pendaison"], supports: ["invitation", "eau", "chips", "bonbons", "etiquette", "table"], titre: () => "Bienvenue chez nous" },
-  { id: "fete", libelle: "Autre fête", mots: [], supports: ["invitation", "eau", "chips", "bonbons", "etiquette", "banderole", "table"], titre: () => "C'est la fête" },
+export const PRESTATIONS: Prestation[] = [
+  { id: "anniv_enfant", libelle: "Anniversaire enfant", famille: "famille", mots: ["anniversaire", "anniv", "birthday"], supports: ["invitation", "chips", "capri_sun", "eau", "compote", "bonbons", "popcorn", "boite", "topper", "banderole", "table", "goodies", "etiquette", "sac"], titre: () => "Joyeux anniversaire" },
+  { id: "anniv_adulte", libelle: "Anniversaire adulte", famille: "famille", mots: ["30 ans", "40 ans", "50 ans", "anniversaire adulte"], supports: ["invitation", "eau", "bonbons", "chocolat", "chips", "topper", "banderole", "table", "etiquette"], titre: () => "Joyeux anniversaire" },
+  ...AVANT_MARIAGE,
+  { id: "mariage", libelle: "Mariage", famille: "famille", mots: ["mariage", "wedding", "noces", "mariee", "maries"], supports: ["invitation", "table", "etiquette", "eau", "chocolat", "banderole", "boite", "sac"], titre: (p) => p ? `Mariage de ${p}` : "Notre mariage", police: "Great Vibes" },
+  { id: "bapteme", libelle: "Baptême", famille: "ceremonie", mots: ["bapteme", "christening"], supports: ["invitation", "etiquette", "boite", "chocolat", "bonbons", "table", "banderole", "eau"], titre: (p) => p ? `Baptême de ${p}` : "Mon baptême", police: "Dancing Script" },
+  { id: "communion", libelle: "Première communion", famille: "ceremonie", mots: ["communion"], supports: ["invitation", "etiquette", "boite", "bonbons", "table", "eau"], titre: (p) => p ? `Communion de ${p}` : "Ma communion", police: "Dancing Script" },
+  { id: "baby_shower", libelle: "Baby shower / gender reveal", famille: "famille", mots: ["baby shower", "babyshower", "gender reveal", "naissance", "bebe"], supports: ["invitation", "eau", "bonbons", "chocolat", "etiquette", "banderole", "table", "boite"], titre: () => "Baby shower" },
+  { id: "cremaillere", libelle: "Crémaillère", famille: "privee", mots: ["cremaillere", "pendaison"], supports: ["invitation", "eau", "chips", "bonbons", "etiquette", "table"], titre: () => "Bienvenue chez nous" },
+  ...REFERENTIEL_ELARGI,
+  { id: "fete", libelle: "Autre événement / Créer mon événement", famille: "autre", mots: [], supports: ["invitation", "eau", "chips", "bonbons", "etiquette", "banderole", "table"], titre: () => "C'est la fête" },
 ];
 
 export type Proposition = {

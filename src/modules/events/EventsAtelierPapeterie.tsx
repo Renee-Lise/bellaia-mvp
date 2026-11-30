@@ -18,7 +18,7 @@ import EventsMediatheque from "./EventsMediatheque";
 import { composerPieces, ageTexte, type BriefKit } from "./kitComposer";
 import { patronPopcorn, patronGable } from "./patronsBoites";
 import { PATRONS_ORIGINAUX } from "./patronsOriginaux";
-import { SUPPORTS, THEMES, COULEURS, PRESTATIONS, proposerPack, supportDuPatron, supportDe, themeDe, nommerCouleur, type Proposition } from "./classement";
+import { SUPPORTS, THEMES, COULEURS, PRESTATIONS, FAMILLES_EVENEMENT, proposerPack, supportDuPatron, supportDe, themeDe, nommerCouleur, type Proposition } from "./classement";
 import {
   sbSelect, sbInsert, sbUpdate, sbDelete, uploadStorage, compresserImage, slug,
   chargerPolices, POLICES, rendreSurCanvas, rendreImprimeur, horsZoneSure, mesurerTexte, TAILLE_MIN_LISIBLE, canvasVersPdf, pxParMmExport, rendreImpositionA4, partagerFichier, telecharger,
@@ -451,7 +451,7 @@ function AssistantPack({ etat, setEtat, patrons, onPreparer }: { etat: any; setE
         <input style={champ} placeholder="Client" value={etat.client} onChange={e => maj({ client: e.target.value })} />
         <input style={champ} placeholder="Prénom (fêté·e)" value={etat.prenom} onChange={e => maj({ prenom: e.target.value })} />
         <input style={champ} placeholder="Âge" value={etat.age} onChange={e => maj({ age: e.target.value })} />
-        <select style={champ} value={etat.prestation} onChange={e => maj({ prestation: e.target.value })}><option value="">Prestation : détectée</option>{PRESTATIONS.map(p => <option key={p.id} value={p.id}>{p.libelle}</option>)}</select>
+        <select style={champ} value={etat.prestation} onChange={e => maj({ prestation: e.target.value })}><option value="">Prestation : détectée</option>{(Object.keys(FAMILLES_EVENEMENT) as (keyof typeof FAMILLES_EVENEMENT)[]).map(f => <optgroup key={f} label={FAMILLES_EVENEMENT[f]}>{PRESTATIONS.filter(p => (p.famille || "autre") === f).map(p => <option key={p.id} value={p.id}>{p.libelle}</option>)}</optgroup>)}</select>
       </div>
       {!medias && <div style={{ fontSize: 12, color: C.muted }}>Lecture de ta médiathèque…</div>}
       {prop && (

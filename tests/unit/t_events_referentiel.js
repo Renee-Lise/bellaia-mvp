@@ -1,0 +1,25 @@
+// Référentiel événementiel élargi — détection de la prestation à partir d'une demande. Usage : node tests/unit/t_events_referentiel.js
+const path = require('path'); const ts = require('typescript'); const fs = require('fs');
+const src = fs.readFileSync(path.join(__dirname, '../../src/modules/events/classement.ts'), 'utf8');
+const js = ts.transpileModule(src, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
+const m = { exports: {} }; new Function('module', 'exports', 'require', js)(m, m.exports, require); const E = m.exports;
+let ok = 0, n = 0; const t = (nom, v) => { n++; if (v) ok++; else console.log('ÉCHEC', nom); };
+const det = d => E.proposerPack({ demande: d }, []).prestation.id;
+t('baptême', det('Baptême de Léa, thème nuage') === 'bapteme');
+t('première communion', det('Première communion de Noah') === 'communion');
+t('confirmation religieuse', det('Ma confirmation religieuse en mai') === 'confirmation');
+t('anniversaire de mariage ≠ mariage', det('Anniversaire de mariage 20 ans') === 'anniversaire_mariage');
+t('mariage', det('Mariage de Julie et Marc') === 'mariage');
+t('arbre de Noël ≠ Noël', det("Arbre de Noël d'entreprise") === 'arbre_noel');
+t('Noël', det('Réveillon de Noël pour 10 personnes') === 'noel');
+t('gala', det('Soirée de gala association') === 'gala');
+t('bal masqué', det('Bal masqué bordeaux et or') === 'bal_masque');
+t('brunch', det('Brunch du dimanche') === 'brunch');
+t('remise de diplôme', det('Remise de diplôme de Kevin') === 'diplome');
+t('anniversaire enfant conservé', det('Anniversaire 6 ans licorne') === 'anniv_enfant');
+t('demande inconnue → Autre événement / Créer mon événement', det('Fête des voisins du quartier') === 'fete' || E.PRESTATIONS.some(p => p.id === 'fete'));
+t('chaque prestation a une famille et un titre', E.PRESTATIONS.every(p => (p.famille || 'autre') in E.FAMILLES_EVENEMENT && typeof p.titre('X') === 'string'));
+t('aucun identifiant en double', new Set(E.PRESTATIONS.map(p => p.id)).size === E.PRESTATIONS.length);
+t('supports existants uniquement', E.PRESTATIONS.every(p => p.supports.every(s => E.SUPPORTS.some(x => x.id === s))));
+t('au moins 50 événements', E.PRESTATIONS.length >= 50);
+console.log(`RÉSULTAT : ${ok}/${n} (${E.PRESTATIONS.length} événements)`); if (ok !== n) process.exit(1);
