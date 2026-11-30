@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { messageAuth } from "@/lib/captcha";
 
 export async function POST(req: NextRequest) {
   try {
-    const { email, password } = await req.json();
+    const { email, password, captchaToken } = await req.json();
 
     if (!email || !password) {
       return NextResponse.json({ error: "Email et mot de passe requis." }, { status: 400 });
@@ -23,13 +24,15 @@ export async function POST(req: NextRequest) {
     const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
       email: email.trim(),
       password,
+      // Jeton anti-robot (Turnstile) : exigé par Supabase dès que le CAPTCHA y est activé.
+      ...(captchaToken ? { options: { captchaToken: String(captchaToken) } } : {}),
     });
 
     if (authError || !authData.user || !authData.session) {
       console.error("[login] auth échec:", authError?.message);
       return NextResponse.json({
         step: "auth",
-        error: authError?.message ?? "Authentification échouée",
+        error: messageAuth(authError?.message),
       }, { status: 401 });
     }
 

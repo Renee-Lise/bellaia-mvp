@@ -48,3 +48,25 @@ Production : `main` = **0b3c20a** (25/11). Branche de travail : `claude/session-
 2. Inscription avec un mot de passe très répandu mais conforme aux règles de longueur : refusée avec le message « figure dans des fuites de données publiques » ; mot de passe solide et unique : accepté.
 3. Ouvrir Documents, Library, Core › Rapports et tâches, Vil'Dor › Moyens de paiement (état « en attente » attendu).
 4. Journaux Vercel des 30 minutes suivantes : aucune erreur nouvelle.
+
+## 6. Contrôle automatique du lot A (30/11, mis à jour à chaque sprint)
+
+Commande : `node scripts/controle_lot_A.js` (lecture seule ; aucune écriture, aucun déploiement). Elle recalcule à partir du code :
+1. les fichiers modifiés depuis la production qui appellent un objet absent de la production (liste `docs/deploiement/objets_production_2026-11-30.txt`, relevée en lecture seule), et pour chacun la présence d'une garde (interrupteur, mode préparation, repli, gestion d'erreur) ; garde indirecte prouvée pour l'adaptateur des paiements par entreprise (10/10 points d'entrée du service fermés) ;
+2. l'état des interrupteurs ;
+3. tous les tests unitaires ;
+4. TypeScript.
+
+Dernier résultat : 193 fichiers modifiés, 24 concernés, **0 sans garde** ; tests unitaires 32/32 fichiers ; TypeScript 0. Compilation de production : voir §1 (à relancer juste avant tout déploiement).
+
+### Interrupteurs à laisser NON définis en production avec le lot A (sauf décision)
+| Variable | Effet si définie |
+|---|---|
+| `PAIEMENTS_ORGANISATION_ACTIF` | ouvre les paiements SumUp par entreprise (exige 0149 et l'application OAuth) |
+| `BOUTIQUE_ACTIVE` | ouvre la boutique numérique (exige 0148) |
+| `STRIPE_ACTIF` | réactive l'ancienne route Stripe (neutralisée) |
+| `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | affiche l'anti-robot ; à définir **avant** d'activer le CAPTCHA dans Supabase (voir `docs/securite/PROTECTIONS_AUTH_GRATUITES.md`) |
+| `PREMIUM_PRODUCTION` (code) | visuels premium et centre de direction en production |
+
+### Permissions
+Le lot A ne modifie aucune politique de base (aucune migration). Les écrans réservés (Core, Documents, Library, aperçus) restent derrière les contrôles existants (`mes_acces`, `GardeApercu` désactivée en production). Les migrations 0129 à 0155 et leurs politiques restent soumises à la règle « sauvegarde COMPLET + accord ».

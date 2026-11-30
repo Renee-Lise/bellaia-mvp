@@ -153,12 +153,12 @@ export function besoinsAchat(commandes: Commande[], recettes: Recette[], ingredi
 /** Liste d'achats groupée par fournisseur ; estimation seulement si un prix réel et sourcé existe. */
 export function listeAchats(besoins: Besoin[], ingredients: Ingredient[], fournisseurs: Fournisseur[]) {
   const par = new Map(ingredients.map(i => [i.id, i])); const nomF = new Map(fournisseurs.map(f => [f.id, f.nom]));
-  const groupes = new Map<string, { fournisseur_id: string | null; fournisseur: string; lignes: { nom: string; quantite: string; estimation_centimes: number | null }[]; total_estime_centimes: number | null }>();
+  const groupes = new Map<string, { fournisseur_id: string | null; fournisseur: string; lignes: { nom: string; quantite: string; estimation_centimes: number | null; ingredient_id: string; quantite_base: number }[]; total_estime_centimes: number | null }>();
   for (const b of besoins.filter(x => x.a_acheter > 0)) {
     const cle = b.fournisseur_id && nomF.has(b.fournisseur_id) ? b.fournisseur_id : "_";
     const g = groupes.get(cle) || { fournisseur_id: cle === "_" ? null : cle, fournisseur: cle === "_" ? "Fournisseur à choisir" : nomF.get(cle)!, lignes: [], total_estime_centimes: 0 };
     const cu = coutUnitaire(par.get(b.ingredient_id)!); const est = cu == null ? null : Math.round(cu * b.a_acheter);
-    g.lignes.push({ nom: b.nom, quantite: afficherQuantite(b.a_acheter, b.unite), estimation_centimes: est });
+    g.lignes.push({ nom: b.nom, quantite: afficherQuantite(b.a_acheter, b.unite), estimation_centimes: est, ingredient_id: b.ingredient_id, quantite_base: b.a_acheter });
     g.total_estime_centimes = g.total_estime_centimes == null || est == null ? null : g.total_estime_centimes + est;
     groupes.set(cle, g);
   }

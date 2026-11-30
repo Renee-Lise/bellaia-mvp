@@ -10,7 +10,7 @@ async function scenario(nomAppareil, appareil, mode) {
   const b = await chromium.launch(); const p = await (await b.newContext({ ...appareil })).newPage();
   const erreurs = []; p.on('pageerror', e => erreurs.push(String(e)));
   const ecritures = []; let arbs = [JSON.parse(JSON.stringify(ARB))];
-  await p.route('http://localhost:54337/**', async r => {
+  await p.route((process.env.SUPA || 'http://localhost:54337') + '/**', async r => {
     const u = new URL(r.request().url()); const meth = r.request().method(); const table = u.pathname.split('/').pop();
     if (u.pathname.endsWith('/rpc/mes_acces')) return r.fulfill({ status: 200, json: { fondatrice: true, roles: [], permissions: [], hote_bsh: false } });
     if (mode === 'simulation') return r.fulfill({ status: 404, json: { message: 'absent' } });

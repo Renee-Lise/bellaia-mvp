@@ -18,3 +18,6 @@ npm-debug.log*
 
 # Captures produites par les tests sur simulateur (tests/iphone/*), à la racine du dépôt
 /*.png
+
+# Copies de travail temporaires des travaux parallèles (jamais versionnées)
+/.claude/worktrees/

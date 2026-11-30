@@ -92,6 +92,20 @@ Utilisable depuis le téléphone aujourd'hui (production 0b3c20a) : rien de ce l
 
 Utilisable depuis le téléphone aujourd'hui : la clôture de `go_p1` (compteur 59). Tout le reste est sur la branche de travail. Lots de livraison : `docs/deploiement/LOTS_DEPLOYABLES.md`.
 
+## Mise à jour du 30/11 (cinquième lot : sprint différentiel 3)
+
+| Élément | Cahier des charges | Développé | Testé | Validé | Déployé | Fonctionne réellement | Blocage | Prochaine action |
+|---|---|---|---|---|---|---|---|---|
+| Anti-robot Turnstile (4 parcours Auth) | Oui | Oui (sans dépendance ; inactif sans clé) | Unitaire 9/9 ; simulateurs 18/18 avec service exigeant le jeton ; sans clé 3/3 | Non | Non | Non | Widget Cloudflare et clés à créer par la fondatrice | Lot A avec `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, PUIS activation dans Supabase |
+| Limites de Pwned Passwords | Oui | Documentées (6 limites) | — | — | — | — | — | — |
+| Lot S (sécurité seule) | Oui | Correctif de 4 fichiers | Appliqué sur 0b3c20a, compilation de production OK, TypeScript inchangé | Non | Non | Non | **Accord séparé de la fondatrice** | `docs/deploiement/lot_S/LISEZMOI.md` |
+| 0134a | Oui | Fiche d'exécution (Drive privé) | État de production revérifié le 30/11 après-midi : identique | Non | Non | Non | **Accord séparé de la fondatrice** | Exécuter la fiche |
+| Sauvegarde COMPLET | Oui | Prête | — | Non | — | Non | Dépôt `bellaia-sauvegardes` + 4 secrets toujours absents | Fondatrice |
+| Core : rapprochement automatique | Oui | Oui (commits non déployés → tâches → preuves liées → compteurs) | Unitaire 24/24 ; simulateurs 51/51 | Non | Non | Non | — | Lot A |
+| Centre de direction : bloc Core | Oui | Oui | Simulateurs 36/36 | Non | Non | Non | `PREMIUM_PRODUCTION` | Décision fondatrice |
+| Lot A : contrôle automatique | Oui | `scripts/controle_lot_A.js` | 24 fichiers dépendants, 0 sans garde ; unitaires 32/32 ; TypeScript 0 | Non | Non | Non | Accord | Relancer avec la compilation juste avant déploiement |
+| Accès aux sources officielles | — | Hôtes ajoutés à l'environnement (accord) | Légifrance : défi anti-robot (403), non lisible automatiquement | — | — | — | — | Vérification via service-public, CNIL, EUR-Lex, economie.gouv.fr |
+
 ## P3 : intelligence artificielle et Bellaïa Core
 
 | Élément | Statut | Détail |

@@ -10,7 +10,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { sbSelect, sbUpdate, sbInsert } from "../events/eventsAtelierLib";
 import { compterActions } from "../../lib/actionsRequises";
-import { correctif, extraire, rapprocher, acceptable, type Decision, type Proposition } from "./rapprochement";
+import { correctif, extraire, rapprocher, rapprocherAuto, regrouper, lienPreuve, acceptable, type Decision, type Proposition, type RapportBranche } from "./rapprochement";
 
 const C = { carte: "rgba(255,255,255,0.05)", ligne: "rgba(255,255,255,0.12)", texte: "#f1ece0", doux: "rgba(241,236,224,0.65)", or: "#c9a96e", ok: "#4ade80", orange: "#fb923c", rouge: "#f87171", bleu: "#60a5fa" };
 const SA = "system-ui, -apple-system, sans-serif";
@@ -29,6 +29,8 @@ export default function ValidationRapports({ userId = null }: { userId?: string 
   const [props, setProps] = useState<Proposition[] | null>(null);
   const [decides, setDecides] = useState<Record<string, string>>({});
   const [msg, setMsg] = useState(""); const [occupe, setOccupe] = useState("");
+  const [branche, setBranche] = useState<RapportBranche | null>(null);
+  useEffect(() => { fetch("/core/rapport-branche.json").then(r => r.ok ? r.json() : null).then(setBranche).catch(() => setBranche(null)); }, []);
 
   const charger = useCallback(async () => {
     try {
@@ -52,9 +54,20 @@ export default function ValidationRapports({ userId = null }: { userId?: string 
     setProps(p); setDecides({}); setMsg(p.length ? "" : "Aucune action concernée par ce rapport.");
   };
 
-  const decider = async (p: Proposition, d: Decision) => {
+  const analyserAuto = () => {
+    if (!actions || !branche) return;
+    const p = rapprocherAuto(branche, actions.map(a => ({ identifiant: ref(a), titre: a.titre, cle: a.cle, etape_livraison: a.etape_livraison || null, statut: a.statut })));
+    setProps(p); setDecides({}); setMsg(p.length ? "" : "Aucune action concernée par les commits non déployés.");
+  };
+  const groupes = useMemo(() => props ? regrouper(props.filter(p => !decides[p.action])) : null, [props, decides]);
+  const accepterSures = async () => {
+    if (!groupes?.sures.length) return;
+    if (typeof window !== "undefined" && !window.confirm(`Accepter les ${groupes.sures.length} proposition(s) sûre(s) ? Aucune action ne sera clôturée.`)) return;
+    for (const p of groupes.sures) await decider(p, "accepter", true);
+  };
+  const decider = async (p: Proposition, d: Decision, sansQuestion = false) => {
     const a = actions?.find(x => ref(x) === p.action); if (!a) return;
-    if (d === "cloturer" && typeof window !== "undefined" && !window.confirm(`Clôturer « ${a.titre} » ? L'action passera à « fait ».`)) return;
+    if (d === "cloturer" && !sansQuestion && typeof window !== "undefined" && !window.confirm(`Clôturer « ${a.titre} » ? L'action passera à « fait ».`)) return;
     const c = correctif(p, d, { schema0150, par: userId, maintenant: new Date().toISOString(), historique: a.historique || [], preuves: a.preuves || [], statut: a.statut });
     if (c.ok === false) { setMsg(`❌ ${c.raison}`); return; }
     setOccupe(p.action); setMsg("");
@@ -93,6 +106,14 @@ export default function ValidationRapports({ userId = null }: { userId?: string 
           <button data-test="core-analyser" style={btn(true)} disabled={!texte.trim() || !actions} onClick={analyser}>🧭 Analyser le rapport</button>
           {props && props.length > 0 && <button data-test="core-conserver" style={btn()} onClick={enregistrerRapport}>💾 Conserver le rapport</button>}
         </div>
+        {branche && <div data-test="core-auto" style={{ borderTop: `1px solid ${C.ligne}`, paddingTop: 8, display: "flex", flexDirection: "column", gap: 6 }}>
+          <div style={{ fontSize: 13 }}>Rapprochement automatique : <b>{branche.commits.length}</b> commit(s) de développement non déployé(s) (production {branche.production}), relevé du {new Date(branche.genere_le).toLocaleString("fr-FR")}.</div>
+          <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+            <button data-test="core-analyser-auto" style={btn(true, C.bleu)} disabled={!actions} onClick={analyserAuto}>⚙ Analyser automatiquement</button>
+            {groupes && groupes.sures.length > 0 && <button data-test="core-accepter-sures" style={btn(true, C.ok)} disabled={!!occupe} onClick={accepterSures}>✔ Accepter les {groupes.sures.length} proposition(s) sûre(s)</button>}
+          </div>
+          {groupes && <div data-test="core-groupes" style={{ fontSize: 12, color: C.doux }}>{groupes.sures.length} sûre(s) · {groupes.aConfirmer.length} à confirmer une par une · {groupes.aVerifier.length} à vérifier (dont tout « déployé » non prouvé en production)</div>}
+        </div>}
         <div style={{ fontSize: 12, color: C.doux }}>Aucune intelligence artificielle ni dépense : correspondances par identifiant, mots communs, commits et résultats de tests. « Déployé » n'est jamais retenu sans commit.</div>
       </div>
       {msg && <div role="status" style={{ fontSize: 13, color: msg.startsWith("❌") ? C.rouge : msg.startsWith("ℹ️") ? C.doux : C.ok, overflowWrap: "anywhere" }}>{msg}</div>}
@@ -105,7 +126,7 @@ export default function ValidationRapports({ userId = null }: { userId?: string 
               <span style={{ fontSize: 12, fontWeight: 800, color: conf[1] }}>{conf[0]}</span>
             </div>
             <div style={{ fontSize: 13 }}>{ETAPES[p.etape_actuelle]} → <b>{ETAPES[p.etape_proposee]}</b></div>
-            <div style={{ fontSize: 12, color: C.doux, overflowWrap: "anywhere" }}>Preuves : {p.preuves.map(x => `${x.type === "commit" ? "commit" : x.type === "test" ? "tests" : "déclaration"} ${x.ref}`).join(" · ")} — {p.raison}</div>
+            <div style={{ fontSize: 12, color: C.doux, overflowWrap: "anywhere" }}>Preuves : {p.preuves.map((x, i) => { const u = branche ? lienPreuve(branche.depot, x) : null; const l = `${x.type === "commit" ? "commit" : x.type === "test" ? "tests" : "déclaration"} ${x.ref}`; return <span key={i}>{i > 0 ? " · " : ""}{u ? <a href={u} target="_blank" rel="noreferrer" style={{ color: C.bleu }}>{l}</a> : l}</span>; })} — {p.raison}</div>
             <div style={{ fontSize: 12, color: C.doux, fontStyle: "italic", overflowWrap: "anywhere" }}>« {p.passage} »</div>
             {fait ? <div style={{ fontSize: 12, fontWeight: 800 }}>Décision : {fait === "accepter" ? "acceptée" : fait === "rejeter" ? "rejetée" : "clôturée"}</div> :
               <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>

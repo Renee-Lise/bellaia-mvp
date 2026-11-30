@@ -63,7 +63,41 @@ async function scenario(nomAppareil, appareil, avec0150) {
   t(T('ni réseau ni cache : aucun chiffre affiché'), (await cpt()).includes('aucun chiffre'));
   await b.close();
 }
+async function automatique(nomAppareil, appareil) {
+  const b = await chromium.launch(); const ctx = await b.newContext({ ...appareil }); const p = await ctx.newPage();
+  const erreurs = []; p.on('pageerror', e => erreurs.push(String(e)));
+  let DATA = lignes(true); const patchs = [];
+  const RB = { genere_le: '2026-11-30T15:00:00Z', production: '0b3c20a', depot: 'https://github.com/x/y', commits: [
+    { hash: 'abc1234', date: '', sujet: 'Boutiques clientes : refonte des boutiques clientes développée et testée, tests 26/26', corps: '' },
+    { hash: 'def5678', date: '', sujet: "Paiements SumUp de Vil'Dor indépendants déployés en production", corps: '' } ] };
+  await p.route('**/core/rapport-branche.json', r => r.fulfill({ status: 200, json: RB }));
+  await p.route('http://localhost:54337/**', async r => {
+    const u = new URL(r.request().url()); const m = r.request().method();
+    if (u.pathname.endsWith('/rpc/mes_acces')) return r.fulfill({ status: 200, json: { fondatrice: true, roles: [], permissions: [], hote_bsh: false } });
+    if (u.pathname.endsWith('/bellaia_actions')) {
+      if (m === 'GET') return r.fulfill({ status: 200, json: DATA });
+      if (m === 'PATCH') { const id = u.searchParams.get('id').replace('eq.', ''); const corps = r.request().postDataJSON(); patchs.push({ id, corps }); DATA = DATA.map(a => a.id === id ? { ...a, ...corps } : a); return r.fulfill({ status: 200, json: DATA.filter(a => a.id === id) }); }
+    }
+    return r.fulfill({ status: 200, json: [] });
+  });
+  const T = s => `[${nomAppareil} · automatique] ${s}`;
+  await p.goto(BASE + '/apercu/core-rapports'); await p.waitForSelector('[data-test="core-auto"]', { timeout: 90000 });
+  t(T('relevé des commits non déployés affiché (2, production 0b3c20a)'), (await p.textContent('[data-test="core-auto"]')).includes('0b3c20a'));
+  await p.waitForFunction(() => document.querySelector('[data-test="core-compteurs"]').textContent.includes('À traiter'));
+  await p.click('[data-test="core-analyser-auto"]'); await p.waitForSelector('[data-test="core-groupes"]');
+  const g = await p.textContent('[data-test="core-groupes"]');
+  t(T('groupes : 1 sûre, 1 à vérifier (déployé non prouvé)'), g.includes('1 sûre') && g.includes('1 à vérifier'));
+  t(T('« déployé » sur commit de branche : ni acceptation ni clôture possibles'), !(await p.isVisible('[data-test="core-cloturer-ACT-0002"]')) && await p.isDisabled('[data-test="core-accepter-ACT-0002"]'));
+  t(T('preuve : lien vers le commit du dépôt public'), (await p.getAttribute(`[data-test="core-prop-ACT-0001"] a`, 'href')) === 'https://github.com/x/y/commit/abc1234');
+  p.once('dialog', d => d.accept()); await p.click('[data-test="core-accepter-sures"]');
+  await p.waitForFunction(() => /Décision : acceptée/.test(document.querySelector('[data-test="core-prop-ACT-0001"]').textContent));
+  t(T('acceptation groupée : 1 écriture, étape « testé », aucune clôture'), patchs.length === 1 && patchs[0].corps.etape_livraison === 'teste' && !('statut' in patchs[0].corps));
+  t(T('aucun débordement / aucune erreur JavaScript'), !(await p.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)) && erreurs.length === 0);
+  await b.close();
+}
 (async () => {
+  await automatique('iPhone 13', devices['iPhone 13']);
+  await automatique('Pixel 7', devices['Pixel 7']);
   await scenario('iPhone 13', devices['iPhone 13'], false);
   await scenario('Pixel 7', devices['Pixel 7'], false);
   await scenario('iPhone 13', devices['iPhone 13'], true);

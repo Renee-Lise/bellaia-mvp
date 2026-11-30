@@ -10,6 +10,8 @@
 // Les fonctions de calcul sont pures et testées (tests/unit/t_securite_compte.js).
 // ═══════════════════════════════════════════════════════════
 
+import { avecCaptcha } from "./captcha";
+
 export type Verdict = { ok: boolean; erreurs: string[]; force: 0 | 1 | 2 | 3 };
 
 export function evaluerMotDePasse(nouveau: string, ctx: { email?: string; ancien?: string; confirmation?: string } = {}): Verdict {
@@ -87,8 +89,8 @@ const URL_SB = () => process.env.NEXT_PUBLIC_SUPABASE_URL || "";
 const CLE = () => process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
 const entetes = (jeton?: string) => ({ apikey: CLE(), "Content-Type": "application/json", ...(jeton ? { Authorization: `Bearer ${jeton}` } : {}) });
 
-export async function verifierMotDePasseActuel(email: string, motDePasse: string): Promise<{ ok: boolean; session?: any }> {
-  const r = await fetch(`${URL_SB()}/auth/v1/token?grant_type=password`, { method: "POST", headers: entetes(), body: JSON.stringify({ email, password: motDePasse }) });
+export async function verifierMotDePasseActuel(email: string, motDePasse: string, captcha?: string | null): Promise<{ ok: boolean; session?: any }> {
+  const r = await fetch(`${URL_SB()}/auth/v1/token?grant_type=password`, { method: "POST", headers: entetes(), body: JSON.stringify(avecCaptcha({ email, password: motDePasse }, captcha)) });
   if (!r.ok) return { ok: false };
   return { ok: true, session: await r.json().catch(() => null) };
 }
@@ -101,9 +103,9 @@ export async function changerMotDePasse(jeton: string, nouveau: string): Promise
   return { ok: false, erreur: /same.?password|different from the old/i.test(t) ? "Le nouveau mot de passe doit être différent de l'ancien." : /weak|pwned|leaked/i.test(t) ? "Mot de passe refusé par le serveur (trop faible ou déjà divulgué)." : "Modification impossible pour le moment." };
 }
 
-export async function demanderReinitialisation(email: string, retour: string): Promise<void> {
+export async function demanderReinitialisation(email: string, retour: string, captcha?: string | null): Promise<void> {
   // Réponse volontairement ignorée : le message affiché est le même que l'adresse existe ou non.
-  await fetch(`${URL_SB()}/auth/v1/recover?redirect_to=${encodeURIComponent(retour)}`, { method: "POST", headers: entetes(), body: JSON.stringify({ email: email.trim().toLowerCase() }) }).catch(() => undefined);
+  await fetch(`${URL_SB()}/auth/v1/recover?redirect_to=${encodeURIComponent(retour)}`, { method: "POST", headers: entetes(), body: JSON.stringify(avecCaptcha({ email: email.trim().toLowerCase() }, captcha)) }).catch(() => undefined);
 }
 
 /** scope : "local" (cet appareil), "others" (les autres appareils), "global" (tous). */

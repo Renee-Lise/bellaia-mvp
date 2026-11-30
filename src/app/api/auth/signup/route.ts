@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { evaluerMotDePasse, motDePasseCompromis, MESSAGE_COMPROMIS } from "@/lib/securiteCompte";
+import { messageAuth } from "@/lib/captcha";
 import { createClient } from "@supabase/supabase-js";
 
 // Calcule l'âge à partir d'une date ISO "AAAA-MM-JJ"
@@ -15,7 +16,7 @@ function calcAge(dateNaissance: string): number | null {
 
 export async function POST(req: NextRequest) {
   try {
-    const { email, password, prenom, nom, telephone, date_naissance } = await req.json();
+    const { email, password, prenom, nom, telephone, date_naissance, captchaToken } = await req.json();
 
     // Validation
     if (!email || !password) {
@@ -54,6 +55,8 @@ export async function POST(req: NextRequest) {
       email,
       password,
       options: {
+        // Jeton anti-robot (Turnstile) : exigé par Supabase dès que le CAPTCHA y est activé.
+        ...(captchaToken ? { captchaToken: String(captchaToken) } : {}),
         data: {
           prenom: prenom ?? "",
           nom: nom ?? "",
@@ -66,7 +69,7 @@ export async function POST(req: NextRequest) {
     if (authError) {
       const msg = authError.message?.includes("already")
         ? "Un compte existe déjà avec cet email."
-        : "Impossible de créer le compte. Réessayez.";
+        : /captcha/i.test(authError.message || "") ? messageAuth(authError.message) : "Impossible de créer le compte. Réessayez.";
       return NextResponse.json({ error: msg }, { status: 400 });
     }
     if (!authData.user) {

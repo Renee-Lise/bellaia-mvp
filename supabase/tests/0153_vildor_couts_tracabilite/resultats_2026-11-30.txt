@@ -1,0 +1,15 @@
+— base 1 : environnement + réplique + chaîne des 23 migrations en attente (dont 0151)
+  OK  0153 appliquée deux fois (idempotence)
+  OK  retour arrière (base sans données)
+  structure IDENTIQUE à l'état d'avant 0153 (10444 objets comparés)
+  OK  réapplication après retour arrière
+— base 2 : script d'attribution préparé (comptes fictifs), puis scénarios
+  attribution : Fonction fondatrice_pole attribuée, limitée à Vil'Dor.
+  attribution rejouée : Fonction fondatrice_pole attribuée, limitée à Vil'Dor.
+  fonctions fondatrice_pole actives de E : 1 (organisation Vil'Dor : 1)
+  retrait : Fonction révoquée (trace conservée).
+  scénarios : 44/44 conformes, 0 erreur(s)
+— retour arrière AVEC données (base 2)
+  tables conservées : 6 ; relevés de température conservés : 2 ; politiques : 0 ; droits anon/authenticated : 0 ; fonctions 0153 restantes : 0
+  OK  données conservées, accès fermé
+  OK  réapplication sur données conservées

@@ -18,7 +18,7 @@ async function scenario(nom, appareil) {
   const b = await chromium.launch(); const ctx = await b.newContext({ ...appareil }); const p = await ctx.newPage();
   const erreurs = []; p.on('pageerror', e => erreurs.push(String(e)));
   let coupe = false;
-  await p.route('http://localhost:54337/**', r => {
+  await p.route((process.env.SUPA || 'http://localhost:54337') + '/**', r => {
     const u = new URL(r.request().url()); const table = u.pathname.split('/').pop();
     if (u.pathname.endsWith('/rpc/mes_acces')) return r.fulfill({ status: 200, json: { fondatrice: true, roles: [], permissions: [], hote_bsh: false } });
     if (coupe) return r.abort('internetdisconnected');
