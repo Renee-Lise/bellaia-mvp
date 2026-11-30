@@ -41,7 +41,7 @@ const DOCS: [string, string][] = [
 ];
 const STATUTS_DOC: Record<string, [string, string]> = { a_verifier: ["À vérifier", C.orange], valide: ["Validé", C.ok], refuse: ["Refusé", C.rouge], expire: ["Expiré", C.rouge] };
 
-type Onglet = "accueil" | "entreprise" | "documents" | "produits" | "commandes" | "missions" | "atelier" | "paiements";
+type Onglet = "accueil" | "entreprise" | "documents" | "produits" | "commandes" | "missions" | "atelier" | "paiements" | "planning" | "statistiques";
 
 export default function EspaceVildor({ user, mode = "partenaire", orgId }: { user?: any; mode?: "partenaire" | "fondatrice"; orgId?: string }) {
   const fond = mode === "fondatrice";
@@ -52,6 +52,8 @@ export default function EspaceVildor({ user, mode = "partenaire", orgId }: { use
   const [msg, setMsg] = useState("");
   const [erreur, setErreur] = useState("");
   const [charge, setCharge] = useState(true);
+  const [cmds, setCmds] = useState<any[] | null>(null);
+  const [prods, setProds] = useState<any[] | null>(null);
 
   const charger = async () => {
     setCharge(true); setErreur("");
@@ -61,6 +63,9 @@ export default function EspaceVildor({ user, mode = "partenaire", orgId }: { use
       if (x) {
         setAut(await sbSelect("bellaia_autorisations", `organisation_id=eq.${x.id}`));
         setDocs(await sbSelect("bellaia_documents_partenaire", `organisation_id=eq.${x.id}&order=created_at.desc`));
+        // Données du tableau de bord : une erreur réseau laisse « null » (inconnu), jamais « 0 ».
+        sbRpc("partenaire_mes_commandes", {}).then((l: any) => setCmds(Array.isArray(l) ? l : [])).catch(() => setCmds(null));
+        sbRpc("partenaire_mes_produits", {}).then((l: any) => setProds(Array.isArray(l) ? l : [])).catch(() => setProds(null));
       }
     } catch (e: any) { setErreur(String(e?.message || e)); }
     setCharge(false);
@@ -76,26 +81,16 @@ export default function EspaceVildor({ user, mode = "partenaire", orgId }: { use
 
   return (
     <div style={{ fontFamily: SA, color: C.texte, display: "flex", flexDirection: "column", gap: 12, maxWidth: 820, margin: "0 auto" }}>
-      <div style={{ ...carte, background: "linear-gradient(135deg, rgba(201,169,110,0.22), rgba(107,26,43,0.25))", borderColor: `${C.or}55` }}>
-        <div style={{ fontSize: 22, fontWeight: 900, letterSpacing: 0.3 }}>✨ {org.nom_commercial}</div>
-        <div style={{ fontSize: 13, color: C.doux, marginTop: 2 }}>Entreprise partenaire indépendante de Bella'Studio{fond ? " · vue fondatrice" : ""}</div>
-        <div style={{ marginTop: 8, display: "flex", gap: 6, flexWrap: "wrap" }}>
-          <span style={{ ...btn(true, st[2]), cursor: "default" }}>{st[1]}</span>
-          {FONCTIONS.map(([f, l]) => <span key={f} style={{ ...btn(active(f), active(f) ? C.ok : C.doux), cursor: "default", fontSize: 12 }}>{active(f) ? "✅" : "○"} {l.replace(/^\S+ /, "")}</span>)}
-        </div>
-      </div>
-      {!org.ventes_actives && (
-        <div style={{ ...carte, borderColor: `${C.orange}66`, fontSize: 13, lineHeight: 1.5 }}>
-          🛠 <b>Mode préparation.</b> Vous pouvez préparer votre profil, vos documents, vos tarifs et faire des simulations.
-          Les ventes réelles, les missions effectives et les versements restent désactivés jusqu'à la vérification de chaque autorisation par la fondatrice.
-        </div>)}
-      <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-        {([["accueil", "Accueil"], ["entreprise", "Mon entreprise et mes autorisations"], ["documents", `Documents (${docs.length})`], ["produits", "Mes produits & tarifs"], ["commandes", "Commandes reçues"], ["missions", "Mes missions"], ["atelier", "Atelier : importer mes fichiers"], ["paiements", "⚙ Paramètres · Moyens de paiement"]] as [Onglet, string][]).map(([k, l]) =>
-          <button key={k} style={btn(onglet === k)} onClick={() => setOnglet(k)}>{l}</button>)}
+      <div style={{ display: "flex", gap: 6, overflowX: "auto", paddingBottom: 2 }} data-test="vildor-nav">
+        {([["accueil", "🏠 Accueil"], ["commandes", "🧾 Commandes"], ["planning", "📅 Planning"], ["produits", "🧁 Produits & tarifs"], ["atelier", "👩‍🍳 Atelier & recettes"], ["documents", `📁 Documents (${docs.length})`], ["missions", "🗂 Missions"], ["statistiques", "📊 Statistiques"], ["paiements", "💳 Finances & SumUp"], ["entreprise", "🛡 Mes autorisations"]] as [Onglet, string][]).map(([k, l]) =>
+          <button key={k} data-test={`vildor-onglet-${k}`} style={{ ...btn(onglet === k), flexShrink: 0 }} onClick={() => setOnglet(k)}>{l}</button>)}
       </div>
       {msg && <div style={{ fontSize: 13, color: msg.startsWith("❌") ? C.rouge : C.ok }}>{msg}</div>}
 
-      {onglet === "accueil" && <Accueil org={org} aut={aut} docs={docs} active={active} />}
+      {onglet === "accueil" && <TableauDeBord user={user} org={org} docs={docs} cmds={cmds} prods={prods} st={st} active={active} fond={fond} aller={setOnglet} etapes={etapesActivation(org, docs, active)} />}
+      {onglet === "planning" && <Planning cmds={cmds} />}
+      {onglet === "statistiques" && <Statistiques cmds={cmds} prods={prods} />}
+      {onglet === "entreprise" && <Accueil org={org} aut={aut} docs={docs} active={active} />}
       {onglet === "entreprise" && <Entreprise org={org} aut={aut} docs={docs} fond={fond} setMsg={setMsg} onMaj={charger} />}
       {onglet === "documents" && <Documents org={org} docs={docs} fond={fond} setMsg={setMsg} onMaj={charger} />}
       {onglet === "produits" && <Produits fond={fond} setMsg={setMsg} />}
@@ -108,8 +103,9 @@ export default function EspaceVildor({ user, mode = "partenaire", orgId }: { use
   );
 }
 
-function Accueil({ org, aut, docs, active }: any) {
-  const etapes = [
+/** Étapes d'activation (règle unique, partagée par le tableau de bord et la rubrique « Mes autorisations »). */
+function etapesActivation(org: any, docs: any[], active: (f: string) => boolean): [string, boolean][] {
+  return [
     ["Compte relié à Vil'Dor Pâtisse", true],
     ["Autorisation de cumul — pâtisserie", active("patisserie")],
     ["Immatriculation et SIRET", !!org.siret],
@@ -117,7 +113,110 @@ function Accueil({ org, aut, docs, active }: any) {
     ["Déclarations sanitaires validées", docs.some((d: any) => d.categorie === "declaration_sanitaire" && d.statut === "valide")],
     ["Contrat de fourniture signé", docs.some((d: any) => d.categorie === "contrat_fourniture" && d.statut === "valide")],
     ["Partenaire validé par la fondatrice", org.statut_admin === "partenaire_valide"],
-  ] as [string, boolean][];
+  ];
+}
+
+const AUJOURDHUI = () => new Date().toISOString().slice(0, 10);
+const jourFr = (d: string) => new Date(d + "T12:00").toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
+const remun = (l: any[]) => l.reduce((s, c) => s + (Number(c.part_fournisseur_centimes) || 0), 0);
+const reelles = (l: any[] | null) => (l || []).filter(c => !c.simulation);
+
+/** Tableau de bord d'accueil : données réelles ; « — » quand une donnée n'a pas pu être lue (jamais un faux zéro). */
+function TableauDeBord({ user, org, docs, cmds, prods, st, active, fond, aller, etapes }: any) {
+  const h = new Date().getHours(); const salut = h < 12 ? "Bonjour" : h < 18 ? "Bel après-midi" : "Bonsoir";
+  const prenom = !fond && user?.prenom ? ` ${user.prenom}` : "";
+  const faits = etapes.filter((e: any) => e[1]).length;
+  const aConfirmer = cmds ? cmds.filter((c: any) => c.statut === "envoyee").length : null;
+  const duJour = cmds ? cmds.filter((c: any) => c.date_retrait === AUJOURDHUI()).length : null;
+  const prochains = cmds ? cmds.filter((c: any) => c.date_retrait && c.date_retrait >= AUJOURDHUI() && c.statut !== "refusee").sort((a: any, b: any) => a.date_retrait.localeCompare(b.date_retrait)).slice(0, 3) : [];
+  const debutMois = AUJOURDHUI().slice(0, 7);
+  const remMois = cmds ? remun(reelles(cmds).filter((c: any) => (c.date_retrait || c.created_at || "").startsWith(debutMois) && c.statut !== "refusee")) : null;
+  const docsAVerifier = docs.filter((d: any) => d.statut === "a_verifier").length;
+  const tuile = (id: string, ico: string, titre: string, valeur: React.ReactNode, sous: string, onglet: Onglet, teinte = C.or) => (
+    <button key={id} data-test={`tuile-${id}`} onClick={() => aller(onglet)} style={{ textAlign: "left", border: `1px solid ${teinte}44`, borderRadius: 16, padding: 14, background: `linear-gradient(150deg, ${teinte}26, rgba(255,255,255,0.03))`, color: C.texte, cursor: "pointer", fontFamily: SA, display: "flex", flexDirection: "column", gap: 4, minHeight: 104 }}>
+      <span style={{ fontSize: 24 }}>{ico}</span>
+      <span style={{ fontSize: 12, color: C.doux, fontWeight: 700 }}>{titre}</span>
+      <span style={{ fontSize: 20, fontWeight: 900 }}>{valeur}</span>
+      <span style={{ fontSize: 11, color: C.doux }}>{sous}</span>
+    </button>);
+  const v = (n: number | null) => n == null ? "—" : n;
+  return (
+    <div data-test="vildor-tableau" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+      <div style={{ ...carte, background: "linear-gradient(135deg, rgba(201,169,110,0.28), rgba(107,26,43,0.32))", borderColor: `${C.or}55` }}>
+        <div data-test="vildor-salut" style={{ fontSize: 22, fontWeight: 900 }}>{salut}{prenom} ✨</div>
+        <div style={{ fontSize: 13, color: C.doux, marginTop: 2 }}>{org.nom_commercial} · {jourFr(AUJOURDHUI())}</div>
+        <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 10 }}>
+          <span style={{ ...btn(true, st[2]), cursor: "default", fontSize: 12, minHeight: 32 }}>{st[1]}</span>
+          {!org.ventes_actives && <span data-test="vildor-mode-preparation" style={{ ...btn(true, C.orange), cursor: "default", fontSize: 12, minHeight: 32 }}>🛠 Mode préparation</span>}
+          <button data-test="vildor-indicateur-autorisations" onClick={() => aller("entreprise")} style={{ ...btn(faits === etapes.length, faits === etapes.length ? C.ok : C.bleu), fontSize: 12, minHeight: 32 }}>🛡 Autorisations {faits}/{etapes.length}</button>
+        </div>
+        {!org.ventes_actives && <div style={{ fontSize: 12, color: C.doux, marginTop: 8 }}>Vous pouvez préparer recettes, tarifs, catalogue et devis prévisionnels. Les ventes réelles et les encaissements s'activeront après validation des autorisations.</div>}
+      </div>
+      <div style={{ fontWeight: 800 }}>Aujourd'hui</div>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 10 }}>
+        {tuile("a-confirmer", "🔔", "Commandes à confirmer", v(aConfirmer), aConfirmer ? "Répondre maintenant" : "Rien en attente", "commandes", aConfirmer ? C.orange : C.or)}
+        {tuile("retraits", "🚚", "Retraits du jour", v(duJour), prochains[0] ? `Prochain : ${jourFr(prochains[0].date_retrait)}` : "Aucun retrait prévu", "planning", C.bleu)}
+        {tuile("remuneration", "💶", "Rémunération du mois", remMois == null ? "—" : euros(remMois), "Commandes réelles (hors simulations)", "statistiques", C.ok)}
+        {tuile("documents", "📁", "Documents", docs.length, docsAVerifier ? `${docsAVerifier} à vérifier` : "Tous traités", "documents", C.violet)}
+      </div>
+      <div style={{ fontWeight: 800 }}>Mon entreprise</div>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 10 }}>
+        {tuile("produits", "🧁", "Produits & tarifs", prods == null ? "—" : prods.length, "Mes tarifs fournisseur", "produits")}
+        {tuile("atelier", "👩‍🍳", "Atelier & recettes", "Ouvrir", "Importer fiches et recettes", "atelier", "#e879a6")}
+        {tuile("missions", "🗂", "Missions", "Ouvrir", "Mes missions et livrables", "missions", C.bleu)}
+        {tuile("finances", "💳", "Finances & SumUp", "Ouvrir", "Mon compte SumUp indépendant", "paiements", C.ok)}
+        {tuile("statistiques", "📊", "Statistiques", cmds == null ? "—" : reelles(cmds).length, "Commandes réelles", "statistiques", C.or)}
+        {tuile("autorisations", "🛡", "Mes autorisations", `${faits}/${etapes.length}`, "Suivi administratif", "entreprise", C.bleu)}
+      </div>
+      {prochains.length > 0 && <div style={{ ...carte, display: "flex", flexDirection: "column", gap: 6 }}><b>📅 Prochains retraits</b>{prochains.map((c: any) => <div key={c.id} style={{ fontSize: 13 }}>{jourFr(c.date_retrait)} · {c.reference}{c.simulation ? " (simulation)" : ""}</div>)}</div>}
+      <div data-test="vildor-a-construire" style={{ ...carte, fontSize: 12, color: C.doux, lineHeight: 1.5 }}>
+        🧱 <b style={{ color: C.texte }}>En construction dans votre espace</b> (données séparées de Bella'Studio) : stocks et ingrédients, achats et listes de courses, préparations techniques, clients directs, coûts de revient et marges, hygiène et traçabilité. Ils apparaîtront ici dès qu'ils fonctionneront réellement.
+      </div>
+    </div>
+  );
+}
+
+function Planning({ cmds }: { cmds: any[] | null }) {
+  if (cmds == null) return <div style={{ ...carte, color: C.orange }}>⚠️ Planning indisponible : les commandes n'ont pas pu être lues (réseau). Réessayez plus tard.</div>;
+  const avenir = cmds.filter(c => c.date_retrait && c.date_retrait >= AUJOURDHUI() && c.statut !== "refusee").sort((a, b) => a.date_retrait.localeCompare(b.date_retrait));
+  const parJour = new Map<string, any[]>(); for (const c of avenir) parJour.set(c.date_retrait, [...(parJour.get(c.date_retrait) || []), c]);
+  return (
+    <div data-test="vildor-planning" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+      {!avenir.length && <div style={{ ...carte, color: C.doux }}>Aucun retrait à venir.</div>}
+      {Array.from(parJour.entries()).map(([j, l]) => (
+        <div key={j} style={{ ...carte, display: "flex", flexDirection: "column", gap: 6 }}>
+          <b style={{ textTransform: "capitalize" }}>{jourFr(j)}{j === AUJOURDHUI() ? " · aujourd'hui" : ""}</b>
+          {l.map(c => <div key={c.id} style={{ fontSize: 13 }}>{c.reference} — {(c.lignes || []).map((x: any) => `${x.quantite} × ${x.nom}`).join(", ") || "détail à préciser"} · {c.statut === "confirmee" ? "confirmée" : c.statut === "envoyee" ? "à confirmer" : c.statut}{c.simulation ? " · simulation" : ""}</div>)}
+        </div>))}
+    </div>
+  );
+}
+
+function Statistiques({ cmds, prods }: { cmds: any[] | null; prods: any[] | null }) {
+  if (cmds == null) return <div style={{ ...carte, color: C.orange }}>⚠️ Statistiques indisponibles : les commandes n'ont pas pu être lues (réseau).</div>;
+  const r = reelles(cmds).filter(c => c.statut !== "refusee");
+  const mois = new Map<string, any[]>(); for (const c of r) { const k = String(c.date_retrait || c.created_at || "").slice(0, 7); if (k) mois.set(k, [...(mois.get(k) || []), c]); }
+  const produits = new Map<string, number>(); for (const c of r) for (const x of c.lignes || []) produits.set(x.nom, (produits.get(x.nom) || 0) + (Number(x.quantite) || 0));
+  return (
+    <div data-test="vildor-statistiques" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 8 }}>
+        {([["Commandes réelles", r.length], ["Rémunération totale", euros(remun(r))], ["Produits au catalogue", prods == null ? "—" : prods.length], ["Simulations (hors calcul)", cmds.filter(c => c.simulation).length]] as [string, any][]).map(([l, val]) =>
+          <div key={l} style={carte}><div style={{ fontSize: 11, color: C.doux, textTransform: "uppercase" }}>{l}</div><div style={{ fontSize: 20, fontWeight: 900 }}>{val}</div></div>)}
+      </div>
+      <div style={{ ...carte, display: "flex", flexDirection: "column", gap: 6 }}><b>Par mois</b>
+        {!mois.size && <div style={{ fontSize: 13, color: C.doux }}>Aucune commande réelle pour l'instant.</div>}
+        {Array.from(mois.entries()).sort((a, b) => b[0].localeCompare(a[0])).map(([m, l]) => <div key={m} style={{ fontSize: 13 }}>{new Date(m + "-15").toLocaleDateString("fr-FR", { month: "long", year: "numeric" })} : {l.length} commande(s) · {euros(remun(l))}</div>)}
+      </div>
+      <div style={{ ...carte, display: "flex", flexDirection: "column", gap: 6 }}><b>Produits les plus commandés</b>
+        {Array.from(produits.entries()).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([n, q]) => <div key={n} style={{ fontSize: 13 }}>{n} : {q}</div>)}
+        {!produits.size && <div style={{ fontSize: 13, color: C.doux }}>—</div>}
+      </div>
+    </div>
+  );
+}
+
+function Accueil({ org, aut, docs, active }: any) {
+  const etapes = etapesActivation(org, docs, active);
   const faits = etapes.filter(e => e[1]).length;
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
