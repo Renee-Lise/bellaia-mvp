@@ -1,6 +1,6 @@
 # Rapprochement du compteur « 60 actions »
 
-Relevé en production le 30/11/2026, en lecture seule. **Aucune action n'a été supprimée ni modifiée.** Le détail ligne par ligne est dans le Drive privé.
+Relevé en production le 30/11/2026, en lecture seule. **Aucune action n'a été supprimée ni modifiée.** Le détail ligne par ligne se consulte dans l'écran « Actions requises » (vues par catégorie).
 
 ## Origine exacte du chiffre
 | Contrôle | Constat |
