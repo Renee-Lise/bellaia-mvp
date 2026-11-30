@@ -1,7 +1,18 @@
 # Bellaïa Documents : état au 30/11/2026
 
+## Mise à jour : lot 1 importé (zip transmis le 30/11)
+- **10 modèles Markdown** (DOC-001 à DOC-010) importés. Le Markdown est identique au catalogue JSON (vérifié). Les modèles sont en brouillon à vérifier et non publiés.
+- Format `{{variables}}` désormais reconnu par le moteur, en plus des `[CHAMPS]`.
+- **Catalogue fusionné : 25 modèles, sans doublon.**
+  - Les modèles génériques DOC sont les modèles de référence.
+  - Les 5 modèles du pack proches d'un DOC deviennent des **variantes** liées : contrat événementiel, confidentialité BSH, candidature hôte, ordre de mission BSH, autorisation d'image BSH.
+  - Contrôle automatique : identifiants uniques, aucun doublon de titre, aucune variante orpheline.
+  - Les modèles du pack s'appellent désormais PACK-xx.
+- **Familles attendues : 13 modèles présents sur 41.** 28 restent à rédiger, puis à vérifier sur les sources officielles.
+- Tests : moteur 41/41 ; simulateurs iPhone et Android 28/28.
+
+
 ## Source importée
-- **`Bellaia_documents_lot1.zip` (modèles Markdown et JSON) : introuvable.** Il n'est ni dans le Drive accessible ni dans les fichiers de la session. À transmettre.
 - Pack importé à sa place : **« Bellaia_pack_documents_et_catalogue_brouillon.zip »** (Drive privé, 23/11). Il contient 18 modèles DOCX originaux, non signés et à contrôler juridiquement. Ils ont été convertis en Markdown, sans retour à la ligne, en rétablissant les champs `[ENTRE CROCHETS]`.
   - **15 modèles importés.**
   - **Devis, bon de commande et facture exclus** : ils existent déjà dans le module Administratif (`bellaia_pieces`), qui n'est pas dupliqué.

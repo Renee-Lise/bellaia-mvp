@@ -17,12 +17,23 @@ export const FAMILLES: [string, string][] = [["contrats", "Contrats"], ["recrute
 
 // ── Champs ──
 const RE_CHAMP = /\[([^\]\[]{2,80})\](?!\()/g;
+// Second format (lot 1 du 30/11) : variables {{nom_variable}}.
+const RE_VAR = /\{\{([a-z0-9_]{1,60})\}\}/g;
 export function extraireChamps(md: string): string[] {
   const s = new Set<string>(); let m: RegExpExecArray | null;
   const re = new RegExp(RE_CHAMP.source, "g");
   while ((m = re.exec(md))) s.add(m[1].replace(/\s+/g, " ").trim());
+  const rv = new RegExp(RE_VAR.source, "g");
+  while ((m = rv.exec(md))) s.add(m[1]);
   return Array.from(s);
 }
+/** Variables {{…}} sans ambiguïté reliées aux données ; les autres restent à saisir. */
+const VARIABLES: Record<string, string> = {
+  prestataire_identite: "PARTIE A", nom_legal: "PARTIE A", prestataire_siret: "SIRET", siret: "SIRET", prestataire_adresse: "ADRESSE ÉMETTEUR",
+  entreprise_identite_siret: "ENTITÉ / NOM LÉGAL / SIRET / ADRESSE", forme_juridique: "FORME JURIDIQUE", tva: "À VÉRIFIER SELON OPÉRATION ET TERRITOIRE",
+  tva_si_applicable: "À VÉRIFIER SELON OPÉRATION ET TERRITOIRE", client_identite: "PARTIE B", client: "PARTIE B", client_adresse: "ADRESSE CLIENT",
+  date: "DATE", date_debut: "DATE", lieu: "LIEU", reference: "RÉFÉRENCE", prix_ttc: "MONTANT ET DEVISE", total: "MONTANT ET DEVISE",
+};
 
 /** Entité émettrice : informations juridiques PROPRES à l'entreprise (Bella'Studio par pôle, ou Vil'Dor Pâtisse). */
 export type Emetteur = { raison_sociale?: string | null; nom_commercial?: string | null; forme_juridique?: string | null; siret?: string | null; adresse?: string | null; code_postal?: string | null; ville?: string | null; telephone?: string | null; email?: string | null; mention_tva?: string | null };
@@ -43,7 +54,11 @@ export function valeurAuto(champ: string, c: Contexte): { valeur: string | null;
   switch (champ.toUpperCase()) {
     case "ENTITÉ / NOM LÉGAL / SIRET / ADRESSE":
       return compose([["nom légal", e.raison_sociale], ["SIRET", e.siret ? `SIRET ${e.siret}` : null], ["adresse", [e.adresse, e.code_postal, e.ville].filter(x => !vide(x)).join(" ") || null]]);
-    case "PARTIE A": return compose([["nom commercial", e.nom_commercial || e.raison_sociale]]);
+    case "PARTIE A": return compose([["nom légal", e.raison_sociale || e.nom_commercial]]);
+    case "SIRET": return compose([["SIRET", e.siret]]);
+    case "FORME JURIDIQUE": return compose([["forme juridique", e.forme_juridique]]);
+    case "ADRESSE ÉMETTEUR": return compose([["adresse", [e.adresse, e.code_postal, e.ville].filter(x => !vide(x)).join(" ") || null]]);
+    case "ADRESSE CLIENT": return compose([["adresse du client", d.adresse]]);
     case "NOM / RAISON SOCIALE / COORDONNÉES":
       return compose([["nom du client ou du partenaire", d.nom], ["coordonnées", [d.adresse, d.email, d.telephone].filter(x => !vide(x)).join(" · ") || null]]);
     case "PARTIE B": return compose([["nom du client ou du partenaire", d.nom]]);
@@ -63,15 +78,18 @@ export type Remplissage = { texte: string; manquants: { champ: string; detail: s
 export function preremplir(md: string, c: Contexte, saisies: Record<string, string> = {}): Remplissage {
   const manquants: Remplissage["manquants"] = []; const libres: string[] = []; let remplis = 0;
   const vus = new Set<string>();
-  const texte = md.replace(RE_CHAMP, (tout, brut: string) => {
-    const champ = brut.replace(/\s+/g, " ").trim();
+  const remplacer = (tout: string, brut: string, variable: boolean) => {
+    const champ = variable ? brut : brut.replace(/\s+/g, " ").trim();
     if (!vide(saisies[champ])) { remplis++; return saisies[champ].trim(); }
     if (/^SIGNATURES?$/i.test(champ)) return tout; // zone de signature : jamais préremplie
-    const a = valeurAuto(champ, c);
+    const a = valeurAuto(variable ? (VARIABLES[champ] || "") : champ, c);
     if (a && a.valeur) { remplis++; return a.valeur; }
     if (!vus.has(champ)) { vus.add(champ); if (a) manquants.push({ champ, detail: a.manque }); else libres.push(champ); }
     return `[À COMPLÉTER : ${champ}]`;
-  });
+  };
+  // Deux passes : variables {{…}} puis champs [ENTRE CROCHETS] ; un marqueur « [À COMPLÉTER : …] » n'est jamais retraité.
+  const texte = md.replace(RE_VAR, (tout, v: string) => /^signatures?$/.test(v) ? "[SIGNATURES]" : remplacer(tout, v, true))
+    .replace(RE_CHAMP, (tout, brut: string) => /^À COMPLÉTER : /.test(brut) ? tout : remplacer(tout, brut, false));
   return { texte, manquants, remplis, libres };
 }
 
@@ -168,9 +186,10 @@ export const ATTENDUS: { famille: Famille; titre: string; modele?: string }[] = 
   ...["Mentions légales", "Conditions générales de vente", "Conditions générales d'utilisation", "Politique de confidentialité", "Politique de cookies", "Formulaire de rétractation", "Politique d'annulation et de remboursement", "Registre des traitements de données", "Formulaire d'exercice des droits RGPD", "Charte de modération", "Règlement des espaces communautaires"].map(t => ({ famille: "juridique" as Famille, titre: t })),
 ];
 const CORRESPONDANCE: Record<string, string> = {
-  "Contrat de prestation de services": "lot1-12", "Engagement de confidentialité": "lot1-07", "Fiche de candidature": "lot1-05", "Fiche de mission": "lot1-02",
-  "Charte professionnelle": "lot1-03", "Autorisation de droit à l'image": "lot1-04", "Fiche de validation client": "lot1-13", "Confirmation de réservation": "lot1-16",
-  "Fiche de remise et restitution de matériel": "lot1-18",
+  "Contrat de prestation de services": "DOC-001", "Contrat de réservation": "DOC-005", "Convention de collaboration indépendante": "DOC-002",
+  "Engagement de confidentialité": "DOC-007", "Fiche de poste": "DOC-003", "Fiche de candidature": "DOC-004", "Fiche de mission": "DOC-008",
+  "Charte professionnelle": "PACK-03", "Autorisation de droit à l'image": "DOC-009", "Fiche de validation client": "PACK-13",
+  "Confirmation de réservation": "PACK-16", "Fiche de remise et restitution de matériel": "PACK-18", "Mentions légales": "DOC-006",
 };
 export function couverture(modeles: Modele[]) {
   return ATTENDUS.map(a => { const id = CORRESPONDANCE[a.titre]; const m = id ? modeles.find(x => x.id === id) : undefined; return { ...a, modele: m?.id, present: !!m }; });

@@ -20,7 +20,7 @@ async function scenario(nom, appareil) {
   });
   const T = s => `[${nom}] ${s}`;
   await p.goto(BASE + '/apercu/documents'); await p.waitForSelector('[data-test="bellaia-documents"]', { timeout: 120000 });
-  t(T('bibliothèque : 15 modèles'), (await p.textContent('[data-test="doc-nb"]')).includes('15'));
+  t(T('bibliothèque fusionnée : 25 modèles'), (await p.textContent('[data-test="doc-nb"]')).includes('25'));
   await p.fill('[data-test="doc-recherche"]', 'confidentialite'); await p.waitForTimeout(300);
   t(T('recherche sans accents'), /[2-9] modèle/.test(await p.textContent('[data-test="doc-nb"]')));
   await p.fill('[data-test="doc-recherche"]', ''); await p.selectOption('[data-test="doc-famille"]', 'recrutement'); await p.selectOption('[data-test="doc-pole"]', 'BSH');
@@ -28,7 +28,7 @@ async function scenario(nom, appareil) {
   await p.selectOption('[data-test="doc-famille"]', ''); await p.selectOption('[data-test="doc-pole"]', '');
   await p.click('[data-test="doc-vue-couverture"]');
   t(T('familles attendues : présents et à rédiger'), (await p.textContent('[data-test="doc-couverture"]')).includes('À rédiger'));
-  await p.click('[data-test="doc-vue-bibliotheque"]'); await p.click('[data-test="doc-modele-lot1-12"]'); await p.waitForSelector('[data-test="doc-generateur"]');
+  await p.click('[data-test="doc-vue-bibliotheque"]'); await p.click('[data-test="doc-modele-PACK-12"]'); await p.waitForSelector('[data-test="doc-generateur"]');
   await p.waitForTimeout(800);
   await p.selectOption('[data-test="doc-cible"]', 'bu:GENERAL'); await p.selectOption('[data-test="doc-client"]', 'c1');
   await p.fill('[data-test="doc-date"]', '2026-12-12'); await p.fill('[data-test="doc-montant"]', '450');
@@ -46,7 +46,7 @@ async function scenario(nom, appareil) {
   t(T('aucun débordement horizontal'), !(await p.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)));
   // Coupure réseau : modèles toujours disponibles, données manquantes signalées
   coupe = true; await p.reload(); await p.waitForSelector('[data-test="bellaia-documents"]', { timeout: 60000 }).catch(() => {});
-  if (await p.isVisible('[data-test="doc-modele-lot1-01"]')) { await p.click('[data-test="doc-modele-lot1-01"]'); await p.waitForTimeout(1500); }
+  if (await p.isVisible('[data-test="doc-modele-PACK-01"]')) { await p.click('[data-test="doc-modele-PACK-01"]'); await p.waitForTimeout(1500); }
   t(T('coupure réseau : modèles disponibles et avertissement affiché'), await p.isVisible('text=n\'ont pas pu être lues'));
   t(T('aucune erreur JavaScript'), erreurs.length === 0); if (erreurs.length) console.log(erreurs.slice(0, 3));
   await b.close();

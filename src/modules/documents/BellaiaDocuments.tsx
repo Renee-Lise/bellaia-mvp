@@ -1,7 +1,7 @@
 "use client";
 // ═══════════════════════════════════════════════════════════
 // Bellaïa Documents — bibliothèque documentaire et générateur (espace fondatrice).
-// Modèles : lot 1 (15 modèles du pack du 23/11) ; règles : moteur.ts.
+// Modèles : catalogue fusionné (lot 1 du 30/11 + pack du 23/11, sans doublon) ; règles : moteur.ts.
 // Données de préremplissage lues en base avec le compte connecté (RLS) : bellaia_emetteurs (pôles de Bella'Studio),
 // bellaia_organisations (entreprises partenaires, ex. Vil'Dor Pâtisse), clients.
 // Enregistrement : bellaia_documents + bellaia_document_versions (tables existantes en production) ;
@@ -9,7 +9,7 @@
 // ═══════════════════════════════════════════════════════════
 import React, { useEffect, useMemo, useState } from "react";
 import { sbSelect, sbInsert } from "../events/eventsAtelierLib";
-import { MODELES_LOT1 } from "./modelesLot1.generated";
+import { CATALOGUE } from "./catalogue";
 import { FAMILLES, SIGNATURES, couverture, emetteurPour, peutFinaliser, preremplir, rechercher, versHtml, empreinte, type Modele, type Contexte } from "./moteur";
 
 const C = { fond: "#120c10", carte: "rgba(255,255,255,0.05)", ligne: "rgba(255,255,255,0.12)", texte: "#f1ece0", doux: "rgba(241,236,224,0.65)", or: "#c9a96e", ok: "#4ade80", rouge: "#f87171", orange: "#fb923c" };
@@ -17,13 +17,13 @@ const SA = "system-ui, -apple-system, sans-serif";
 const btn = (actif = false, c = C.or): React.CSSProperties => ({ minHeight: 44, padding: "8px 12px", borderRadius: 10, border: `1px solid ${actif ? c : C.ligne}`, background: actif ? `${c}22` : C.carte, color: actif ? c : C.texte, fontWeight: 700, fontSize: 13, fontFamily: SA, cursor: "pointer" });
 const champ: React.CSSProperties = { background: "rgba(255,255,255,0.07)", border: `1px solid ${C.ligne}`, borderRadius: 10, padding: "9px 10px", color: "#fff", fontSize: 16, fontFamily: SA, width: "100%", boxSizing: "border-box" };
 const carte: React.CSSProperties = { background: C.carte, border: `1px solid ${C.ligne}`, borderRadius: 14, padding: 14 };
-const POLES: [string, string][] = [["", "Tous les pôles"], ["BSH", "Bella'Secret Home"], ["EVENTS", "Bella'Events"], ["FOOD", "Bella'Food"], ["ODYSSEE", "Bella'Odyssée"], ["VILO", "Vilo'Assistance"], ["STUDIO", "Bella'Studio"]];
+const POLES: [string, string][] = [["", "Tous les pôles"], ["COMMUN", "Commun"], ["BSH", "Bella'Secret Home"], ["EVENTS", "Bella'Events"], ["FOOD", "Bella'Food"], ["ODYSSEE", "Bella'Odyssée"], ["VILO", "Vilo'Assistance"], ["STUDIO", "Bella'Studio"]];
 
 export default function BellaiaDocuments() {
   const [vue, setVue] = useState<"bibliotheque" | "couverture" | "generateur">("bibliotheque");
   const [q, setQ] = useState(""); const [famille, setFamille] = useState(""); const [pole, setPole] = useState("");
   const [modele, setModele] = useState<Modele | null>(null);
-  const liste = useMemo(() => rechercher(MODELES_LOT1, q, { famille: famille || undefined, pole: pole || undefined }), [q, famille, pole]);
+  const liste = useMemo(() => rechercher(CATALOGUE, q, { famille: famille || undefined, pole: pole || undefined }), [q, famille, pole]);
   const ouvrir = (m: Modele) => { setModele(m); setVue("generateur"); };
   return (
     <div data-test="bellaia-documents" style={{ fontFamily: SA, color: C.texte, display: "flex", flexDirection: "column", gap: 12, maxWidth: 900, margin: "0 auto" }}>
@@ -32,7 +32,7 @@ export default function BellaiaDocuments() {
         <div style={{ fontSize: 13, color: C.doux, marginTop: 4 }}>Modèles professionnels préremplis avec les données réelles de Bellaïa. Les modèles juridiques restent « brouillon à vérifier » jusqu'à leur validation.</div>
       </div>
       <div style={{ display: "flex", gap: 6, overflowX: "auto" }}>
-        {([["bibliotheque", `Bibliothèque · ${MODELES_LOT1.length}`], ["couverture", "Familles attendues"], ["generateur", "Générateur"]] as const).map(([k, l]) =>
+        {([["bibliotheque", `Bibliothèque · ${CATALOGUE.length}`], ["couverture", "Familles attendues"], ["generateur", "Générateur"]] as const).map(([k, l]) =>
           <button key={k} data-test={`doc-vue-${k}`} style={{ ...btn(vue === k), flexShrink: 0 }} onClick={() => setVue(k)}>{l}</button>)}
       </div>
       {vue === "bibliotheque" && (
@@ -46,17 +46,17 @@ export default function BellaiaDocuments() {
           {liste.map(m => (
             <button key={m.id} data-test={`doc-modele-${m.id}`} onClick={() => ouvrir(m)} style={{ ...carte, textAlign: "left", color: C.texte, cursor: "pointer", display: "flex", flexDirection: "column", gap: 4 }}>
               <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}><b>{m.titre}</b><span style={{ fontSize: 11, color: m.statut === "verifie" ? C.ok : C.orange, fontWeight: 800 }}>{m.statut === "verifie" ? "Vérifié" : "Brouillon à vérifier"}</span></div>
-              <div style={{ fontSize: 12, color: C.doux }}>{POLES.find(p => p[0] === m.pole)?.[1] || m.pole} · {FAMILLES.find(f => f[0] === m.famille)?.[1]} · version {m.version}{m.juridique ? " · juridique" : ""}</div>
+              <div style={{ fontSize: 12, color: C.doux }}>{POLES.find(p => p[0] === m.pole)?.[1] || (m.pole === "COMMUN" ? "Commun à toutes les activités" : m.pole)} · {FAMILLES.find(f => f[0] === m.famille)?.[1]} · version {m.version}{m.juridique ? " · juridique" : ""}{(m as any).variante_de ? ` · variante de ${(m as any).variante_de}` : ""}</div>
             </button>))}
         </div>)}
-      {vue === "couverture" && <Couverture onOuvrir={id => { const m = MODELES_LOT1.find(x => x.id === id); if (m) ouvrir(m); }} />}
+      {vue === "couverture" && <Couverture onOuvrir={id => { const m = CATALOGUE.find(x => x.id === id); if (m) ouvrir(m); }} />}
       {vue === "generateur" && (modele ? <Generateur m={modele} /> : <div style={{ ...carte, color: C.doux }}>Choisissez un modèle dans la bibliothèque.</div>)}
     </div>
   );
 }
 
 function Couverture({ onOuvrir }: { onOuvrir: (id: string) => void }) {
-  const cv = couverture(MODELES_LOT1);
+  const cv = couverture(CATALOGUE);
   return (
     <div data-test="doc-couverture" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
       <div style={{ fontSize: 13, color: C.doux }}>{cv.filter(x => x.present).length} modèles disponibles sur {cv.length} attendus. Les modèles absents ne sont pas inventés : ils seront rédigés puis vérifiés (Légifrance, Service-Public, CNIL, URSSAF, DGCCRF).</div>
