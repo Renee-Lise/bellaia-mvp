@@ -12,7 +12,7 @@
 
 **Règle :** un bouton, une maquette ou un écran de démonstration ne fait pas un module terminé. Rien n'est indiqué « validé sur appareil réel » sans test fait par la fondatrice sur son appareil.
 
-**Production :** aucune migration depuis 0128. Les migrations 0129 à 0152 et 0134a sont préparées, non appliquées. Condition préalable : une sauvegarde complète **restaurée** avec le verdict « COMPLET ».
+**Production :** aucune migration depuis 0128. Les migrations 0129 à 0155 et 0134a sont préparées, non appliquées. Condition préalable : une sauvegarde complète **restaurée** avec le verdict « COMPLET ».
 
 ## P0 : sécurité, sauvegardes, restauration, permissions, infrastructure
 
@@ -104,6 +104,12 @@ Utilisable depuis le téléphone aujourd'hui : la clôture de `go_p1` (compteur 
 | Core : rapprochement automatique | Oui | Oui (commits non déployés → tâches → preuves liées → compteurs) | Unitaire 24/24 ; simulateurs 51/51 | Non | Non | Non | — | Lot A |
 | Centre de direction : bloc Core | Oui | Oui | Simulateurs 36/36 | Non | Non | Non | `PREMIUM_PRODUCTION` | Décision fondatrice |
 | Lot A : contrôle automatique | Oui | `scripts/controle_lot_A.js` | 24 fichiers dépendants, 0 sans garde ; unitaires 32/32 ; TypeScript 0 | Non | Non | Non | Accord | Relancer avec la compilation juste avant déploiement |
+| Documents : conformité des 53 modèles | Oui | Oui (sources officielles lues : CNIL, service-public, entreprendre.service-public) | Unitaire 90/90, simulateurs 54/54 | **Non** (13 « références vérifiées », 25 « à compléter », 15 « hors champ » ; relecture d'un professionnel du droit recommandée) | Non | Non | Légifrance, EUR-Lex, economie.gouv.fr non lisibles automatiquement | Relecture professionnelle ; compléter les 25 |
+| Documents : signatures, partage, isolation (0155) | Oui | Oui | Base jetable 59/59 | Non | Non | Non | 0155 non appliquée | Après sauvegarde COMPLET + accord |
+| Library ↔ Writing Studio ↔ Secret Stories | Oui | Oui (sans migration) | Unitaire 24/24, simulateurs 40/40 | Non | Non | Non | Studio adulte : 0129, 0152 | Brancher le lien vers le studio dans la navigation principale |
+| Vil'Dor : coûts, marges, traçabilité, encaissements (0153) | Oui | Oui | Unitaire 26/26, base jetable 44/44, simulateurs 40/40 | Non | Non | Non | 0149, 0151, 0153 non appliquées | Après sauvegarde COMPLET + accord |
+| Rôle « fondatrice_pole » d'Elsa limité à Vil'Dor | Oui | Script préparé, **non exécuté** | Non-escalade prouvée sur base jetable (dans les 44/44) | Non | Non | Non | **Accord de la fondatrice** | Fiche : `docs/vildor/COUTS_TRACABILITE_ENCAISSEMENTS.md` |
+| Lot A (contrôle final du sprint) | Oui | — | 198 fichiers, 27 dépendants, 0 sans garde ; unitaires 34/34 ; TypeScript 0 ; compilation de production OK ; chaîne de 25 migrations OK | Non | Non | Non | Accord | — |
 | Accès aux sources officielles | — | Hôtes ajoutés à l'environnement (accord) | Légifrance : défi anti-robot (403), non lisible automatiquement | — | — | — | — | Vérification via service-public, CNIL, EUR-Lex, economie.gouv.fr |
 
 ## P3 : intelligence artificielle et Bellaïa Core

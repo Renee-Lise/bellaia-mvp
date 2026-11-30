@@ -23,7 +23,7 @@ done
 # conservée hors du dépôt public : les tables absentes des environnements de test (ex. stripe_payment_intents) sont ainsi présentes.
 if [ -n "$REPLIQUE" ] && [ -f "$REPLIQUE" ]; then n=$($P -d essai -f "$REPLIQUE" 2>&1 | grep -c ERROR || true); echo "  réplique des tables de production : $(grep -c 'create table' "$REPLIQUE") tables, $n erreur(s)";   $P -d essai -f "$(dirname "$REPLIQUE")/replique_colonnes.sql" >/dev/null 2>&1; $P -d essai -f "$(dirname "$REPLIQUE")/replique_contraintes.sql" >/dev/null 2>&1; O2="$(dirname "$REPLIQUE")/replique_objets_production.sql"; if [ -f "$O2" ]; then n=$($P -d essai -f "$O2" 2>&1 | grep -c ERROR || true); $P -d essai -f "$(dirname "$REPLIQUE")/replique_identites.sql" >/dev/null 2>&1; [ -f "$(dirname "$REPLIQUE")/replique_nettoyage.sql" ] && $P -d essai -f "$(dirname "$REPLIQUE")/replique_nettoyage.sql" >/dev/null 2>&1; echo "  réplique des fonctions, vues, politiques et déclencheurs de production : $n erreur(s) de dépendance"; fi
 else echo "  (sans réplique de production : variable REPLIQUE non fournie)"; fi
-ORDRE="0134_profils_privileges 0133_messagerie_securite 0138_regles_role_assistante 0140_tables_manquantes 0141_bsh_continuite_studio 0143_food_offre_du_jour 0135_candidatures 0136_acces_suspensions 0137_missions_invitations 0146_missions_par_pole 0145_repertoire_central 0147_fonctions_par_pole 0148_boutique_numerique 0149_paiements_par_entreprise 0150_centre_missions 0151_atelier_entreprise 0153_atelier_couts_tracabilite 0144_bsh_club_monde_nominations 0139_demandes_clients 0131_agenda_disponibilites 0130_editions_pedagogiques 0132_hotes_documents 0129_bsh_secret_stories 0152_arbitrages_editoriaux"
+ORDRE="0134_profils_privileges 0133_messagerie_securite 0138_regles_role_assistante 0140_tables_manquantes 0141_bsh_continuite_studio 0143_food_offre_du_jour 0135_candidatures 0136_acces_suspensions 0137_missions_invitations 0146_missions_par_pole 0145_repertoire_central 0147_fonctions_par_pole 0148_boutique_numerique 0149_paiements_par_entreprise 0150_centre_missions 0151_atelier_entreprise 0153_atelier_couts_tracabilite 0155_documents_signatures_partage 0144_bsh_club_monde_nominations 0139_demandes_clients 0131_agenda_disponibilites 0130_editions_pedagogiques 0132_hotes_documents 0129_bsh_secret_stories 0152_arbitrages_editoriaux"
 DUMP="$B/pg_dump -h $T -p 55449 -U postgres -s --no-owner essai"
 EMP="$P -d essai -A -t -F | -f $D/empreinte.sql"
 $DUMP > "$T/schema_avant.sql"; $EMP > "$T/empreinte_avant.txt"
@@ -62,6 +62,7 @@ scenario 0148 "" "$TS/0148_boutique/scenarios.sql"
 scenario 0149 "0145_repertoire/environnement.sql" "$TS/0149_paiements/scenarios.sql"
 scenario 0150 "0145_repertoire/environnement.sql" "$TS/0150_missions/scenarios.sql"
 scenario 0151 "0145_repertoire/environnement.sql" "$TS/0151_vildor_atelier/scenarios.sql"
+# 0155 : scénarios exécutés par supabase/tests/0155_documents/executer.sh (59/59).
 # 0153 : scénarios exécutés par supabase/tests/0153_vildor_couts_tracabilite/executer.sh (comptes fictifs + attribution et retrait du rôle limité d'Elsa), hors de cette liste générique
 scenario 0152 "0145_repertoire/environnement.sql" "$TS/0152_arbitrages/scenarios.sql"
 scenario 0139 "chaine_complete/comptes_0139.sql" "$TS/0139_demandes/scenarios.sql"

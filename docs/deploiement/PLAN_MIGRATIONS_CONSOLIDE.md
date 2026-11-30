@@ -35,7 +35,10 @@
 | 0151 | Atelier par entreprise (Vil'Dor) : ingrédients, recettes, fournisseurs, achats, mouvements de stock, clients, préparations, vue du stock courant ; isolation par organisation, fondatrice générale sans accès automatique ; préparée le 30/11 | Non | table `atelier_ingredients` absente |
 | 0152 | Arbitrages éditoriaux (Writing Studio, univers adulte) : versions concurrentes conservées, décision justifiée, accès studio seul ; préparée le 30/11 | Non | table `ss_arbitrages` absente ; dépend de 0129 |
 
-**26 migrations en attente** (0129 à 0152 et 0134a ; 0142 et 0134a hors dépôt public).
+| 0153 | Atelier Vil'Dor : coûts, marges, lots, températures, rappel, lignes de commandes directes ; préparée le 30/11 | Non | dépend de 0149 et 0151 |
+| 0155 | Documents : verrou du document signé, journal de signature, partage limité, isolation par entreprise ; préparée le 30/11 | Non | 3 colonnes nullables + 2 tables |
+
+**28 migrations en attente** (0129 à 0155 hors 0142 et 0154 inexistante, et 0134a ; 0142 et 0134a hors dépôt public). Chaîne de 25 migrations du dépôt testée le 30/11 au soir : application, retour arrière et réapplication sans échec, écarts inchangés (131) ; scénarios 0153 (44/44) et 0155 (59/59) dans leurs scripts dédiés.
 
 ## 2. Suivi des migrations par Supabase : mécanisme réel
 
