@@ -1,6 +1,7 @@
 # Checkpoint — sprint « mise en service » (30/11/2026, soir)
 
-Nouveaux chantiers gelés ; backlog conservé (registre).
+**Développements gelés** (consigne de la fondatrice) ; checkpoints et backlog conservés. En attente des autorisations.
+Condition ajoutée avant migrations générales : tester 0142, 0134a et le retour arrière privé de 0138 avec la chaîne complète (non fait).
 
 | Point | État | Preuve / fichier | Prochaine action |
 |---|---|---|---|

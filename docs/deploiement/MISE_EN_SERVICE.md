@@ -9,7 +9,8 @@ Chaque étape exige l'accord indiqué ; aucune ne dépense d'argent. « Testé �
 | 3 | **Lot S** (sécurité Auth, code seul) | — | « GO lot S » | Vercel : promouvoir le déploiement précédent | `lot_S/LISEZMOI.md` |
 | 4 | **Lot A** (branche complète, fonctions dépendantes fermées) | 3 conseillé avant | « GO lot A » | Vercel + `git revert` | `LOTS_DEPLOYABLES.md` |
 | 5 | **Turnstile** | lot A en production | création du widget (vous) | désactiver le CAPTCHA dans Supabase | ci-dessous |
-| 6 | Migrations par vagues (27) | **COMPLET** obtenu | « GO vague n » | fichiers `rollback/` testés | `PLAN_MIGRATIONS_CONSOLIDE.md`, `RAPPROCHEMENT_MIGRATIONS.md` |
+| 5 bis | **Test des 3 éléments privés avec la chaîne complète** : 0142, 0134a et retour arrière privé de 0138 (base jetable, fichiers du Drive privé, résultats au Drive privé) | — | à lancer sur votre demande | sans objet | non fait à ce jour |
+| 6 | Migrations par vagues (27) | **COMPLET** obtenu **et** étape 5 bis conforme | « GO vague n » | fichiers `rollback/` testés | `PLAN_MIGRATIONS_CONSOLIDE.md`, `RAPPROCHEMENT_MIGRATIONS.md` |
 | 7 | Rôle limité d'Elsa sur Vil'Dor | 0136, 0147, 0149, 0151, 0153 appliquées | « GO rôle Elsa » | script de retrait (tracé) | `docs/vildor/COUTS_TRACABILITE_ENCAISSEMENTS.md` |
 | 8 | SumUp Vil'Dor (compte de test d'abord) | 0149 + étape 7 | application OAuth enregistrée (vous) | déconnecter dans Bellaïa et retirer l'accès dans SumUp | ci-dessous |
 
