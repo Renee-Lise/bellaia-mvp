@@ -1,6 +1,6 @@
 # Bella'Studio Éditions : livre de coloriage *Licornes, fées et petits animaux enchantés*
 
-**Statut : dossier de production. Une couverture candidate a été générée par Canva le 30/11 ; la page intérieure pilote reste à produire.**
+**Statut : dossier de production. Page intérieure pilote n° 1 dessinée le 30/11 en vectoriel original (`pilote/`), en attente de validation du style par la fondatrice. Couverture candidate Canva : à revoir.**
 - Les 19 autres illustrations ne seront produites qu'après l'accord de la fondatrice.
 - Rien n'est publié ni mis en vente.
 
@@ -82,8 +82,8 @@ Relevé du 30/11/2026 : voir `src/modules/creation/moteurs.ts`.
 | N° | Description | Moteur | Fichier | Contrôle technique | Validation du style | Validation finale |
 |---|---|---|---|---|---|---|
 | Couverture (candidate v1) | Titre « Mon Livre de Coloriage Féerique » | Canva | Canva, média MAHcWawrOe8 | Orthographe et résolution d'impression à contrôler | **En attente : fondatrice** | — |
-| 1 | Perle au clair de lune | À produire (trait noir) | — | — | Après validation de la couverture | — |
-| 2 à 20 | Voir §4 | — | — | — | Bloqué tant que le n° 1 n'est pas validé | — |
+| 1 | Perle au clair de lune | Python + SVG (dessin original, aucun moteur d'IA, aucune dépense) | `pilote/page01_perle_clair_de_lune.svg`, `pilote/page01_perle_A4.pdf` (vectoriel), PNG 2480 × 3508 px (300 dpi) régénérable par `pilote/rendu_page01.js` | A4 ; trait 2,5 mm et détails 1,2 mm ; fond blanc ; 82 zones blanches fermées (test de remplissage) ; 0,7 % de pixels intermédiaires = lissage des bords uniquement ; cadre à 16 mm du bord | **En attente : fondatrice** | — |
+| 2 à 20 | Voir §4 | Même méthode que le n° 1 | — | — | Bloqué tant que le n° 1 n'est pas validé | — |
 | Couverture | Voir §4 | — | — | — | Après les pages | — |
 
 ## 7. Contrôles avant impression
@@ -94,3 +94,10 @@ Relevé du 30/11/2026 : voir `src/modules/creation/moteurs.ts`.
 4. Cohérence des personnages (§3), vérifiée page par page.
 5. Lisibilité du PDF sur iPhone et à l'impression A4 réelle.
 6. Droits : moteur et conditions consignés pour chaque page, et aucune ressemblance avec un personnage protégé.
+
+## 8. Page pilote n° 1 (30/11)
+
+- Fichiers : `pilote/` (SVG source, PDF A4 vectoriel, aperçu 620 px, script de génération et script de rendu 300 dpi).
+- Méthode : dessin géométrique original écrit en code (formes, courbes), donc droits complets et aucune ressemblance recherchée avec un personnage protégé. Aucun crédit ni abonnement utilisé.
+- Contrôles faits : format A4 (595 × 842 pt), 2480 × 3508 px à 300 dpi, fond blanc, zones fermées (82), traits épais adaptés aux 3-8 ans.
+- Reste à faire : impression réelle sur A4 par la fondatrice ; avis sur le style (trait plus fin ou plus épais, Perle plus détaillée ou plus simple) ; ensuite seulement, les pages 2 à 20 dans le même style.

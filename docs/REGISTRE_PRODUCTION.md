@@ -12,7 +12,7 @@
 
 **Règle :** un bouton, une maquette ou un écran de démonstration ne fait pas un module terminé. Rien n'est indiqué « validé sur appareil réel » sans test fait par la fondatrice sur son appareil.
 
-**Production :** aucune migration depuis 0128. Les migrations 0129 à 0149 et 0134a sont préparées, non appliquées. Condition préalable : une sauvegarde complète **restaurée** avec le verdict « COMPLET ».
+**Production :** aucune migration depuis 0128. Les migrations 0129 à 0150 et 0134a sont préparées, non appliquées. Condition préalable : une sauvegarde complète **restaurée** avec le verdict « COMPLET ».
 
 ## P0 : sécurité, sauvegardes, restauration, permissions, infrastructure
 
@@ -43,7 +43,7 @@
 | Writing Studio (atelier d'écriture centralisé) | **Absent** | Aucun module dédié dans le code. Existent : Éditions (`editions/`), Histoires (`histoires/`), générateur éditorial (`editorial/`), Secret Stories |
 | Secret Stories : 9 rubriques de « Votre atelier » | Incomplet · Testé (simulateur 12/12) | Navigation câblée ; « Sagas et collections » et « Couvertures » n'ont pas d'espace dédié ; enregistrement en base après 0129 |
 | Série *Entre deux hommes et un secret* | En développement (privé) | Structure vérifiée : 11 + 11 épisodes présents ; 6 incohérences signalées (Drive privé) ; décision de la fondatrice attendue |
-| Livre de coloriage (20 pages) | En développement | Dossier de production ; couverture candidate générée par Canva ; page intérieure pilote à produire ; validation du style attendue |
+| Livre de coloriage (20 pages) | En développement | Page pilote n° 1 dessinée en vectoriel original (A4, 300 dpi, PDF) le 30/11 ; validation du style par la fondatrice attendue avant les 19 autres |
 | Sélection des moteurs de création | Présent · Testé (10/10) | `src/modules/creation/moteurs.ts` ; aucun achat |
 | Bella'Events : référentiel de 58 événements | Présent · Testé (17/17) | Liens avec devis, planning, budget, fournisseurs : incomplets |
 | Boutique numérique | Testé (simulateur 26/26, base 24/24) · Non déployé | Bloqué par les clés Stripe de test et par 0148 |
@@ -56,9 +56,22 @@
 | 0134a : sauvegarde ciblée et tests | Testé (réplique) · **décision de la fondatrice** | Sauvegarde du 30/11 identique à celle du 25/11. Faille confirmée puis fermée sur la réplique, avec restauration et réapplication. Aucun compte n'a obtenu de privilège anormal (Drive privé) |
 | Compteur de 60 actions | Analysé · Corrigé (non déployé) | 60 = 60 actions réelles « à faire ». Badge et écran résistent désormais aux coupures réseau. Vues du centre de missions ajoutées (`docs/actions/RAPPROCHEMENT_COMPTEUR_60.md`) |
 | Protection contre les mots de passe compromis | **Inactive en production** | Alerte Supabase toujours présente le 30/11, alors qu'une action la marque « faite ». À activer par la fondatrice (réglages d'authentification Supabase) |
-| Bellaïa Documents | Présent · Testé (31/31, simulateurs 28/28) · Non déployé | 15 modèles ; `Bellaia_documents_lot1.zip` introuvable (`docs/documents/BELLAIA_DOCUMENTS.md`) |
+| Bellaïa Documents | Présent · Testé (41/41, simulateurs 28/28) · Non déployé | Lot 1 importé et fusionné sans doublon : 25 modèles au catalogue ; 13 des 41 familles attendues couvertes, 28 à rédiger ; 5 variantes rapprochées. Export Word, vérification juridique officielle et bibliothèque privée par entreprise : à faire (`docs/documents/BELLAIA_DOCUMENTS.md`) |
 | Bellaïa Library | Présent · Testé (23/23, simulateurs 30/30) · Non déployé | 35 ouvrages réels (5 collections), lecture, favoris, étagères, reprise, filtres, tableau de bord |
 | Arbitrages éditoriaux de la série 18+ | **Bloqué** | Le texte privé ne peut pas être placé dans le code public. Il faut une table privée réservée aux majeurs (migration à préparer). Les 6 incohérences sont décrites dans le Drive privé |
+
+## Mise à jour du 30/11 (troisième lot)
+
+| Élément | Cahier des charges | Développé | Testé | Validé | Déployé | Fonctionne réellement | Blocage | Prochaine action |
+|---|---|---|---|---|---|---|---|---|
+| Centre de missions (migration 0150) | Oui | Oui | Base isolée 19/19, chaîne de 21 migrations, retour arrière comparé | Non | Non | Non | Sauvegarde « COMPLET » + accord | Écran des propositions de Core |
+| Rapprochement des rapports par Core | Oui | Oui (`core/rapprochement.ts`, déterministe) | Unitaire 11/11 | Non | Non | Non | Dépend de 0150 | Écran de validation par la fondatrice |
+| Accueil Vil'Dor (tableau de bord, autorisations dédiées) | Oui | Oui | Simulateurs iPhone et Android 34/34 | Non (appareil réel) | Non | Non | — | Stocks, ingrédients, achats, clients ; assistant SumUp guidé |
+| SumUp par entreprise | Oui | Oui | 61 + 56 + 40 + 44 | Non | Non | Non | Application OAuth SumUp à enregistrer par la fondatrice | Assistant de configuration guidé |
+| Page pilote à colorier | Oui | Oui (vectoriel) | Contrôles d'impression automatiques | Non | Sans objet | — | Validation du style | Impression réelle A4 |
+| Protection des mots de passe compromis | Oui | Sans objet | Sans objet | Non | **Inactive** | Non | Offre Supabase Pro (25 USD/mois) | Décision de la fondatrice |
+
+Utilisable depuis le téléphone aujourd'hui (production 0b3c20a) : rien de ce lot. Tout est sur la branche de travail.
 
 ## P3 : intelligence artificielle et Bellaïa Core
 
@@ -76,7 +89,7 @@
    - demander la portée `payments` ;
    - saisir les variables dans Vercel (Preview) ;
    - Elsa connecte d'abord un compte de test.
-4. Valider le style du livre de coloriage (couverture candidate) avant les 19 autres pages.
+4. Imprimer la page pilote n° 1 (`docs/editions/livre-coloriage/pilote/page01_perle_A4.pdf`) et valider le style avant les 19 autres pages.
 5. Série : trancher les 6 incohérences de structure (Drive privé).
 6. Clés Stripe de test dans Vercel (Preview).
 7. Photographies Nathan et textes BSH : toujours non reçus.
