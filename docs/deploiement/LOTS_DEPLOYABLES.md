@@ -45,6 +45,6 @@ Production : `main` = **0b3c20a** (25/11). Branche de travail : `claude/session-
 
 ## 5. Contrôles après déploiement (depuis le téléphone)
 1. Connexion fondatrice, accueil, badge d'actions (59 attendu au 30/11).
-2. Inscription avec un mot de passe connu des fuites (ex. « Password123456 ») : refusée avec message clair ; mot de passe solide : accepté.
+2. Inscription avec un mot de passe très répandu mais conforme aux règles de longueur : refusée avec le message « figure dans des fuites de données publiques » ; mot de passe solide et unique : accepté.
 3. Ouvrir Documents, Library, Core › Rapports et tâches, Vil'Dor › Moyens de paiement (état « en attente » attendu).
 4. Journaux Vercel des 30 minutes suivantes : aucune erreur nouvelle.

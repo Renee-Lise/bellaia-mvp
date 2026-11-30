@@ -77,7 +77,7 @@ async function jeton(ctx: Contexte, c: CompteDb): Promise<{ ok: true; jeton: str
   if (!jetonAExpire(sec.expire_le, now)) return { ok: true, jeton: S.dechiffrer(sec.jeton_acces_chiffre, cle) };
   const app = S.applicationOAuth(ctx.env as NodeJS.ProcessEnv);
   if (!app || !sec.jeton_rafraichissement_chiffre) { await ctx.depot.majCompte(c.id, { statut: "expire" }); return { ok: false, code: "AUTORISATION_EXPIREE" }; }
-  const rep = await S.rafraichir(ctx.fetch, app, S.dechiffrer(sec.jeton_rafraichissement_chiffre, cle));
+  const rep = await S.rafraichir(ctx.fetch, app, S.dechiffrer(sec.jeton_rafraichissement_chiffre, cle), now);
   if (rep.ok === false) {
     const statut = statutApresRafraichissement({ ok: false, erreur: rep.erreur });
     await ctx.depot.majCompte(c.id, { statut, derniere_erreur: `rafraîchissement : ${rep.erreur}` });
@@ -114,7 +114,7 @@ export async function retourOAuth(ctx: Contexte, code: string | null, etat: stri
   if (erreur || !code) { await ctx.depot.majCompte(c.id, { derniere_erreur: `autorisation refusée : ${erreur || "sans code"}` }); return non(400, "AUTORISATION_REFUSEE", "La connexion a été refusée dans SumUp."); }
   const app = S.applicationOAuth(ctx.env as NodeJS.ProcessEnv); const cle = S.cleChiffrement(ctx.env as NodeJS.ProcessEnv);
   if (!app || !cle) return non(503, "APPLICATION_OAUTH_ABSENTE", "Configuration serveur incomplète.");
-  const rep = await S.echangerCode(ctx.fetch, app, code);
+  const rep = await S.echangerCode(ctx.fetch, app, code, ctx.maintenant?.() ?? Date.now());
   if (rep.ok === false) { await ctx.depot.majCompte(c.id, { statut: "erreur", derniere_erreur: `échange du code : ${rep.erreur}` }); return non(502, "ECHANGE_REFUSE", "SumUp a refusé l'échange du code."); }
   const m = await S.marchands(ctx.fetch, rep.jetons.access_token);
   if (m.ok === false || m.codes.length === 0) { await ctx.depot.majCompte(c.id, { statut: "erreur", derniere_erreur: "aucun compte marchand accessible" }); return non(409, "AUCUN_MARCHAND", "Aucun compte marchand SumUp accessible avec cette connexion."); }

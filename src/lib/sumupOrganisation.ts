@@ -47,24 +47,24 @@ export function urlAutorisation(app: { client_id: string; redirect_uri: string }
 
 export type Jetons = { access_token: string; refresh_token: string | null; expire_le: string; portees: string[] };
 
-async function jetonsDepuis(r: Awaited<ReturnType<Fetch>>, ancienRefresh: string | null): Promise<{ ok: true; jetons: Jetons } | { ok: false; erreur: string }> {
+async function jetonsDepuis(r: Awaited<ReturnType<Fetch>>, ancienRefresh: string | null, maintenant: number = Date.now()): Promise<{ ok: true; jetons: Jetons } | { ok: false; erreur: string }> {
   let j: any = null; try { j = await r.json(); } catch { /* corps vide */ }
   if (!r.ok || !j?.access_token) return { ok: false, erreur: String(j?.error || `http_${r.status}`) };
   return { ok: true, jetons: {
     access_token: j.access_token,
     // Doc : conserver le dernier refresh_token renvoyé ; à défaut, garder l'ancien.
     refresh_token: j.refresh_token || ancienRefresh,
-    expire_le: new Date(Date.now() + (Number(j.expires_in) || 3599) * 1000).toISOString(),
+    expire_le: new Date(maintenant + (Number(j.expires_in) || 3599) * 1000).toISOString(), // même horloge que le contrôle d'expiration
     portees: String(j.scope || "").split(/\s+/).filter(Boolean),
   } };
 }
-export async function echangerCode(f: Fetch, app: { client_id: string; client_secret: string; redirect_uri: string }, code: string) {
+export async function echangerCode(f: Fetch, app: { client_id: string; client_secret: string; redirect_uri: string }, code: string, maintenant: number = Date.now()) {
   const body = new URLSearchParams({ grant_type: "authorization_code", code, redirect_uri: app.redirect_uri, client_id: app.client_id, client_secret: app.client_secret });
-  return jetonsDepuis(await f(`${SUMUP_API}/token`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: body.toString() }), null);
+  return jetonsDepuis(await f(`${SUMUP_API}/token`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: body.toString() }), null, maintenant);
 }
-export async function rafraichir(f: Fetch, app: { client_id: string; client_secret: string }, refresh: string) {
+export async function rafraichir(f: Fetch, app: { client_id: string; client_secret: string }, refresh: string, maintenant: number = Date.now()) {
   const body = new URLSearchParams({ grant_type: "refresh_token", refresh_token: refresh, client_id: app.client_id, client_secret: app.client_secret });
-  return jetonsDepuis(await f(`${SUMUP_API}/token`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: body.toString() }), refresh);
+  return jetonsDepuis(await f(`${SUMUP_API}/token`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: body.toString() }), refresh, maintenant);
 }
 
 // ── Appels API, toujours avec le jeton de l'organisation concernée ──
