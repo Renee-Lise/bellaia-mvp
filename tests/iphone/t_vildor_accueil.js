@@ -1,6 +1,7 @@
 // Vil'Dor Pâtisse — nouveau tableau de bord d'accueil. SIMULATEURS iPhone 13 et Pixel 7 (base simulée, données fictives).
 const { chromium, devices } = require('playwright');
 const BASE = process.env.BASE || 'http://localhost:3160';
+const SB = process.env.SB_URL || 'http://localhost:54337';
 let ok = 0, n = 0; const t = (nom, v) => { n++; if (v) ok++; else console.log('ÉCHEC', nom); };
 const auj = new Date().toISOString().slice(0, 10); const demain = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
 const DATA = {
@@ -19,7 +20,7 @@ async function scenario(nom, appareil) {
   const b = await chromium.launch(); const p = await (await b.newContext({ ...appareil })).newPage();
   const erreurs = []; p.on('pageerror', e => erreurs.push(String(e)));
   let coupeRpc = false;
-  await p.route('http://localhost:54337/**', r => {
+  await p.route(SB + '/**', r => {
     const u = new URL(r.request().url()); const fin = u.pathname.split('/').pop();
     if (fin === 'mes_acces') return r.fulfill({ status: 200, json: { fondatrice: true, roles: [], permissions: [], hote_bsh: false } });
     if (u.pathname.includes('/rpc/')) return coupeRpc ? r.abort('internetdisconnected') : r.fulfill({ status: 200, json: RPC[fin] ?? [] });

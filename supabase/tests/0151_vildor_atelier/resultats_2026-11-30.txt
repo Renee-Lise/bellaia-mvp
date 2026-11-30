@@ -1,0 +1,11 @@
+— base 1 : environnement + réplique + chaîne des 21 migrations en attente
+  OK  0151 appliquée deux fois (idempotence)
+  OK  retour arrière (base sans données)
+  structure IDENTIQUE à l'état d'avant 0151 (10157 objets comparés)
+  OK  réapplication après retour arrière
+— base 2 : scénarios (comptes fictifs)
+  scénarios : 42/42 conformes, 0 erreur(s)
+— retour arrière AVEC données (base 2)
+  tables avec données conservées : 5 ; lignes de mouvements conservées : 4 ; politiques : 0 ; droits anon/authenticated : 0 ; fonctions atelier restantes : 0
+  OK  données conservées, accès fermé
+  OK  réapplication sur données conservées
