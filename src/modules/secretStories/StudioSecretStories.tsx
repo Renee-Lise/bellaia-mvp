@@ -19,6 +19,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { MARQUES } from "../../design/marques";
 import { Surface, Titre, Puce, Bouton, Indicateur } from "../../design/composants";
+import ArbitragesStudio from "./ArbitragesStudio";
 import { ssDisponible, studio, coutTexte, coutVoix, eur, motsDe, IA_AUTORISEE, type Oeuvre, type Chapitre } from "./secretStoriesLib";
 
 const m = MARQUES.BSH;
@@ -178,7 +179,7 @@ export default function StudioSecretStories({ initial }: { initial?: { oeuvres: 
   const ch = chapsDe(oeuvre.id); const motsTotal = ch.reduce((s, c) => s + motsDe(c.texte), 0);
   const cible = MOTS_LONGUEUR[oeuvre.parametres?.longueur] || 40000;
   const pers = annexes.ss_personnages.filter(p => p.oeuvre_id === oeuvre.id); const chrono = annexes.ss_chronologie.filter(p => p.oeuvre_id === oeuvre.id); const extraits = annexes.ss_extraits.filter(p => p.oeuvre_id === oeuvre.id);
-  const ONGLETS = [["chapitres", "Chapitres"], ["personnages", "Personnages"], ["chronologie", "Chronologie"], ["memoire", "Mémoire"], ["extraits", "Extraits"], ["audio", "Audio"], ["traductions", "Traductions"], ["droits", "Droits"], ["commerce", "Vente"]];
+  const ONGLETS = [["chapitres", "Chapitres"], ["personnages", "Personnages"], ["chronologie", "Chronologie"], ["arbitrages", "Arbitrages"], ["memoire", "Mémoire"], ["extraits", "Extraits"], ["audio", "Audio"], ["traductions", "Traductions"], ["droits", "Droits"], ["commerce", "Vente"]];
   return page(<>
     {entete(oeuvre.titre, () => setVue({ e: "accueil" }), `${OPTIONS.type.find(t => t[0] === oeuvre.type)?.[1]} · ${oeuvre.prive ? "🔒 Privé" : "Visible"}`)}
     {bandeauSimul}
@@ -211,6 +212,8 @@ export default function StudioSecretStories({ initial }: { initial?: { oeuvres: 
         rendu={e => <><div style={{ fontSize: 12, color: m.accent, fontWeight: 700 }}>{e.moment || "—"}{e.lieu ? ` · ${e.lieu}` : ""}</div><div style={{ fontSize: 14, marginTop: 2 }}>{e.evenement}</div></>}
         champs={[["moment", "Moment (ex. Chapitre 3, été 1998)"], ["evenement", "Événement", true], ["lieu", "Lieu"]]}
         onAjouter={v => ajouterAnnexe("ss_chronologie", { oeuvre_id: oeuvre.id, ...v, ordre: chrono.length })} />}
+
+      {onglet === "arbitrages" && <ArbitragesStudio oeuvreId={oeuvre.id} simul={simul} />}
 
       {onglet === "memoire" && <Memoire oeuvre={oeuvre} pers={pers} chrono={chrono} onSauver={async memoire => { const n = simul ? { ...oeuvre, memoire } : await studio.majOeuvre(oeuvre.id, { memoire } as any).catch(() => null); if (n) { setOeuvres(l => l.map(o => o.id === oeuvre.id ? { ...o, ...n } : o)); flash("Mémoire narrative enregistrée."); } }} />}
 

@@ -14267,7 +14267,7 @@ const NAV_GROUPES: {id:string; ico:string; l:string; pages:[string,string][]}[] 
   {id:"g_accueil",  ico:"◈",  l:"Accueil",      pages:[["dashboard","Tableau de bord"],["actions","📌 Actions requises"],["exigences","🧭 Suivi des exigences"],["notifications","Notifications"],["messagerie","Messages"],["recherche","Recherche"]]},
   {id:"g_clients",  ico:"👥", l:"Clients",      pages:[["crm","Clientes"],["crm_central","CRM central"]]},
   {id:"g_gestion",  ico:"🧾", l:"Gestion",      pages:[["administratif","Documents & factures"],["reductions","🎁 Réductions"],["finances","Finances"],["compta","Compta"],["workflow_erp","Suivi factures ERP"],["documents","Fichiers"]]},
-  {id:"g_orga",     ico:"📅", l:"Organisation", pages:[["equipe","🤝 Équipe"],["partenaires","✨ Vil'Dor Pâtisse"],["acces","🔐 Accès & permissions"],["repertoire","📇 Répertoire"],["documents_bib","📚 Bellaïa Documents"],["library","📖 Bellaïa Library"],["candidatures","📨 Candidatures"],["consignes","🧠 Consignes IA"],["planning","Planning"],["calendrier","Calendrier"],["erp_projets","Projets"],["erp_taches","Tâches"]]},
+  {id:"g_orga",     ico:"📅", l:"Organisation", pages:[["equipe","🤝 Équipe"],["partenaires","✨ Vil'Dor Pâtisse"],["acces","🔐 Accès & permissions"],["repertoire","📇 Répertoire"],["documents_bib","📚 Bellaïa Documents"],["library","📖 Bellaïa Library"],["core_rapports","🧭 Core · Rapports et tâches"],["candidatures","📨 Candidatures"],["consignes","🧠 Consignes IA"],["planning","Planning"],["calendrier","Calendrier"],["erp_projets","Projets"],["erp_taches","Tâches"]]},
   {id:"g_events",   ico:"✨", l:"Events",       pages:[["events","Bella'Even's"]]},
   {id:"g_food",     ico:"🍃", l:"Food",         pages:[["food","Bella'Food"]]},
   {id:"g_bsh",      ico:"✦",  l:"BSH",          pages:[["bsh","Bella'Secret Home"],["bsh_members","Membres"]]},
@@ -14681,7 +14681,7 @@ function MessagerieWrapper({ user }: any) {
 function ModuleEquipe({ nom, props, libelle }: { nom: string; props: any; libelle: string }) {
   const [Comp, setComp] = React.useState<any>(null);
   React.useEffect(() => {
-    const charge = nom === "EspaceVildor" ? import("../modules/equipe/EspaceVildor") : nom === "BellaiaDocuments" ? import("../modules/documents/BellaiaDocuments") : nom === "BellaiaLibrary" ? import("../modules/bibliotheque/BellaiaLibrary") : nom === "ReductionsF" ? import("../modules/admin/ReductionsF") : nom === "Candidatures" ? import("../modules/equipe/Candidatures") : nom === "BibliothequeConsignes" ? import("../modules/equipe/BibliothequeConsignes") : nom === "Repertoire" ? import("../modules/repertoire/Repertoire") : import("../modules/equipe/AccesPermissions");
+    const charge = nom === "EspaceVildor" ? import("../modules/equipe/EspaceVildor") : nom === "BellaiaDocuments" ? import("../modules/documents/BellaiaDocuments") : nom === "BellaiaLibrary" ? import("../modules/bibliotheque/BellaiaLibrary") : nom === "ValidationRapports" ? import("../modules/core/ValidationRapports") : nom === "ReductionsF" ? import("../modules/admin/ReductionsF") : nom === "Candidatures" ? import("../modules/equipe/Candidatures") : nom === "BibliothequeConsignes" ? import("../modules/equipe/BibliothequeConsignes") : nom === "Repertoire" ? import("../modules/repertoire/Repertoire") : import("../modules/equipe/AccesPermissions");
     charge.then(m => setComp(()=>m.default)).catch(rechargerSiVersionObsolete);
   }, [nom]);
   if (!Comp) return <div style={{textAlign:"center",color:"rgba(255,255,255,0.4)",padding:40}}>Chargement {libelle}…</div>;
@@ -14868,6 +14868,9 @@ export default function BellaiaApp() {
   // Badge des actions : une erreur réseau n'est jamais « 0 action » — dernière valeur connue conservée et datée.
   const [badgeActions, setBadgeActions] = useState<EtatBadge>(() => { try { return lireBadgeCache(window.localStorage); } catch { return lireBadgeCache(null); } });
   const nbActions = badgeActions.valeur ?? 0;
+  // Relecture du badge quand un écran modifie des actions (ex. clôture validée dans Core › Rapports et tâches).
+  const [majActions, setMajActions] = useState(0);
+  useEffect(() => { const f = () => setMajActions(n => n + 1); window.addEventListener("bellaia:actions-maj", f); return () => window.removeEventListener("bellaia:actions-maj", f); }, []);
   useEffect(() => {
     if (roleNav !== "fondatrice") return;
     let vivant = true;
@@ -14886,7 +14889,7 @@ export default function BellaiaApp() {
       });
     })();
     return () => { vivant = false; };
-  }, [roleNav, activeF === "actions"]);
+  }, [roleNav, activeF === "actions", majActions]);
   const [previewDemande, setPreview] = useState(null);
   const [activeUnivers, setActiveUnivers] = useState(null);
   const [hydrated, setHydrated] = useState(false);
@@ -15120,6 +15123,7 @@ export default function BellaiaApp() {
     repertoire:  <ModuleEquipe nom="Repertoire" props={{}} libelle="du répertoire"/>,
     documents_bib: <ModuleEquipe nom="BellaiaDocuments" props={{}} libelle="de Bellaïa Documents"/>,
     library: <ModuleEquipe nom="BellaiaLibrary" props={{}} libelle="de Bellaïa Library"/>,
+    core_rapports: <ModuleEquipe nom="ValidationRapports" props={{}} libelle="de Bellaïa Core"/>,
     candidatures: <ModuleEquipe nom="Candidatures" props={{}} libelle="des candidatures"/>,
     consignes:   <ModuleEquipe nom="BibliothequeConsignes" props={{}} libelle="de la bibliothèque de consignes"/>,
     calendrier:  PREMIUM_ACTIF ? <CalendrierFondatriceWrapper user={user}/> : <CalendrierP1 user={user}/>,

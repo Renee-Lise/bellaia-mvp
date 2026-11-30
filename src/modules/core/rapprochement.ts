@@ -68,3 +68,31 @@ export function acceptable(p: Proposition): { ok: boolean; raison: string } {
   if (RANG[p.etape_proposee] >= RANG.deploye && !p.preuves.some(x => x.type === "commit")) return { ok: false, raison: "déploiement non prouvé (commit de production requis)" };
   return { ok: true, raison: "proposition recevable, validation de la fondatrice requise" };
 }
+
+// ── Décision de la fondatrice sur une proposition (rien n'est appliqué sans elle) ──
+// accepter : avec 0150, l'étape de livraison et les preuves sont mises à jour ; sans 0150, la décision est seulement
+//            inscrite dans l'historique de l'action (à reporter quand 0150 sera appliquée) ;
+// rejeter  : inscrite dans l'historique, rien d'autre ne change ;
+// cloturer : statut « fait » — seulement pour une étape « déployé » ou « opérationnel » prouvée par un commit.
+export type Decision = "accepter" | "rejeter" | "cloturer";
+export type ContexteDecision = { schema0150: boolean; par: string | null; maintenant: string; historique?: any[] | null; preuves?: Preuve[] | null; statut?: string | null };
+export function correctif(p: Proposition, d: Decision, ctx: ContexteDecision): { ok: true; patch: Record<string, unknown>; changeCompteur: boolean } | { ok: false; raison: string } {
+  const trace = { le: ctx.maintenant, par: ctx.par || "fondatrice", rapprochement: d, etape_actuelle: p.etape_actuelle, etape_proposee: p.etape_proposee, confiance: p.confiance, preuves: p.preuves.map(x => `${x.type}:${x.ref}`) };
+  const historique = [...(ctx.historique || []), trace];
+  if (d === "rejeter") return { ok: true, patch: { historique }, changeCompteur: false };
+  const rec = acceptable(p); if (!rec.ok) return { ok: false, raison: rec.raison };
+  if (d === "cloturer") {
+    if (RANG[p.etape_proposee] < RANG.deploye) return { ok: false, raison: "clôture réservée à une étape « déployé » ou « opérationnel » prouvée" };
+    if (["fait", "sans_objet", "archive"].includes(ctx.statut || "")) return { ok: false, raison: "action déjà close" };
+    const patch: Record<string, unknown> = { statut: "fait", resolu_le: ctx.maintenant, reponse: `Clôturée par rapprochement de rapport validé par la fondatrice (${p.preuves.map(x => x.ref).join(", ")}).`, historique };
+    if (ctx.schema0150) Object.assign(patch, { etape_livraison: p.etape_proposee, preuves: fusionPreuves(ctx.preuves, p.preuves), verifie_par: ctx.par, verifie_le: ctx.maintenant });
+    return { ok: true, patch, changeCompteur: ctx.statut === "a_faire" };
+  }
+  if (!ctx.schema0150) return { ok: true, patch: { historique: [...historique.slice(0, -1), { ...trace, note: "à reporter sur l'étape de livraison après la migration 0150" }] }, changeCompteur: false };
+  return { ok: true, patch: { etape_livraison: p.etape_proposee, preuves: fusionPreuves(ctx.preuves, p.preuves), verifie_par: ctx.par, verifie_le: ctx.maintenant, historique }, changeCompteur: false };
+}
+function fusionPreuves(a: Preuve[] | null | undefined, b: Preuve[]): Preuve[] {
+  const vu = new Set<string>(); const r: Preuve[] = [];
+  for (const x of [...(a || []), ...b]) { const k = `${x.type}:${x.ref}`; if (!vu.has(k)) { vu.add(k); r.push(x); } }
+  return r;
+}
