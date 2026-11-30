@@ -20,6 +20,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { MARQUES } from "../../design/marques";
 import { Surface, Titre, Puce, Bouton, Indicateur } from "../../design/composants";
 import ArbitragesStudio from "./ArbitragesStudio";
+import { ContinuiteStudio, AvancementStudio, VersionsChapitre } from "./AtelierSuivi";
 import { ssDisponible, studio, coutTexte, coutVoix, eur, motsDe, IA_AUTORISEE, type Oeuvre, type Chapitre } from "./secretStoriesLib";
 
 const m = MARQUES.BSH;
@@ -59,6 +60,13 @@ export default function StudioSecretStories({ initial }: { initial?: { oeuvres: 
   const [autorise, setAutorise] = useState<boolean>(true);
   useEffect(() => { if (initial) return; ssDisponible().then(async ok => { setBase(ok); if (ok) { const a = await studio.autorise(); setAutorise(a); if (a) setOeuvres(await studio.oeuvres().catch(() => [])); } }); }, []);
   const simul = base === false;
+  // Lien direct depuis Bellaïa Library : ?oeuvre=<id>&onglet=<onglet> (ouvert une seule fois, si l'œuvre est accessible).
+  const lienOuvert = useRef(false);
+  useEffect(() => {
+    if (lienOuvert.current || typeof window === "undefined" || !oeuvres.length) return;
+    const q = new URLSearchParams(window.location.search); const id = q.get("oeuvre");
+    if (id && oeuvres.some(o => o.id === id)) { lienOuvert.current = true; ouvrir(id, q.get("onglet") || "chapitres"); }
+  }, [oeuvres.length]);
   const flash = (t: string) => { setMessage(t); setTimeout(() => setMessage(""), 3200); };
 
   const oeuvre = vue.e === "oeuvre" ? oeuvres.find(o => o.id === vue.id) : vue.e === "chapitre" ? oeuvres.find(o => o.id === chapitres.find(c => c.id === vue.id)?.oeuvre_id) : undefined;
@@ -179,7 +187,7 @@ export default function StudioSecretStories({ initial }: { initial?: { oeuvres: 
   const ch = chapsDe(oeuvre.id); const motsTotal = ch.reduce((s, c) => s + motsDe(c.texte), 0);
   const cible = MOTS_LONGUEUR[oeuvre.parametres?.longueur] || 40000;
   const pers = annexes.ss_personnages.filter(p => p.oeuvre_id === oeuvre.id); const chrono = annexes.ss_chronologie.filter(p => p.oeuvre_id === oeuvre.id); const extraits = annexes.ss_extraits.filter(p => p.oeuvre_id === oeuvre.id);
-  const ONGLETS = [["chapitres", "Chapitres"], ["personnages", "Personnages"], ["chronologie", "Chronologie"], ["arbitrages", "Arbitrages"], ["memoire", "Mémoire"], ["extraits", "Extraits"], ["audio", "Audio"], ["traductions", "Traductions"], ["droits", "Droits"], ["commerce", "Vente"]];
+  const ONGLETS = [["chapitres", "Chapitres"], ["personnages", "Personnages"], ["chronologie", "Chronologie"], ["continuite", "Continuité"], ["arbitrages", "Arbitrages"], ["memoire", "Mémoire"], ["extraits", "Extraits"], ["audio", "Audio"], ["traductions", "Traductions"], ["droits", "Droits"], ["commerce", "Vente"]];
   return page(<>
     {entete(oeuvre.titre, () => setVue({ e: "accueil" }), `${OPTIONS.type.find(t => t[0] === oeuvre.type)?.[1]} · ${oeuvre.prive ? "🔒 Privé" : "Visible"}`)}
     {bandeauSimul}
@@ -188,6 +196,7 @@ export default function StudioSecretStories({ initial }: { initial?: { oeuvres: 
     </div>
     <div style={{ padding: 16, display: "flex", flexDirection: "column", gap: 14 }}>
       {onglet === "chapitres" && <>
+        <AvancementStudio oeuvre={oeuvre} chapitres={ch} cible={cible} simul={simul} />
         <Surface m={m}>
           <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12.5, color: m.doux }}><span>{motsTotal.toLocaleString("fr-FR")} / {cible.toLocaleString("fr-FR")} mots</span><span>{ch.filter(c => c.statut === "valide").length}/{ch.length} validés</span></div>
           <div style={{ height: 6, borderRadius: 9, background: m.surface2, marginTop: 8, overflow: "hidden" }}><div style={{ width: `${Math.min(100, motsTotal / cible * 100)}%`, height: "100%", background: `linear-gradient(90deg, ${ROSE}, ${m.accent})` }} /></div>
@@ -213,6 +222,7 @@ export default function StudioSecretStories({ initial }: { initial?: { oeuvres: 
         champs={[["moment", "Moment (ex. Chapitre 3, été 1998)"], ["evenement", "Événement", true], ["lieu", "Lieu"]]}
         onAjouter={v => ajouterAnnexe("ss_chronologie", { oeuvre_id: oeuvre.id, ...v, ordre: chrono.length })} />}
 
+      {onglet === "continuite" && <ContinuiteStudio oeuvre={oeuvre} chapitres={ch} pers={pers} chrono={chrono} simul={simul} onArbitrage={() => setVue({ e: "oeuvre", id: oeuvre.id, onglet: "arbitrages" })} />}
       {onglet === "arbitrages" && <ArbitragesStudio oeuvreId={oeuvre.id} simul={simul} />}
 
       {onglet === "memoire" && <Memoire oeuvre={oeuvre} pers={pers} chrono={chrono} onSauver={async memoire => { const n = simul ? { ...oeuvre, memoire } : await studio.majOeuvre(oeuvre.id, { memoire } as any).catch(() => null); if (n) { setOeuvres(l => l.map(o => o.id === oeuvre.id ? { ...o, ...n } : o)); flash("Mémoire narrative enregistrée."); } }} />}
@@ -288,6 +298,7 @@ function EditeurChapitre({ c, oeuvre, simul, entete, onRetour, onSauver, onDeman
       <div style={{ display: "flex", gap: 8 }}>
         {(["brouillon", "a_relire", "valide"] as const).map(s => <Bouton key={s} m={m} variante={c.statut === s ? "plein" : "contour"} style={{ flex: 1, padding: "8px 6px", fontSize: 13 }} onClick={() => onSauver({ statut: s })}>{STATUTS[s][0]}</Bouton>)}
       </div>
+      <VersionsChapitre c={c} simul={simul} onRestaurer={async p => { const ok = await onSauver(p); if (ok) { setTexte(p.texte); if (p.titre != null) setTitre(p.titre); } return ok; }} />
       <Surface m={m}>
         <Titre m={m} sur="Atelier IA" niveau={3}>Réécrire, enrichir, corriger</Titre>
         <textarea style={{ ...champ, minHeight: 70 }} value={consigne} onChange={e => setConsigne(e.target.value)} placeholder="Ex. : renforcer la tension, harmoniser avec le chapitre 2, corriger la ponctuation…" />

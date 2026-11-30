@@ -6,8 +6,9 @@
 // Coupure réseau : dernières données connues affichées, datées.
 // ═══════════════════════════════════════════════════════════
 import React, { useEffect, useMemo, useState } from "react";
-import { sbSelect } from "../events/eventsAtelierLib";
-import { STATUTS, avancement, basculerFavori, consulte, depuisTome, filtrer, libelleStatut, lirePrefs, ranger, reprendre, tableauDeBord, visible, type Ouvrage, type Prefs, type Filtres } from "./regles";
+import { sbSelect, sbRpc } from "../events/eventsAtelierLib";
+import { rapprocher, sections, avancementReel, arbitragesOuverts, type Fiche as FicheSync, type Signalement } from "./synchro";
+import { STATUTS, avancement, basculerFavori, consulte, filtrer, libelleStatut, lirePrefs, ranger, reprendre, tableauDeBord, visible, type Ouvrage, type Prefs, type Filtres } from "./regles";
 
 const C = { carte: "rgba(255,255,255,0.05)", ligne: "rgba(255,255,255,0.12)", texte: "#f1ece0", doux: "rgba(241,236,224,0.65)", or: "#c9a96e", ok: "#4ade80", orange: "#fb923c", rouge: "#f87171" };
 const SA = "system-ui, -apple-system, sans-serif";
@@ -17,8 +18,19 @@ const carte: React.CSSProperties = { background: C.carte, border: `1px solid ${C
 const TEINTES: Record<string, string> = { "ti-colibri": "#2f9e72", "le-ptit-lion": "#d4943a", "family-legacy": "#6b5fb5", "maman-femme-cheffe": "#b5527a", "papa-homme-leader": "#3d7ab5" };
 const CLE_CACHE = "bellaia_library_cache";
 
-export default function BellaiaLibrary({ majeurVerifie = false }: { majeurVerifie?: boolean }) {
+/** Ouvre l'atelier d'écriture d'une fiche (« studio:<id> » ou « histoires:<id> »), éventuellement sur un onglet. */
+type OuvrirAtelier = (atelier: string, onglet?: string) => void;
+const atelierParDefaut: OuvrirAtelier = (atelier, onglet) => {
+  const [type, id] = atelier.split(":");
+  if (type === "studio") window.location.href = `/apercu/secret-stories?oeuvre=${encodeURIComponent(id)}${onglet ? `&onglet=${onglet}` : ""}`;
+};
+
+export default function BellaiaLibrary({ majeurVerifie = false, onOuvrirAtelier = atelierParDefaut }: { majeurVerifie?: boolean; onOuvrirAtelier?: OuvrirAtelier }) {
   const [ouvrages, setOuvrages] = useState<Ouvrage[] | null>(null);
+  const [adultes, setAdultes] = useState<FicheSync[]>([]);
+  const [signalements, setSignalements] = useState<Signalement[]>([]);
+  const [arbitrages, setArbitrages] = useState<Map<string, { id: string; sujet: string; priorite: number }[]>>(new Map());
+  const [accesAdulte, setAccesAdulte] = useState<"inconnu" | "refuse" | "ok" | "preparation">("inconnu");
   const [collections, setCollections] = useState<any[]>([]);
   const [horsLigne, setHorsLigne] = useState<string | null>(null);
   const [f, setF] = useState<Filtres>({ tri: "titre" });
@@ -35,9 +47,27 @@ export default function BellaiaLibrary({ majeurVerifie = false }: { majeurVerifi
         sbSelect<any>("collections", "select=nom,pole,public_cible,actif").catch(() => []),
       ]);
       const stat = new Map<string, { mots: number; nb: number }>();
-      for (const s of scenes) { const x = stat.get(s.tome_id) || { mots: 0, nb: 0 }; x.nb++; x.mots += String(s.texte || "").trim() ? String(s.texte).trim().split(/\s+/).length : 0; stat.set(s.tome_id, x); }
-      const l = tomes.map((t: any) => ({ ...depuisTome(t, stat.get(t.id)), _uuid: t.id }));
-      setOuvrages(l); setCollections(colls); setHorsLigne(null);
+      for (const sc of scenes) { const x = stat.get(sc.tome_id) || { mots: 0, nb: 0 }; x.nb++; x.mots += String(sc.texte || "").trim() ? String(sc.texte).trim().split(/\s+/).length : 0; stat.set(sc.tome_id, x); }
+      // Œuvres du studio adulte : chargées SEULEMENT pour une personne du studio ET majeure vérifiée (jamais mises en cache).
+      let oeuvres: any[] = [], chapO: any[] = [], fichiersO: any[] = [], arbs: any[] = [];
+      const statO = new Map<string, { mots: number; nb: number }>();
+      let studioOk = false, majeur = majeurVerifie;
+      try { studioOk = (await sbRpc<boolean>("ss_studio", {})) === true; if (studioOk && !majeur) majeur = (await sbRpc<boolean>("ss_est_adulte", {})) === true; } catch { studioOk = false; }
+      if (studioOk && majeur) {
+        try {
+          [oeuvres, chapO] = await Promise.all([sbSelect<any>("ss_oeuvres", "select=*"), sbSelect<any>("ss_chapitres", "select=oeuvre_id,statut,texte")]);
+          for (const c of chapO) { const x = statO.get(c.oeuvre_id) || { mots: 0, nb: 0 }; x.nb++; x.mots += String(c.texte || "").trim() ? String(c.texte).trim().split(/\s+/).length : 0; statO.set(c.oeuvre_id, x); }
+          [fichiersO, arbs] = await Promise.all([sbSelect<any>("ss_fichiers", "select=oeuvre_id,type_fichier,statut").catch(() => []), sbSelect<any>("ss_arbitrages", "select=id,oeuvre_id,sujet,statut,priorite").catch(() => [])]);
+          setAccesAdulte("ok");
+        } catch { setAccesAdulte("preparation"); oeuvres = []; chapO = []; }
+      } else setAccesAdulte(studioOk ? "refuse" : "inconnu");
+      const r = rapprocher(tomes, oeuvres, { tomes: stat, oeuvres: statO });
+      const sec = sections(r.fiches, { studio: studioOk, majeur });
+      const l = sec.generale.map(fi => ({ ...fi, _uuid: fi.source_id }));
+      const ad = sec.adulte.map(fi => fi.source === "studio_adulte" ? { ...fi, reel: avancementReel({ mots: fi.mots, objectif: fi.objectif_mots, chapitres: chapO.filter(c => c.oeuvre_id === fi.source_id), fichiers: fichiersO.filter(x => x.oeuvre_id === fi.source_id), couverture: fi.couverture, couverture_validee: !!oeuvres.find(o => o.id === fi.source_id)?.couverture_validee, duree_audio_s: oeuvres.find(o => o.id === fi.source_id)?.duree_audio_s, publie: fi.publie }) } : fi);
+      // Les signalements visant une œuvre adulte ne sont montrés qu'à qui voit la section adulte.
+      setOuvrages(l); setAdultes(ad); setSignalements(sec.adulte.length ? r.signalements : r.signalements.filter(x => !x.fiche.startsWith("ss:") && l.some(f => f.id === x.fiche || f.source_id === x.fiche)));
+      setArbitrages(arbitragesOuverts(arbs)); setCollections(colls); setHorsLigne(null);
       try { localStorage.setItem(CLE_CACHE, JSON.stringify({ le: new Date().toISOString(), l, colls })); } catch { /* stockage indisponible */ }
     } catch {
       let c: any = null; try { c = JSON.parse(localStorage.getItem(CLE_CACHE) || "null"); } catch { /* illisible */ }
@@ -51,7 +81,7 @@ export default function BellaiaLibrary({ majeurVerifie = false }: { majeurVerifi
   const tb = useMemo(() => tableauDeBord(visibles), [visibles]);
   const parId = (id: string) => visibles.find(o => o.id === id);
   if (ouvrages === null) return <div style={{ color: C.doux, padding: 30, textAlign: "center", fontFamily: SA }}>Chargement de la bibliothèque…</div>;
-  if (fiche) return <Fiche o={fiche} prefs={prefs} majPrefs={majPrefs} retour={() => setFiche(null)} />;
+  if (fiche) return <Fiche o={fiche} prefs={prefs} majPrefs={majPrefs} retour={() => setFiche(null)} onOuvrirAtelier={onOuvrirAtelier} arbitrages={(fiche as any).source === "studio_adulte" ? arbitrages.get((fiche as any).source_id) || [] : []} />;
   const ouvrir = (o: Ouvrage) => { majPrefs(consulte(prefs, o.id)); setFiche(o); };
   const enLecture = Object.keys(prefs.lecture).map(parId).filter(Boolean) as Ouvrage[];
 
@@ -65,6 +95,20 @@ export default function BellaiaLibrary({ majeurVerifie = false }: { majeurVerifi
         </div>
       </div>
       {horsLigne && <div data-test="lib-hors-ligne" style={{ ...carte, borderColor: `${C.orange}66`, fontSize: 13 }}>⚠️ Connexion impossible : {horsLigne === "inconnu" ? "aucune donnée enregistrée sur cet appareil." : `dernières données connues (${new Date(horsLigne).toLocaleString("fr-FR")}).`}</div>}
+      {signalements.length > 0 && <details data-test="lib-signalements" style={{ ...carte, borderColor: `${C.orange}55` }}><summary style={{ cursor: "pointer", fontWeight: 800, minHeight: 32 }}>⚠️ {signalements.length} point(s) de synchronisation à vérifier (rien n'est supprimé)</summary>
+        {signalements.map((x, i) => <div key={i} style={{ fontSize: 12.5, padding: "6px 0", borderTop: `1px solid ${C.ligne}`, overflowWrap: "anywhere" }}><b>{x.titre}</b> — {x.motif}</div>)}</details>}
+      {adultes.length > 0 && <div data-test="lib-adulte" style={{ ...carte, borderColor: "rgba(181,82,122,0.55)" }}>
+        <div style={{ fontWeight: 900 }}>🔒 After Dark · studio (18+) — section séparée</div>
+        <div style={{ fontSize: 12, color: C.doux, margin: "4px 0 8px" }}>Visible uniquement par le studio et une personne majeure vérifiée. Jamais mêlé aux ouvrages jeunesse ni conservé sur l'appareil.</div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))", gap: 8 }}>
+          {adultes.map(o => { const ar = arbitrages.get(o.source_id) || []; return <button key={o.id} data-test={`lib-adulte-${o.source_id}`} onClick={() => setFiche(o)} style={{ ...carte, padding: 10, textAlign: "left", color: C.texte, cursor: "pointer", minHeight: 44 }}>
+            <div style={{ fontWeight: 800, overflowWrap: "anywhere" }}>{o.titre}</div>
+            <div style={{ fontSize: 11.5, color: C.doux }}>{libelleStatut(o.statut)} · {o.reel ? `${o.reel.pourcent} % réel` : `${avancement(o)} %`}</div>
+            {ar.length > 0 && <div style={{ fontSize: 11.5, color: C.orange, marginTop: 4 }}>⚖️ {ar.length} arbitrage(s) ouvert(s)</div>}
+          </button>; })}
+        </div>
+      </div>}
+      {accesAdulte === "preparation" && <div data-test="lib-adulte-preparation" style={{ fontSize: 12, color: C.doux }}>🛠 Œuvres du studio adulte : disponibles après l'activation de Secret Stories (migration 0129).</div>}
       {!majeurVerifie && <div style={{ fontSize: 12, color: C.doux }}>🔒 Espace After Dark (18+) séparé : ses ouvrages ne s'affichent qu'après vérification de la majorité, jamais avec la jeunesse.</div>}
       {enLecture.length > 0 && <Rangee titre="▶ Reprendre la lecture" l={enLecture} ouvrir={ouvrir} test="lib-reprendre" />}
       {prefs.recents.length > 0 && <Rangee titre="🕘 Consultés récemment" l={prefs.recents.map(parId).filter(Boolean) as Ouvrage[]} ouvrir={ouvrir} test="lib-recents" />}
@@ -124,11 +168,12 @@ function Rangee({ titre, l, ouvrir, test }: { titre: string; l: Ouvrage[]; ouvri
     <div style={{ display: "flex", gap: 10, overflowX: "auto", paddingBottom: 4 }}>{l.map(o => <div key={o.id} style={{ width: 110, flexShrink: 0 }}><Couverture o={o} onClick={() => ouvrir(o)} favori={false} /></div>)}</div></div>);
 }
 
-function Fiche({ o, prefs, majPrefs, retour }: { o: Ouvrage & { _uuid?: string }; prefs: Prefs; majPrefs: (p: Prefs) => void; retour: () => void }) {
+function Fiche({ o, prefs, majPrefs, retour, onOuvrirAtelier, arbitrages }: { o: Ouvrage & { _uuid?: string; source?: string; atelier?: string; reel?: any }; prefs: Prefs; majPrefs: (p: Prefs) => void; retour: () => void; onOuvrirAtelier: OuvrirAtelier; arbitrages: { id: string; sujet: string; priorite: number }[] }) {
   const [scenes, setScenes] = useState<any[] | null>(null);
   const [lecture, setLecture] = useState<number | null>(null);
   const [etagere, setEtagere] = useState("");
-  useEffect(() => { if (!o._uuid) { setScenes([]); return; } sbSelect<any>("histoires_scenes", `tome_id=eq.${o._uuid}&select=ordre,titre,texte&order=ordre.asc`).then(setScenes).catch(() => setScenes([])); }, [o._uuid]);
+  useEffect(() => { if (!o._uuid || o.source === "studio_adulte") { setScenes([]); return; } sbSelect<any>("histoires_scenes", `tome_id=eq.${o._uuid}&select=ordre,titre,texte,statut&order=ordre.asc`).then(setScenes).catch(() => setScenes([])); }, [o._uuid]);
+  const reel = o.reel || (scenes ? avancementReel({ mots: o.mots, objectif: o.objectif_mots, chapitres: scenes.map(s => ({ statut: s.statut === "valide" ? "valide" : s.statut === "a_relire" ? "a_relire" : "brouillon" })), couverture: o.couverture, audio: o.audio, publie: o.publie }) : null);
   const lire = (i: number) => { setLecture(i); majPrefs(reprendre(prefs, o.id, i)); };
   const champs: [string, React.ReactNode][] = [["Collection", o.collection_titre], ["Série", o.serie || "—"], ["Tome", o.tome ?? "—"], ["Public", o.public === "jeunesse" ? "Jeunesse" : o.public === "adulte" ? "Adulte (18+)" : "Tout public"],
     ["Statut", libelleStatut(o.statut)], ["Chantiers en cours", o.chantiers.length ? o.chantiers.join(", ") : "—"], ["Avancement", `${avancement(o)} %`], ["Mots", o.mots.toLocaleString("fr-FR")], ["Scènes", o.scenes],
@@ -162,7 +207,17 @@ function Fiche({ o, prefs, majPrefs, retour }: { o: Ouvrage & { _uuid?: string }
       <div style={{ ...carte, display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 8 }}>
         {champs.map(([l, v]) => <div key={l}><div style={{ fontSize: 10, color: C.doux, textTransform: "uppercase" }}>{l}</div><div style={{ fontSize: 14 }}>{v}</div></div>)}
       </div>
-      <div style={{ ...carte, fontSize: 12, color: C.doux }}>Personnages, chapitres, versions et historique : aucune donnée enregistrée en base pour cet ouvrage (tables « personnages » et « chapitres » vides). Écoute et vidéo : proposées seulement quand un fichier existe.</div>
+      {reel && <div data-test="lib-reel" style={carte}>
+        <div style={{ fontWeight: 800 }}>Avancement réel : {reel.pourcent} % <span style={{ fontSize: 11.5, color: C.doux, fontWeight: 400 }}>(calculé depuis les preuves en base)</span></div>
+        {reel.etapes.map((e: any) => <div key={e.cle} style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 12.5, padding: "4px 0", borderTop: `1px solid ${C.ligne}` }}><span style={{ minWidth: 0, overflowWrap: "anywhere" }}><b>{e.libelle}</b> · <span style={{ color: C.doux }}>{e.preuve}</span></span><span style={{ flex: "none", fontWeight: 800 }}>{Math.round(e.valeur * 100)} %</span></div>)}
+      </div>}
+      <div style={{ ...carte, display: "flex", flexDirection: "column", gap: 8 }}>
+        <div style={{ fontWeight: 800 }}>Atelier d'écriture</div>
+        {o.source === "studio_adulte"
+          ? <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}><button data-test="lib-atelier" style={btn(true)} onClick={() => onOuvrirAtelier(o.atelier || "")}>✍️ Ouvrir dans le Writing Studio</button>{arbitrages.length > 0 && <button data-test="lib-arbitrages" style={btn(false, C.orange)} onClick={() => onOuvrirAtelier(o.atelier || "", "arbitrages")}>⚖️ {arbitrages.length} arbitrage(s) ouvert(s)</button>}</div>
+          : <div style={{ fontSize: 12.5, color: C.doux }}>Texte, scènes et versions : écran Histoires (gestion des tomes). Chaque modification de scène y est conservée en version après la migration 0130.</div>}
+        {arbitrages.map(a => <div key={a.id} style={{ fontSize: 12.5, overflowWrap: "anywhere" }}>• {a.sujet}</div>)}
+      </div>
     </div>
   );
 }

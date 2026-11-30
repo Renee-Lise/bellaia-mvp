@@ -6,7 +6,7 @@ let ok = 0, n = 0; const t = (nom, v) => { n++; if (v) ok++; else console.log('Ã
 (async () => {
   const b = await chromium.launch(); const p = await (await b.newContext({ ...devices['iPhone 13'] })).newPage();
   const erreurs = []; p.on('pageerror', e => erreurs.push(String(e)));
-  await p.route('http://localhost:54337/**', r => /\/rpc\/mes_acces/.test(r.request().url())
+  await p.route((process.env.SUPA || 'http://localhost:54337') + '/**', r => /\/rpc\/mes_acces/.test(r.request().url())
     ? r.fulfill({ status: 200, json: { fondatrice: true, roles: [], permissions: [], hote_bsh: false } })
     : r.fulfill({ status: 404, json: { message: 'absent' } }));
   await p.goto(BASE + '/apercu/secret-stories'); await p.waitForSelector('text=Votre atelier', { timeout: 90000 });
