@@ -62,7 +62,7 @@ scenario 0148 "" "$TS/0148_boutique/scenarios.sql"
 scenario 0149 "0145_repertoire/environnement.sql" "$TS/0149_paiements/scenarios.sql"
 scenario 0150 "0145_repertoire/environnement.sql" "$TS/0150_missions/scenarios.sql"
 scenario 0151 "0145_repertoire/environnement.sql" "$TS/0151_vildor_atelier/scenarios.sql"
-scenario 0153 "0145_repertoire/environnement.sql" "$TS/0153_vildor_couts_tracabilite/scenarios.sql"
+# 0153 : scénarios exécutés par supabase/tests/0153_vildor_couts_tracabilite/executer.sh (comptes fictifs + attribution et retrait du rôle limité d'Elsa), hors de cette liste générique
 scenario 0152 "0145_repertoire/environnement.sql" "$TS/0152_arbitrages/scenarios.sql"
 scenario 0139 "chaine_complete/comptes_0139.sql" "$TS/0139_demandes/scenarios.sql"
 scenario 0131 "" "$TS/0131_agenda_disponibilites/test_scenarios.sql"
