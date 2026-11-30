@@ -4,6 +4,8 @@
 // Logique et protections : src/lib/securiteCompte.ts.
 // ═══════════════════════════════════════════════════════════
 import React, { useEffect, useState } from "react";
+import CaptchaTurnstile from "../../components/CaptchaTurnstile";
+import { captchaActif, controleCaptcha } from "../../lib/captcha";
 import { evaluerMotDePasse, limiteur, lireJeton, verifierMotDePasseActuel, changerMotDePasse, revoquerSessions, lireUtilisateur, demanderReinitialisation } from "../../lib/securiteCompte";
 
 const T = { carte: "#ffffff", texte: "#1c2246", doux: "rgba(28,34,70,0.62)", ligne: "rgba(28,34,70,0.12)", rouge: "#b4523f", vert: "#3f7d5b", or: "#8a5a00" };
@@ -35,6 +37,7 @@ function ChampMdp({ id, libelle, valeur, onChange, auto }: { id: string; libelle
 export default function SecuriteCompte({ user, onDeconnecte }: { user: any; onDeconnecte?: () => void }) {
   const [actuel, setActuel] = useState(""); const [nouveau, setNouveau] = useState(""); const [conf, setConf] = useState("");
   const [autres, setAutres] = useState(true);
+  const [captcha, setCaptcha] = useState<string | null>(null); const [cleCaptcha, setCleCaptcha] = useState(0);
   const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
   const [msgS, setMsgS] = useState<{ ok: boolean; t: string } | null>(null);
   const [occupe, setOccupe] = useState(false);
@@ -52,9 +55,11 @@ export default function SecuriteCompte({ user, onDeconnecte }: { user: any; onDe
     if (!actuel) { setMsg({ ok: false, t: "Saisissez votre mot de passe actuel." }); return; }
     if (!verdict.ok) { setMsg({ ok: false, t: verdict.erreurs.join(" ") }); return; }
     if (!email) { setMsg({ ok: false, t: "Adresse e-mail du compte introuvable : reconnectez-vous." }); return; }
+    const cc = controleCaptcha(captchaActif(), captcha); if (cc.ok === false) { setMsg({ ok: false, t: cc.message }); return; }
     setOccupe(true);
     try {
-      const v = await verifierMotDePasseActuel(email, actuel);
+      const v = await verifierMotDePasseActuel(email, actuel, captcha);
+      setCleCaptcha(k => k + 1); // jeton à usage unique
       if (!v.ok || !v.session?.access_token) {
         try { localStorage.setItem(CLE_ECHECS, JSON.stringify([...lim.recents, Date.now()])); } catch {}
         setMsg({ ok: false, t: "Mot de passe actuel incorrect." }); return;
@@ -91,6 +96,7 @@ export default function SecuriteCompte({ user, onDeconnecte }: { user: any; onDe
       {nouveau && <div aria-live="polite" style={{ fontSize: 13, margin: "-4px 0 10px", color: verdict.force >= 2 ? T.vert : T.or }}>Robustesse : {FORCE[verdict.force]}{verdict.erreurs.filter(e => !/confirmation/.test(e)).length ? " — " + verdict.erreurs.filter(e => !/confirmation/.test(e)).join(" ") : ""}</div>}
       <ChampMdp id="mdp-conf" libelle="Confirmer le nouveau mot de passe" valeur={conf} onChange={setConf} auto="new-password" />
       <label style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 14.5, margin: "6px 0 12px" }}><input type="checkbox" checked={autres} onChange={e => setAutres(e.target.checked)} style={{ width: 20, height: 20 }} />Déconnecter mes autres appareils</label>
+      <CaptchaTurnstile cle={cleCaptcha} onJeton={setCaptcha} />
       <button style={bouton()} disabled={occupe} onClick={changer}>{occupe ? "Vérification…" : "Changer le mot de passe"}</button>
       <div style={{ fontSize: 12.5, color: T.doux, marginTop: 10 }}>12 caractères au minimum, avec des lettres et des chiffres. Votre mot de passe actuel est vérifié avant tout changement.</div>
     </div>
@@ -117,6 +123,7 @@ export default function SecuriteCompte({ user, onDeconnecte }: { user: any; onDe
 /** Formulaire « mot de passe oublié » (écran de connexion). */
 export function MotDePasseOublie({ onFermer }: { onFermer: () => void }) {
   const [email, setEmail] = useState(""); const [envoye, setEnvoye] = useState(false); const [occupe, setOccupe] = useState(false);
+  const [captcha, setCaptcha] = useState<string | null>(null); const [msgC, setMsgC] = useState("");
   const valide = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim());
   return <div style={{ ...carte, color: T.texte, fontFamily: SA }}>
     {envoye ? <>
@@ -125,8 +132,10 @@ export function MotDePasseOublie({ onFermer }: { onFermer: () => void }) {
     </> : <>
       <label htmlFor="mdp-oubli" style={lbl}>Adresse e-mail du compte</label>
       <input id="mdp-oubli" type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} style={champ} />
+      <CaptchaTurnstile onJeton={setCaptcha} />
+      {msgC && <div role="alert" style={{ fontSize: 13, color: "#b4523f", marginTop: 6 }}>{msgC}</div>}
       <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
-        <button style={bouton()} disabled={!valide || occupe} onClick={async () => { setOccupe(true); await demanderReinitialisation(email, `${window.location.origin}/`); setOccupe(false); setEnvoye(true); }}>Recevoir un lien</button>
+        <button style={bouton()} disabled={!valide || occupe} onClick={async () => { const cc = controleCaptcha(captchaActif(), captcha); if (cc.ok === false) { setMsgC(cc.message); return; } setOccupe(true); await demanderReinitialisation(email, `${window.location.origin}/`, captcha); setOccupe(false); setEnvoye(true); }}>Recevoir un lien</button>
         <button style={bouton(false)} onClick={onFermer}>Annuler</button>
       </div>
     </>}

@@ -1,7 +1,6 @@
 // Règles de sécurité du compte. Usage : node tests/unit/t_securite_compte.js
-const ts = require('typescript'), fs = require('fs'), path = require('path'), M = require('module');
-const js = ts.transpileModule(fs.readFileSync(path.join(__dirname, '../../src/lib/securiteCompte.ts'), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
-const m = new M('s'); m._compile(js, 's.js'); const { evaluerMotDePasse: e, limiteur, lireJeton, lienRecuperation } = m.exports;
+const path = require('path'); const { charger } = require('./charger_ts');
+const m = { exports: charger(path.join(__dirname, '../../src/lib/securiteCompte.ts')) }; const { evaluerMotDePasse: e, limiteur, lireJeton, lienRecuperation } = m.exports;
 const R = []; const ok = (n, v) => R.push(`${n} : ${v ? 'OK' : 'ÉCHEC'}`);
 ok('01 trop court refusé', !e('abc123').ok);
 ok('02 sans chiffre refusé', !e('MotDePasseSansChiffre').ok);

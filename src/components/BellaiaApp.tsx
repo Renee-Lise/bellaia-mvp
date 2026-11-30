@@ -12,6 +12,8 @@ import { useRetourNavigateur, installerBalayageRetour } from "@/lib/navigationRe
 import { signalerEchecModule, memoriserEcran, ecranMemorise, journaliser, VERSION_APP, useOngletMemorise } from "@/lib/versionApp";
 import { sbSelect } from "@/modules/events/eventsAtelierLib";
 import type { MenuJour } from "@/modules/food/foodTypes";
+import CaptchaTurnstile from "@/components/CaptchaTurnstile";
+import { captchaActif, controleCaptcha } from "@/lib/captcha";
 // ═══════════════════════════════════════════════════════════
 // MARQUEUR DE VERSION — sert à vérifier que Vercel sert le bon code
 // Si ce texte apparaît sur l'écran de connexion, le build est à jour.
@@ -8249,16 +8251,21 @@ function EcranConnexion({ onConnecte }: any) {
   const [loading, setLoading] = useState(false);
   const [erreur, setErreur] = useState("");
   const [succes, setSucces] = useState("");
+  // Anti-robot Turnstile (affiché seulement si la clé de site publique est configurée) ; jeton à usage unique.
+  const [captcha, setCaptcha] = useState<string | null>(null); const [cleCaptcha, setCleCaptcha] = useState(0);
+  const verifierCaptcha = () => { const c = controleCaptcha(captchaActif(), captcha); if (c.ok === false) { setErreur(c.message); return false; } return true; };
 
   const connexion = async () => {
     if (!email.trim() || !password.trim()) { setErreur("Renseignez votre email et mot de passe."); return; }
+    if (!verifierCaptcha()) return;
     setLoading(true); setErreur("");
     try {
       const r = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: email.trim(), password }),
+        body: JSON.stringify({ email: email.trim(), password, ...(captcha ? { captchaToken: captcha } : {}) }),
       });
+      setCleCaptcha(k => k + 1);
       const d = await r.json();
       if (!r.ok) { setErreur(d.error || "Connexion échouée."); setLoading(false); return; }
       // profiles n'a pas de colonne univers/pole/module (vérifié via
@@ -8289,6 +8296,7 @@ function EcranConnexion({ onConnecte }: any) {
     if (!email.trim() || !password.trim()) { setErreur("Email et mot de passe requis."); return; }
     if (!dateNaissance) { setErreur("La date de naissance est obligatoire."); return; }
     { const { evaluerMotDePasse } = await import("../lib/securiteCompte"); const v = evaluerMotDePasse(password, { email }); if (!v.ok) { setErreur("Mot de passe : " + v.erreurs.join(" ")); return; } }
+    if (!verifierCaptcha()) return;
     setLoading(true); setErreur(""); setSucces("");
     try {
       const r = await fetch("/api/auth/signup", {
@@ -8298,8 +8306,10 @@ function EcranConnexion({ onConnecte }: any) {
           email: email.trim(), password,
           prenom: prenom.trim(), nom: nom.trim(),
           telephone: telephone.trim(), date_naissance: dateNaissance,
+          ...(captcha ? { captchaToken: captcha } : {}),
         }),
       });
+      setCleCaptcha(k => k + 1);
       const d = await r.json();
       if (!r.ok) { setErreur(d.error || "Inscription échouée."); setLoading(false); return; }
       if (d.besoinConfirmation) {
@@ -8486,7 +8496,8 @@ function EcranConnexion({ onConnecte }: any) {
           </div>
 
           {/* Bouton principal */}
-          <button onClick={mode==="login"?connexion:inscription} disabled={loading}
+          <CaptchaTurnstile key={mode} cle={cleCaptcha} onJeton={setCaptcha}/>
+          <button data-test="auth-valider" onClick={mode==="login"?connexion:inscription} disabled={loading}
             style={{
               width:"100%",border:"none",borderRadius:R.md,padding:"13px",
               background:loading?"rgba(157,37,57,0.4)":`linear-gradient(135deg, ${B.violet} 0%, ${B.violetD} 100%)`,
