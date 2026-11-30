@@ -10,6 +10,12 @@ Ce fichier est la **source unique des règles de travail**. Les détails restent
 5. Corriger d'office les anomalies non sensibles du périmètre autorisé. Regrouper les demandes d'autorisation.
 6. Tenir à jour le registre, les tâches, les statuts et les preuves. Archiver ce qui est terminé sans effacer l'historique.
 7. Rapport compact obligatoire : **FAIT / TESTS / COMMITS / PROD / BLOCAGES / ACTION FONDATRICE / NEXT**.
+8. Checkpoint persistant par chantier dans `docs/checkpoints/<chantier>.md` : fichiers modifiés, tests, progression, blocages, prochaine action.
+9. Avant toute interruption prévisible (limite d'utilisation, fin de session), enregistrer l'état et committer les travaux partiels.
+10. Après reprise, partir du checkpoint sans recommencer les analyses.
+11. Limiter les agents parallèles selon le quota disponible et leur coût réel.
+12. Éviter les lectures et tests redondants, en gardant les non-régressions indispensables.
+13. Prioriser les livrables opérationnels et la résolution des blocages de production.
 
 ## Interdits et autorisations (non négociables)
 - **Aucune migration ni aucun déploiement en production sans autorisation explicite de la fondatrice.**
