@@ -9,7 +9,7 @@
 // Règles : ./regles.ts (testées).
 // ═══════════════════════════════════════════════════════════
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { sbSelect, sbInsert } from "../events/eventsAtelierLib";
+import { sbSelect, sbInsert, sbUpdate } from "../events/eventsAtelierLib";
 import { C, SA, btn, champ, lbl, carte, ALLERGENES } from "../equipe/equipeLib";
 import {
   afficherQuantite, alertesStock, appliquerMouvement, besoinsAchat, controlerExclusions, coutRecette, euros, fichesClients,
@@ -238,13 +238,14 @@ function Achats({ d, etats, commandes, cmdsConnues, connues, ecriture, ajouter }
           <div key={g.fournisseur} data-test="achats-groupe" style={{ borderTop: `1px solid ${C.ligne}`, paddingTop: 6 }}>
             <Ligne><b>{g.fournisseur}</b><span>estimation : {euros(g.total_estime_centimes)}</span></Ligne>
             {g.lignes.map(l => <Ligne key={l.nom}><span>{l.nom}</span><span>{l.quantite} · {euros(l.estimation_centimes)}</span></Ligne>)}
-            {ecriture && <button style={{ ...btn(), marginTop: 6 }} onClick={() => ajouter("atelier_achats", { fournisseur_id: g.fournisseur_id, statut: "a_commander", lignes: g.lignes.map(l => ({ ingredient: l.nom, quantite: l.quantite })), total_centimes: null }, `Achat « ${g.fournisseur} » enregistré (montant à reporter depuis la facture)`)}>Enregistrer cet achat</button>}
+            {ecriture && <button style={{ ...btn(), marginTop: 6 }} onClick={() => ajouter("atelier_achats", { fournisseur_id: g.fournisseur_id, statut: "a_commander", lignes: g.lignes.map(l => ({ ingredient: l.nom, quantite: l.quantite, ingredient_id: l.ingredient_id, quantite_base: l.quantite_base })), total_centimes: null }, `Achat « ${g.fournisseur} » enregistré (montant à reporter depuis la facture)`)}>Enregistrer cet achat</button>}
           </div>))}
         <div style={{ fontSize: 12, color: C.doux }}>Estimations uniquement à partir de prix réels et sourcés ; sinon « — ». Le montant d'un achat se reporte depuis la facture.</div>
       </div>
       {b.lignes.some(x => x.stock_inconnu) && <div style={{ fontSize: 12, color: C.orange }}>Stock jamais inventorié pour : {b.lignes.filter(x => x.stock_inconnu).map(x => x.nom).join(", ")} (quantité totale proposée).</div>}
       {b.non_rapprochees.length > 0 && <div data-test="achats-non-rapprochees" style={{ fontSize: 12, color: C.orange }}>Produits sans recette reliée (non comptés, jamais devinés) : {b.non_rapprochees.join(" ; ")}</div>}
-      {d.achats.length > 0 && <div style={{ ...carte, display: "flex", flexDirection: "column", gap: 4 }}><b>Achats enregistrés</b>{d.achats.slice(0, 20).map(a => <Ligne key={a.id}><span>{a.reference || new Date(a.created_at).toLocaleDateString("fr-FR")} · {(a.lignes || []).length} ligne(s)</span><span>{a.statut === "a_commander" ? "à commander" : a.statut === "recu" ? "reçu" : a.statut} · {euros(a.total_centimes)}</span></Ligne>)}</div>}
+      {d.achats.length > 0 && <div style={{ ...carte, display: "flex", flexDirection: "column", gap: 4 }}><b>Achats enregistrés</b>{d.achats.slice(0, 20).map(a => <div key={a.id}><Ligne><span>{a.reference || new Date(a.created_at).toLocaleDateString("fr-FR")} · {(a.lignes || []).length} ligne(s)</span><span>{a.statut === "a_commander" ? "à commander" : a.statut === "recu" ? "reçu" : a.statut} · {euros(a.total_centimes)}</span></Ligne>
+        {ecriture && ["a_commander", "commande"].includes(a.statut) && <Reception achat={a} nomDe={(id: string) => d.ingredients.find(i => i.id === id)?.nom || "ingrédient"} />}</div>)}</div>}
     </>
   );
 }
@@ -277,4 +278,26 @@ function Clients({ d, commandes, cmdsConnues, connues, ecriture, ajouter }: { d:
         </div>)}
     </>
   );
+}
+
+/** Réception d'un achat : lot et DLC par ligne ; l'entrée de stock est créée par la base (0153), une seule fois. */
+function Reception({ achat, nomDe }: { achat: any; nomDe: (id: string) => string }) {
+  const [ouvert, setOuvert] = useState(false); const [msg, setMsg] = useState("");
+  const [l, setL] = useState<any[]>(() => (achat.lignes || []).map((x: any) => ({ ...x, lot: x.lot || "", dlc: x.dlc || "" })));
+  const structurees = l.filter(x => x.ingredient_id && Number(x.quantite_base) > 0).length;
+  if (!ouvert) return <button data-test="achat-receptionner" style={{ ...btn(), minHeight: 44, marginTop: 4 }} onClick={() => setOuvert(true)}>📥 Réceptionner</button>;
+  return (
+    <div data-test="achat-reception" style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 6 }}>
+      {l.map((x, i) => x.ingredient_id && Number(x.quantite_base) > 0 ? (
+        <div key={i} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))", gap: 6 }}>
+          <div style={{ fontSize: 13, alignSelf: "center", minWidth: 0, overflowWrap: "anywhere" }}>{nomDe(x.ingredient_id)} · {x.quantite}</div>
+          <input aria-label="Numéro de lot" placeholder="N° de lot" style={champ} value={x.lot} onChange={e => setL(l.map((y, j) => j === i ? { ...y, lot: e.target.value } : y))} />
+          <input aria-label="DLC" type="date" style={champ} value={x.dlc} onChange={e => setL(l.map((y, j) => j === i ? { ...y, dlc: e.target.value } : y))} />
+        </div>) : <div key={i} style={{ fontSize: 12, color: C.orange }}>{x.ingredient || "ligne"} : saisie libre, entrée de stock à faire à la main.</div>)}
+      <button data-test="achat-confirmer-reception" style={{ ...btn(true), minHeight: 44 }} onClick={async () => {
+        try { await sbUpdate("atelier_achats", achat.id, { lignes: l.map(x => ({ ...x, lot: x.lot || null, dlc: x.dlc || null })), statut: "recu", date_reception: auj() }); setMsg(`✅ Achat reçu : ${structurees} entrée(s) de stock créée(s) automatiquement.`); }
+        catch (e: any) { setMsg(`❌ ${String(e?.message || e)}`); }
+      }}>Confirmer la réception</button>
+      {msg && <div role="status" style={{ fontSize: 13, color: msg.startsWith("❌") ? C.rouge : C.ok }}>{msg}</div>}
+    </div>);
 }
