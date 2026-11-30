@@ -54,15 +54,12 @@ Résultats :
 - scénarios : 42/42 ;
 - retour arrière **avec données** : les tables non vides sont conservées, avec accès fermé (0 politique, 0 droit, 0 fonction restante) ; réapplication réussie.
 
-La migration 0151 n'est pas encore dans `chaine_complete/executer.sh`. Il faut l'ajouter à `ORDRE`, après 0150.
+0151 est désormais dans `chaine_complete/executer.sh` (après 0150).
 
 ## Blocages et limites
 
 1. **Migration 0151** : elle sera appliquée après une sauvegarde restaurée avec le verdict « COMPLET » et l'accord de la fondatrice. Elle dépend de 0136 (suspensions, statut des permissions).
 2. **Accès d'Elsa.** Il faut lui attribuer la fonction « fondatrice_pole » sur Vil'Dor ; c'est le même prérequis que pour 0149. C'est une **décision de la fondatrice** : les droits d'Elsa ne sont pas modifiés sans autorisation. Les rôles actuels d'assistante, d'hôtesse ou de collaboratrice ne donnent volontairement aucun accès à ces données.
 3. **Commandes.** Pour l'instant, seules les commandes de revente reçues de Bella'Studio (`partenaire_mes_commandes`) alimentent l'atelier du jour et les besoins. Les commandes directes de clients (0149, `paiement_commandes`) seront reliées ensuite.
-4. **Encore à construire :**
-   - coût de revient complet (main-d'œuvre, énergie, emballages) et marges ;
-   - traçabilité sanitaire (lots, dates limites, températures) ;
-   - réception d'un achat qui crée automatiquement les entrées de stock.
+4. **Construit le 30/11 (0153, non appliquée)** : coût de revient complet et marges, traçabilité sanitaire, réception d'achat avec entrée de stock automatique, encaissements SumUp. Voir `COUTS_TRACABILITE_ENCAISSEMENTS.md`.
 5. Les tests ont été faits sur simulateur, pas sur un vrai téléphone.

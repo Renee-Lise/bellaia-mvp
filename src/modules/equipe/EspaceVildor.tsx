@@ -21,6 +21,7 @@ import EspaceEquipe from "./EspaceEquipe";
 import AtelierImport from "../food/AtelierImport";
 import MoyensPaiementEntreprise from "../paiements/MoyensPaiementEntreprise";
 import AtelierVildor from "../vildor/AtelierVildor";
+import GestionVildor from "../vildor/GestionVildor";
 
 const STATUTS_ORG: [string, string, string][] = [
   ["en_creation", "Entreprise en création", C.orange], ["immatriculation_en_cours", "Immatriculation en cours", C.orange],
@@ -42,7 +43,7 @@ const DOCS: [string, string][] = [
 ];
 const STATUTS_DOC: Record<string, [string, string]> = { a_verifier: ["À vérifier", C.orange], valide: ["Validé", C.ok], refuse: ["Refusé", C.rouge], expire: ["Expiré", C.rouge] };
 
-type Onglet = "accueil" | "entreprise" | "documents" | "produits" | "commandes" | "missions" | "atelier" | "paiements" | "planning" | "statistiques" | "jour" | "stocks" | "ingredients" | "achats" | "clients";
+type Onglet = "accueil" | "entreprise" | "documents" | "produits" | "commandes" | "missions" | "atelier" | "paiements" | "planning" | "statistiques" | "jour" | "stocks" | "ingredients" | "achats" | "clients" | "couts" | "tracabilite" | "encaissements";
 
 export default function EspaceVildor({ user, mode = "partenaire", orgId }: { user?: any; mode?: "partenaire" | "fondatrice"; orgId?: string }) {
   const fond = mode === "fondatrice";
@@ -83,7 +84,7 @@ export default function EspaceVildor({ user, mode = "partenaire", orgId }: { use
   return (
     <div style={{ fontFamily: SA, color: C.texte, display: "flex", flexDirection: "column", gap: 12, maxWidth: 820, margin: "0 auto" }}>
       <div style={{ display: "flex", gap: 6, overflowX: "auto", paddingBottom: 2 }} data-test="vildor-nav">
-        {([["accueil", "🏠 Accueil"], ["commandes", "🧾 Commandes"], ["jour", "👩‍🍳 Atelier du jour"], ["planning", "📅 Planning"], ["stocks", "📦 Stocks"], ["ingredients", "🥚 Ingrédients"], ["achats", "🛒 Achats"], ["clients", "👥 Clients"], ["produits", "🧁 Produits & tarifs"], ["atelier", "📚 Fiches recettes"], ["documents", `📁 Documents (${docs.length})`], ["missions", "🗂 Missions"], ["statistiques", "📊 Statistiques"], ["paiements", "💳 Finances & SumUp"], ["entreprise", "🛡 Mes autorisations"]] as [Onglet, string][]).map(([k, l]) =>
+        {([["accueil", "🏠 Accueil"], ["commandes", "🧾 Commandes"], ["jour", "👩‍🍳 Atelier du jour"], ["planning", "📅 Planning"], ["stocks", "📦 Stocks"], ["ingredients", "🥚 Ingrédients"], ["achats", "🛒 Achats"], ["clients", "👥 Clients"], ["couts", "💶 Coûts & marges"], ["tracabilite", "🧾 Traçabilité"], ["encaissements", "💳 Encaissements"], ["produits", "🧁 Produits & tarifs"], ["atelier", "📚 Fiches recettes"], ["documents", `📁 Documents (${docs.length})`], ["missions", "🗂 Missions"], ["statistiques", "📊 Statistiques"], ["paiements", "💳 Finances & SumUp"], ["entreprise", "🛡 Mes autorisations"]] as [Onglet, string][]).map(([k, l]) =>
           <button key={k} data-test={`vildor-onglet-${k}`} style={{ ...btn(onglet === k), flexShrink: 0 }} onClick={() => setOnglet(k)}>{l}</button>)}
       </div>
       {msg && <div style={{ fontSize: 13, color: msg.startsWith("❌") ? C.rouge : C.ok }}>{msg}</div>}
@@ -100,6 +101,7 @@ export default function EspaceVildor({ user, mode = "partenaire", orgId }: { use
       {/* Même moteur d'import que Bella'Food, espace VILDOR : données strictement séparées (stockage et lignes de SON organisation). */}
       {onglet === "atelier" && org?.id && <AtelierImport espace="VILDOR" organisationId={org.id} />}
       {(["jour", "stocks", "ingredients", "achats", "clients"] as Onglet[]).includes(onglet) && org?.id && <AtelierVildor organisationId={org.id} vue={onglet as any} cmds={cmds} />}
+      {(["couts", "tracabilite", "encaissements"] as Onglet[]).includes(onglet) && org?.id && <GestionVildor organisationId={org.id} vue={onglet as any} />}
       {onglet === "paiements" && org?.id && <MoyensPaiementEntreprise organisationId={org.id} nomEntreprise={org.nom_commercial} vueFondatrice={fond} />}
     </div>
   );
