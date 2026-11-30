@@ -17,7 +17,7 @@ const DATA = {
 async function scenario(nomAppareil, appareil) {
   const b = await chromium.launch(); const ctx = await b.newContext({ ...appareil }); const p = await ctx.newPage();
   const erreurs = []; p.on('pageerror', e => erreurs.push(String(e)));
-  let base = 'absente'; const appels = [];
+  let base = 'absente'; const appels = []; let serviceFerme = false;
   await p.route('http://localhost:54337/**', r => {
     const u = new URL(r.request().url());
     if (u.pathname.endsWith('/rpc/mes_acces')) return r.fulfill({ status: 200, json: { fondatrice: true, roles: [], permissions: [], hote_bsh: false } });
@@ -29,6 +29,7 @@ async function scenario(nomAppareil, appareil) {
     const a = r.request().url().split('/').pop(); appels.push({ a, corps: r.request().postDataJSON() });
     if (a === 'sumup-verifier') return r.fulfill({ status: 200, json: { statut: 'connecte', merchant_code: 'MFICTIF01' } });
     if (a === 'sumup-synchroniser') return r.fulfill({ status: 200, json: { transactions: 2, versements: 1, erreurs: [] } });
+    if (a === 'sumup-connecter' && serviceFerme) return r.fulfill({ status: 503, json: { code: 'PAIEMENTS_FERMES', message: 'fermé' } });
     if (a === 'sumup-connecter') return r.fulfill({ status: 200, json: { url: BASE + '/apercu/moyens-paiement?retour=sumup' } });
     if (a === 'sumup-deconnecter') return r.fulfill({ status: 200, json: { statut: 'deconnecte', rappel: 'Retirez aussi l’autorisation dans SumUp.' } });
     return r.fulfill({ status: 404, json: {} });
@@ -38,8 +39,26 @@ async function scenario(nomAppareil, appareil) {
   await p.goto(BASE + '/apercu/moyens-paiement'); await p.waitForSelector('[data-test="moyens-paiement"]', { timeout: 90000 });
   await p.waitForSelector('[data-test="pmt-preparation"]', { timeout: 15000 }).catch(() => {});
   t(T('sans migration 0149 : mode préparation affiché, préparation non bloquée'), await p.isVisible('[data-test="pmt-preparation"]'));
+  // 1 bis. Assistant guidé (vue par défaut) : étape base bloquée, aucun bouton d'action
+  await p.waitForSelector('[data-test="pmt-assistant"]');
+  t(T('assistant : 8 étapes, « base » bloquée, suite en attente'), (await p.$$('[data-test^="pmt-etape-"][data-statut]')).length === 8 && await p.getAttribute('[data-test="pmt-etape-base"]', 'data-statut') === 'bloque' && await p.getAttribute('[data-test="pmt-etape-connexion"]', 'data-statut') === 'en_attente');
+  t(T('assistant sans base : aucun bouton d\'action proposé'), (await p.$$('[data-test^="pmt-etape-action-"]')).length === 0);
+  // 1 ter. Base active, aucun compte, service fermé côté serveur
+  base = 'ok'; DATA.paiement_comptes = []; serviceFerme = true; await p.reload(); await p.waitForSelector('[data-test="pmt-etape-action-connexion"]');
+  t(T('sans compte : prochaine étape = réglage serveur à vérifier'), (await p.textContent('[data-test="pmt-assistant-avancement"]')).includes('Service ouvert sur le serveur'));
+  await p.click('[data-test="pmt-etape-action-connexion"]'); await p.waitForSelector('[data-test="pmt-etape-serveur"][data-statut="bloque"]');
+  t(T('service fermé : étape serveur bloquée, explication lisible, connexion en attente'), (await p.textContent('[data-test="pmt-etape-serveur"]')).includes("pas encore ouvert") && await p.getAttribute('[data-test="pmt-etape-connexion"]', 'data-statut') === 'en_attente');
+  serviceFerme = false; DATA.paiement_comptes = [COMPTE];
   // 2. Compte connecté (bac à sable)
-  base = 'ok'; await p.reload(); await p.waitForSelector('[data-test="pmt-statut"]');
+  await p.reload(); await p.waitForSelector('[data-test="pmt-etape-test"][data-statut="fait"]');
+  const av = await p.textContent('[data-test="pmt-assistant-avancement"]');
+  t(T('connecté en test : 6/8 faites, prochaine = autorisation d\'encaisser (SumUp)'), av.includes('6 étape(s) faite(s) sur 8') && av.includes("Autorisation d'encaisser") && av.includes('SumUp'));
+  t(T('autorisation manquante affichée : payments'), (await p.textContent('[data-test="pmt-manquantes"]')).includes('payments'));
+  t(T('fonctions disponibles / non activées distinguées'), (await p.textContent('[data-test="pmt-dispo"]')).includes('Historique des transactions') && (await p.textContent('[data-test="pmt-non-actives"]')).includes('Paiement en ligne'));
+  t(T('encaissements réels : désactivés volontairement'), await p.getAttribute('[data-test="pmt-etape-reel"]', 'data-statut') === 'desactive');
+  await p.click('[data-test="pmt-etape-action-connexion"]'); await p.waitForSelector('[role="status"]');
+  t(T('assistant : « vérifier ma connexion » appelle le serveur'), appels.some(x => x.a === 'sumup-verifier'));
+  await p.click('button[data-test="pmt-sumup"]'); await p.waitForSelector('[data-test="pmt-statut"]');
   const tout = async () => p.textContent('[data-test="moyens-paiement"]');
   t(T('statut « Connecté »'), (await p.textContent('[data-test="pmt-statut"]')).includes('Connecté'));
   t(T('compte marchand et mode bac à sable affichés'), (await tout()).includes('MFICTIF01') && (await tout()).includes('bac à sable'));
@@ -72,7 +91,9 @@ async function scenario(nomAppareil, appareil) {
   // 6. Déconnexion avec confirmation, puis reconnexion
   p.once('dialog', d => d.accept()); await p.click('[data-test="pmt-deconnecter"]'); await p.waitForSelector('text=Compte déconnecté');
   t(T('déconnexion demandée après confirmation'), appels.some(x => x.a === 'sumup-deconnecter'));
-  DATA.paiement_comptes = [{ ...COMPTE, statut: 'expire' }]; await p.reload(); await p.waitForSelector('[data-test="pmt-reconnecter"]');
+  DATA.paiement_comptes = [{ ...COMPTE, statut: 'expire' }]; await p.reload(); await p.waitForSelector('[data-test="pmt-etape-action-connexion"]');
+  t(T('assistant : autorisation expirée → « Reconnecter »'), (await p.textContent('[data-test="pmt-etape-action-connexion"]')).includes('Reconnecter'));
+  await p.click('button[data-test="pmt-sumup"]'); await p.waitForSelector('[data-test="pmt-reconnecter"]');
   t(T('autorisation expirée : bouton « Reconnecter »'), await p.isVisible('[data-test="pmt-reconnecter"]'));
   await p.click('[data-test="pmt-reconnecter"]'); await p.waitForURL('**retour=sumup**');
   t(T('reconnexion : redirection vers l\'adresse renvoyée par le serveur'), appels.some(x => x.a === 'sumup-connecter' && x.corps.encaissement === true));

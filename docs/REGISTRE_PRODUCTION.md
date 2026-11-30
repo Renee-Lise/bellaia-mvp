@@ -66,8 +66,8 @@
 |---|---|---|---|---|---|---|---|---|
 | Centre de missions (migration 0150) | Oui | Oui | Base isolée 19/19, chaîne de 21 migrations, retour arrière comparé | Non | Non | Non | Sauvegarde « COMPLET » + accord | Écran des propositions de Core |
 | Rapprochement des rapports par Core | Oui | Oui (`core/rapprochement.ts`, déterministe) | Unitaire 11/11 | Non | Non | Non | Dépend de 0150 | Écran de validation par la fondatrice |
-| Accueil Vil'Dor (tableau de bord, autorisations dédiées) | Oui | Oui | Simulateurs iPhone et Android 34/34 | Non (appareil réel) | Non | Non | — | Stocks, ingrédients, achats, clients ; assistant SumUp guidé |
-| SumUp par entreprise | Oui | Oui | 61 + 56 + 40 + 44 | Non | Non | Non | Application OAuth SumUp à enregistrer par la fondatrice | Assistant de configuration guidé |
+| Accueil Vil'Dor (tableau de bord, autorisations dédiées) | Oui | Oui | Simulateurs iPhone et Android 34/34 | Non (appareil réel) | Non | Non | — | Stocks, ingrédients, achats, clients |
+| SumUp par entreprise + assistant guidé (8 étapes) | Oui | Oui | Règles 61 + 21, service 56, base 40, simulateurs 64 | Non | Non | Non | Application OAuth SumUp à enregistrer par la fondatrice | Essai avec un compte de test SumUp par Elsa |
 | Page pilote à colorier | Oui | Oui (vectoriel) | Contrôles d'impression automatiques | Non | Sans objet | — | Validation du style | Impression réelle A4 |
 | Protection des mots de passe compromis | Oui | Sans objet | Sans objet | Non | **Inactive** | Non | Offre Supabase Pro (25 USD/mois) | Décision de la fondatrice |
 

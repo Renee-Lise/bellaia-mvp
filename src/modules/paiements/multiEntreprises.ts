@@ -278,3 +278,69 @@ export const FONCTIONS_SUMUP: { fonction: string; dispo: "automatisable" | "manu
   { fonction: "Déconnexion côté SumUp", dispo: "manuel", detail: "Aucun point de révocation documenté : Bellaïa efface ses jetons ; l'autorisation de l'application se retire dans le compte SumUp." },
   { fonction: "Factures, TVA, paramètres de versement", dispo: "manuel", detail: "Dans le tableau de bord SumUp (portée user.payout-settings non demandée)." },
 ];
+
+// ── Assistant de configuration guidé (aucun mot de passe, aucune clé, aucun paiement réel) ──
+// Chaque étape dit QUI agit, ce qui est fait, bloqué ou en attente, et la prochaine action. Déterministe et testé.
+export type StatutEtape = "fait" | "a_faire" | "bloque" | "en_attente" | "a_verifier" | "desactive";
+export type EtapeAssistant = { cle: string; titre: string; acteur: "fondatrice" | "dirigeante" | "sumup"; statut: StatutEtape; explication: string; action?: "connecter" | "reconnecter" | "synchroniser" | "verifier" };
+export type ContexteAssistant = {
+  baseActive: boolean;
+  dernierCode?: string | null; // dernier code renvoyé par une route serveur (PAIEMENTS_FERMES, APPLICATION_OAUTH_ABSENTE…)
+  compte: { statut: StatutConnexion; mode: ModeCompte; portees: string[]; encaissements_actifs: boolean; derniere_synchro: string | null } | null;
+};
+export const EXPLICATIONS_CODES: Record<string, string> = {
+  PAIEMENTS_FERMES: "Le service de paiement des entreprises n'est pas encore ouvert sur le serveur (réglage de la fondatrice).",
+  CHIFFREMENT_NON_CONFIGURE: "La clé de chiffrement des jetons n'est pas encore configurée sur le serveur (réglage de la fondatrice).",
+  APPLICATION_OAUTH_ABSENTE: "L'application Bellaïa n'est pas encore enregistrée auprès de SumUp (réglage de la fondatrice).",
+  AUTORISATION_REFUSEE: "La connexion a été refusée ou annulée sur la page SumUp. Vous pouvez recommencer.",
+  AUCUN_MARCHAND: "Ce compte SumUp ne donne accès à aucun compte marchand. Vérifiez que l'entreprise est bien enregistrée chez SumUp.",
+  PLUSIEURS_MARCHANDS: "Cette connexion donne accès à plusieurs comptes marchands : connectez-vous avec le compte de l'entreprise uniquement.",
+  MARCHAND_DEJA_RELIE: "Ce compte SumUp est déjà relié à une autre entreprise : il ne peut pas servir deux fois.",
+  MARCHAND_DIFFERENT: "Le compte SumUp a changé depuis la connexion : reconnectez le bon compte.",
+  ECHANGE_REFUSE: "SumUp a refusé la connexion. Recommencez ; si cela persiste, prévenez la fondatrice.",
+  AUTORISATION_EXPIREE: "L'autorisation a expiré : reconnectez le compte.",
+  ACCES_REFUSE: "Votre compte n'a pas l'autorisation de configurer les paiements de cette entreprise.",
+};
+const BLOQUE_SERVEUR = new Set(["PAIEMENTS_FERMES", "CHIFFREMENT_NON_CONFIGURE"]);
+
+export function assistantSumup(ctx: ContexteAssistant) {
+  const c = ctx.compte; const code = ctx.dernierCode || null;
+  const cap = capacitesSumup(c?.portees || []);
+  const dejaConnecte = !!c && ["connecte", "expire", "erreur"].includes(c.statut) && (c.portees.length > 0 || !!c.derniere_synchro);
+  const E: EtapeAssistant[] = [];
+  E.push({ cle: "base", titre: "Module de paiement activé dans la base", acteur: "fondatrice",
+    statut: ctx.baseActive ? "fait" : "bloque",
+    explication: ctx.baseActive ? "Les tables de paiement propres à l'entreprise sont en place." : "Migration 0149 préparée, appliquée seulement après une sauvegarde restaurée « COMPLET » et l'accord de la fondatrice. En attendant, l'entreprise prépare son catalogue, ses tarifs et ses devis." });
+  E.push({ cle: "serveur", titre: "Service ouvert sur le serveur", acteur: "fondatrice",
+    statut: !ctx.baseActive ? "en_attente" : code && BLOQUE_SERVEUR.has(code) ? "bloque" : dejaConnecte ? "fait" : "a_verifier",
+    explication: code && BLOQUE_SERVEUR.has(code) ? EXPLICATIONS_CODES[code] : "Réglages serveur de la fondatrice (ouverture du service, clé de chiffrement). Vérifié au premier essai de connexion." });
+  E.push({ cle: "application", titre: "Application Bellaïa enregistrée chez SumUp", acteur: "fondatrice",
+    statut: !ctx.baseActive ? "en_attente" : code === "APPLICATION_OAUTH_ABSENTE" ? "bloque" : dejaConnecte ? "fait" : "a_verifier",
+    explication: code === "APPLICATION_OAUTH_ABSENTE" ? EXPLICATIONS_CODES[code] : "Enregistrement unique sur le portail développeurs de SumUp, avec l'adresse de retour de Bellaïa. Aucune donnée de l'entreprise n'y est saisie." });
+  const statutConnexion: StatutEtape = !ctx.baseActive ? "en_attente" : c?.statut === "connecte" ? "fait" : code && (BLOQUE_SERVEUR.has(code) || code === "APPLICATION_OAUTH_ABSENTE") ? "en_attente" : "a_faire";
+  E.push({ cle: "connexion", titre: "Compte SumUp de l'entreprise connecté", acteur: "dirigeante", statut: statutConnexion,
+    action: c && ["expire", "erreur"].includes(c.statut) ? "reconnecter" : c?.statut === "connecte" ? "verifier" : "connecter",
+    explication: c?.statut === "connecte" ? "Connexion active. Elle peut être vérifiée à tout moment."
+      : code && EXPLICATIONS_CODES[code] && !BLOQUE_SERVEUR.has(code) && code !== "APPLICATION_OAUTH_ABSENTE" ? EXPLICATIONS_CODES[code]
+      : "Bouton « Connecter » : vous êtes envoyée sur la page officielle de SumUp, vous y acceptez l'accès, puis vous revenez ici. Bellaïa ne voit jamais votre mot de passe." });
+  E.push({ cle: "test", titre: "Essai avec un compte de test SumUp", acteur: "dirigeante",
+    statut: !c || c.statut !== "connecte" ? "en_attente" : c.mode === "sandbox" || c.mode === "production" ? "fait" : "a_faire",
+    explication: "Recommandé avant tout encaissement : un compte de test SumUp (bac à sable) ne déplace aucun argent." });
+  E.push({ cle: "lecture", titre: "Transactions et versements synchronisés", acteur: "dirigeante",
+    statut: !c || c.statut !== "connecte" ? "en_attente" : !cap.lireTransactions ? "bloque" : c.derniere_synchro ? "fait" : "a_faire",
+    action: c?.statut === "connecte" && cap.lireTransactions ? "synchroniser" : undefined,
+    explication: c?.statut === "connecte" && !cap.lireTransactions ? "SumUp n'a pas accordé la lecture de l'historique : reconnectez le compte en acceptant tous les accès demandés." : "Récupère les ventes, frais et versements bancaires de l'entreprise, sans double comptage." });
+  E.push({ cle: "encaissement", titre: "Autorisation d'encaisser depuis Bellaïa", acteur: "sumup",
+    statut: !c || c.statut !== "connecte" ? "en_attente" : cap.creerPaiements ? "fait" : "en_attente",
+    explication: cap.creerPaiements ? "SumUp a accordé l'encaissement : paiement en ligne, acompte, solde et remboursement possibles."
+      : "SumUp accorde l'autorisation « payments » après une vérification manuelle de l'application. En attendant, les paiements se font dans l'application SumUp comme aujourd'hui." });
+  E.push({ cle: "reel", titre: "Encaissements réels activés", acteur: "fondatrice",
+    statut: c?.mode === "production" && c.encaissements_actifs && cap.creerPaiements ? "fait" : "desactive",
+    explication: "Volontairement désactivé : s'active seulement après les essais réussis en compte de test et l'accord explicite de la fondatrice et de la dirigeante." });
+  const faites = E.filter(e => e.statut === "fait").length;
+  const prochaine = E.find(e => e.statut !== "fait" && e.statut !== "desactive") || null;
+  const disponibles = FONCTIONS_SUMUP.filter(f => f.dispo === "automatisable" && (f.fonction.startsWith("Connexion") || f.fonction.startsWith("Notifications") ? c?.statut === "connecte" : f.fonction.startsWith("Historique") ? cap.lireTransactions && c?.statut === "connecte" : (cap.lireProfil && c?.statut === "connecte"))).map(f => f.fonction);
+  const nonActivees = FONCTIONS_SUMUP.filter(f => !disponibles.includes(f.fonction) && f.dispo !== "manuel").map(f => f.fonction);
+  const manquantes = c?.statut === "connecte" ? [...PORTEES_SUMUP.lecture, ...PORTEES_SUMUP.encaissement].filter(p => !c.portees.includes(p)) : [];
+  return { etapes: E, faites, total: E.length, prochaine, fonctionsDisponibles: disponibles, fonctionsNonActivees: nonActivees, autorisationsManquantes: manquantes, dansSumup: FONCTIONS_SUMUP.filter(f => f.dispo === "manuel").map(f => f.fonction) };
+}

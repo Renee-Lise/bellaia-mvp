@@ -121,3 +121,22 @@ Points couverts :
 5. Dans Vercel, sur l'environnement de prévisualisation d'abord : `PAIEMENTS_ORGANISATION_ACTIF=true`, `PAIEMENTS_CLE_CHIFFREMENT` (32 octets en base64), `SUMUP_OAUTH_CLIENT_ID`, `SUMUP_OAUTH_CLIENT_SECRET`, `NEXT_PUBLIC_APP_URL`. Ces valeurs se saisissent dans Vercel, jamais dans une conversation ni dans le dépôt.
 6. Elsa connecte d'abord un **compte de test SumUp**, puis vérifie, synchronise et simule.
 7. Elsa connecte son compte réel. Les encaissements restent désactivés tant que la fondatrice n'a pas validé les autorisations (`ventes_actives`) et qu'Elsa ne les a pas activés.
+
+## 8. Assistant de configuration guidé (30/11)
+
+Onglet par défaut de Paramètres › Moyens de paiement : **Configuration guidée**. Règle pure `assistantSumup()` dans `src/modules/paiements/multiEntreprises.ts`.
+
+| N° | Étape | Qui agit | Comment le statut est établi |
+|---|---|---|---|
+| 1 | Module activé dans la base | Fondatrice | Tables 0149 présentes (sinon « bloqué », la préparation continue) |
+| 2 | Service ouvert sur le serveur | Fondatrice | Code serveur `PAIEMENTS_FERMES` ou `CHIFFREMENT_NON_CONFIGURE` = bloqué ; vérifié au premier essai |
+| 3 | Application Bellaïa enregistrée chez SumUp | Fondatrice | Code `APPLICATION_OAUTH_ABSENTE` = bloqué |
+| 4 | Compte SumUp de l'entreprise connecté | Dirigeante | Statut du compte ; codes d'erreur traduits en phrases (compte déjà relié, plusieurs comptes marchands…) |
+| 5 | Essai avec un compte de test | Dirigeante | Mode bac à sable recommandé avant tout encaissement |
+| 6 | Transactions et versements synchronisés | Dirigeante | Portée de lecture accordée + date de dernière synchronisation |
+| 7 | Autorisation d'encaisser (« payments ») | SumUp | Accordée après vérification manuelle par SumUp |
+| 8 | Encaissements réels | Fondatrice | **Désactivés volontairement** ; actifs seulement si compte réel + « payments » + activation explicite |
+
+L'écran affiche aussi : fonctions disponibles maintenant, fonctions pas encore activées, autorisations SumUp manquantes, opérations qui restent dans SumUp. Aucun champ de mot de passe ou de clé.
+
+Tests : `tests/unit/t_assistant_sumup.js` 21/21 ; `tests/iphone/t_moyens_paiement.js` 64/64 (iPhone 13 et Pixel 7, base et routes simulées).

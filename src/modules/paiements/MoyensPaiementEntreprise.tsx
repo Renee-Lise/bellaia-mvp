@@ -9,13 +9,18 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { sbSelect, jeton } from "../events/eventsAtelierLib";
 import { C, SA, btn, carte, euros } from "../equipe/equipeLib";
-import { FONCTIONS_SUMUP, LIBELLES_STATUT, PORTEES_A_DEMANDER_A_SUMUP, capacitesSumup, exportCsv, tableauDeBord, type StatutCommandePaiement } from "./multiEntreprises";
+import { FONCTIONS_SUMUP, LIBELLES_STATUT, PORTEES_A_DEMANDER_A_SUMUP, assistantSumup, capacitesSumup, type StatutEtape, exportCsv, tableauDeBord, type StatutCommandePaiement } from "./multiEntreprises";
 
 type Compte = { id: string; prestataire: string; mode: string; statut: string; merchant_code: string | null; nom_marchand: string | null; portees: string[]; encaissements_actifs: boolean; derniere_synchro: string | null; derniere_verification: string | null; derniere_erreur: string | null };
 const STATUTS: Record<string, [string, string]> = {
   non_connecte: ["Non connecté", C.doux], connecte: ["Connecté", C.ok], expire: ["Autorisation expirée : reconnexion nécessaire", C.orange],
   erreur: ["Erreur de connexion", C.rouge], deconnecte: ["Déconnecté", C.doux],
 };
+const ETAPE: Record<StatutEtape, [string, string, string]> = {
+  fait: ["✅", "Fait", C.ok], a_faire: ["👉", "À faire", C.bleu], bloque: ["⛔", "Bloqué", C.rouge],
+  en_attente: ["⏳", "En attente", C.doux], a_verifier: ["🔎", "À vérifier", C.orange], desactive: ["🔒", "Désactivé volontairement", C.doux],
+};
+const ACTEURS: Record<string, string> = { fondatrice: "La fondatrice", dirigeante: "Vous", sumup: "SumUp" };
 const MODES: Record<string, string> = { preparation: "Mode préparation (simulations uniquement)", sandbox: "Compte de test SumUp (bac à sable, aucun argent réel)", production: "Compte réel" };
 
 async function appeler(action: string, corps: Record<string, unknown>) {
@@ -26,7 +31,8 @@ async function appeler(action: string, corps: Record<string, unknown>) {
 }
 
 export default function MoyensPaiementEntreprise({ organisationId, nomEntreprise, vueFondatrice = false }: { organisationId: string; nomEntreprise: string; vueFondatrice?: boolean }) {
-  const [vue, setVue] = useState<"sumup" | "finances" | "fonctions">("sumup");
+  const [vue, setVue] = useState<"assistant" | "sumup" | "finances" | "fonctions">("assistant");
+  const [dernierCode, setDernierCode] = useState<string | null>(null);
   const [etat, setEtat] = useState<"chargement" | "pret" | "base_absente">("chargement");
   const [compte, setCompte] = useState<Compte | null>(null);
   const [donnees, setDonnees] = useState<{ tx: any[]; vers: any[]; cmd: any[]; ops: any[]; journal: any[] }>({ tx: [], vers: [], cmd: [], ops: [], journal: [] });
@@ -54,7 +60,7 @@ export default function MoyensPaiementEntreprise({ organisationId, nomEntreprise
   const action = async (nom: string, extra: Record<string, unknown> = {}) => {
     setOccupe(nom); setMsg("");
     const r = await appeler(nom, { organisation_id: organisationId, ...extra });
-    setOccupe("");
+    setOccupe(""); setDernierCode(r.ok ? null : (r.code || null));
     if (nom === "sumup-connecter" && r.ok && r.url) { window.location.href = r.url; return; }
     setMsg(r.ok ? (nom === "sumup-synchroniser" ? `✅ ${r.transactions ?? 0} transaction(s) et ${r.versements ?? 0} versement(s) synchronisés${r.erreurs?.length ? ` — ${r.erreurs.join(" ; ")}` : ""}` : nom === "sumup-deconnecter" ? `✅ Compte déconnecté. ${r.rappel || ""}` : `✅ ${STATUTS[r.statut]?.[0] || "Vérification faite"}`) : `❌ ${r.message || r.code || `Erreur ${r.status}`}`);
     charger();
@@ -67,6 +73,8 @@ export default function MoyensPaiementEntreprise({ organisationId, nomEntreprise
   ), [donnees]);
   const cap = capacitesSumup(compte?.portees || []);
   const st = STATUTS[compte?.statut || "non_connecte"];
+  const guide = useMemo(() => assistantSumup({ baseActive: etat === "pret", dernierCode, compte: compte ? { statut: compte.statut as any, mode: compte.mode as any, portees: compte.portees || [], encaissements_actifs: compte.encaissements_actifs, derniere_synchro: compte.derniere_synchro } : null }), [etat, dernierCode, compte]);
+  const lancer = (a?: string) => a === "connecter" || a === "reconnecter" ? action("sumup-connecter", { encaissement: true }) : a === "synchroniser" ? action("sumup-synchroniser") : a === "verifier" ? action("sumup-verifier") : undefined;
 
   const exporter = () => {
     const csv = exportCsv(donnees.tx.map(x => ({ id: x.transaction_code || x.id_prestataire, montant_centimes: x.montant_centimes, statut: x.statut, horodatage: x.horodatage, montant_rembourse_centimes: x.montant_rembourse_centimes })));
@@ -83,7 +91,7 @@ export default function MoyensPaiementEntreprise({ organisationId, nomEntreprise
     <div data-test="moyens-paiement" style={{ fontFamily: SA, color: C.texte, display: "flex", flexDirection: "column", gap: 10 }}>
       <div style={{ fontSize: 12, color: C.doux }}>Paramètres › Moyens de paiement › <b style={{ color: C.texte }}>SumUp</b></div>
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-        {([["sumup", "Connexion SumUp"], ["finances", "Tableau de bord financier"], ["fonctions", "Ce que permet SumUp"]] as const).map(([k, l]) =>
+        {([["assistant", "Configuration guidée"], ["sumup", "Connexion SumUp"], ["finances", "Tableau de bord financier"], ["fonctions", "Ce que permet SumUp"]] as const).map(([k, l]) =>
           <button key={k} data-test={`pmt-${k}`} style={btn(vue === k)} onClick={() => setVue(k)}>{l}</button>)}
       </div>
       {msg && <div role="status" style={{ fontSize: 13, color: msg.startsWith("❌") ? C.rouge : C.ok, overflowWrap: "anywhere" }}>{msg}</div>}
@@ -92,6 +100,33 @@ export default function MoyensPaiementEntreprise({ organisationId, nomEntreprise
         <div data-test="pmt-preparation" style={{ ...carte, borderColor: `${C.orange}66`, fontSize: 13, lineHeight: 1.5 }}>
           🛠 <b>Préparation.</b> Le module de paiement propre à {nomEntreprise} est prêt dans l'application mais pas encore activé dans la base (migration 0149, après sauvegarde vérifiée et accord de la fondatrice).
           Vous pouvez continuer à préparer recettes, tarifs, catalogue et devis prévisionnels.
+        </div>)}
+
+      {etat !== "chargement" && vue === "assistant" && (
+        <div data-test="pmt-assistant" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          <div style={{ ...carte, display: "flex", flexDirection: "column", gap: 6 }}>
+            <b style={{ fontSize: 16 }}>Configurer SumUp pour {nomEntreprise}</b>
+            <div style={{ fontSize: 13, color: C.doux, lineHeight: 1.5 }}>Étape par étape, sans mot de passe ni clé : la connexion se fait sur la page officielle de SumUp. Aucun paiement réel n'est possible tant que les encaissements réels ne sont pas activés.</div>
+            <div aria-label={`${guide.faites} étapes faites sur ${guide.total}`} style={{ height: 8, borderRadius: 4, background: `${C.doux}33`, overflow: "hidden" }}><div style={{ width: `${Math.round(guide.faites / guide.total * 100)}%`, height: "100%", background: C.ok }} /></div>
+            <div data-test="pmt-assistant-avancement" style={{ fontSize: 12, color: C.doux }}>{guide.faites} étape(s) faite(s) sur {guide.total}{guide.prochaine ? <> · prochaine : <b style={{ color: C.texte }}>{guide.prochaine.titre}</b> ({ACTEURS[guide.prochaine.acteur]})</> : " · configuration terminée en test"}</div>
+          </div>
+          {guide.etapes.map((e, i) => (
+            <div key={e.cle} data-test={`pmt-etape-${e.cle}`} data-statut={e.statut} style={{ ...carte, padding: 10, borderColor: guide.prochaine?.cle === e.cle ? `${C.bleu}99` : undefined }}>
+              <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+                <b style={{ fontSize: 14, minWidth: 0, overflowWrap: "anywhere" }}>{i + 1}. {e.titre}</b>
+                <span style={{ fontSize: 12, fontWeight: 800, color: ETAPE[e.statut][2] }}>{ETAPE[e.statut][0]} {ETAPE[e.statut][1]}</span>
+              </div>
+              <div style={{ fontSize: 12, color: C.doux, marginTop: 4, lineHeight: 1.5 }}>Qui agit : <b>{ACTEURS[e.acteur]}</b> · {e.explication}</div>
+              {e.action && etat === "pret" && e.statut !== "en_attente" && (e.statut !== "fait" || e.action === "verifier") &&
+                <button data-test={`pmt-etape-action-${e.cle}`} disabled={!!occupe} style={{ ...btn(e.statut !== "fait"), marginTop: 6 }} onClick={() => lancer(e.action)}>
+                  {e.action === "connecter" ? "🔗 Connecter mon compte SumUp" : e.action === "reconnecter" ? "🔄 Reconnecter mon compte" : e.action === "synchroniser" ? "⟳ Synchroniser maintenant" : "✔ Vérifier ma connexion"}</button>}
+            </div>))}
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 8 }}>
+            <div data-test="pmt-dispo" style={{ ...carte, padding: 10, fontSize: 12 }}><b style={{ color: C.ok }}>Disponible maintenant</b>{guide.fonctionsDisponibles.length ? <ul style={{ margin: "6px 0 0", paddingLeft: 18 }}>{guide.fonctionsDisponibles.map(f => <li key={f}>{f}</li>)}</ul> : <div style={{ color: C.doux, marginTop: 4 }}>Rien tant que le compte n'est pas connecté.</div>}</div>
+            <div data-test="pmt-non-actives" style={{ ...carte, padding: 10, fontSize: 12 }}><b style={{ color: C.orange }}>Pas encore activé</b><ul style={{ margin: "6px 0 0", paddingLeft: 18 }}>{guide.fonctionsNonActivees.map(f => <li key={f}>{f}</li>)}</ul></div>
+            <div data-test="pmt-manquantes" style={{ ...carte, padding: 10, fontSize: 12 }}><b>Autorisations SumUp manquantes</b><div style={{ color: C.doux, marginTop: 4, overflowWrap: "anywhere" }}>{guide.autorisationsManquantes.length ? guide.autorisationsManquantes.join(", ") : compte?.statut === "connecte" ? "Aucune." : "Connu après la connexion."}</div>
+              <div style={{ color: C.doux, marginTop: 6 }}>Toujours dans SumUp : {guide.dansSumup.join(" ; ")}.</div></div>
+          </div>
         </div>)}
 
       {etat === "pret" && vue === "sumup" && (
