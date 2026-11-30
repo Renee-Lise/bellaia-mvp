@@ -50,6 +50,16 @@
 | Recettes : consolidation (familles, fiches complètes) | **Incomplet** | Fiches existantes en base. Consolidation, coûts et marges à faire ; dolcedita.fr refuse la lecture automatique (403) : reprendre les recettes depuis vos captures ou sur autorisation |
 | Mo Ti-Péyi : lot pilote GS (20 fiches) | En développement | Police cursive sous licence à confirmer |
 
+## Mise à jour du 30/11 (second lot)
+| Élément | Statut | Détail |
+|---|---|---|
+| 0134a : sauvegarde ciblée et tests | Testé (réplique) · **décision de la fondatrice** | Sauvegarde du 30/11 identique à celle du 25/11. Faille confirmée puis fermée sur la réplique, avec restauration et réapplication. Aucun compte n'a obtenu de privilège anormal (Drive privé) |
+| Compteur de 60 actions | Analysé · Corrigé (non déployé) | 60 = 60 actions réelles « à faire ». Badge et écran résistent désormais aux coupures réseau. Vues du centre de missions ajoutées (`docs/actions/RAPPROCHEMENT_COMPTEUR_60.md`) |
+| Protection contre les mots de passe compromis | **Inactive en production** | Alerte Supabase toujours présente le 30/11, alors qu'une action la marque « faite ». À activer par la fondatrice (réglages d'authentification Supabase) |
+| Bellaïa Documents | Présent · Testé (31/31, simulateurs 28/28) · Non déployé | 15 modèles ; `Bellaia_documents_lot1.zip` introuvable (`docs/documents/BELLAIA_DOCUMENTS.md`) |
+| Bellaïa Library | Présent · Testé (23/23, simulateurs 30/30) · Non déployé | 35 ouvrages réels (5 collections), lecture, favoris, étagères, reprise, filtres, tableau de bord |
+| Arbitrages éditoriaux de la série 18+ | **Bloqué** | Le texte privé ne peut pas être placé dans le code public. Il faut une table privée réservée aux majeurs (migration à préparer). Les 6 incohérences sont décrites dans le Drive privé |
+
 ## P3 : intelligence artificielle et Bellaïa Core
 
 | Élément | Statut | Détail |
