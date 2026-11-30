@@ -15,8 +15,13 @@ const champ: React.CSSProperties = { width: "100%", boxSizing: "border-box", bac
 const uid = () => (globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random()}`);
 const STATUT: Record<string, [string, "neutre" | "ok" | "alerte" | "accent"]> = { ouvert: ["Ouvert", "alerte"], tranche: ["Tranché", "ok"], reporte: ["Reporté", "neutre"] };
 
+// Arbitrages en mode local (simulation ou base sans 0152) : conservés le temps de la session, sur l'appareil.
+const LOCAUX = new Map<string, Arbitrage[]>();
+export function ajouterArbitrageLocal(a: Arbitrage) { LOCAUX.set(a.oeuvre_id, [...(LOCAUX.get(a.oeuvre_id) || []), a]); }
+
 export default function ArbitragesStudio({ oeuvreId, simul }: { oeuvreId: string; simul: boolean }) {
-  const [liste, setListe] = useState<Arbitrage[]>([]);
+  const [liste, setListeEtat] = useState<Arbitrage[]>(() => simul ? [...(LOCAUX.get(oeuvreId) || [])] : []);
+  const setListe = (f: (l: Arbitrage[]) => Arbitrage[]) => setListeEtat(l => { const n = f(l); if (local) LOCAUX.set(oeuvreId, n); return n; });
   const [local, setLocal] = useState(simul);
   const [ouvert, setOuvert] = useState<string | null>(null);
   const [cmp, setCmp] = useState<[string, string] | null>(null);
@@ -26,7 +31,7 @@ export default function ArbitragesStudio({ oeuvreId, simul }: { oeuvreId: string
   useEffect(() => {
     if (simul) return;
     sbSelect<Arbitrage>("ss_arbitrages", `oeuvre_id=eq.${oeuvreId}&select=*&order=priorite.asc,created_at.asc`)
-      .then(l => setListe(l)).catch(() => setLocal(true));
+      .then(l => setListeEtat(l)).catch(() => { setLocal(true); setListeEtat([...(LOCAUX.get(oeuvreId) || [])]); });
   }, [oeuvreId, simul]);
 
   const enregistrer = async (a: Arbitrage, cree = false) => {
