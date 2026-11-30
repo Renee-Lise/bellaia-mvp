@@ -20,6 +20,7 @@ import { C, SA, btn, champ, lbl, carte, euros, versCentimes, heure, sha256, nomF
 import EspaceEquipe from "./EspaceEquipe";
 import AtelierImport from "../food/AtelierImport";
 import MoyensPaiementEntreprise from "../paiements/MoyensPaiementEntreprise";
+import AtelierVildor from "../vildor/AtelierVildor";
 
 const STATUTS_ORG: [string, string, string][] = [
   ["en_creation", "Entreprise en création", C.orange], ["immatriculation_en_cours", "Immatriculation en cours", C.orange],
@@ -41,7 +42,7 @@ const DOCS: [string, string][] = [
 ];
 const STATUTS_DOC: Record<string, [string, string]> = { a_verifier: ["À vérifier", C.orange], valide: ["Validé", C.ok], refuse: ["Refusé", C.rouge], expire: ["Expiré", C.rouge] };
 
-type Onglet = "accueil" | "entreprise" | "documents" | "produits" | "commandes" | "missions" | "atelier" | "paiements" | "planning" | "statistiques";
+type Onglet = "accueil" | "entreprise" | "documents" | "produits" | "commandes" | "missions" | "atelier" | "paiements" | "planning" | "statistiques" | "jour" | "stocks" | "ingredients" | "achats" | "clients";
 
 export default function EspaceVildor({ user, mode = "partenaire", orgId }: { user?: any; mode?: "partenaire" | "fondatrice"; orgId?: string }) {
   const fond = mode === "fondatrice";
@@ -82,7 +83,7 @@ export default function EspaceVildor({ user, mode = "partenaire", orgId }: { use
   return (
     <div style={{ fontFamily: SA, color: C.texte, display: "flex", flexDirection: "column", gap: 12, maxWidth: 820, margin: "0 auto" }}>
       <div style={{ display: "flex", gap: 6, overflowX: "auto", paddingBottom: 2 }} data-test="vildor-nav">
-        {([["accueil", "🏠 Accueil"], ["commandes", "🧾 Commandes"], ["planning", "📅 Planning"], ["produits", "🧁 Produits & tarifs"], ["atelier", "👩‍🍳 Atelier & recettes"], ["documents", `📁 Documents (${docs.length})`], ["missions", "🗂 Missions"], ["statistiques", "📊 Statistiques"], ["paiements", "💳 Finances & SumUp"], ["entreprise", "🛡 Mes autorisations"]] as [Onglet, string][]).map(([k, l]) =>
+        {([["accueil", "🏠 Accueil"], ["commandes", "🧾 Commandes"], ["jour", "👩‍🍳 Atelier du jour"], ["planning", "📅 Planning"], ["stocks", "📦 Stocks"], ["ingredients", "🥚 Ingrédients"], ["achats", "🛒 Achats"], ["clients", "👥 Clients"], ["produits", "🧁 Produits & tarifs"], ["atelier", "📚 Fiches recettes"], ["documents", `📁 Documents (${docs.length})`], ["missions", "🗂 Missions"], ["statistiques", "📊 Statistiques"], ["paiements", "💳 Finances & SumUp"], ["entreprise", "🛡 Mes autorisations"]] as [Onglet, string][]).map(([k, l]) =>
           <button key={k} data-test={`vildor-onglet-${k}`} style={{ ...btn(onglet === k), flexShrink: 0 }} onClick={() => setOnglet(k)}>{l}</button>)}
       </div>
       {msg && <div style={{ fontSize: 13, color: msg.startsWith("❌") ? C.rouge : C.ok }}>{msg}</div>}
@@ -98,6 +99,7 @@ export default function EspaceVildor({ user, mode = "partenaire", orgId }: { use
       {onglet === "missions" && <EspaceEquipe user={user} role={fond ? "fondatrice" : "partenaire"} />}
       {/* Même moteur d'import que Bella'Food, espace VILDOR : données strictement séparées (stockage et lignes de SON organisation). */}
       {onglet === "atelier" && org?.id && <AtelierImport espace="VILDOR" organisationId={org.id} />}
+      {(["jour", "stocks", "ingredients", "achats", "clients"] as Onglet[]).includes(onglet) && org?.id && <AtelierVildor organisationId={org.id} vue={onglet as any} cmds={cmds} />}
       {onglet === "paiements" && org?.id && <MoyensPaiementEntreprise organisationId={org.id} nomEntreprise={org.nom_commercial} vueFondatrice={fond} />}
     </div>
   );
@@ -162,7 +164,11 @@ function TableauDeBord({ user, org, docs, cmds, prods, st, active, fond, aller, 
       <div style={{ fontWeight: 800 }}>Mon entreprise</div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 10 }}>
         {tuile("produits", "🧁", "Produits & tarifs", prods == null ? "—" : prods.length, "Mes tarifs fournisseur", "produits")}
-        {tuile("atelier", "👩‍🍳", "Atelier & recettes", "Ouvrir", "Importer fiches et recettes", "atelier", "#e879a6")}
+        {tuile("jour", "👩‍🍳", "Atelier du jour", "Ouvrir", "Préparations à faire", "jour", "#e879a6")}
+        {tuile("stocks", "📦", "Stocks & ingrédients", "Ouvrir", "Stock, pertes, inventaires", "stocks", C.orange)}
+        {tuile("achats", "🛒", "Achats", "Ouvrir", "Liste d'achats par fournisseur", "achats", C.or)}
+        {tuile("clients", "👥", "Clients", "Ouvrir", "Clients professionnels et directs", "clients", C.violet)}
+        {tuile("atelier", "📚", "Fiches recettes", "Ouvrir", "Importer fiches et recettes", "atelier", "#e879a6")}
         {tuile("missions", "🗂", "Missions", "Ouvrir", "Mes missions et livrables", "missions", C.bleu)}
         {tuile("finances", "💳", "Finances & SumUp", "Ouvrir", "Mon compte SumUp indépendant", "paiements", C.ok)}
         {tuile("statistiques", "📊", "Statistiques", cmds == null ? "—" : reelles(cmds).length, "Commandes réelles", "statistiques", C.or)}
@@ -170,7 +176,7 @@ function TableauDeBord({ user, org, docs, cmds, prods, st, active, fond, aller, 
       </div>
       {prochains.length > 0 && <div style={{ ...carte, display: "flex", flexDirection: "column", gap: 6 }}><b>📅 Prochains retraits</b>{prochains.map((c: any) => <div key={c.id} style={{ fontSize: 13 }}>{jourFr(c.date_retrait)} · {c.reference}{c.simulation ? " (simulation)" : ""}</div>)}</div>}
       <div data-test="vildor-a-construire" style={{ ...carte, fontSize: 12, color: C.doux, lineHeight: 1.5 }}>
-        🧱 <b style={{ color: C.texte }}>En construction dans votre espace</b> (données séparées de Bella'Studio) : stocks et ingrédients, achats et listes de courses, préparations techniques, clients directs, coûts de revient et marges, hygiène et traçabilité. Ils apparaîtront ici dès qu'ils fonctionneront réellement.
+        🧱 <b style={{ color: C.texte }}>En construction dans votre espace</b> (données séparées de Bella'Studio) : coûts de revient complets (main-d'œuvre, énergie, emballages), marges, hygiène et traçabilité (lots, DLC, températures). Atelier du jour, stocks, ingrédients, achats et clients sont prêts et s'activeront avec la base (migration 0151).
       </div>
     </div>
   );
