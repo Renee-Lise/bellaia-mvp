@@ -1,10 +1,12 @@
 // Catalogue fusionné de Bellaïa Documents, sans doublon :
 //  • DOC-001 à DOC-010 : modèles génériques du lot 1 (zip du 30/11) — modèles de RÉFÉRENCE ;
 //  • PACK-xx : modèles du pack du 23/11, spécifiques à un pôle. Quand un PACK couvre le même besoin qu'un DOC,
-//    il devient une VARIANTE du modèle de référence (champ variante_de), jamais un doublon.
+//    il devient une VARIANTE du modèle de référence (champ variante_de), jamais un doublon ;
+//  • BEL-01 à BEL-28 : rédactions originales du 30/11 complétant les 41 familles attendues (brouillons à vérifier).
 import type { Modele } from "./moteur";
 import { MODELES_DOC } from "./modelesDoc.generated";
 import { MODELES_PACK } from "./modelesPack.generated";
+import { MODELES_BELLAIA } from "./modelesBellaia";
 
 export const VARIANTES: Record<string, string> = {
   "PACK-12": "DOC-001", // contrat de prestation événementielle → contrat de prestation de services
@@ -17,6 +19,7 @@ export type ModeleCatalogue = Modele & { variante_de?: string | null };
 export const CATALOGUE: ModeleCatalogue[] = [
   ...MODELES_DOC.map(m => ({ ...m, variante_de: null })),
   ...MODELES_PACK.map(m => ({ ...m, variante_de: VARIANTES[m.id] ?? null })),
+  ...MODELES_BELLAIA.map(m => ({ ...m, variante_de: null })),
 ];
 const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
 /** Contrôle d'import : identifiants uniques, aucun titre identique entre deux modèles de référence. */

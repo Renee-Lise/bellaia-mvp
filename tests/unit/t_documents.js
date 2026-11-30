@@ -55,10 +55,11 @@ const cv = D.couverture(MODELES_PACK); t('couverture : présents et absents iden
 const { MODELES_DOC } = charger(path.join(__dirname, '../../src/modules/documents/modelesDoc.generated.ts'));
 const K = charger(path.join(__dirname, '../../src/modules/documents/catalogue.ts'));
 t('lot 1 : 10 modèles importés, tous en brouillon à vérifier, non publiés', MODELES_DOC.length === 10 && MODELES_DOC.every(m => m.statut === 'brouillon_a_verifier' && /non publié/.test(m.source)));
-t('catalogue fusionné : 25 modèles, aucun doublon ni variante orpheline', K.CATALOGUE.length === 25 && K.controlerCatalogue().length === 0);
+t('catalogue fusionné : 53 modèles (10 + 15 + 28), aucun doublon ni variante orpheline', K.CATALOGUE.length === 53 && K.controlerCatalogue().length === 0);
 t('les modèles BSH proches deviennent des variantes du modèle de référence', K.CATALOGUE.find(m => m.id === 'PACK-07').variante_de === 'DOC-007' && K.CATALOGUE.filter(m => m.variante_de).length === 5);
 t('un doublon serait détecté', K.controlerCatalogue([...K.CATALOGUE, { ...K.CATALOGUE[0], id: 'X-1' }]).some(e => /doublon de titre/.test(e)));
-const cv2 = D.couverture(K.CATALOGUE); t('familles attendues : 13 modèles présents sur 41 après fusion', cv2.length === 41 && cv2.filter(x => x.present).length === 13);
+const cv2 = D.couverture(K.CATALOGUE); t('familles attendues : 41 couvertes sur 41', cv2.length === 41 && cv2.every(x => x.present));
+t('sans les rédactions du 30/11 : 13 sur 41 (couverture calculée, jamais déclarée)', D.couverture(K.CATALOGUE.filter(m => !m.id.startsWith('BEL'))).filter(x => x.present).length === 13);
 const doc1 = K.CATALOGUE.find(m => m.id === 'DOC-001');
 t('variables {{…}} détectées', D.extraireChamps(doc1.contenu).includes('prestataire_siret'));
 const rd = D.preremplir(doc1.contenu, ctx);
@@ -67,4 +68,45 @@ t('TVA absente : variable laissée à compléter, jamais inventée', rd.texte.in
 t('signatures jamais préremplies, aucun marqueur retraité', rd.texte.includes('[SIGNATURES]') && !rd.texte.includes('À COMPLÉTER : À COMPLÉTER'));
 const ml = D.preremplir(K.CATALOGUE.find(m => m.id === 'DOC-006').contenu, { emetteur: { raison_sociale: 'X' } });
 t('mentions légales : SIRET, forme juridique et hébergeur manquants listés', ml.manquants.some(m => m.champ === 'siret') && ml.libres.includes('hebergeur_nom'));
+
+// Rédactions du 30/11 (BEL-01 à BEL-28) : aucune donnée juridique ou d'entreprise inventée
+const { MODELES_BELLAIA } = charger(path.join(__dirname, '../../src/modules/documents/modelesBellaia.ts'));
+t('28 modèles rédigés, identifiants uniques, chacun couvre une famille attendue', MODELES_BELLAIA.length === 28 && new Set(MODELES_BELLAIA.map(m => m.id)).size === 28 && MODELES_BELLAIA.every(m => D.ATTENDUS.some(a => a.titre === m.titre && a.famille === m.famille)));
+t('tous « brouillon à vérifier », avertissement de conformité, source datée, aucune vérification déclarée', MODELES_BELLAIA.every(m => m.statut === 'brouillon_a_verifier' && m.contenu.includes('CONFORMITÉ À VÉRIFIER SUR SOURCES OFFICIELLES') && /30\/11\/2026/.test(m.source) && m.verifications.length === 0));
+const tout = MODELES_BELLAIA.map(m => m.contenu).join('\n');
+t('aucun numéro ressemblant à un SIRET, un SIREN ou une TVA intracommunautaire', !/\b\d{3}\s?\d{3}\s?\d{3}(\s?\d{5})?\b/.test(tout) && !/\bFR\s?[0-9A-Z]{2}\s?\d{9}\b/.test(tout));
+t('aucun montant, pourcentage ni délai chiffré imposé (tout est à compléter)', !/\d+([,.]\d+)?\s?(€|euros?|%)/i.test(tout) && !/\b\d+\s+(jours?|mois|ans?|heures?)\b/i.test(tout));
+t('références légales : seulement RGPD, loi Informatique et Libertés et CPI L131-3, chacune « à revérifier », le reste signalé à vérifier', (tout.replace(/^## Article \d+ — .*$/gm, '').match(/article[s]? \d+|L\d{3}-\d+/gi) || []).every(x => /^(articles? (6|9|12|15|21|28|30|82)|L131-3|article L131-3)$/i.test(x)) && /RÉFÉRENCE À VÉRIFIER SUR LÉGIFRANCE/.test(tout));
+t('chaque modèle a sa zone [SIGNATURES] ou de validation, jamais préremplie', MODELES_BELLAIA.filter(m => !['Politique de confidentialité', 'Politique de cookies', 'Registre des traitements de données', 'Charte de modération', 'Règlement des espaces communautaires', "Conditions générales d'utilisation", 'Conditions générales de vente', "Politique d'annulation et de remboursement", 'Fiche de suivi des compétences'].includes(m.titre)).every(m => m.contenu.includes('[SIGNATURES]')));
+t('contrats : identité de l\'entreprise reprise des données (jamais inventée)', MODELES_BELLAIA.filter(m => m.famille === 'contrats').every(m => /\[ENTITÉ \/ NOM LÉGAL \/ SIRET \/ ADRESSE\]/.test(m.contenu)));
+const rc = D.preremplir(MODELES_BELLAIA.find(m => m.titre === 'Contrat de fourniture').contenu, ctx);
+t('préremplissage d\'un nouveau modèle : données réelles reprises, TVA et références laissées à compléter', rc.texte.includes('Bella Studio (fictif), SIRET 00000000000000') && rc.texte.includes('[À COMPLÉTER : À VÉRIFIER SELON OPÉRATION ET TERRITOIRE]') && rc.texte.includes('[À COMPLÉTER : RÉFÉRENCE À VÉRIFIER SUR LÉGIFRANCE]'));
+t('finalisation bloquée tant qu\'une référence légale n\'est pas vérifiée', D.peutFinaliser(MODELES_BELLAIA[0], D.preremplir(MODELES_BELLAIA[0].contenu, ctx)).ok === false);
+t('jeunesse et adultes séparés dans les modèles concernés', ['Contrat d\'auteur', 'Contrat d\'illustration', 'Charte de modération', 'Règlement des espaces communautaires', "Conditions générales d'utilisation", 'Fiche de préparation événementielle'].every(ti => /séparé|jamais réunies|font l'objet de commandes séparées|n'accueille aucun mineur|sans aucun lien depuis les espaces jeunesse/i.test(MODELES_BELLAIA.find(m => m.titre === ti).contenu)));
+t('recherche : un nouveau modèle se trouve sans accents', D.rechercher(K.CATALOGUE, 'retractation').some(m => m.id === 'BEL-23'));
+// Export Word (.docx)
+const X = charger(path.join(__dirname, '../../src/modules/documents/docx.ts'));
+t('CRC32 de référence', X.crc32(new TextEncoder().encode('123456789')) === 0xcbf43926);
+const os = require('os'); const fs = require('fs'); const cp = require('child_process');
+const dossier = fs.mkdtempSync(path.join(os.tmpdir(), 'docx-')); const f = path.join(dossier, 'essai.docx');
+const md = D.preremplir(MODELES_BELLAIA.find(m => m.titre === "Politique d'annulation et de remboursement").contenu, ctx).texte + '\n\n[SIGNATURES]\n';
+fs.writeFileSync(f, X.versDocx(md, { titre: 'Essai', entreprise: 'Bella Studio (fictif)', reference: 'RES-1' }));
+let integre = ''; try { integre = cp.execFileSync('python3', ['-I', '-c', 'import sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); print(z.testzip(), len(z.namelist()))', f]).toString().trim(); } catch (e) { integre = 'erreur ' + e.message; }
+t('DOCX : archive intègre (zipfile), 7 parties', integre === 'None 7');
+let texte = ''; try { texte = cp.execFileSync('pandoc', ['-f', 'docx', '-t', 'plain', '--wrap=none', f]).toString(); } catch (e) { texte = ''; }
+const plat = s => s.replace(/\*\*|^#+ /gm, '').replace(/\s+/g, ' ').trim();
+const paragraphes = md.split(/\n{2,}/).map(b => b.trim()).filter(b => b && !/^\|/.test(b) && !/^\[SIGNATURES\]$/.test(b));
+t('DOCX relu par pandoc : chaque paragraphe du modèle prérempli présent à l\'identique', texte.length > 0 && paragraphes.every(b => plat(texte).includes(plat(b))));
+t('DOCX : tableau Markdown converti, champs à compléter conservés, tableau de signature', /Délai avant la date prévue/.test(texte) && texte.includes('[À COMPLÉTER : DÉLAI 1]') && /Nom et qualité/.test(texte) && /Partie A/.test(texte));
+const xmlDoc = X.corpsDocx(md); t('DOCX : champs à compléter surlignés, titres stylés, caractères échappés', xmlDoc.includes('w:highlight w:val="yellow"') && xmlDoc.includes('w:val="Titre2"') && X.corpsDocx('A & B < C').includes('A &amp; B &lt; C'));
+t('DOCX : archive reproductible (même contenu → mêmes octets)', Buffer.compare(Buffer.from(X.versDocx('x', { titre: 't' })), Buffer.from(X.versDocx('x', { titre: 't' }))) === 0);
+t('DOCX : entreprise absente signalée dans l\'en-tête, jamais inventée', Buffer.from(X.versDocx('x', { titre: 't' })).toString('utf8').includes('[À COMPLÉTER : entreprise émettrice]'));
+fs.rmSync(dossier, { recursive: true, force: true });
+// Isolation renforcée : modèles personnalisés et émetteurs entre entreprises
+const perso2 = D.dupliquer(MODELES_BELLAIA[1], 'b-1', 'org-b');
+const visA = D.modelesVisibles([...K.CATALOGUE, perso, perso2], 'org-vd');
+t("isolation : l'entreprise A voit ses modèles et les communs, jamais ceux de B", visA.some(m => m.id === 'vd-1') && !visA.some(m => m.id === 'b-1') && visA.length === K.CATALOGUE.length + 1);
+t('isolation : sans entreprise (fondatrice, pôles internes), aucun modèle personnalisé d\'entreprise visible', D.modelesVisibles([...K.CATALOGUE, perso, perso2], null).length === K.CATALOGUE.length);
+t("isolation : la recherche ne fait pas remonter le modèle d'une autre entreprise", !D.rechercher(D.modelesVisibles([...K.CATALOGUE, perso2], 'org-vd'), 'copie').some(m => m.id === 'b-1'));
+t('isolation : un émetteur d\'entreprise ne retombe jamais sur un pôle interne', D.emetteurPour({ organisation_id: 'org-b', pole: 'FOOD' }, [{ bu: 'FOOD', ...bella }], [vd]) === null);
 console.log(`RÉSULTAT : ${ok}/${n}`); process.exit(ok === n ? 0 : 1);
