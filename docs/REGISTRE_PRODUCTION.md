@@ -12,7 +12,7 @@
 
 **Règle :** un bouton, une maquette ou un écran de démonstration ne fait pas un module terminé. Rien n'est indiqué « validé sur appareil réel » sans test fait par la fondatrice sur son appareil.
 
-**Production :** aucune migration depuis 0128. Les migrations 0129 à 0150 et 0134a sont préparées, non appliquées. Condition préalable : une sauvegarde complète **restaurée** avec le verdict « COMPLET ».
+**Production :** aucune migration depuis 0128. Les migrations 0129 à 0152 et 0134a sont préparées, non appliquées. Condition préalable : une sauvegarde complète **restaurée** avec le verdict « COMPLET ».
 
 ## P0 : sécurité, sauvegardes, restauration, permissions, infrastructure
 
@@ -72,6 +72,25 @@
 | Protection des mots de passe compromis | Oui | Sans objet | Sans objet | Non | **Inactive** | Non | Offre Supabase Pro (25 USD/mois) | Décision de la fondatrice |
 
 Utilisable depuis le téléphone aujourd'hui (production 0b3c20a) : rien de ce lot. Tout est sur la branche de travail.
+
+## Mise à jour du 30/11 (quatrième lot : sprint différentiel)
+
+| Élément | Cahier des charges | Développé | Testé | Validé | Déployé | Fonctionne réellement | Blocage | Prochaine action |
+|---|---|---|---|---|---|---|---|---|
+| 0134a : exécution isolée | Oui | Fiche d'exécution prête (Drive privé) | Réplique 7/7 ; état de production relevé le 30/11 identique | Non | Non | Non | **Accord de la fondatrice** | Exécuter la fiche (une fonction, contrôles, retour arrière prêt) |
+| Sauvegarde complète + restauration | Oui | Oui (procédure iPhone, scripts figés toujours valides) | Restauration testée en base jetable (lot 7) | Non | Sans objet | Non | Dépôt privé `bellaia-sauvegardes` + 4 secrets : non créés | Fondatrice : créer le dépôt et les secrets, lancer « Sauvegarde Bellaïa » |
+| Mots de passe divulgués refusés (sans offre Pro) | Oui | Oui (Pwned Passwords, k-anonymat) | Unitaire 18/18 | Non | Non | Non | — | Déployer avec le lot A ; réglages gratuits dans Supabase (`docs/securite/PROTECTIONS_AUTH_GRATUITES.md`) |
+| Écart TypeScript production / branche | Oui | 0 erreur sur la branche | Mesuré : 1 418 en production (typage et code mort, aucun plantage identifié) | Non | Non | — | — | Part avec le lot A (`docs/deploiement/ECART_TYPESCRIPT_PROD_DEV.md`) |
+| Action `go_p1` | — | — | Vérifiée en production (15 pôles, univers, dates de mission) | Fondatrice (instruction du 30/11) | **Clôturée en production** | Oui | — | — (59 actions à traiter) |
+| Core › Rapports et tâches | Oui | Oui | Unitaire 19/19, simulateurs 39/39 | Non | Non | Non | Étape de livraison après 0150 | Lot A (fonctionne déjà sans 0150 : décisions dans l'historique) |
+| Bellaïa Documents : 41 familles, export Word | Oui | Oui (53 modèles, générateur .docx sans dépendance) | Unitaire 64/64, simulateurs 38/38 | Non (aucun modèle vérifié juridiquement) | Non | Non | Vérification sur sources officielles | Vérifier les modèles un par un ; bibliothèque privée par entreprise en base |
+| Writing Studio : Arbitrages (0152) | Oui | Oui | Base 12/12, unitaire 12/12, simulateurs 24/24 | Non | Non | Non | 0129 et 0152 non appliquées | Après sauvegarde « COMPLET » et accord |
+| Vil'Dor : atelier, stocks, ingrédients, achats, clients (0151) | Oui | Oui | Unitaire 38/38, base 42/42, simulateurs 52/52 | Non | Non | Non | 0151 non appliquée ; Elsa doit recevoir la fonction « fondatrice_pole » sur Vil'Dor (décision de la fondatrice) | Après sauvegarde « COMPLET » et accord |
+| Centre de direction de la fondatrice | Oui | Oui (blocs, raccourcis, hors ligne) | Unitaire 12/12, simulateurs 33/33, navigation mobile 4 rôles 12/12 | Non (appareil réel) | Non | Non | Interrupteur `PREMIUM_PRODUCTION` = false | Décision de la fondatrice : afficher les visuels premium en production |
+| Réversibilité de 0150 | Oui | Retour complet facultatif | 20 objets conservés documentés ; retour complet 0 écart ; refus si donnée saisie | Non | Non | — | — | — |
+| Livre de coloriage | Oui | Page pilote n° 1 | Contrôles d'impression | **En attente : fondatrice** | Sans objet | — | Validation du pilote | 19 pages après validation seulement |
+
+Utilisable depuis le téléphone aujourd'hui : la clôture de `go_p1` (compteur 59). Tout le reste est sur la branche de travail. Lots de livraison : `docs/deploiement/LOTS_DEPLOYABLES.md`.
 
 ## P3 : intelligence artificielle et Bellaïa Core
 

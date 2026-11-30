@@ -32,7 +32,10 @@
 | 0149 | Paiements par entreprise (SumUp de Vil'Dor indépendant de Bella'Studio), préparée le 30/11 | Non | table `paiement_comptes` absente |
 | 0150 | Centre de missions complet (identifiant, pôle, projet, responsable, étape de livraison et avancement calculé, preuves, récurrence, archivage) + rapports analysés par Core, préparée le 30/11 | Non | colonne `bellaia_actions.identifiant` absente |
 
-**24 migrations en attente** (0129 à 0150 et 0134a ; 0142 et 0134a hors dépôt public).
+| 0151 | Atelier par entreprise (Vil'Dor) : ingrédients, recettes, fournisseurs, achats, mouvements de stock, clients, préparations, vue du stock courant ; isolation par organisation, fondatrice générale sans accès automatique ; préparée le 30/11 | Non | table `atelier_ingredients` absente |
+| 0152 | Arbitrages éditoriaux (Writing Studio, univers adulte) : versions concurrentes conservées, décision justifiée, accès studio seul ; préparée le 30/11 | Non | table `ss_arbitrages` absente ; dépend de 0129 |
+
+**26 migrations en attente** (0129 à 0152 et 0134a ; 0142 et 0134a hors dépôt public).
 
 ## 2. Suivi des migrations par Supabase : mécanisme réel
 
@@ -61,12 +64,16 @@
 | 10 ter | **0148** | Boutique ; indépendante (testée après 0147) |
 | 10 quinquies | **0150** | Centre de missions ; indépendante (strictement additive) |
 | 10 quater | **0149** | Paiements par entreprise ; après 0136 (statut des permissions) et 0147 (fonction « fondatrice du pôle ») |
+| 10 sexies | **0151** | Atelier par entreprise ; après 0136 et 0147 (même modèle d'accès que 0149) |
+| 21 bis | **0152** | Arbitrages éditoriaux ; après 0129 (dernière de la chaîne) |
 | 11 | **0144** | Après 0145 et 0147 (testée dans cet ordre) |
 | 12 | **0139, 0131, 0130, 0132, 0129** | Fonctions secondaires ; 0132 dépend de 0128 (en production) |
 
 L'ordre demandé `0134 → 0135 → 0136 → 0137 → 0145 → 0144` est respecté. Il s'y ajoute **0146 entre 0137 et 0145**, et les autres migrations aux rangs ci-dessus.
 
-**Mise à jour du 30/11 (bis).** 0150 est ajoutée : chaîne de 21 migrations sans erreur, 19/19 sur la réplique. Les 20 écarts supplémentaires après retour arrière correspondent aux colonnes, contraintes et index conservés volontairement par le retour arrière de 0150.
+**Mise à jour du 30/11 (bis).** 0150 est ajoutée : chaîne de 21 migrations sans erreur, 19/19 sur la réplique. Les 20 écarts supplémentaires après retour arrière correspondent aux colonnes, contraintes et index conservés volontairement par le retour arrière de 0150 (détail et retour arrière complet facultatif : `REVERSIBILITE_0150.md`).
+
+**Mise à jour du 30/11 (ter).** 0151 et 0152 ajoutées : chaîne de **23 migrations** sans erreur ni à l'application ni à la réapplication ; scénarios 0151 42/42 et 0152 12/12 ; retours arrière OK ; écarts inchangés (131 lignes, toutes expliquées).
 
 **Mise à jour du 30/11.** 0149 est ajoutée à la chaîne : 20 migrations appliquées deux fois sans erreur. Résultat : 40/40 sur la réplique. Retours arrière et réapplication sans erreur. Le nombre d'écarts après retour arrière est identique à celui du 25/11. Défaut trouvé et corrigé pendant ce test : la première version du retour arrière retirait aussi les règles de la table de production `paiement_historique`.
 
