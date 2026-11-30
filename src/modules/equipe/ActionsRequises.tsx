@@ -9,7 +9,10 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { sbSelect, sbUpdate, sbInsert } from "../events/eventsAtelierLib";
 import { deposerPrive, ouvrirPrive, nomFichierSur } from "./equipeLib";
-import { compterActions, estOuverte } from "../../lib/actionsRequises";
+import { compterActions, estOuverte, vuesMissions } from "../../lib/actionsRequises";
+
+const CLE_CACHE_LISTE = "bellaia_actions_liste";
+const VUES: [string, string][] = [["toutes", "Toutes"], ["mesActions", "Mes actions"], ["mesValidations", "Mes validations"], ["documentsAttendus", "Documents attendus"], ["travauxEnCours", "Travaux en cours"], ["bloquees", "Bloquées"], ["echues", "Échues"], ["terminees", "Terminées"]];
 
 const SA = "system-ui, -apple-system, sans-serif";
 const C = { card: "rgba(255,255,255,0.05)", ligne: "rgba(255,255,255,0.12)", texte: "#f1ece0", doux: "rgba(241,236,224,0.62)", or: "#c9a96e", ok: "#4ade80", rouge: "#f87171", orange: "#fb923c", bleu: "#60a5fa" };
@@ -35,18 +38,29 @@ export default function ActionsRequises() {
   const [ouverte, setOuverte] = useState<string | null>(null);
   const [brouillon, setBrouillon] = useState<Record<string, string>>({});
   const [msg, setMsg] = useState("");
+  const [horsLigne, setHorsLigne] = useState<string | null>(null);
+  const [vue, setVue] = useState("toutes");
 
   const charger = async () => {
     setCharge(true); setErreur("");
     // La ligne « suivi_exigences » porte le tableau de suivi (écran dédié) : ce n'est pas une décision à prendre.
-    try { setActions((await sbSelect("bellaia_actions", "select=*&order=priorite.asc,created_at.asc")).filter((a: any) => a.cle !== "suivi_exigences")); }
-    catch (e: any) { setErreur(String(e?.message || e)); }
+    try {
+      const l = (await sbSelect("bellaia_actions", "select=*&order=priorite.asc,created_at.asc")).filter((a: any) => a.cle !== "suivi_exigences");
+      setActions(l); setHorsLigne(null);
+      try { localStorage.setItem(CLE_CACHE_LISTE, JSON.stringify({ le: new Date().toISOString(), l })); } catch { /* stockage indisponible */ }
+    } catch (e: any) {
+      // Erreur réseau : jamais « aucune action ». Les dernières données connues restent affichées, datées.
+      let cache: any = null; try { cache = JSON.parse(localStorage.getItem(CLE_CACHE_LISTE) || "null"); } catch { /* cache illisible */ }
+      if (cache?.l) { setActions(a => a.length ? a : cache.l); setHorsLigne(cache.le); }
+      setErreur(String(e?.message || e));
+    }
     setCharge(false);
   };
   useEffect(() => { charger(); }, []);
 
   const listeUnivers = useMemo(() => Array.from(new Set(actions.map(a => a.univers))).sort(), [actions]);
-  const visibles = actions.filter(a =>
+  const vues = useMemo(() => vuesMissions(actions) as Record<string, any[]>, [actions]);
+  const visibles = (vue === "toutes" ? actions : (vues[vue] || [])).filter(a =>
     (filtre === "toutes" || (filtre === "faites" ? !estOuverte(a) : estOuverte(a))) && (!univers || a.univers === univers) && (!prio || a.priorite === prio) && (!etatFiltre || etatDe(a) === etatFiltre));
   const titreDe = (cle: string) => actions.find(x => x.cle === cle)?.titre || cle;
   const bloquePar = (a: any) => (a.depend_de || []).filter((c: string) => actions.some(x => x.cle === c && x.statut !== "fait"));
@@ -89,6 +103,10 @@ export default function ActionsRequises() {
         <div style={{ ...btn(true), cursor: "default" }}>{nbOuvertes} en attente</div>
         {compte.enCours > 0 && <div style={{ ...btn(false), cursor: "default" }}>{compte.enCours} en cours</div>}
         <button style={btn()} onClick={ajouter}>＋ Ajouter</button>
+      </div>
+      {horsLigne && <div data-test="actions-hors-ligne" style={{ border: `1px solid ${C.orange}66`, borderRadius: 12, padding: 12, fontSize: 13 }}>⚠️ Connexion impossible : affichage des dernières données connues ({new Date(horsLigne).toLocaleString("fr-FR")}). Elles seront actualisées dès le retour du réseau.</div>}
+      <div data-test="vues-missions" style={{ display: "flex", gap: 6, overflowX: "auto", paddingBottom: 2 }}>
+        {VUES.map(([k, l]) => <button key={k} data-test={`vue-${k}`} style={{ ...btn(vue === k), flexShrink: 0 }} onClick={() => { setVue(k); if (k === "terminees") setFiltre("toutes"); }}>{l}{k !== "toutes" ? ` · ${(vues[k] || []).length}` : ""}</button>)}
       </div>
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
         {([["ouvertes", "En attente"], ["faites", "Faites"], ["toutes", "Toutes"]] as const).map(([k, l]) =>

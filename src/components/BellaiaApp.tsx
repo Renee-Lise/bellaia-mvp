@@ -7,7 +7,7 @@ import { pushSupporte, statutPermissionPush, activerNotificationsPush } from "@/
 import { FOOD_CATEGORIES, SERVICES_EVENEMENT } from "@/modules/food/foodConsts";
 import { getCatalogueFoodPublic, getVariantesFoodPublic, getAllergenesFoodPublic, apercuReduction } from "@/modules/food/catalogueApi";
 import { getMenuJourPublicAujourdhui, getOffrePublique, appliquerOffre } from "@/modules/food/menuJourApi";
-import { REQUETE_ACTIONS, compterActions } from "@/lib/actionsRequises";
+import { REQUETE_ACTIONS, badgeApresLecture, lireBadgeCache, CLE_CACHE_BADGE, type EtatBadge } from "@/lib/actionsRequises";
 import { useRetourNavigateur, installerBalayageRetour } from "@/lib/navigationRetour";
 import { signalerEchecModule, memoriserEcran, ecranMemorise, journaliser, VERSION_APP, useOngletMemorise } from "@/lib/versionApp";
 import { sbSelect } from "@/modules/events/eventsAtelierLib";
@@ -14865,15 +14865,26 @@ export default function BellaiaApp() {
   const groupeActif = groupeDe(groupes, activeF);
   const dernierePage = useRef<Record<string,string>>({});
   const allerA = (id: string) => { const g = groupeDe(groupes, id); if (g) dernierePage.current[g.id] = id; setActiveF(id); };
-  const [nbActions, setNbActions] = useState(0);
+  // Badge des actions : une erreur réseau n'est jamais « 0 action » — dernière valeur connue conservée et datée.
+  const [badgeActions, setBadgeActions] = useState<EtatBadge>(() => { try { return lireBadgeCache(window.localStorage); } catch { return lireBadgeCache(null); } });
+  const nbActions = badgeActions.valeur ?? 0;
   useEffect(() => {
     if (roleNav !== "fondatrice") return;
     let vivant = true;
-    (async () => { try {
-      const t = await (window as any).getTokenAsync?.();
-      const r = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/bellaia_actions?${REQUETE_ACTIONS}`, { headers: { apikey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "", Authorization: `Bearer ${t}` } });
-      if (r.ok && vivant) setNbActions(compterActions(await r.json()).aTraiter);
-    } catch {} })();
+    (async () => {
+      let lecture: { ok: true; actions: any[] } | { ok: false } = { ok: false };
+      try {
+        const t = await (window as any).getTokenAsync?.();
+        const r = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/bellaia_actions?${REQUETE_ACTIONS}`, { headers: { apikey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "", Authorization: `Bearer ${t}` } });
+        if (r.ok) lecture = { ok: true, actions: await r.json() };
+      } catch { /* réseau indisponible : lecture.ok reste faux */ }
+      if (!vivant) return;
+      setBadgeActions(prec => {
+        const suivant = badgeApresLecture(prec, lecture);
+        if (suivant.synchro === "a_jour") { try { window.localStorage.setItem(CLE_CACHE_BADGE, JSON.stringify({ valeur: suivant.valeur, le: suivant.le })); } catch { /* stockage indisponible */ } }
+        return suivant;
+      });
+    })();
     return () => { vivant = false; };
   }, [roleNav, activeF === "actions"]);
   const [previewDemande, setPreview] = useState(null);
@@ -15201,7 +15212,7 @@ export default function BellaiaApp() {
           {groupeActif.pages.map(([id,l])=>(
             <button key={id} onClick={()=>allerA(id)}
               style={{flexShrink:0,minHeight:36,padding:"6px 12px",borderRadius:99,border:"1px solid "+(activeF===id?K.gold:K.border),background:activeF===id?"rgba(201,168,76,0.15)":"transparent",color:activeF===id?K.gold:K.mutedL,fontSize:12,fontWeight:700,fontFamily:SA,cursor:"pointer",whiteSpace:"nowrap"}}>
-              {l}{id==="actions"&&nbActions>0?` · ${nbActions}`:""}
+              {l}{id==="actions"&&nbActions>0?` · ${nbActions}${badgeActions.synchro==="hors_ligne"?" (non synchronisé)":""}`:""}
             </button>
           ))}
         </div>
