@@ -1,0 +1,56 @@
+# Bellaïa : référentiel permanent pour Claude
+
+Ce fichier est la **source unique des règles de travail**. Les détails restent dans les référentiels listés plus bas : il ne faut pas les recopier ici. Langue de travail et des livrables : **français**.
+
+## Protocole permanent d'optimisation (fondatrice, 30/11/2026)
+1. Reprendre au dernier point de progression vérifié, sans refaire les analyses ou audits déjà enregistrés (voir le registre).
+2. Lire seulement les fichiers et sections utiles. Travailler par modifications différentielles et réutiliser l'existant avant de créer.
+3. Préférer les traitements déterministes (scripts, règles pures testées) quand l'IA n'est pas nécessaire. Paralléliser les travaux indépendants.
+4. Lancer les tests ciblés et la non-régression utile. **Ne jamais réduire la couverture de sécurité, la qualité ni le périmètre pour économiser.**
+5. Corriger d'office les anomalies non sensibles du périmètre autorisé. Regrouper les demandes d'autorisation.
+6. Tenir à jour le registre, les tâches, les statuts et les preuves. Archiver ce qui est terminé sans effacer l'historique.
+7. Rapport compact obligatoire : **FAIT / TESTS / COMMITS / PROD / BLOCAGES / ACTION FONDATRICE / NEXT**.
+
+## Interdits et autorisations (non négociables)
+- **Aucune migration ni aucun déploiement en production sans autorisation explicite de la fondatrice.**
+  - Les migrations générales attendent une sauvegarde complète restaurée avec le verdict « COMPLET ».
+  - Le correctif 0134a a sa propre fiche de décision.
+- Ne jamais demander de mot de passe, de code de double authentification ni de clé secrète. Ne jamais placer de secret ou de contenu privé dans ce dépôt public : manuscrits, textes 18+, détails de failles non corrigées.
+- Ne jamais engager de dépense (abonnement, crédits) sans accord.
+- Paiements de test sur données isolées uniquement. Aucun encaissement réel.
+- Ne jamais inventer de donnée juridique ou d'entreprise : mention de TVA, SIRET, autorisation, source, prix fournisseur.
+- Contenus 18+ jamais accessibles aux mineurs, et toujours séparés de la jeunesse.
+- Elsa (Vil'Dor) : ne pas modifier ses droits, son compte ni son mot de passe sans autorisation. Aucun accès à Core, aucun droit financier ou global.
+- Ne pas réécrire l'historique Git. Ne pas écraser de composant sans vérifier ses dépendances.
+- Exclure porc, alcool, canard et foie gras des produits commercialisés. Les tarifs non validés restent des propositions.
+- Bien distinguer **développé, testé (simulateur ou base isolée), validé, déployé, opérationnel**. Un test sur simulateur n'est jamais un test sur appareil réel.
+- La production est la branche `main` (déployée). Le travail se fait sur la branche de session et **n'est pas en production** tant qu'il n'est pas fusionné et déployé.
+
+## Architecture (repères)
+- Next.js 15, React 19 et TypeScript (`strict: false`). L'objectif de 0 erreur TypeScript sur la branche de travail est **atteint**, mais **pas en production** (environ 1 400 erreurs dans `main`).
+- Supabase : production en PostgreSQL 17, organisation sur l'offre **gratuite**. Les migrations sont numérotées dans `supabase/migrations`, avec leur retour arrière dans `rollback/`.
+  - **Ne jamais lancer `supabase db push`.**
+- Application : `src/components/BellaiaApp.tsx`. Les modules sont chargés à la demande par `ModuleEquipe` (nom → import).
+- Modules récents :
+  - `documents/` : moteur, catalogue fusionné, générateur ;
+  - `bibliotheque/` : Bellaïa Library ;
+  - `paiements/` et `lib/paiementsOrganisation/` : SumUp par entreprise ;
+  - `creation/moteurs.ts` : choix des outils sans dépense ;
+  - `lib/actionsRequises.ts` : compteur, vues et badge hors ligne.
+- Pages d'aperçu `/apercu/*`, réservées à la fondatrice et désactivées en production.
+- Règle réseau : une erreur réseau n'est **jamais** « 0 ». Afficher les dernières données connues, datées.
+
+## Tests
+- Unitaires : `node tests/unit/<fichier>.js` (chargeur TypeScript : `tests/unit/charger_ts.js`).
+- Écrans : Playwright, simulateurs iPhone 13 et Pixel 7 ; `next dev -p 3160` avec `NEXT_PUBLIC_SUPABASE_URL=http://localhost:54337` ; réseau simulé par `page.route`. `tests/iphone/mockapp.js` simule l'application complète.
+- Migrations : réplique de la structure de production + `supabase/tests/chaine_complete/executer.sh` (base jetable, retours arrière comparés). La réplique est conservée hors du dépôt.
+- Vérification TypeScript : `npx tsc --noEmit -p .` doit donner 0 erreur.
+
+## Référentiels (détails, état, preuves)
+- Registre central : `docs/REGISTRE_PRODUCTION.md`.
+- Migrations : `docs/deploiement/PLAN_MIGRATIONS_CONSOLIDE.md`.
+- Paiements SumUp : `docs/paiements/SUMUP_PAR_ENTREPRISE.md`.
+- Documents : `docs/documents/BELLAIA_DOCUMENTS.md`.
+- Actions et compteur : `docs/actions/RAPPROCHEMENT_COMPTEUR_60.md`.
+- Livre de coloriage : `docs/editions/livre-coloriage/DOSSIER_PRODUCTION.md`.
+- Contenus privés (manuscrits, série 18+, fichiers de sécurité) : **Drive privé uniquement**.
