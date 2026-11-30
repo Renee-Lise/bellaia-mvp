@@ -52,6 +52,36 @@ export function lienRecuperation(hash: string): { jeton: string; refresh?: strin
   return { jeton: h.get("access_token")!, refresh: h.get("refresh_token") || undefined };
 }
 
+// ── Mots de passe divulgués (alternative GRATUITE à l'option Supabase Pro) ──
+// Service public Pwned Passwords (haveibeenpwned.com), anonymat par k-anonymat : seuls les 5 premiers caractères
+// de l'empreinte SHA-1 quittent l'application ; le mot de passe et son empreinte complète ne sont jamais transmis.
+// En cas d'indisponibilité du service : « non_verifie » (l'inscription n'est pas bloquée, l'événement est signalé).
+export type VerdictFuite = { statut: "compromis" | "sain" | "non_verifie"; occurrences: number };
+export async function empreinteSha1(m: string): Promise<string> {
+  const h = await globalThis.crypto.subtle.digest("SHA-1", new TextEncoder().encode(m));
+  return Array.from(new Uint8Array(h)).map(b => b.toString(16).padStart(2, "0")).join("").toUpperCase();
+}
+export function lireReponsePwned(texte: string, suffixe: string): number {
+  for (const ligne of (texte || "").split(/\r?\n/)) {
+    const [s, n] = ligne.trim().split(":");
+    if (s && s.toUpperCase() === suffixe) return Number(n) || 0; // lignes de bourrage : compte 0
+  }
+  return 0;
+}
+export async function motDePasseCompromis(m: string, f: typeof fetch = fetch, delaiMs = 4000): Promise<VerdictFuite> {
+  try {
+    const e = await empreinteSha1(m); const prefixe = e.slice(0, 5), suffixe = e.slice(5);
+    const ctl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const minuterie = ctl ? setTimeout(() => ctl.abort(), delaiMs) : null;
+    const r = await f(`https://api.pwnedpasswords.com/range/${prefixe}`, { headers: { "Add-Padding": "true" }, signal: ctl?.signal } as RequestInit);
+    if (minuterie) clearTimeout(minuterie);
+    if (!r.ok) return { statut: "non_verifie", occurrences: 0 };
+    const n = lireReponsePwned(await r.text(), suffixe);
+    return { statut: n > 0 ? "compromis" : "sain", occurrences: n };
+  } catch { return { statut: "non_verifie", occurrences: 0 }; }
+}
+export const MESSAGE_COMPROMIS = "Ce mot de passe figure dans des fuites de données publiques : choisissez-en un autre.";
+
 // ── Appels au service d'authentification ──
 const URL_SB = () => process.env.NEXT_PUBLIC_SUPABASE_URL || "";
 const CLE = () => process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
@@ -64,6 +94,7 @@ export async function verifierMotDePasseActuel(email: string, motDePasse: string
 }
 
 export async function changerMotDePasse(jeton: string, nouveau: string): Promise<{ ok: boolean; erreur?: string }> {
+  if ((await motDePasseCompromis(nouveau)).statut === "compromis") return { ok: false, erreur: MESSAGE_COMPROMIS };
   const r = await fetch(`${URL_SB()}/auth/v1/user`, { method: "PUT", headers: entetes(jeton), body: JSON.stringify({ password: nouveau }) });
   if (r.ok) return { ok: true };
   const t = await r.text().catch(() => "");

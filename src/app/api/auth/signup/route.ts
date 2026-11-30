@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { evaluerMotDePasse } from "@/lib/securiteCompte";
+import { evaluerMotDePasse, motDePasseCompromis, MESSAGE_COMPROMIS } from "@/lib/securiteCompte";
 import { createClient } from "@supabase/supabase-js";
 
 // Calcule l'âge à partir d'une date ISO "AAAA-MM-JJ"
@@ -35,6 +35,9 @@ export async function POST(req: NextRequest) {
     if (!robustesse.ok) {
       return NextResponse.json({ error: "Mot de passe : " + robustesse.erreurs.join(" ") }, { status: 400 });
     }
+    const fuite = await motDePasseCompromis(String(password));
+    if (fuite.statut === "compromis") return NextResponse.json({ error: "Mot de passe : " + MESSAGE_COMPROMIS, code: "MOT_DE_PASSE_COMPROMIS" }, { status: 400 });
+    if (fuite.statut === "non_verifie") console.warn("[signup] contrôle des mots de passe divulgués indisponible : inscription poursuivie");
 
     if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
       console.error("[signup] configuration manquante : NEXT_PUBLIC_SUPABASE_URL/ANON_KEY absentes.");

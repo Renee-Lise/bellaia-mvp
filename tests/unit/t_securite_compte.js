@@ -20,4 +20,22 @@ const j = lireJeton(jwt);
 ok('10 jeton lu : utilisateur, e-mail, session, méthode, dates', j && j.userId === 'u1' && j.email === 'a@b.fr' && j.sessionId === 's1' && j.methode === 'mot de passe' && j.expiration.getTime() === 1795403600000);
 ok('11 jeton illisible : null, sans exception', lireJeton('pas.un.jeton') === null);
 ok('12 lien de réinitialisation reconnu ; autre lien ignoré', lienRecuperation('#access_token=abc&refresh_token=r&type=recovery').jeton === 'abc' && lienRecuperation('#access_token=abc&type=signup') === null && lienRecuperation('') === null);
-console.log(R.join('\n')); console.log(`${R.filter(x => x.endsWith('OK')).length}/${R.length}`);
+(async () => {
+  const { empreinteSha1, motDePasseCompromis, lireReponsePwned } = m.exports;
+  const e = await empreinteSha1('password');
+  ok('13 empreinte SHA-1 exacte (vecteur connu)', e === '5BAA61E4C9B93F3F0682250B6CF8331B7EE68FD8');
+  const appels = [];
+  const faux = (corps, statut = 200) => async (url, opt) => { appels.push({ url, opt }); return { ok: statut === 200, status: statut, text: async () => corps }; };
+  const v1 = await motDePasseCompromis('password', faux('0018A45C4D1DEF81644B54AB7F969B88D65:0\r\n1E4C9B93F3F0682250B6CF8331B7EE68FD8:9545824\r\n'));
+  ok('14 mot de passe divulgué : « compromis » avec nombre d\'occurrences', v1.statut === 'compromis' && v1.occurrences === 9545824);
+  ok('15 k-anonymat : seuls 5 caractères de l\'empreinte envoyés, jamais le mot de passe', appels[0].url.endsWith('/range/5BAA6') && appels[0].url.split('/range/')[1] === '5BAA6' && !('body' in appels[0].opt) && !appels[0].url.includes('1E4C9B93') && appels[0].opt.headers['Add-Padding'] === 'true');
+  const v2 = await motDePasseCompromis('Cheval-Lune-Pomme-7491', faux('1E4C9B93F3F0682250B6CF8331B7EE68FD8:0\r\nAAAA:3'));
+  ok('16 mot de passe absent des fuites : « sain »', v2.statut === 'sain' && v2.occurrences === 0);
+  ok('17 lignes de bourrage (compte 0) ignorées', lireReponsePwned('ABC:0', 'ABC') === 0);
+  const v3 = await motDePasseCompromis('x', faux('', 503));
+  const v4 = await motDePasseCompromis('x', async () => { throw new Error('réseau'); });
+  ok('18 service indisponible ou réseau coupé : « non vérifié », jamais « sain »', v3.statut === 'non_verifie' && v4.statut === 'non_verifie');
+  console.log(R.join('\n')); console.log(`${R.filter(x => x.endsWith('OK')).length}/${R.length}`);
+  process.exit(R.every(x => x.endsWith('OK')) ? 0 : 1);
+})();
+
