@@ -17,7 +17,7 @@
 -- Dépend de (en production) : bellaia_documents, bellaia_document_versions, bellaia_organisations, bellaia_roles,
 -- bellaia_permissions, est_staff_bellaia(). En attente : 0147 (fonction « fondatrice_pole » = dirigeante d'une entreprise).
 -- Sans 0147, aucune dirigeante n'existe : l'accès aux documents d'entreprise reste FERMÉ (aucun accès par défaut), les
--- documents internes gardent leurs accès actuels. Ordre : après 0152 (donc après 0147).
+-- documents internes gardent leurs accès actuels. Ordre : après 0147 (seule dépendance ; aucun objet de 0152 utilisé).
 -- Retour arrière : rollback/0155_documents_signatures_partage_rollback.sql
 -- ═══════════════════════════════════════════════════════════
 
