@@ -53,7 +53,7 @@ export default function StudioSecretStories({ initial }: { initial?: { oeuvres: 
   const [oeuvres, setOeuvres] = useState<Oeuvre[]>(initial?.oeuvres || []);
   const [chapitres, setChapitres] = useState<Chapitre[]>(initial?.chapitres || []);
   const [annexes, setAnnexes] = useState<Record<string, any[]>>({ ss_personnages: initial?.personnages || [], ss_chronologie: initial?.chronologie || [], ss_extraits: [], ss_generations: [], ss_traductions: [], ss_droits: [] });
-  const [vue, setVue] = useState<{ e: "accueil" } | { e: "nouveau" } | { e: "oeuvre"; id: string; onglet: string } | { e: "chapitre"; id: string }>({ e: "accueil" });
+  const [vue, setVue] = useState<{ e: "accueil" } | { e: "nouveau" } | { e: "oeuvre"; id: string; onglet: string } | { e: "chapitre"; id: string } | { e: "choix"; onglet: string; libelle: string; note?: string }>({ e: "accueil" });
   const [message, setMessage] = useState("");
   const [autorise, setAutorise] = useState<boolean>(true);
   useEffect(() => { if (initial) return; ssDisponible().then(async ok => { setBase(ok); if (ok) { const a = await studio.autorise(); setAutorise(a); if (a) setOeuvres(await studio.oeuvres().catch(() => [])); } }); }, []);
@@ -62,6 +62,24 @@ export default function StudioSecretStories({ initial }: { initial?: { oeuvres: 
 
   const oeuvre = vue.e === "oeuvre" ? oeuvres.find(o => o.id === vue.id) : vue.e === "chapitre" ? oeuvres.find(o => o.id === chapitres.find(c => c.id === vue.id)?.oeuvre_id) : undefined;
   const chapsDe = (id: string) => chapitres.filter(c => c.oeuvre_id === id).sort((a, b) => a.ordre - b.ordre);
+  // « Votre atelier » : chaque module ouvre son espace de travail (ou propose de choisir / créer un ouvrage).
+  const MODULES: Record<string, { onglet: string; note?: string }> = {
+    "Atelier d'écriture assistée": { onglet: "chapitres" },
+    "Manuscrits et chapitres": { onglet: "chapitres" },
+    "Personnages et relations": { onglet: "personnages" },
+    "Intrigues et chronologies": { onglet: "chronologie" },
+    "Sagas et collections": { onglet: "memoire", note: "La gestion des sagas (plusieurs tomes reliés) n'existe pas encore : la mémoire narrative de chaque ouvrage est disponible en attendant." },
+    "Studio de narration audio": { onglet: "audio" },
+    "Couvertures": { onglet: "commerce", note: "Le studio de couvertures n'existe pas encore : l'onglet Vente regroupe la présentation commerciale de l'ouvrage." },
+    "Droits et autorisations": { onglet: "droits" },
+    "Commercialisation": { onglet: "commerce" },
+  };
+  const ouvrirModule = (libelle: string) => {
+    const cible = MODULES[libelle] || { onglet: "chapitres" };
+    if (cible.note) setMessage(cible.note);
+    if (oeuvres.length === 1) { ouvrir(oeuvres[0].id, cible.onglet); return; }
+    setVue({ e: "choix", onglet: cible.onglet, libelle, note: cible.note });
+  };
   const ouvrir = async (id: string, onglet = "chapitres") => {
     setVue({ e: "oeuvre", id, onglet });
     if (!simul && base) {
@@ -118,11 +136,24 @@ export default function StudioSecretStories({ initial }: { initial?: { oeuvres: 
       <Surface m={m}>
         <Titre m={m} sur="Modules" niveau={3}>Votre atelier</Titre>
         {[["✍︎", "Atelier d'écriture assistée", "Idée, synopsis, import ou manuscrit"], ["📖", "Manuscrits et chapitres", "Versions et sauvegarde automatique"], ["👥", "Personnages et relations", "Fiches, liens, voix"], ["🕰", "Intrigues et chronologies", "Événements, lieux, cohérence"], ["📚", "Sagas et collections", "Tomes, coffrets"], ["🎙", "Studio de narration audio", "Voix synthétiques, émotions, rythme"], ["🖼", "Couvertures", "Visuels validés par vous"], ["🔐", "Droits et autorisations", "Collaboratrices, voix, contrats"], ["💎", "Commercialisation", "Formats, prix et formules en brouillon"]].map(([i, t, d]) =>
-          <div key={t} style={{ display: "flex", gap: 12, alignItems: "center", padding: "10px 0", borderTop: `1px solid ${m.ligne}` }}>
+          <button key={t} type="button" data-test={`module-${t}`} onClick={() => ouvrirModule(t)} style={{ all: "unset", boxSizing: "border-box", width: "100%", cursor: "pointer", display: "flex", gap: 12, alignItems: "center", padding: "10px 0", minHeight: 48, borderTop: `1px solid ${m.ligne}` }}>
             <div style={{ width: 34, height: 34, borderRadius: 11, display: "grid", placeItems: "center", background: m.surface2, color: m.accent }}>{i}</div>
             <div><div style={{ fontWeight: 650, fontSize: 14 }}>{t}</div><div style={{ fontSize: 12, color: m.doux }}>{d}</div></div>
-          </div>)}
+          <span aria-hidden style={{ marginLeft: "auto", color: m.doux }}>›</span></button>)}
       </Surface>
+    </div>
+  </>);
+
+  // ── Choix de l'ouvrage pour un module ──
+  if (vue.e === "choix") return page(<>
+    {entete(vue.libelle, () => setVue({ e: "accueil" }), "Choisissez un ouvrage")}
+    {bandeauSimul}
+    <div style={{ padding: 16, display: "flex", flexDirection: "column", gap: 12 }}>
+      {vue.note ? <div role="status" style={{ fontSize: 13, color: m.doux, lineHeight: 1.5 }}>{vue.note}</div> : null}
+      {oeuvres.length ? oeuvres.map(o => <button key={o.id} type="button" onClick={() => ouvrir(o.id, vue.onglet)} style={{ all: "unset", boxSizing: "border-box", cursor: "pointer", display: "flex", alignItems: "center", gap: 10, padding: "14px 0", minHeight: 48, borderTop: `1px solid ${m.ligne}` }}>
+        <span style={{ flex: 1, fontFamily: m.serif, fontSize: 18 }}>{o.titre}</span><span aria-hidden style={{ color: m.doux }}>›</span></button>)
+        : <div style={{ color: m.doux, fontSize: 13.5 }}>Aucun ouvrage pour l'instant.</div>}
+      <Bouton m={m} onClick={() => setVue({ e: "nouveau" })}>＋ Créer un nouvel ouvrage</Bouton>
     </div>
   </>);
 
