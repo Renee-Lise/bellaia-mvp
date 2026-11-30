@@ -110,7 +110,8 @@ export const SIGNATURES: Record<TypeSignature, { libelle: string; portee: string
   signature_electronique_avancee: { libelle: "Signature électronique avancée", portee: "Règlement eIDAS : liée au signataire de manière univoque ; nécessite un prestataire de signature (non connecté).", disponible: false },
   signature_electronique_qualifiee: { libelle: "Signature électronique qualifiée", portee: "Règlement eIDAS : équivalente à la signature manuscrite ; prestataire qualifié obligatoire (non connecté).", disponible: false },
 };
-export type DocumentGenere = { id: string; modele_id: string; organisation_id: string | null; pole: string; titre: string; statut: "brouillon" | "finalise" | "envoye" | "signe" | "archive"; version: number; contenu: string; empreinte: string; signature?: { type: TypeSignature; par: string; le: string } | null; avenant_de?: string | null; historique: { version: number; le: string; par: string; resume: string; contenu: string }[] };
+export type EntreeSignature = { type: TypeSignature; par: string; le: string; empreinte: string; version: number };
+export type DocumentGenere = { id: string; modele_id: string; organisation_id: string | null; pole: string; titre: string; statut: "brouillon" | "finalise" | "envoye" | "signe" | "archive"; version: number; contenu: string; empreinte: string; signature?: { type: TypeSignature; par: string; le: string; empreinte?: string } | null; avenant_de?: string | null; historique: { version: number; le: string; par: string; resume: string; contenu: string }[]; journal_signatures?: EntreeSignature[] };
 
 export function empreinte(texte: string): string { // empreinte stable (FNV-1a 32 bits) pour détecter toute modification
   let h = 0x811c9dc5; for (let i = 0; i < texte.length; i++) { h ^= texte.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(16).padStart(8, "0");
@@ -125,12 +126,29 @@ export function signer(doc: DocumentGenere, type: TypeSignature, par: string, le
   if (doc.statut !== "finalise" && doc.statut !== "envoye") return { ok: false, code: "NON_FINALISE" };
   if (!SIGNATURES[type].disponible) return { ok: false, code: "PRESTATAIRE_NON_CONNECTE" };
   if (/\[À COMPLÉTER : /.test(doc.contenu)) return { ok: false, code: "CHAMPS_INCOMPLETS" };
-  return { ok: true, doc: { ...doc, statut: "signe", signature: { type, par, le } } };
+  const e = empreinte(doc.contenu); // l'empreinte signée est celle du contenu exact présenté au signataire
+  return { ok: true, doc: { ...doc, statut: "signe", empreinte: e, signature: { type, par, le, empreinte: e }, journal_signatures: [...(doc.journal_signatures || []), { type, par, le, empreinte: e, version: doc.version }] } };
+}
+/** Journal de signature : qui, quand, quelle empreinte ; chaque entrée est vérifiable contre le contenu actuel. */
+export function journalSignature(doc: DocumentGenere) {
+  return (doc.journal_signatures || []).map(j => ({ ...j, concorde: j.empreinte === empreinte(doc.contenu) }));
+}
+/** Toute modification d'un document signé crée un avenant (nouveau document lié) ; jamais une réécriture. */
+export function modifierOuAvenant(doc: DocumentGenere, contenu: string, par: string, nouvelId: string, le = new Date().toISOString()):
+  { ok: true; doc: DocumentGenere; avenant: false } | { ok: true; doc: DocumentGenere; avenant: true; original: DocumentGenere } | { ok: false; code: string } {
+  if (doc.statut === "signe" || doc.signature) {
+    if (contenu === doc.contenu) return { ok: false, code: "AUCUN_CHANGEMENT" };
+    const a = avenant(doc, nouvelId, par);
+    return { ok: true, avenant: true, original: doc, doc: { ...a, contenu, empreinte: empreinte(contenu), journal_signatures: [], historique: [{ ...a.historique[0], le }] } };
+  }
+  const r = modifier(doc, contenu, par, le);
+  if (r.ok === true) return { ok: true, doc: (r as { doc: DocumentGenere }).doc, avenant: false };
+  return { ok: false, code: (r as { code: string }).code };
 }
 /** Un document signé est-il intact ? (empreinte recalculée) */
 export const intact = (doc: DocumentGenere) => empreinte(doc.contenu) === doc.empreinte;
 export function avenant(doc: DocumentGenere, nouvelId: string, par: string): DocumentGenere {
-  return { ...doc, id: nouvelId, titre: `Avenant — ${doc.titre}`, statut: "brouillon", version: 1, signature: null, avenant_de: doc.id, historique: [{ version: 0, le: new Date().toISOString(), par, resume: `avenant au document ${doc.id} (v${doc.version}, signé)`, contenu: "" }] };
+  return { ...doc, id: nouvelId, titre: `Avenant — ${doc.titre}`, statut: "brouillon", version: 1, signature: null, journal_signatures: [], avenant_de: doc.id, historique: [{ version: 0, le: new Date().toISOString(), par, resume: `avenant au document ${doc.id} (v${doc.version}, signé)`, contenu: "" }] };
 }
 export function restaurer(doc: DocumentGenere, version: number, par: string) {
   const h = doc.historique.find(x => x.version === version);
@@ -163,6 +181,41 @@ export function modelesVisibles(modeles: Modele[], organisation_id: string | nul
 export function emetteurPour(cible: { organisation_id?: string | null; pole?: string | null }, emetteurs: (Emetteur & { bu: string })[], organisations: (Emetteur & { id: string })[]): Emetteur | null {
   if (cible.organisation_id) return organisations.find(o => o.id === cible.organisation_id) || null;
   return emetteurs.find(e => e.bu === cible.pole) || null;
+}
+
+// ── Accès et partage : l'entreprise émettrice seulement ──
+/** Acteur : entreprises dont il est dirigeant (ou titulaire d'une permission documents explicite) ; staff = équipe de Bella'Studio. */
+export type Acteur = { organisations: string[]; staff: boolean };
+/** Document interne (organisation_id nul) : équipe de Bella'Studio. Document d'une entreprise : cette entreprise SEULEMENT
+ *  (la fondatrice générale n'a pas d'accès automatique aux documents d'une entreprise partenaire). */
+export function peutAccederDocument(doc: Pick<DocumentGenere, "organisation_id">, a: Acteur): boolean {
+  return doc.organisation_id ? a.organisations.includes(doc.organisation_id) : a.staff;
+}
+export type Partage = { id: string; document_id: string; organisation_id: string | null; destinataire_email: string | null; jeton_empreinte: string; cree_par: string; cree_le: string; expire_le: string; revoque_le: string | null; revoque_par: string | null };
+export const PARTAGE_DUREE_MAX_JOURS = 365; // règle produit (pas une règle juridique) : un lien n'est jamais permanent
+const jour = 86400000;
+export function creerPartage(doc: Pick<DocumentGenere, "id" | "organisation_id">, a: Acteur, o: { id: string; par: string; jeton: string; expire_le: string; destinataire_email?: string | null; maintenant?: string }):
+  { ok: true; partage: Partage } | { ok: false; code: "ACCES_REFUSE" | "EXPIRATION_INVALIDE" | "JETON_TROP_COURT" | "DESTINATAIRE_INVALIDE" } {
+  if (!peutAccederDocument(doc, a)) return { ok: false, code: "ACCES_REFUSE" };
+  const t0 = Date.parse(o.maintenant || new Date().toISOString()), t1 = Date.parse(o.expire_le);
+  if (!(t1 > t0) || t1 - t0 > PARTAGE_DUREE_MAX_JOURS * jour) return { ok: false, code: "EXPIRATION_INVALIDE" };
+  if (!o.jeton || o.jeton.length < 32) return { ok: false, code: "JETON_TROP_COURT" };
+  const email = o.destinataire_email ? o.destinataire_email.trim().toLowerCase() : null;
+  if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { ok: false, code: "DESTINATAIRE_INVALIDE" };
+  return { ok: true, partage: { id: o.id, document_id: doc.id, organisation_id: doc.organisation_id ?? null, destinataire_email: email, jeton_empreinte: empreinte(o.jeton), cree_par: o.par, cree_le: new Date(t0).toISOString(), expire_le: new Date(t1).toISOString(), revoque_le: null, revoque_par: null } };
+}
+/** Consultation par lien : refusée si révoqué, expiré, jeton faux ou destinataire différent. */
+export function verifierPartage(p: Partage, o: { jeton: string; email?: string | null; maintenant?: string }): { ok: true } | { ok: false; code: "REVOQUE" | "EXPIRE" | "JETON_INVALIDE" | "DESTINATAIRE_INVALIDE" } {
+  if (p.revoque_le) return { ok: false, code: "REVOQUE" };
+  if (Date.parse(o.maintenant || new Date().toISOString()) >= Date.parse(p.expire_le)) return { ok: false, code: "EXPIRE" };
+  if (!o.jeton || empreinte(o.jeton) !== p.jeton_empreinte) return { ok: false, code: "JETON_INVALIDE" };
+  if (p.destinataire_email && (o.email || "").trim().toLowerCase() !== p.destinataire_email) return { ok: false, code: "DESTINATAIRE_INVALIDE" };
+  return { ok: true };
+}
+export function revoquerPartage(p: Partage, doc: Pick<DocumentGenere, "organisation_id">, a: Acteur, par: string, le = new Date().toISOString()): { ok: true; partage: Partage } | { ok: false; code: "ACCES_REFUSE" | "DEJA_REVOQUE" } {
+  if (!peutAccederDocument(doc, a) || (p.organisation_id ?? null) !== (doc.organisation_id ?? null)) return { ok: false, code: "ACCES_REFUSE" };
+  if (p.revoque_le) return { ok: false, code: "DEJA_REVOQUE" };
+  return { ok: true, partage: { ...p, revoque_le: le, revoque_par: par } };
 }
 
 // ── Export ──

@@ -5,6 +5,8 @@
 // « [RÉFÉRENCE À VÉRIFIER SUR LÉGIFRANCE] ». Seules sont citées des références dont l'existence est certaine (RGPD, CPI),
 // et elles restent à revérifier avant usage. Tous les modèles naissent « brouillon_a_verifier » : conformité à vérifier
 // sur sources officielles (Légifrance, Service-Public, CNIL, URSSAF, DGCCRF). Contenus 18+ et jeunesse : séparés.
+// Vérification documentaire du 30/11/2026 : métadonnées et sources par modèle dans conformite.ts. Corrections : entretien
+// de parcours professionnel (BEL-12), délai de l'article 12 §3 et retrait du consentement (article 7 §3) (BEL-21, BEL-26).
 // Testé : tests/unit/t_documents.js
 // ═══════════════════════════════════════════════════════════
 import type { Modele } from "./moteur";
@@ -431,7 +433,7 @@ Objectifs : [OBJECTIFS SUIVANTS]. Formations souhaitées : [FORMATIONS]. Moyens 
 
 ## Règles
 
-L'évaluation repose sur des critères objectifs liés aux fonctions. La personne évaluée en reçoit une copie et peut y ajouter ses observations. Pour un salarié, les entretiens obligatoires (entretien professionnel notamment) suivent leurs propres règles [RÉFÉRENCE À VÉRIFIER SUR LÉGIFRANCE].
+L'évaluation repose sur des critères objectifs liés aux fonctions. La personne évaluée en reçoit une copie et peut y ajouter ses observations. Pour un salarié, les entretiens obligatoires suivent leurs propres règles, notamment l'entretien de parcours professionnel, qui remplace l'entretien professionnel (Code du travail, article L6315-1, cité par Service-Public, fiche vérifiée le 01/10/2026) [RÉFÉRENCE À VÉRIFIER SUR LÉGIFRANCE].
 
 ${SIGNE_FICHE}`],
   ["BEL-13", "Fiche de suivi des compétences", "COMMUN", "recrutement", false, `
@@ -693,7 +695,7 @@ Version du [DATE].`],
 
 ## 5. Vos droits
 
-Vous disposez des droits d'accès, de rectification, d'effacement, de limitation, de portabilité et d'opposition (articles 15 à 21 du RGPD), ainsi que du droit de retirer votre consentement à tout moment et de définir des directives sur le sort de vos données après votre décès [RÉFÉRENCE À VÉRIFIER SUR LÉGIFRANCE]. Demande : [CONTACT DONNÉES PERSONNELLES] ou formulaire d'exercice des droits. Vous pouvez introduire une réclamation auprès de la CNIL.
+Vous disposez des droits d'accès, de rectification, d'effacement, de limitation, de portabilité et d'opposition (articles 15 à 21 du RGPD), ainsi que du droit de retirer votre consentement à tout moment (article 7, paragraphe 3, du RGPD) et de définir des directives sur le sort de vos données après votre décès [RÉFÉRENCE À VÉRIFIER SUR LÉGIFRANCE]. Demande : [CONTACT DONNÉES PERSONNELLES] ou formulaire d'exercice des droits. Vous pouvez introduire une réclamation auprès de la CNIL.
 
 ## 6. Mineurs
 
@@ -817,7 +819,7 @@ Registre tenu au titre de l'article 30 du RGPD (à revérifier avant usage) par 
 
 Nom et prénom : [NOM ET PRÉNOM]. Adresse électronique : [ADRESSE ÉLECTRONIQUE]. Une pièce justificative n'est demandée qu'en cas de doute raisonnable sur votre identité.
 
-## Droit exercé (articles 15 à 21 du RGPD)
+## Droit exercé (articles 15 à 21 du RGPD ; retrait du consentement : article 7, paragraphe 3)
 
 - [ ] Accès à mes données
 - [ ] Rectification
@@ -831,7 +833,7 @@ Précisions : [PRÉCISIONS SUR LA DEMANDE].
 
 ## Traitement de la demande (réservé à l'entreprise)
 
-Reçue le [DATE DE RÉCEPTION]. Réponse au plus tard dans le délai prévu à l'article 12 du RGPD (un mois, prolongeable dans les conditions prévues — à revérifier avant usage) : [DATE LIMITE]. Réponse apportée le [DATE DE RÉPONSE] : [RÉPONSE]. En cas de refus, motif et voies de recours (réclamation auprès de la CNIL) : [MOTIF].
+Reçue le [DATE DE RÉCEPTION]. Réponse au plus tard dans le délai prévu à l'article 12, paragraphe 3, du RGPD : un mois à compter de la réception de la demande, prolongeable de deux mois compte tenu de la complexité et du nombre de demandes, la personne étant informée de la prolongation et de ses motifs dans le premier mois (texte vérifié le 30/11/2026 dans la reproduction publiée par la CNIL) : [DATE LIMITE]. Réponse apportée le [DATE DE RÉPONSE] : [RÉPONSE]. En cas de refus, motif et voies de recours (réclamation auprès de la CNIL) : [MOTIF].
 
 Fait le [DATE].
 

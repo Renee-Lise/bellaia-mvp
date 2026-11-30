@@ -71,3 +71,19 @@
 ## Tests
 - `tests/unit/t_documents.js` : 64/64 (31/31, puis 41/41 au lot 1).
 - `tests/iphone/t_documents.js` (iPhone 13 et Pixel 7 : recherche, filtres, préremplissage, données manquantes, isolation Vil'Dor, enregistrement, export HTML et Word, coupure réseau) : 38/38.
+
+## Vérification sur sources officielles, signatures et partage (30/11/2026, sprint 3)
+
+**Vérification documentaire, pas validation juridique.** Métadonnées de conformité pour les 53 modèles : `src/modules/documents/conformite.ts` (sources lues, date, extrait, applicabilité, points à adapter, statut), affichées dans le générateur avec filtre par statut.
+
+| Statut | Modèles |
+|---|---|
+| Références vérifiées sur sources officielles — relecture par un professionnel du droit recommandée avant usage | 13 |
+| À compléter (au moins une référence « à vérifier sur Légifrance ») | 25 |
+| Hors champ vérifiable (document opérationnel, sources de rappel seulement) | 15 |
+
+Sources réellement lues : www.cnil.fr (dont le texte du RGPD reproduit par la CNIL), www.service-public.fr, entreprendre.service-public.fr. Non lisibles automatiquement : Légifrance (accès refusé à l'outil), EUR-Lex (défi anti-robot), economie.gouv.fr (défi anti-robot) — signalé sur chaque référence concernée. Aucun modèle n'est déclaré validé ni conforme.
+
+**Signatures, partage, isolation — migration 0155 (préparée, non appliquée)** : verrou du document signé (toute modification après signature passe par un avenant), journal de signature (qui, quand, empreinte), partage limité à l'entreprise émettrice avec expiration et révocation, isolation stricte entre entreprises ; documents internes existants inchangés.
+
+Tests : unitaires 90/90 ; base jetable 0155 59/59 (idempotence, retour arrière à vide et avec données, réapplication) ; simulateurs iPhone 13 et Pixel 7 54/54 ; TypeScript 0.

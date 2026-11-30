@@ -9,7 +9,8 @@
 // ═══════════════════════════════════════════════════════════
 import React, { useEffect, useMemo, useState } from "react";
 import { sbSelect, sbInsert } from "../events/eventsAtelierLib";
-import { CATALOGUE } from "./catalogue";
+import { CATALOGUE, type ModeleCatalogue } from "./catalogue";
+import { LIBELLES_STATUT, SOURCES_NON_LISIBLES, type StatutConformite } from "./conformite";
 import { versDocx } from "./docx";
 import { FAMILLES, SIGNATURES, couverture, emetteurPour, peutFinaliser, preremplir, rechercher, versHtml, empreinte, type Modele, type Contexte } from "./moteur";
 
@@ -18,14 +19,20 @@ const SA = "system-ui, -apple-system, sans-serif";
 const btn = (actif = false, c = C.or): React.CSSProperties => ({ minHeight: 44, padding: "8px 12px", borderRadius: 10, border: `1px solid ${actif ? c : C.ligne}`, background: actif ? `${c}22` : C.carte, color: actif ? c : C.texte, fontWeight: 700, fontSize: 13, fontFamily: SA, cursor: "pointer" });
 const champ: React.CSSProperties = { background: "rgba(255,255,255,0.07)", border: `1px solid ${C.ligne}`, borderRadius: 10, padding: "9px 10px", color: "#fff", fontSize: 16, fontFamily: SA, width: "100%", boxSizing: "border-box" };
 const carte: React.CSSProperties = { background: C.carte, border: `1px solid ${C.ligne}`, borderRadius: 14, padding: 14 };
+const CONF: Record<StatutConformite, { court: string; couleur: string }> = {
+  references_verifiees: { court: "Références vérifiées", couleur: C.ok },
+  a_completer: { court: "Références à compléter", couleur: C.orange },
+  hors_champ_verifiable: { court: "Hors champ (opérationnel)", couleur: C.doux },
+};
 const POLES: [string, string][] = [["", "Tous les pôles"], ["COMMUN", "Commun"], ["BSH", "Bella'Secret Home"], ["EVENTS", "Bella'Events"], ["FOOD", "Bella'Food"], ["ODYSSEE", "Bella'Odyssée"], ["VILO", "Vilo'Assistance"], ["STUDIO", "Bella'Studio"]];
 
 export default function BellaiaDocuments() {
   const [vue, setVue] = useState<"bibliotheque" | "couverture" | "generateur">("bibliotheque");
-  const [q, setQ] = useState(""); const [famille, setFamille] = useState(""); const [pole, setPole] = useState("");
-  const [modele, setModele] = useState<Modele | null>(null);
-  const liste = useMemo(() => rechercher(CATALOGUE, q, { famille: famille || undefined, pole: pole || undefined }), [q, famille, pole]);
-  const ouvrir = (m: Modele) => { setModele(m); setVue("generateur"); };
+  const [q, setQ] = useState(""); const [famille, setFamille] = useState(""); const [pole, setPole] = useState(""); const [conf, setConf] = useState("");
+  const [modele, setModele] = useState<ModeleCatalogue | null>(null);
+  const liste = useMemo(() => (rechercher(CATALOGUE, q, { famille: famille || undefined, pole: pole || undefined }) as ModeleCatalogue[])
+    .filter(m => !conf || m.conformite?.statut === conf), [q, famille, pole, conf]);
+  const ouvrir = (m: ModeleCatalogue) => { setModele(m); setVue("generateur"); };
   return (
     <div data-test="bellaia-documents" style={{ fontFamily: SA, color: C.texte, display: "flex", flexDirection: "column", gap: 12, maxWidth: 900, margin: "0 auto" }}>
       <div style={{ ...carte, background: "linear-gradient(135deg, rgba(201,169,110,0.2), rgba(107,26,43,0.25))" }}>
@@ -42,11 +49,16 @@ export default function BellaiaDocuments() {
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
             <select data-test="doc-famille" style={champ} value={famille} onChange={e => setFamille(e.target.value)}><option value="">Toutes les familles</option>{FAMILLES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
             <select data-test="doc-pole" style={champ} value={pole} onChange={e => setPole(e.target.value)}>{POLES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+            <select data-test="doc-conformite" aria-label="Statut de vérification des sources" style={{ ...champ, gridColumn: "1 / -1" }} value={conf} onChange={e => setConf(e.target.value)}>
+              <option value="">Tous les statuts de vérification</option>
+              {(Object.keys(CONF) as StatutConformite[]).map(k => <option key={k} value={k}>{CONF[k].court} ({CATALOGUE.filter(m => m.conformite?.statut === k).length})</option>)}
+            </select>
           </div>
           <div data-test="doc-nb" style={{ fontSize: 12, color: C.doux }}>{liste.length} modèle(s)</div>
           {liste.map(m => (
             <button key={m.id} data-test={`doc-modele-${m.id}`} onClick={() => ouvrir(m)} style={{ ...carte, textAlign: "left", color: C.texte, cursor: "pointer", display: "flex", flexDirection: "column", gap: 4 }}>
               <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}><b>{m.titre}</b><span style={{ fontSize: 11, color: m.statut === "verifie" ? C.ok : C.orange, fontWeight: 800 }}>{m.statut === "verifie" ? "Vérifié" : "Brouillon à vérifier"}</span></div>
+              {m.conformite && <span data-test={`doc-conf-${m.id}`} style={{ fontSize: 11, fontWeight: 800, color: CONF[m.conformite.statut].couleur }}>Sources : {CONF[m.conformite.statut].court} · {m.conformite.sources.length} source(s) officielle(s)</span>}
               <div style={{ fontSize: 12, color: C.doux }}>{POLES.find(p => p[0] === m.pole)?.[1] || (m.pole === "COMMUN" ? "Commun à toutes les activités" : m.pole)} · {FAMILLES.find(f => f[0] === m.famille)?.[1]} · version {m.version}{m.juridique ? " · juridique" : ""}{(m as any).variante_de ? ` · variante de ${(m as any).variante_de}` : ""}</div>
             </button>))}
         </div>)}
@@ -76,7 +88,7 @@ function Couverture({ onOuvrir }: { onOuvrir: (id: string) => void }) {
 
 type Emet = { bu?: string; id?: string; raison_sociale?: string | null; nom_commercial?: string | null; siret?: string | null; adresse?: string | null; code_postal?: string | null; ville?: string | null; mention_tva?: string | null; telephone?: string | null; email?: string | null };
 
-function Generateur({ m }: { m: Modele }) {
+function Generateur({ m }: { m: ModeleCatalogue }) {
   const [emetteurs, setEmetteurs] = useState<Emet[]>([]); const [orgs, setOrgs] = useState<Emet[]>([]); const [clients, setClients] = useState<any[]>([]);
   const [cible, setCible] = useState<string>(m.pole === "STUDIO" ? "bu:GENERAL" : `bu:${m.pole}`);
   const [clientId, setClientId] = useState(""); const [saisies, setSaisies] = useState<Record<string, string>>({});
@@ -113,6 +125,7 @@ function Generateur({ m }: { m: Modele }) {
   return (
     <div data-test="doc-generateur" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
       <div style={carte}><b style={{ fontSize: 16 }}>{m.titre}</b><div style={{ fontSize: 12, color: C.doux, marginTop: 4 }}>{m.source} · version {m.version} · {m.statut === "verifie" ? "vérifié" : "brouillon à vérifier"}</div></div>
+      <SourcesOfficielles m={m} />
       {hors && <div style={{ ...carte, borderColor: `${C.orange}66`, fontSize: 13 }}>⚠️ Certaines données n'ont pas pu être lues (réseau ou droits) : les champs correspondants restent à compléter.</div>}
       <div style={{ ...carte, display: "flex", flexDirection: "column", gap: 8 }}>
         <label style={{ fontSize: 12, color: C.doux }}>Entreprise émettrice</label>
@@ -138,7 +151,7 @@ function Generateur({ m }: { m: Modele }) {
       </div>
       <div style={{ ...carte, fontSize: 13 }}>
         <b>Finalisation</b> : {fin.ok ? <span style={{ color: C.ok }}>possible</span> : <span data-test="doc-blocage" style={{ color: C.orange }}>bloquée — {fin.ok === false ? fin.raisons.join(" ; ") : ""}</span>}
-        <div style={{ marginTop: 6, color: C.doux }}>Signature : {Object.values(SIGNATURES).map(s => `${s.libelle}${s.disponible ? "" : " (prestataire non connecté)"}`).join(" · ")}. Un document signé n'est jamais modifié : toute évolution passe par un avenant.</div>
+        <div style={{ marginTop: 6, color: C.doux }}>Signature : {Object.values(SIGNATURES).map(s => `${s.libelle}${s.disponible ? "" : " (prestataire non connecté)"}`).join(" · ")}. Un document signé n'est jamais modifié : toute évolution passe par un avenant lié. Journal de signature (qui, quand, empreinte), partage par lien limité à l'entreprise émettrice avec expiration et révocation, isolation entre entreprises : règles testées dans le moteur ; en base, migration 0155 préparée, non appliquée.</div>
       </div>
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
         <button data-test="doc-enregistrer" style={btn(true)} onClick={enregistrer}>💾 Enregistrer le brouillon</button>
@@ -152,5 +165,43 @@ function Generateur({ m }: { m: Modele }) {
         {r.texte.split(/(\[À COMPLÉTER : [^\]]+\])/g).map((p, i) => /^\[À COMPLÉTER/.test(p) ? <mark key={i}>{p}</mark> : <span key={i}>{p.replace(/\*\*/g, "").replace(/^#+ /gm, "")}</span>)}
       </div>
     </div>
+  );
+}
+
+/** Encart « Sources officielles » : statut de vérification, applicabilité, sources lues (lien, date, version, extrait), points à adapter. */
+function SourcesOfficielles({ m }: { m: ModeleCatalogue }) {
+  const k = m.conformite;
+  if (!k) return <div data-test="doc-sources" style={{ ...carte, fontSize: 13, color: C.orange }}>Sources officielles : métadonnées absentes pour ce modèle.</div>;
+  const st = CONF[k.statut];
+  const sous: React.CSSProperties = { minHeight: 44, display: "flex", alignItems: "center", cursor: "pointer", fontWeight: 800, fontSize: 13 };
+  return (
+    <section data-test="doc-sources" aria-label="Sources officielles" style={{ ...carte, display: "flex", flexDirection: "column", gap: 8, fontSize: 13, overflowWrap: "anywhere" }}>
+      <b style={{ fontSize: 15 }}>📎 Sources officielles</b>
+      <div data-test="doc-sources-statut" style={{ color: st.couleur, fontWeight: 800 }}>{LIBELLES_STATUT[k.statut]}</div>
+      <div><span style={{ color: C.doux }}>Applicabilité : </span>{k.applicabilite}</div>
+      <details data-test="doc-sources-liste">
+        <summary style={sous}>Sources consultées ({k.sources.length})</summary>
+        {k.sources.length === 0 && <div style={{ color: C.doux }}>Aucune référence légale propre à ce document opérationnel.</div>}
+        <ul style={{ margin: 0, paddingLeft: 18, display: "flex", flexDirection: "column", gap: 8 }}>
+          {k.sources.map((s, i) => (
+            <li key={i}>
+              <a href={s.url} target="_blank" rel="noopener noreferrer" style={{ color: C.or, fontWeight: 700 }}>{s.libelle}</a>
+              <div style={{ color: C.doux, fontSize: 12 }}>Consultée le {s.consulte_le} · {s.version}</div>
+              <div style={{ fontStyle: "italic" }}>« {s.extrait} »</div>
+            </li>))}
+        </ul>
+      </details>
+      {k.references_non_lues.length > 0 && (
+        <details data-test="doc-sources-non-lues">
+          <summary style={sous}>Textes officiels non lus automatiquement ({k.references_non_lues.length})</summary>
+          <ul style={{ margin: 0, paddingLeft: 18 }}>{k.references_non_lues.map((r, i) => <li key={i}>{r}</li>)}</ul>
+          <div style={{ color: C.doux, fontSize: 12, marginTop: 4 }}>{SOURCES_NON_LISIBLES.map(x => `${x.domaine} : ${x.motif}`).join(" · ")}</div>
+        </details>)}
+      <div data-test="doc-points-adapter">
+        <div style={{ color: C.doux }}>Points à adapter avant usage :</div>
+        <ul style={{ margin: "4px 0 0", paddingLeft: 18 }}>{k.points_a_adapter.map((p, i) => <li key={i}>{p}</li>)}</ul>
+      </div>
+      <div style={{ fontSize: 12, color: C.doux }}>Aucun modèle n'est déclaré validé juridiquement : relecture par un professionnel du droit recommandée avant usage.</div>
+    </section>
   );
 }

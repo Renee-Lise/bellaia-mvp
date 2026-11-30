@@ -7,6 +7,7 @@ import type { Modele } from "./moteur";
 import { MODELES_DOC } from "./modelesDoc.generated";
 import { MODELES_PACK } from "./modelesPack.generated";
 import { MODELES_BELLAIA } from "./modelesBellaia";
+import { CONFORMITE, type Conformite } from "./conformite";
 
 export const VARIANTES: Record<string, string> = {
   "PACK-12": "DOC-001", // contrat de prestation événementielle → contrat de prestation de services
@@ -15,12 +16,13 @@ export const VARIANTES: Record<string, string> = {
   "PACK-02": "DOC-008", // ordre de mission BSH → fiche de mission
   "PACK-04": "DOC-009", // autorisation image BSH → autorisation de droit à l'image
 };
-export type ModeleCatalogue = Modele & { variante_de?: string | null };
+// Chaque modèle porte ses métadonnées de conformité (sources officielles lues le 30/11/2026, statut, points à adapter).
+export type ModeleCatalogue = Modele & { variante_de?: string | null; conformite?: Conformite };
 export const CATALOGUE: ModeleCatalogue[] = [
   ...MODELES_DOC.map(m => ({ ...m, variante_de: null })),
   ...MODELES_PACK.map(m => ({ ...m, variante_de: VARIANTES[m.id] ?? null })),
   ...MODELES_BELLAIA.map(m => ({ ...m, variante_de: null })),
-];
+].map(m => ({ ...m, conformite: CONFORMITE[m.id] }));
 const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
 /** Contrôle d'import : identifiants uniques, aucun titre identique entre deux modèles de référence. */
 export function controlerCatalogue(c: ModeleCatalogue[] = CATALOGUE) {
