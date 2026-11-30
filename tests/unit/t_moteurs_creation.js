@@ -1,0 +1,21 @@
+// Sélection du moteur de production. Usage : node tests/unit/t_moteurs_creation.js
+const path = require('path'); const { charger } = require('./charger_ts');
+const M = charger(path.join(__dirname, '../../src/modules/creation/moteurs.ts'));
+let ok = 0, n = 0; const t = (nom, v) => { n++; if (v) ok++; else console.log('ÉCHEC', nom); };
+let r = M.choisirMoteur({ nature: 'coloriage_trait', qualite: 'premium', commercial: true, format: 'png', budget_autorise: false });
+t('coloriage premium commercial : un moteur utilisable est proposé', !!r.choix && r.choix.utilisable);
+t('SYZEL écarté : crédits épuisés', r.alternatives.some(p => p.moteur.id === 'syzel' && !p.utilisable && p.raison.includes('crédits')));
+t('GPT Image écarté : non connecté', r.alternatives.some(p => p.moteur.id === 'gpt_image' && !p.utilisable));
+r = M.choisirMoteur({ nature: 'coloriage_trait', qualite: 'standard', commercial: true, format: 'svg', budget_autorise: false, reproductible: true });
+t('coloriage reproductible en SVG : Python + SVG', r.choix && r.choix.moteur.id === 'svg_python');
+r = M.choisirMoteur({ nature: 'voix_off', qualite: 'premium', commercial: true, format: 'mp3', budget_autorise: false });
+t('voix off sans budget : aucun moteur utilisable (ElevenLabs payant à autoriser)', r.choix === null && r.alternatives[0].raison.includes('autorisation'));
+r = M.choisirMoteur({ nature: 'voix_off', qualite: 'premium', commercial: true, format: 'mp3', budget_autorise: true });
+t('voix off avec budget autorisé : ElevenLabs', r.choix && r.choix.moteur.id === 'elevenlabs');
+r = M.choisirMoteur({ nature: 'video_courte', qualite: 'premium', commercial: true, format: 'mp4', budget_autorise: false });
+t('vidéo : Remotion écarté (non installé, droits à vérifier)', r.alternatives.some(p => p.moteur.id === 'remotion' && !p.utilisable));
+r = M.choisirMoteur({ nature: 'montage_video', qualite: 'premium', commercial: true, format: 'mp4', budget_autorise: false });
+t('montage : FFmpeg, gratuit', r.choix && r.choix.moteur.id === 'ffmpeg');
+t('chaque moteur a une date de vérification', M.MOTEURS.every(m => /^\d{4}-\d{2}-\d{2}$/.test(m.verifie_le)));
+t('aucun moteur payant n\'est utilisable sans budget', M.MOTEURS.filter(m => m.cout === 'paiement_a_l_usage').every(m => { const x = M.choisirMoteur({ nature: m.natures[0], qualite: 'brouillon', commercial: false, format: m.formats[0], budget_autorise: false }); return !x.choix || x.choix.moteur.id !== m.id || m.disponibilite === 'disponible'; }));
+console.log(`RÉSULTAT : ${ok}/${n}`); process.exit(ok === n ? 0 : 1);
