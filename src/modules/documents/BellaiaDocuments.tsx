@@ -10,6 +10,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { sbSelect, sbInsert } from "../events/eventsAtelierLib";
 import { CATALOGUE } from "./catalogue";
+import { versDocx } from "./docx";
 import { FAMILLES, SIGNATURES, couverture, emetteurPour, peutFinaliser, preremplir, rechercher, versHtml, empreinte, type Modele, type Contexte } from "./moteur";
 
 const C = { fond: "#120c10", carte: "rgba(255,255,255,0.05)", ligne: "rgba(255,255,255,0.12)", texte: "#f1ece0", doux: "rgba(241,236,224,0.65)", or: "#c9a96e", ok: "#4ade80", rouge: "#f87171", orange: "#fb923c" };
@@ -59,7 +60,7 @@ function Couverture({ onOuvrir }: { onOuvrir: (id: string) => void }) {
   const cv = couverture(CATALOGUE);
   return (
     <div data-test="doc-couverture" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-      <div style={{ fontSize: 13, color: C.doux }}>{cv.filter(x => x.present).length} modèles disponibles sur {cv.length} attendus. Les modèles absents ne sont pas inventés : ils seront rédigés puis vérifiés (Légifrance, Service-Public, CNIL, URSSAF, DGCCRF).</div>
+      <div style={{ fontSize: 13, color: C.doux }}>{cv.filter(x => x.present).length} familles couvertes sur {cv.length} attendues. Tous les modèles restent « brouillon à vérifier » jusqu'à leur vérification sur les sources officielles (Légifrance, Service-Public, CNIL, URSSAF, DGCCRF) ; les références incertaines sont signalées et bloquent la finalisation.</div>
       {FAMILLES.filter(([k]) => cv.some(x => x.famille === k)).map(([k, l]) => (
         <div key={k} style={{ ...carte, display: "flex", flexDirection: "column", gap: 6 }}>
           <b>{l}</b>
@@ -95,8 +96,10 @@ function Generateur({ m }: { m: Modele }) {
   };
   const r = preremplir(m.contenu, ctx, saisies);
   const fin = peutFinaliser(m, r);
-  const exporter = (format: "html" | "md") => {
-    const blob = format === "html" ? new Blob([versHtml(r.texte, m.titre)], { type: "text/html;charset=utf-8" }) : new Blob([r.texte], { type: "text/markdown;charset=utf-8" });
+  const exporter = (format: "html" | "md" | "docx") => {
+    const blob = format === "docx"
+      ? new Blob([versDocx(r.texte, { titre: m.titre, entreprise: emetteur?.raison_sociale || emetteur?.nom_commercial || null, reference: reservation.reference || null }) as BlobPart], { type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" })
+      : format === "html" ? new Blob([versHtml(r.texte, m.titre)], { type: "text/html;charset=utf-8" }) : new Blob([r.texte], { type: "text/markdown;charset=utf-8" });
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `${m.titre.replace(/\W+/g, "-")}.${format}`; a.click();
   };
   const imprimer = () => { const w = window.open("", "_blank"); if (w) { w.document.write(versHtml(r.texte, m.titre)); w.document.close(); w.focus(); w.print(); } };
@@ -139,6 +142,7 @@ function Generateur({ m }: { m: Modele }) {
       </div>
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
         <button data-test="doc-enregistrer" style={btn(true)} onClick={enregistrer}>💾 Enregistrer le brouillon</button>
+        <button data-test="doc-export-docx" style={btn()} onClick={() => exporter("docx")}>⬇ Télécharger en Word (.docx)</button>
         <button data-test="doc-export-html" style={btn()} onClick={() => exporter("html")}>⬇ Export HTML</button>
         <button style={btn()} onClick={() => exporter("md")}>⬇ Export Markdown</button>
         <button style={btn()} onClick={imprimer}>🖨 Imprimer / PDF</button>

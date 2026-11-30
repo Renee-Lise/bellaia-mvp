@@ -191,6 +191,11 @@ const CORRESPONDANCE: Record<string, string> = {
   "Charte professionnelle": "PACK-03", "Autorisation de droit à l'image": "DOC-009", "Fiche de validation client": "PACK-13",
   "Confirmation de réservation": "PACK-16", "Fiche de remise et restitution de matériel": "PACK-18", "Mentions légales": "DOC-006",
 };
+/** Correspondance explicite d'abord (modèles du lot 1 et du pack), sinon modèle de même titre exact (rédactions du 30/11). */
 export function couverture(modeles: Modele[]) {
-  return ATTENDUS.map(a => { const id = CORRESPONDANCE[a.titre]; const m = id ? modeles.find(x => x.id === id) : undefined; return { ...a, modele: m?.id, present: !!m }; });
+  return ATTENDUS.map(a => {
+    const id = CORRESPONDANCE[a.titre];
+    const m = id ? modeles.find(x => x.id === id) : modeles.find(x => x.titre === a.titre && !(x as { variante_de?: string | null }).variante_de);
+    return { ...a, modele: m?.id, present: !!m };
+  });
 }
