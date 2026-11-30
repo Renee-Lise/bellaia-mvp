@@ -7816,6 +7816,7 @@ const PORTAIL_F_VERS_PAGE: Record<string,string> = {
   commandes:"finances", finances:"finances", clientes:"crm", stocks:"stocks", administratif:"administratif", food:"food", bsh:"bsh", events:"events", actions:"actions", equipe:"equipe", agenda:"calendrier",
   "univers:STUDIO":"studio", "univers:BSH":"bsh", "univers:ODYSSEE":"odyssee", "univers:EVENTS":"events", "univers:FOOD":"food", "univers:VILO":"vilo",
   "univers:STRUCTURE":"struct", "univers:EDITIONS":"editions", "univers:MOTIPY":"motipy", "univers:VILDOR":"partenaires", "univers:GENERAL":"dashboard",
+  documents:"documents_bib", library:"library", core:"core_rapports", vildor:"partenaires",
 };
 function PortailFondatriceWrapper({ user, goto }: any) {
   const [Comp, setComp] = React.useState<any>(null);

@@ -1,0 +1,25 @@
+// Centre de direction de la fondatrice. Usage : node tests/unit/t_centre_direction.js
+const path = require('path'); const { charger } = require('./charger_ts');
+const C = charger(path.join(__dirname, '../../src/modules/portails/centreDirection.ts'));
+let ok = 0, n = 0; const t = (nom, v) => { n++; if (v) ok++; else console.log('ÉCHEC', nom); };
+const st = o => ({ getItem: k => o[k] ?? null });
+let p = C.lirePrefs(null);
+t('défaut : 6 blocs visibles, 6 raccourcis', p.blocs.length === 6 && p.blocs.every(b => b.visible) && p.raccourcis.length === 6);
+p = C.lirePrefs(st({ bellaia_raccourcis: JSON.stringify(['food', 'equipe', 'inconnu']) }));
+t('ancien réglage repris, clés inconnues ignorées', p.raccourcis.join() === 'food,equipe');
+p = C.lirePrefs(st({ bellaia_centre_prefs: JSON.stringify({ blocs: [{ cle: 'agenda', visible: true }, { cle: 'univers', visible: false }, { cle: 'xx' }], raccourcis: ['core', 'core', 'vildor'] }) }));
+t('ordre personnalisé conservé, blocs nouveaux ajoutés en fin', p.blocs[0].cle === 'agenda' && p.blocs[1].cle === 'univers' && !p.blocs[1].visible && p.blocs.length === 6);
+t('raccourcis sans doublon', p.raccourcis.join() === 'core,vildor');
+t('préférences illisibles : défaut, sans erreur', C.lirePrefs(st({ bellaia_centre_prefs: '{cassé' })).blocs.length === 6);
+t('déplacer vers le haut / bornes', C.deplacer(['a', 'b', 'c'], 2, -1).join() === 'a,c,b' && C.deplacer(['a', 'b'], 0, -1).join() === 'a,b' && C.deplacer(['a', 'b'], 1, 1).join() === 'a,b');
+let q = C.PREFS_DEFAUT; for (const [k] of C.BLOCS) q = C.basculerBloc(q, k);
+t('au moins un bloc reste visible', q.blocs.filter(b => b.visible).length === 1);
+t('raccourci ajouté puis retiré', C.basculerRaccourci(C.basculerRaccourci(C.PREFS_DEFAUT, 'core'), 'core').raccourcis.join() === C.PREFS_DEFAUT.raccourcis.join() && C.basculerRaccourci(C.PREFS_DEFAUT, 'core').raccourcis.includes('core'));
+let s = C.fusionSource(undefined, { ok: true, valeur: 12 }, 'T1');
+t('lecture réussie : valeur datée', s.valeur === 12 && s.le === 'T1' && !s.perimee);
+s = C.fusionSource(s, { ok: false }, 'T2');
+t('erreur réseau : dernière valeur connue, datée, marquée périmée', s.valeur === 12 && s.le === 'T1' && s.perimee);
+s = C.fusionSource(undefined, { ok: false }, 'T2');
+t('erreur sans valeur connue : rien (jamais 0)', s.valeur === null && C.affiche(s.valeur) === '—');
+t('affichage : 0 réel reste 0', C.affiche(0) === '0');
+console.log(`RÉSULTAT : ${ok}/${n}`); process.exit(ok === n ? 0 : 1);
