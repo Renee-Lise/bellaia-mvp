@@ -15,3 +15,6 @@ next-env.d.ts
 
 # Logs
 npm-debug.log*
+
+# Captures produites par les tests sur simulateur (tests/iphone/*), à la racine du dépôt
+/*.png
