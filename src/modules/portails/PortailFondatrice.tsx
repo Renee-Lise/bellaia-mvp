@@ -36,6 +36,8 @@ export default function PortailFondatrice({ prenom = "Renée-Lise", onOuvrir: ou
   const [d, setD] = useState<Donnees | null>(null);
   const [prefs, setPrefs] = useState<Prefs>(PREFS_DEFAUT);
   const [edition, setEdition] = useState(false);
+  const [branche, setBranche] = useState<{ genere_le: string; production: string; commits: any[] } | null>(null);
+  useEffect(() => { fetch("/core/rapport-branche.json").then(r => r.ok ? r.json() : null).then(setBranche).catch(() => setBranche(null)); }, []);
   useEffect(() => { try { setPrefs(lirePrefs(window.localStorage)); } catch { /* stockage indisponible : réglages par défaut */ } }, []);
   useEffect(() => { (async () => {
     let cache: Partial<Donnees> = {}; try { cache = JSON.parse(localStorage.getItem(CLE_CACHE) || "{}") || {}; } catch { /* rien */ }
@@ -103,6 +105,9 @@ export default function PortailFondatrice({ prenom = "Renée-Lise", onOuvrir: ou
     </div>,
     stocks: <Surface m={m} onClick={() => onOuvrir("stocks")}><Titre m={m} niveau={3} sur="Stocks">Sous le seuil d'alerte</Titre>
       {!stocks ? indispo("Stocks") : stocks.length ? stocks.slice(0, 5).map((s: any) => <div key={s.id} style={{ display: "flex", justifyContent: "space-between", gap: 8, padding: "7px 0", borderTop: `1px solid ${m.ligne}`, fontSize: 13.5 }}><span style={{ minWidth: 0, overflowWrap: "anywhere" }}>{s.nom}</span><span style={{ color: m.secondaire, flex: "none" }}>{s.quantite} / {s.quantite_min}</span></div>) : <div style={{ fontSize: 13, color: m.doux }}>Aucun stock critique.</div>}</Surface>,
+    core: <Surface m={m} onClick={() => onOuvrir("core")}><Titre m={m} niveau={3} sur="Bellaïa Core">Développement et preuves</Titre>
+      <div data-test="pf-core" style={{ fontSize: 13.5, lineHeight: 1.5 }}>{branche ? <>{branche.commits.length} développement(s) prêt(s) mais <b>non déployé(s)</b> (production {branche.production}). Relevé du {new Date(branche.genere_le).toLocaleDateString("fr-FR")}.</> : "Relevé des développements indisponible."}{compte ? <> · {compte.aTraiter} action(s) à traiter.</> : null}</div>
+      <div style={{ fontSize: 12.5, color: m.accent, marginTop: 6, fontWeight: 700 }}>Rapprocher avec les tâches ›</div></Surface>,
     agenda: <Surface m={m} onClick={() => onOuvrir("agenda")}><Titre m={m} niveau={3} sur="Agenda">Prochaines échéances</Titre>
       {!agenda ? indispo("Échéances") : agenda.length ? agenda.map((e: any) => <div key={e.id} style={{ display: "flex", justifyContent: "space-between", gap: 8, padding: "7px 0", borderTop: `1px solid ${m.ligne}`, fontSize: 13.5 }}><span style={{ minWidth: 0, overflowWrap: "anywhere" }}>{e.titre}</span><span style={{ color: m.doux, flex: "none" }}>{e.countdown_label || new Date(e.date_debut).toLocaleDateString("fr-FR")}</span></div>) : <div style={{ fontSize: 13, color: m.doux }}>Rien de prévu prochainement.</div>}</Surface>,
   };

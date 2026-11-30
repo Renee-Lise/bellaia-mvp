@@ -48,4 +48,18 @@ c = R.correctif({ ...dep, preuves: [{ type: 'declaration', ref: 'x' }] }, 'clotu
 t('clôturer sans commit : refusé', c.ok === false);
 c = R.correctif(dep, 'cloturer', { schema0150: true, par: 'f1', maintenant: M0, statut: 'fait' });
 t('clôturer une action déjà close : refusé', c.ok === false);
+// ── Rapprochement automatique depuis les commits de la branche ──
+const RB = { genere_le: '2026-11-30T15:00:00Z', production: '0b3c20a', depot: 'https://github.com/x/y', commits: [
+  { hash: 'abc1234', date: '', sujet: 'Boutiques clientes : refonte développée et testée, tests 26/26', corps: '- Coûts réels des ingrédients : tableau ajouté' },
+  { hash: 'def5678', date: '', sujet: "Paiements SumUp Vil'Dor indépendants déployés en production", corps: '' },
+] };
+const txt = R.texteDepuisCommits(RB);
+t('texte : une ligne par sujet et par puce, commit cité', txt.split('\n').length === 3 && txt.includes('(commit abc1234)') && !txt.includes('- Coûts'));
+const pa = R.rapprocherAuto(RB, actions);
+const pBout = pa.find(x => x.action === 'ACT-0001'), pSum = pa.find(x => x.action === 'ACT-0003');
+t('auto : « testé » prouvé par commit et tests → su', pBout && pBout.etape_proposee === 'teste' && pBout.confiance === 'su' && pBout.preuves.some(x => x.ref === 'abc1234'));
+t('auto : « déployé » sur commit de branche → à vérifier (production 0b3c20a)', pSum && pSum.confiance === 'a_verifier' && /0b3c20a/.test(pSum.raison) && !R.acceptable(pSum).ok);
+const g = R.regrouper(pa);
+t('regroupement : sûres sans clôture ; à vérifier séparées', g.sures.every(x => x.confiance === 'su' && x.etape_proposee !== 'deploye') && g.aVerifier.includes(pSum) && g.sures.includes(pBout));
+t('lien de preuve vers le dépôt public', R.lienPreuve('https://github.com/x/y/', { type: 'commit', ref: 'abc1234' }) === 'https://github.com/x/y/commit/abc1234' && R.lienPreuve('d', { type: 'test', ref: '1/1' }) === null);
 console.log(`RÉSULTAT : ${ok}/${n}`); process.exit(ok === n ? 0 : 1);

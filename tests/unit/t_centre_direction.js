@@ -4,13 +4,13 @@ const C = charger(path.join(__dirname, '../../src/modules/portails/centreDirecti
 let ok = 0, n = 0; const t = (nom, v) => { n++; if (v) ok++; else console.log('ÉCHEC', nom); };
 const st = o => ({ getItem: k => o[k] ?? null });
 let p = C.lirePrefs(null);
-t('défaut : 6 blocs visibles, 6 raccourcis', p.blocs.length === 6 && p.blocs.every(b => b.visible) && p.raccourcis.length === 6);
+t('défaut : 7 blocs visibles, 6 raccourcis', p.blocs.length === 7 && p.blocs.every(b => b.visible) && p.raccourcis.length === 6);
 p = C.lirePrefs(st({ bellaia_raccourcis: JSON.stringify(['food', 'equipe', 'inconnu']) }));
 t('ancien réglage repris, clés inconnues ignorées', p.raccourcis.join() === 'food,equipe');
 p = C.lirePrefs(st({ bellaia_centre_prefs: JSON.stringify({ blocs: [{ cle: 'agenda', visible: true }, { cle: 'univers', visible: false }, { cle: 'xx' }], raccourcis: ['core', 'core', 'vildor'] }) }));
-t('ordre personnalisé conservé, blocs nouveaux ajoutés en fin', p.blocs[0].cle === 'agenda' && p.blocs[1].cle === 'univers' && !p.blocs[1].visible && p.blocs.length === 6);
+t('ordre personnalisé conservé, blocs nouveaux ajoutés en fin', p.blocs[0].cle === 'agenda' && p.blocs[1].cle === 'univers' && !p.blocs[1].visible && p.blocs.length === 7);
 t('raccourcis sans doublon', p.raccourcis.join() === 'core,vildor');
-t('préférences illisibles : défaut, sans erreur', C.lirePrefs(st({ bellaia_centre_prefs: '{cassé' })).blocs.length === 6);
+t('préférences illisibles : défaut, sans erreur', C.lirePrefs(st({ bellaia_centre_prefs: '{cassé' })).blocs.length === 7);
 t('déplacer vers le haut / bornes', C.deplacer(['a', 'b', 'c'], 2, -1).join() === 'a,c,b' && C.deplacer(['a', 'b'], 0, -1).join() === 'a,b' && C.deplacer(['a', 'b'], 1, 1).join() === 'a,b');
 let q = C.PREFS_DEFAUT; for (const [k] of C.BLOCS) q = C.basculerBloc(q, k);
 t('au moins un bloc reste visible', q.blocs.filter(b => b.visible).length === 1);

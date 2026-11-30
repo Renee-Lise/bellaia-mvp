@@ -4,7 +4,7 @@
 // • Réseau : une source en erreur n'est JAMAIS « 0 » ; dernière valeur connue affichée avec sa date, sinon « — ».
 // Testé : tests/unit/t_centre_direction.js
 // ═══════════════════════════════════════════════════════════
-export const BLOCS: [string, string][] = [["indicateurs", "Indicateurs"], ["actions", "Actions requises"], ["raccourcis", "Mes raccourcis"], ["univers", "Mes univers"], ["stocks", "Stocks sous le seuil"], ["agenda", "Prochaines échéances"]];
+export const BLOCS: [string, string][] = [["indicateurs", "Indicateurs"], ["actions", "Actions requises"], ["raccourcis", "Mes raccourcis"], ["univers", "Mes univers"], ["stocks", "Stocks sous le seuil"], ["agenda", "Prochaines échéances"], ["core", "Bellaïa Core"]];
 export const RACCOURCIS: [string, string, string][] = [
   ["commandes", "Commandes", "🧾"], ["administratif", "Administration", "📄"], ["food", "Bella'Food", "🍽"], ["bsh", "Secret Home", "🗝"], ["events", "Even's", "🎀"],
   ["actions", "Actions requises", "✓"], ["equipe", "Équipe", "👥"], ["agenda", "Agenda", "🗓"], ["documents", "Documents", "📚"], ["library", "Library", "📖"],

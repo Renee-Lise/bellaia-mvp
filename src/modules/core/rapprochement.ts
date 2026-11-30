@@ -96,3 +96,25 @@ function fusionPreuves(a: Preuve[] | null | undefined, b: Preuve[]): Preuve[] {
   for (const x of [...(a || []), ...b]) { const k = `${x.type}:${x.ref}`; if (!vu.has(k)) { vu.add(k); r.push(x); } }
   return r;
 }
+
+// ── Rapprochement AUTOMATIQUE depuis l'historique des commits de la branche de travail ──
+// Les commits de la branche ne sont PAS en production : une proposition « déployé » ou « opérationnel » qui ne
+// s'appuie que sur eux est ramenée « à vérifier ». Les preuves deviennent des liens vers le dépôt public.
+export type RapportBranche = { genere_le: string; production: string; depot: string; commits: { hash: string; date: string; sujet: string; corps: string }[] };
+export function texteDepuisCommits(r: RapportBranche): string {
+  return r.commits.map(c => [c.sujet, ...c.corps.split(/\n+/).map(l => l.replace(/^[-•*]\s*/, "").trim()).filter(Boolean)].map(l => `${l} (commit ${c.hash})`).join("\n")).join("\n");
+}
+export function rapprocherAuto(r: RapportBranche, actions: ActionRef[]): Proposition[] {
+  return rapprocher(texteDepuisCommits(r), actions).map(p => {
+    if (RANG[p.etape_proposee] < RANG.deploye) return p;
+    return { ...p, confiance: "a_verifier" as const, raison: `déploiement non prouvé : commit(s) de la branche de travail, production = ${r.production}` };
+  });
+}
+export const lienPreuve = (depot: string, x: Preuve) => x.type === "commit" ? `${depot.replace(/\/$/, "")}/commit/${x.ref}` : null;
+/** Regroupe : sûres (acceptables, « su », sans clôture) / à confirmer une par une / à vérifier. */
+export function regrouper(props: Proposition[]) {
+  const sures = props.filter(p => p.confiance === "su" && acceptable(p).ok && RANG[p.etape_proposee] < RANG.deploye);
+  const aVerifier = props.filter(p => !acceptable(p).ok);
+  const aConfirmer = props.filter(p => !sures.includes(p) && !aVerifier.includes(p));
+  return { sures, aConfirmer, aVerifier };
+}
