@@ -3895,10 +3895,14 @@ async function sbGet(table, params: any = {}) {
   Object.entries(filters).forEach(([k, v]) => { url += "&"+(k)+"=eq."+(encodeURIComponent(String(v))); });
   if (order) url += "&order="+(order);
   if (limit) url += "&limit="+(limit);
-  const r = await fetch(url, { headers: { "apikey": SB_KEY, "Authorization": "Bearer "+(token), "Content-Type": "application/json" } });
-  if (!r.ok) return [];
-  const d = await r.json();
-  return Array.isArray(d) ? d : [];
+  // Réseau indisponible (iPhone hors ligne, coupure) : même résultat qu'une erreur HTTP — liste vide —
+  // au lieu d'une promesse rejetée qui remplaçait toute l'application par l'écran « Erreur capturée ».
+  try {
+    const r = await fetch(url, { headers: { "apikey": SB_KEY, "Authorization": "Bearer "+(token), "Content-Type": "application/json" } });
+    if (!r.ok) return [];
+    const d = await r.json();
+    return Array.isArray(d) ? d : [];
+  } catch { return []; }
 }
 
 // Message d'erreur compréhensible (jamais "[object Object]").

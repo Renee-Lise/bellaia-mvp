@@ -29,8 +29,9 @@
 | 0134a | **Correctif d'urgence** (sous-ensemble de 0134 ; fichier, retour arrière et test dans le Drive privé) | Non | — |
 | 0148 | Boutique numérique : droits d'accès, téléchargements, facture automatique (numérotation FAC existante) | Non | table `boutique_droits` absente |
 | 0147 | Fonctions rattachées à un pôle ; fonction « fondatrice de pôle » (préparée le 25/11) | Non | colonne `bellaia_roles.pole` absente |
+| 0149 | Paiements par entreprise (SumUp de Vil'Dor indépendant de Bella'Studio), préparée le 30/11 | Non | table `paiement_comptes` absente |
 
-**22 migrations en attente** (0129 à 0148 et 0134a ; 0142 et 0134a hors dépôt public).
+**23 migrations en attente** (0129 à 0149 et 0134a ; 0142 et 0134a hors dépôt public).
 
 ## 2. Suivi des migrations par Supabase : mécanisme réel
 
@@ -57,10 +58,13 @@
 | 10 | **0145** | Après 0137 (acceptation d'invitation rendue compatible) |
 | 10 bis | **0147** | Après 0145 (remplace l'index d'unicité des fonctions par un index incluant le pôle) |
 | 10 ter | **0148** | Boutique ; indépendante (testée après 0147) |
+| 10 quater | **0149** | Paiements par entreprise ; après 0136 (statut des permissions) et 0147 (fonction « fondatrice du pôle ») |
 | 11 | **0144** | Après 0145 et 0147 (testée dans cet ordre) |
 | 12 | **0139, 0131, 0130, 0132, 0129** | Fonctions secondaires ; 0132 dépend de 0128 (en production) |
 
 L'ordre demandé `0134 → 0135 → 0136 → 0137 → 0145 → 0144` est respecté. Il s'y ajoute **0146 entre 0137 et 0145**, et les autres migrations aux rangs ci-dessus.
+
+**Mise à jour du 30/11.** 0149 est ajoutée à la chaîne : 20 migrations appliquées deux fois sans erreur. Résultat : 40/40 sur la réplique. Retours arrière et réapplication sans erreur. Le nombre d'écarts après retour arrière est identique à celui du 25/11. Défaut trouvé et corrigé pendant ce test : la première version du retour arrière retirait aussi les règles de la table de production `paiement_historique`.
 
 ## 4. Test de la chaîne complète sur une réplique de la production (25/11)
 

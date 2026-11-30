@@ -56,6 +56,12 @@ export async function POST(req: NextRequest) {
   catch { return NextResponse.json({ error: "Body JSON invalide." }, { status: 400 }); }
 
   const qui = await identifier(SB, req);
+  // Cette route encaisse UNIQUEMENT sur le compte SumUp de Bella'Studio. Une vente d'une entreprise partenaire
+  // (Vil'Dor Pâtisse…) passe par /api/paiements/organisation/payer, sur le compte marchand de cette entreprise.
+  if (body?.organisation_id || ["VILDOR", "VIL'DOR"].includes(String(body?.univers || "").toUpperCase())) {
+    await journaliser(SB, "paiement.refuse", { code: "COMPTE_ENTREPRISE_REQUIS", utilisateur: qui.id });
+    return NextResponse.json({ error: "Cette vente appartient à une entreprise partenaire : elle s'encaisse sur son propre compte SumUp.", code: "COMPTE_ENTREPRISE_REQUIS" }, { status: 409 });
+  }
   const source = String(body?.source || (qui.staff && body?.montant != null ? "lien" : "")).toLowerCase();
   let calc: Calcul | null = null;
   const refus = async (status: number, error: string, code: string) => {
