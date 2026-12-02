@@ -24,12 +24,12 @@ $B/pg_ctl -D "$T/pg" -o "-p 55450 -k $T -c listen_addresses=''" -l "$T/pg.log" s
 P="$B/psql -h $T -p 55450 -U postgres -X -q"
 $P -c 'create database restauration' >/dev/null
 $P -d restauration -f "$R/supabase/tests/0129_secret_stories/1_environnement_supabase_minimal.sql" >/dev/null 2>&1 || true
-$P -d restauration -c "do \$\$ begin begin create role service_role nologin; exception when others then null; end; begin create role supabase_admin nologin; exception when others then null; end; end \$\$; create schema if not exists extensions; create extension if not exists pgcrypto; create extension if not exists \"uuid-ossp\" with schema extensions;" >/dev/null 2>&1 || true
+$P -d restauration -c "do \$\$ begin begin create role service_role nologin; exception when others then null; end; begin create role supabase_admin nologin; exception when others then null; end; begin create role supabase_auth_admin nologin; exception when others then null; end; begin create role dashboard_user nologin; exception when others then null; end; begin create role authenticator nologin; exception when others then null; end; end \$\$; create schema if not exists extensions; create extension if not exists pgcrypto; create extension if not exists \"uuid-ossp\" with schema extensions;" >/dev/null 2>&1 || true
 # L'environnement minimal (tests 0129) crée des versions simplifiées de tables publiques : on repart d'un schéma
 # public vide pour que la structure sauvegardée soit restaurée telle quelle.
 $P -d restauration -c "drop schema if exists public cascade; create schema public;" >/dev/null 2>&1 || true
 # Nature des erreurs : noms d'objets conservés (relation, rôle, colonne…), toute autre valeur retirée.
-resume() { grep -o 'ERROR: .*' "$1" | sed -E '/ERROR:  (relation|role|publication|extension|column|schema|function|type|constraint|index|trigger|sequence|policy) /!{s/"[^"]*"/"…"/g; s/\([^)]*\)/(…)/g}' | sort | uniq -c | sort -rn | head -12 | sed 's/^/    /'; }
+resume() { grep -o 'ERROR: .*' "$1" | sed -E '/ERROR:  (relation|role|publication|extension|column|schema|function|type|constraint|index|trigger|sequence|policy|duplicate key value violates unique constraint) /!{s/"[^"]*"/"…"/g; s/\([^)]*\)/(…)/g}' | sort | uniq -c | sort -rn | head -12 | sed 's/^/    /'; }
 charger() { # charger <fichier> [replica]
   f="$1"; [ -f "$S/$f.sql" ] || { echo "ÉCART  $f.sql absent"; ecarts=$((ecarts+1)); return; }
   # Données : contrôles de dépendance suspendus pendant le chargement (méthode standard « données seules »).
@@ -42,6 +42,9 @@ charger roles
 if [ -f "$S/auth_structure.sql" ]; then charger auth_structure; fi
 $P -d restauration -c "create table if not exists auth.users (id uuid primary key);" >/dev/null 2>&1 || true
 charger structure
+# Seconde passe de la structure auth : les déclencheurs sur auth.users (inscription → profil) appellent des fonctions
+# publiques créées par la structure publique ; ils ne peuvent être recréés qu'après elle.
+if [ -f "$S/auth_structure.sql" ]; then $P -d restauration -f "$S/auth_structure.sql" > "$T/auth_structure_2.log" 2>&1 || true; fi
 [ -n "$REFAUTH" ] && [ -f "$S/auth_donnees.sql" ] && charger auth_donnees replica
 charger donnees replica
 # Lignes présentes dans l'export (format COPY ou INSERT), par table du schéma public
@@ -92,6 +95,8 @@ if [ -n "$REFAUTH" ] && [ -f "$REFAUTH" ]; then
   # Cohérence : chaque identité, profil et permission doit pointer vers un compte restauré.
   orph=$($P -d restauration -A -t -c "select (select count(*) from auth.identities i where not exists (select 1 from auth.users u where u.id=i.user_id)) + (select count(*) from public.profiles p where not exists (select 1 from auth.users u where u.id=p.id)) + (select count(*) from public.bellaia_permissions x where not exists (select 1 from auth.users u where u.id=x.user_id))" 2>/dev/null || echo "?")
   [ "$orph" = 0 ] && echo "liens : identités, profils et permissions rattachés à un compte restauré (0 orphelin)" || { echo "ÉCART  liens orphelins vers des comptes : $orph"; ecarts=$((ecarts+1)); }
+  decl=$($P -d restauration -A -t -c "select count(*) from pg_trigger where tgrelid = 'auth.users'::regclass and not tgisinternal" 2>/dev/null || echo 0)
+  [ "$decl" -ge 1 ] && echo "déclencheur(s) d'inscription sur auth.users rétabli(s) : $decl" || { echo "ÉCART  aucun déclencheur d'inscription sur auth.users après restauration"; ecarts=$((ecarts+1)); }
   # Les mots de passe restent chiffrés (bcrypt) : vérification de forme uniquement, aucune valeur affichée.
   mdp=$($P -d restauration -A -t -c "select count(*) filter (where encrypted_password like '\$2%') || '/' || count(*) filter (where coalesce(encrypted_password,'')<>'') from auth.users" 2>/dev/null || echo "?")
   echo "mots de passe : $mdp empreintes bcrypt intactes (connexion possible sans réinitialisation)"

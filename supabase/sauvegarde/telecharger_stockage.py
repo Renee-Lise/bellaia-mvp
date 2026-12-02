@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Téléchargement des fichiers du stockage Supabase par l'API (lecture seule), 8 en parallèle.
+# Téléchargement des fichiers du stockage Supabase par l'API (lecture seule), 4 en parallèle puis reprise un par un.
 # Utilisé en exécution automatique à la place de « supabase storage cp » (expérimental, échecs silencieux).
 # Usage : [SUPABASE_SERVICE_KEY=…] python3 -I telecharger_stockage.py <https://REF.supabase.co> <dossier_stockage> <liste.tsv>
 #   liste.tsv : « compartiment<TAB>chemin<TAB>public(t/f) » (relevé dans storage.objects et storage.buckets).
@@ -28,7 +28,7 @@ def telecharger(b, nom, public):
         req = urllib.request.Request(f"{base}/storage/v1/object/public/{chemin}")
     else:
         return "prive_sans_cle"
-    for essai in range(4):
+    for essai in range(6):
         try:
             with urllib.request.urlopen(req, timeout=120) as r, open(cible, "wb") as out:
                 while True:
@@ -40,13 +40,19 @@ def telecharger(b, nom, public):
         except Exception:
             if os.path.exists(cible):
                 os.remove(cible)  # jamais de fichier partiel compté comme sauvegardé
-            if essai < 3:
-                time.sleep(2 * (essai + 1))
+            if essai < 5:
+                time.sleep(2 ** (essai + 1))  # 2, 4, 8, 16, 32 s
     return "echec"
 
 
-with ThreadPoolExecutor(max_workers=8) as ex:
+with ThreadPoolExecutor(max_workers=4) as ex:
     resultats = list(ex.map(lambda l: (l[0], telecharger(*l)), lignes))
+# Seconde passe, un par un, pour les échecs (limitation de débit, coupure passagère).
+reprise = [i for i, (_, r) in enumerate(resultats) if r == "echec"]
+for i in reprise:
+    resultats[i] = (lignes[i][0], telecharger(*lignes[i]))
+if reprise:
+    print(f"  reprise un par un : {len(reprise)} fichier(s), {sum(1 for i in reprise if resultats[i][1] == 'ok')} récupéré(s)")
 par_compartiment = {}
 for b, r in resultats:
     if r == "ok":
