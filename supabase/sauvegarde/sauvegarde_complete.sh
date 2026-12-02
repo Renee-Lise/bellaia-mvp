@@ -32,9 +32,10 @@ echo "5/6 Comptes (fichier TRÈS sensible : mots de passe chiffrés, e-mails)"
 supabase db dump "${CIBLE[@]}" --data-only --use-copy --schema auth -f "$D/auth_donnees.sql"
 echo "6/6 Fichiers du stockage"
 for b in $COMPARTIMENTS; do mkdir -p "$D/stockage/$b"; done
-if [ -n "${SUPABASE_SERVICE_KEY:-}" ] && [ -n "${SUPABASE_DB_URL:-}" ]; then
-  # Exécution automatique : liste lue dans storage.objects, téléchargement fichier par fichier par l'API.
-  L=$(mktemp); psql "$SUPABASE_DB_URL" -At -F"$(printf '\t')" -c "select bucket_id, name from storage.objects order by 1, 2" > "$L"
+if [ -n "${SUPABASE_DB_URL:-}" ]; then
+  # Exécution automatique : liste lue dans storage.objects, téléchargement fichier par fichier
+  # (adresse publique pour les compartiments publics ; clé de service, si fournie, pour les privés).
+  L=$(mktemp); psql "$SUPABASE_DB_URL" -At -F"$(printf '\t')" -c "select o.bucket_id, o.name, case when b.public then 't' else 'f' end from storage.objects o join storage.buckets b on b.id = o.bucket_id order by 1, 2" > "$L"
   python3 -I "$ICI/telecharger_stockage.py" "https://$PROJET.supabase.co" "$D/stockage" "$L" || echo "  ⚠ stockage : téléchargement incomplet — voir le contrôle"
   rm -f "$L"
 else
