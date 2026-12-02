@@ -31,7 +31,7 @@ jobs:
         with:
           repository: Renee-Lise/bellaia-mvp
           # Version FIGÉE des scripts (relus) : une modification ultérieure du dépôt public ne peut pas atteindre vos secrets.
-          ref: 36a86be0b7875751d849186ecaf83664983d3400
+          ref: cb9571ada11159efa709fa69fd5574dc677c3c46
           path: outils
           persist-credentials: false
       - uses: supabase/setup-cli@1dedf2c611547ede7232d26866dd3c56ab903bbb # v1.7.3
@@ -51,8 +51,16 @@ jobs:
           # Adresse construite à partir de SUPABASE_DB_PASSWORD (encodé, masqué) : hôte et utilisateur ne sont pas secrets.
           ENC=$(python3 -I -c 'import os,urllib.parse as u;print(u.quote(os.environ["SUPABASE_DB_PASSWORD"],safe=""))'); echo "::add-mask::$ENC"
           export SUPABASE_DB_URL="postgresql://postgres.juewoennvtumkgbrbhme:$ENC@aws-1-eu-central-1.pooler.supabase.com:5432/postgres"
+          # Clé de service lue par l'API de gestion (jeton personnel), masquée avant tout usage, jamais affichée :
+          # sert uniquement à télécharger les fichiers du stockage.
+          KEY=$(supabase projects api-keys --project-ref juewoennvtumkgbrbhme -o json 2>/dev/null | python3 -I -c 'import json,sys
+          d=json.load(sys.stdin); d=d if isinstance(d,list) else d.get("keys",[])
+          k=[x.get("api_key") for x in d if x.get("name")=="service_role"] or [x.get("api_key") for x in d if x.get("type")=="secret"]
+          print(k[0] if k and k[0] else "")' || true)
+          if [ -n "$KEY" ]; then echo "::add-mask::$KEY"; export SUPABASE_SERVICE_KEY="$KEY"; else echo "clé de service indisponible : copie par la CLI"; fi
           mkdir -p "$RUNNER_TEMP/sauv" && cd "$RUNNER_TEMP/sauv"
           bash "$GITHUB_WORKSPACE/outils/supabase/sauvegarde/sauvegarde_complete.sh" "$RUNNER_TEMP/sauv" > journal.txt 2>&1 || { tail -30 journal.txt; exit 1; }
+          grep -E '⚠|fichier\(s\)|fichiers :' journal.txt || true
           echo "DOSSIER=$(ls -d "$RUNNER_TEMP"/sauv/bellaia_sauvegarde_*)" >> "$GITHUB_ENV"
       - name: Suivi des migrations, configuration du stockage et code source
         env:
