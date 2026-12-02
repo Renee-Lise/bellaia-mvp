@@ -10,6 +10,8 @@
 # configuration du stockage, extensions, version de PostgreSQL, code source complet (historique Git).
 # Résultat : résumé « COMPLET » ou « ÉCARTS » dans la page de l'exécution + archive CHIFFRÉE téléchargeable 7 jours.
 # Lecture seule pour la production : aucune écriture, aucune migration.
+# Durcissement (02/12/2026) : actions et CLI figées par empreinte ; chaque secret n'est donné qu'aux étapes qui en ont
+# besoin (jamais aux actions tierces) ; restauration sur PostgreSQL 17, même version que la production.
 # ═══════════════════════════════════════════════════════════════════════════════
 name: Sauvegarde Bellaïa
 on:
@@ -23,29 +25,36 @@ jobs:
   sauvegarde:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
-    env:
-      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
-      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
-      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
     steps:
       - name: Scripts publics (sans aucun secret)
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           repository: Renee-Lise/bellaia-mvp
           # Version FIGÉE des scripts (relus) : une modification ultérieure du dépôt public ne peut pas atteindre vos secrets.
-          ref: 2a99bc6633dfb6f501470f0ec6c1c2e10ce94b93
+          ref: 36a86be0b7875751d849186ecaf83664983d3400
           path: outils
           persist-credentials: false
-      - uses: supabase/setup-cli@v1
+      - uses: supabase/setup-cli@1dedf2c611547ede7232d26866dd3c56ab903bbb # v1.7.3
         with:
-          version: latest
+          version: 2.122.1
+      - name: PostgreSQL 17 pour la restauration (même version que la production)
+        continue-on-error: true
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -qq postgresql-17 postgresql-client-17
       - name: Sauvegarde complète (structure, données, comptes, fichiers)
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: |
           mkdir -p "$RUNNER_TEMP/sauv" && cd "$RUNNER_TEMP/sauv"
           bash "$GITHUB_WORKSPACE/outils/supabase/sauvegarde/sauvegarde_complete.sh" "$RUNNER_TEMP/sauv" > journal.txt 2>&1 || { tail -30 journal.txt; exit 1; }
           echo "DOSSIER=$(ls -d "$RUNNER_TEMP"/sauv/bellaia_sauvegarde_*)" >> "$GITHUB_ENV"
       - name: Suivi des migrations, configuration du stockage et code source
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: |
           cd "$DOSSIER"
           supabase db dump --db-url "$SUPABASE_DB_URL" --data-only --schema supabase_migrations -f migrations_suivi.sql || echo "suivi des migrations : non exporté" >> manques.txt
@@ -55,6 +64,8 @@ jobs:
           git clone --quiet --mirror https://github.com/Renee-Lise/bellaia-mvp.git code.git && git -C code.git bundle create ../code_bellaia-mvp.bundle --all && rm -rf code.git
           sha256sum migrations_suivi.sql configuration_* code_bellaia-mvp.bundle > empreintes_complements.txt
       - name: Références relevées en production (lecture seule)
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: |
           R="$RUNNER_TEMP/ref"; mkdir -p "$R"
           { echo "table;lignes"; psql "$SUPABASE_DB_URL" -At -F';' -c "select table_name, (xpath('/row/c/text()', query_to_xml(format('select count(*) c from public.%I', table_name), false, true, '')))[1]::text from information_schema.tables where table_schema='public' and table_type='BASE TABLE' order by 1"; } > "$R/tables.csv"
@@ -68,11 +79,13 @@ jobs:
           grep -q '^COMPLET' "$RUNNER_TEMP/resultat.txt"
       - name: Archive chiffrée (seule sortie conservée)
         if: always()
+        env:
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
         run: |
           cd "$RUNNER_TEMP/sauv" && tar -czf sauvegarde.tar.gz "$(basename "$DOSSIER")"
           openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -in sauvegarde.tar.gz -out "$RUNNER_TEMP/bellaia_sauvegarde.tar.gz.enc" -pass env:BACKUP_PASSPHRASE
           rm -rf sauvegarde.tar.gz "$DOSSIER"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
           name: bellaia-sauvegarde-chiffree

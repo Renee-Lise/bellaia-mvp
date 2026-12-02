@@ -24,7 +24,11 @@ Astuce : si « Settings » n'apparaît pas, « aA » dans la barre de Safari →
 6. Attendre la coche verte (≈ 10 min). Ouvrir l'exécution → dernière étape : lire **COMPLET** (sauvegarde restaurée et identique à la production) ou **ÉCARTS : n**.
 7. Me répondre uniquement : « COMPLET » ou le texte de la ligne ÉCARTS.
 
+## État au 02/12/2026
+- Dépôt privé créé et 4 secrets saisis par la fondatrice. Tâche installée par Claude (commit `50d5499` du dépôt privé), version durcie : actions et CLI figées par empreinte, secrets donnés seulement aux étapes qui en ont besoin, restauration sur PostgreSQL 17. Scripts figés : `36a86be`.
+- Le fichier `blank.yml` proposé par GitHub n'est pas utile : ne pas le valider.
+
 ## Sécurité
 - Dépôt **privé**, aucun collaborateur, double authentification GitHub active.
-- La tâche utilise une version **figée** des scripts publics : une modification ultérieure du dépôt public n'atteint pas vos secrets.
+- La tâche utilise une version **figée** des scripts publics (`36a86be`) : une modification ultérieure du dépôt public n'atteint pas vos secrets.
 - Ne supprimez pas la branche `claude/session-sdcuy0` avant la fusion du lot A (elle contient cette version figée).
