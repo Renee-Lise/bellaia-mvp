@@ -51,14 +51,16 @@ awk '
   c { n[t]++; next }
   /^INSERT INTO "?public"?\."?[A-Za-z0-9_]+"?/ { t=$3; gsub(/"/,"",t); sub(/^public\./,"",t); n[t]++ }
   END { for (k in n) print k";"n[k] }' "$S/donnees.sql" > "$T/export.csv"
-total=0; ecl=0
+total=0; ecl=0; mv=0
 for ligne in $(grep -v '^#' "$REF" | tail -n +2); do
   t=$(echo "$ligne" | cut -d';' -f1); attendu=$(echo "$ligne" | cut -d';' -f2); total=$((total+1))
   exporte=$(grep "^$t;" "$T/export.csv" | cut -d';' -f2); exporte=${exporte:-0}
   obtenu=$($P -d restauration -A -t -c "select count(*) from public.\"$t\"" 2>/dev/null || echo "absente")
-  if [ "$obtenu" != "$exporte" ] || [ "$exporte" != "$attendu" ]; then ecl=$((ecl+1)); echo "ÉCART  $t : production $attendu, export $exporte, restauré $obtenu"; fi
+  # « * » : table modifiée en production pendant l'export ; seul export = restauré est alors exigé.
+  if [ "$attendu" = "*" ]; then mv=$((mv+1)); [ "$obtenu" = "$exporte" ] && continue; fi
+  if [ "$obtenu" != "$exporte" ] || { [ "$attendu" != "*" ] && [ "$exporte" != "$attendu" ]; }; then ecl=$((ecl+1)); echo "ÉCART  $t : production $attendu, export $exporte, restauré $obtenu"; fi
 done
-[ "$ecl" -eq 0 ] && echo "tables : $total sur $total identiques (production = export = restauré)" || ecarts=$((ecarts+ecl))
+[ "$ecl" -eq 0 ] && echo "tables : $total sur $total identiques (production = export = restauré$( [ "$mv" -gt 0 ] && echo " ; $mv modifiée(s) pendant l'export : export = restauré"))" || ecarts=$((ecarts+ecl))
 
 echo "— 3. Fichiers du stockage et comptes"
 grep -v '^#' "$REFS" | while IFS="$(printf '\t')" read -r b n o e; do
@@ -77,14 +79,15 @@ if [ -n "$REFAUTH" ] && [ -f "$REFAUTH" ]; then
     c && /^\\\.$/ { c=0; next }
     c { n[t]++ }
     END { for (k in n) print k";"n[k] }' "$S/auth_donnees.sql" > "$T/export_auth.csv"
-  ea=0; ta=0
+  ea=0; ta=0; va=0
   for ligne in $(grep -v '^#' "$REFAUTH" | tail -n +2); do
     t=$(echo "$ligne" | cut -d';' -f1); attendu=$(echo "$ligne" | cut -d';' -f2); ta=$((ta+1))
     exporte=$(grep "^$t;" "$T/export_auth.csv" | cut -d';' -f2); exporte=${exporte:-0}
     obtenu=$($P -d restauration -A -t -c "select count(*) from auth.\"$t\"" 2>/dev/null || echo "absente")
-    if [ "$obtenu" != "$exporte" ] || [ "$exporte" != "$attendu" ]; then ea=$((ea+1)); echo "ÉCART  auth.$t : production $attendu, export $exporte, restauré $obtenu"; fi
+    if [ "$attendu" = "*" ]; then va=$((va+1)); [ "$obtenu" = "$exporte" ] && continue; fi
+    if [ "$obtenu" != "$exporte" ] || { [ "$attendu" != "*" ] && [ "$exporte" != "$attendu" ]; }; then ea=$((ea+1)); echo "ÉCART  auth.$t : production $attendu, export $exporte, restauré $obtenu"; fi
   done
-  [ "$ea" -eq 0 ] && echo "auth : $ta sur $ta tables identiques (comptes, identités, sessions, facteurs MFA…)"
+  [ "$ea" -eq 0 ] && echo "auth : $ta sur $ta tables identiques (comptes, identités, sessions, facteurs MFA…)$( [ "$va" -gt 0 ] && echo " ; $va modifiée(s) pendant l'export (sessions) : export = restauré")"
   ecarts=$((ecarts+ea))
   # Cohérence : chaque identité, profil et permission doit pointer vers un compte restauré.
   orph=$($P -d restauration -A -t -c "select (select count(*) from auth.identities i where not exists (select 1 from auth.users u where u.id=i.user_id)) + (select count(*) from public.profiles p where not exists (select 1 from auth.users u where u.id=p.id)) + (select count(*) from public.bellaia_permissions x where not exists (select 1 from auth.users u where u.id=x.user_id))" 2>/dev/null || echo "?")
