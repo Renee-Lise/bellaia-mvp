@@ -1,111 +1,281 @@
 # ═══════════════════════════════════════════════════════════════════════════════
-# Sauvegarde complète Bellaïa + contrôle de restauration réelle — à copier dans un dépôt GitHub PRIVÉ
-# (chemin : .github/workflows/sauvegarde.yml). Déclenchement manuel depuis l'application GitHub de l'iPhone.
-# AUCUN secret dans ce fichier : ils sont saisis dans Settings › Secrets and variables › Actions du dépôt privé.
-#   SUPABASE_ACCESS_TOKEN  jeton personnel Supabase (Account › Access Tokens)
-#   SUPABASE_DB_PASSWORD   mot de passe de la base (Project Settings › Database)
-#   SUPABASE_DB_URL        (n'est plus utilisé : l'adresse Session pooler est construite à partir du mot de passe)
-#   BACKUP_PASSPHRASE      phrase de chiffrement de l'archive (longue, conservée hors ligne par la fondatrice)
-# Contenu : structure, données, rôles, comptes Auth, fichiers des 8 compartiments, suivi des migrations,
-# configuration du stockage, extensions, version de PostgreSQL, code source complet (historique Git).
-# Résultat : résumé « COMPLET » ou « ÉCARTS » dans la page de l'exécution + archive CHIFFRÉE téléchargeable 7 jours.
+# Sauvegarde Bellaïa — copie de référence de .github/workflows/sauvegarde.yml du dépôt PRIVÉ bellaia-sauvegardes.
+# AUCUN secret dans ce fichier : ils sont dans Settings › Secrets and variables › Actions du dépôt privé.
+#   SUPABASE_DB_PASSWORD   mot de passe de la base (Project Settings › Database)            — obligatoire
+#   BACKUP_PASSPHRASE      phrase de chiffrement des archives (conservée hors ligne)           — obligatoire
+#   SUPABASE_ACCESS_TOKEN  jeton personnel Supabase : seulement contrôlé (non indispensable)   — facultatif
+#   SUPABASE_SERVICE_KEY   clé secrète Supabase dédiée, pour les fichiers PRIVÉS               — facultatif tant
+#                          qu'aucun compartiment privé ne contient de fichier (sinon : écart signalé)
+#
+# Calendrier : chaque jour à 02:17 UTC (03:17 à Paris l'hiver) ; le dimanche, sauvegarde COMPLÈTE (fichiers + code).
+# Déroulement : 1. sauvegarde (lecture seule) → archive chiffrée AES-256 publiée en « release » du dépôt privé ;
+#               2. vérification : l'archive PUBLIÉE est retéléchargée, déchiffrée, contrôlée (empreintes) et
+#                  restaurée dans une base PostgreSQL 17 jetable (tables, comptes, identités, liens, fichiers) ;
+#               3. conservation : 14 quotidiennes, 4 complètes hebdomadaires, 1 complète par mois sur 6 mois ;
+#               4. alerte : ticket (issue) dans le dépôt privé en cas d'échec, d'écart ou d'accès refusé ;
+#                  ticket refermé automatiquement à la sauvegarde COMPLET suivante.
+# Coût : 0 € (minutes GitHub Actions comprises dans l'offre gratuite ; les « releases » ne sont pas plafonnées).
 # Lecture seule pour la production : aucune écriture, aucune migration.
-# Durcissement (02/12/2026) : actions et CLI figées par empreinte ; chaque secret n'est donné qu'aux étapes qui en ont
-# besoin (jamais aux actions tierces) ; restauration sur PostgreSQL 17, même version que la production.
 # ═══════════════════════════════════════════════════════════════════════════════
 name: Sauvegarde Bellaïa
 on:
   workflow_dispatch:
-permissions:
-  contents: read
+    inputs:
+      fichiers:
+        description: "Sauvegarde complète (fichiers du stockage et code inclus)"
+        type: boolean
+        default: true
+  schedule:
+    - cron: "17 2 * * *"
+permissions: {}
 concurrency:
   group: sauvegarde
   cancel-in-progress: false
+env:
+  PROJET: juewoennvtumkgbrbhme
+  POOLER: aws-1-eu-central-1.pooler.supabase.com
 jobs:
   sauvegarde:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    permissions:
+      contents: write
+    outputs:
+      tag: ${{ steps.publier.outputs.tag }}
+      mode: ${{ steps.mode.outputs.mode }}
+      cause: ${{ steps.acces.outputs.cause }}
     steps:
       - name: Scripts publics (sans aucun secret)
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           repository: Renee-Lise/bellaia-mvp
           # Version FIGÉE des scripts (relus) : une modification ultérieure du dépôt public ne peut pas atteindre vos secrets.
-          ref: 32e0c8656c74b31fa50f65d4a9e31c59b9b612e5
+          ref: 4eb085e1b7347cc2e454c6cf1966543369f974e3
           path: outils
           persist-credentials: false
       - uses: supabase/setup-cli@1dedf2c611547ede7232d26866dd3c56ab903bbb # v1.7.3
         with:
           version: 2.122.1
-      - name: PostgreSQL 17 pour la restauration (même version que la production)
-        continue-on-error: true
+      - name: Type de sauvegarde
+        id: mode
+        env:
+          EVENEMENT: ${{ github.event_name }}
+          FICHIERS: ${{ inputs.fichiers }}
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-common
-          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
-          sudo apt-get install -y -qq postgresql-17 postgresql-client-17
-      - name: Sauvegarde complète (structure, données, comptes, fichiers)
+          if [ "$EVENEMENT" = schedule ]; then [ "$(date -u +%u)" = 7 ] && m=complete || m=quotidienne
+          elif [ "$FICHIERS" = true ]; then m=complete; else m=quotidienne; fi
+          echo "mode=$m" >> "$GITHUB_OUTPUT"; echo "Sauvegarde $m"
+      - name: Contrôle des accès (aucune valeur affichée)
+        id: acces
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
         run: |
-          # Adresse construite à partir de SUPABASE_DB_PASSWORD (encodé, masqué) : hôte et utilisateur ne sont pas secrets.
-          ENC=$(python3 -I -c 'import os,urllib.parse as u;print(u.quote(os.environ["SUPABASE_DB_PASSWORD"],safe=""))'); echo "::add-mask::$ENC"
-          export SUPABASE_DB_URL="postgresql://postgres.juewoennvtumkgbrbhme:$ENC@aws-1-eu-central-1.pooler.supabase.com:5432/postgres"
-          # Clé de service lue par l'API de gestion (jeton personnel), masquée avant tout usage, jamais affichée :
-          # sert uniquement à télécharger les fichiers du stockage.
-          KEY=$(curl -sS --fail -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "https://api.supabase.com/v1/projects/juewoennvtumkgbrbhme/api-keys?reveal=true" | python3 -I -c 'import json,sys
-          d=json.load(sys.stdin); d=d if isinstance(d,list) else []
-          noms=[str(x.get("name"))+"/"+str(x.get("type")) for x in d]; print("clés disponibles (noms seulement) :", ", ".join(noms), file=sys.stderr)
-          ok=lambda v: isinstance(v,str) and len(v)>40 and "·" not in v
-          k=[x.get("api_key") for x in d if x.get("name")=="service_role" and ok(x.get("api_key"))] or [x.get("api_key") for x in d if x.get("type")=="secret" and ok(x.get("api_key"))]
-          print(k[0] if k else "")' || true)
-          if [ -n "$KEY" ]; then echo "::add-mask::$KEY"; export SUPABASE_SERVICE_KEY="$KEY"; else echo "clé de service indisponible : copie par la CLI"; fi
-          mkdir -p "$RUNNER_TEMP/sauv" && cd "$RUNNER_TEMP/sauv"
-          bash "$GITHUB_WORKSPACE/outils/supabase/sauvegarde/sauvegarde_complete.sh" "$RUNNER_TEMP/sauv" > journal.txt 2>&1 || { tail -30 journal.txt; exit 1; }
-          grep -E '⚠|fichier\(s\)|fichiers :' journal.txt || true
-          echo "DOSSIER=$(ls -d "$RUNNER_TEMP"/sauv/bellaia_sauvegarde_*)" >> "$GITHUB_ENV"
-      - name: Suivi des migrations, configuration du stockage et code source
+          cause=""
+          [ -n "$BACKUP_PASSPHRASE" ] || cause="Phrase de chiffrement (secret BACKUP_PASSPHRASE) absente."
+          ENC=$(python3 -I -c 'import os,urllib.parse as u;print(u.quote(os.environ.get("SUPABASE_DB_PASSWORD",""),safe=""))'); [ -n "$ENC" ] && echo "::add-mask::$ENC"
+          if ! out=$(psql "postgresql://postgres.$PROJET:$ENC@$POOLER:5432/postgres" -Atc 'select 1' 2>&1); then
+            if echo "$out" | grep -q 'password authentication failed'; then cause="$cause Mot de passe de la base refusé : le secret SUPABASE_DB_PASSWORD ne correspond plus (mot de passe réinitialisé ?)."
+            else cause="$cause Base Supabase injoignable ($(echo "$out" | grep -oE 'timeout|could not translate host name|Tenant or user not found|Network is unreachable' | head -1))."; fi
+          fi
+          if [ -n "$SUPABASE_ACCESS_TOKEN" ]; then
+            code=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "https://api.supabase.com/v1/projects/$PROJET" || true)
+            echo "jeton Supabase : réponse $code (200 = valide ; il n'est pas indispensable à la sauvegarde)"
+            [ "$code" = 401 ] && echo "::warning::Jeton SUPABASE_ACCESS_TOKEN expiré ou révoqué (non bloquant)."
+          fi
+          echo "cause=$cause" >> "$GITHUB_OUTPUT"
+          if [ -n "$cause" ]; then echo "::error::$cause"; exit 1; fi
+          echo "accès : base et chiffrement disponibles"
+      - name: Références de production AVANT l'export (lecture seule)
         env:
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: bash outils/supabase/sauvegarde/references_production.sh "$RUNNER_TEMP/ref_avant"
+      - name: Sauvegarde (structure, données, comptes ; fichiers le dimanche)
+        env:
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          MODE: ${{ steps.mode.outputs.mode }}
         run: |
-          # Adresse construite à partir de SUPABASE_DB_PASSWORD (encodé, masqué) : hôte et utilisateur ne sont pas secrets.
           ENC=$(python3 -I -c 'import os,urllib.parse as u;print(u.quote(os.environ["SUPABASE_DB_PASSWORD"],safe=""))'); echo "::add-mask::$ENC"
-          export SUPABASE_DB_URL="postgresql://postgres.juewoennvtumkgbrbhme:$ENC@aws-1-eu-central-1.pooler.supabase.com:5432/postgres"
+          export SUPABASE_DB_URL="postgresql://postgres.$PROJET:$ENC@$POOLER:5432/postgres"
+          [ "$MODE" = complete ] || export SANS_FICHIERS=1
+          mkdir -p "$RUNNER_TEMP/sauv" && cd "$RUNNER_TEMP/sauv"
+          bash "$GITHUB_WORKSPACE/outils/supabase/sauvegarde/sauvegarde_complete.sh" "$RUNNER_TEMP/sauv" > journal.txt 2>&1 || { tail -30 journal.txt; exit 1; }
+          grep -E '⚠|fichier\(s\)|fichiers :|quotidienne' journal.txt || true
+          echo "DOSSIER=$(ls -d "$RUNNER_TEMP"/sauv/bellaia_sauvegarde_*)" >> "$GITHUB_ENV"
+      - name: Compléments (suivi des migrations, configuration ; code source le dimanche)
+        env:
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          MODE: ${{ steps.mode.outputs.mode }}
+        run: |
+          ENC=$(python3 -I -c 'import os,urllib.parse as u;print(u.quote(os.environ["SUPABASE_DB_PASSWORD"],safe=""))'); echo "::add-mask::$ENC"
+          export SUPABASE_DB_URL="postgresql://postgres.$PROJET:$ENC@$POOLER:5432/postgres"
           cd "$DOSSIER"
           supabase db dump --db-url "$SUPABASE_DB_URL" --data-only --schema supabase_migrations -f migrations_suivi.sql || echo "suivi des migrations : non exporté" >> manques.txt
           psql "$SUPABASE_DB_URL" -c "\\copy (select id, name, public, file_size_limit, allowed_mime_types from storage.buckets order by id) to 'configuration_compartiments.csv' csv header"
           psql "$SUPABASE_DB_URL" -At -c "select extname || ' ' || extversion from pg_extension order by 1" > configuration_extensions.txt
           psql "$SUPABASE_DB_URL" -At -c "select version()" > configuration_version_postgres.txt
-          git clone --quiet --mirror https://github.com/Renee-Lise/bellaia-mvp.git code.git && git -C code.git bundle create ../code_bellaia-mvp.bundle --all && rm -rf code.git
-          sha256sum migrations_suivi.sql configuration_* code_bellaia-mvp.bundle > empreintes_complements.txt
-      - name: Références relevées en production (lecture seule)
+          if [ "$MODE" = complete ]; then git clone --quiet --mirror https://github.com/Renee-Lise/bellaia-mvp.git code.git && git -C code.git bundle create ../code_bellaia-mvp.bundle --all && rm -rf code.git; fi
+          sha256sum migrations_suivi.sql configuration_* $( [ -f code_bellaia-mvp.bundle ] && echo code_bellaia-mvp.bundle ) > empreintes_complements.txt
+      - name: Références de production APRÈS l'export et rapprochement
         env:
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          MODE: ${{ steps.mode.outputs.mode }}
         run: |
-          # Adresse construite à partir de SUPABASE_DB_PASSWORD (encodé, masqué) : hôte et utilisateur ne sont pas secrets.
-          ENC=$(python3 -I -c 'import os,urllib.parse as u;print(u.quote(os.environ["SUPABASE_DB_PASSWORD"],safe=""))'); echo "::add-mask::$ENC"
-          export SUPABASE_DB_URL="postgresql://postgres.juewoennvtumkgbrbhme:$ENC@aws-1-eu-central-1.pooler.supabase.com:5432/postgres"
-          R="$RUNNER_TEMP/ref"; mkdir -p "$R"
-          { echo "table;lignes"; psql "$SUPABASE_DB_URL" -At -F';' -c "select table_name, (xpath('/row/c/text()', query_to_xml(format('select count(*) c from public.%I', table_name), false, true, '')))[1]::text from information_schema.tables where table_schema='public' and table_type='BASE TABLE' order by 1"; } > "$R/tables.csv"
-          psql "$SUPABASE_DB_URL" -At -F"$(printf '\t')" -c "select bucket_id, count(*), sum((metadata->>'size')::bigint), md5(string_agg(name||'|'||coalesce(metadata->>'size','0'), E'\n' order by name collate \"C\")) from storage.objects group by 1 order by 1" > "$R/stockage.tsv"
-          echo "COMPTES=$(psql "$SUPABASE_DB_URL" -At -c 'select count(*) from auth.users')" >> "$GITHUB_ENV"
-      - name: Contrôle de restauration réelle dans une base jetable
-        run: |
-          export PGBIN=$(ls -d /usr/lib/postgresql/*/bin | sort -V | tail -1)
-          sh "$GITHUB_WORKSPACE/outils/supabase/tests/restauration/verifier_restauration.sh" "$RUNNER_TEMP/verif" "$DOSSIER" "$RUNNER_TEMP/ref/tables.csv" "$RUNNER_TEMP/ref/stockage.tsv" "$COMPTES" | tee "$RUNNER_TEMP/resultat.txt"
-          { echo '## Résultat de la sauvegarde'; echo '```'; grep -v '^ÉCART  .*@' "$RUNNER_TEMP/resultat.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-          grep -q '^COMPLET' "$RUNNER_TEMP/resultat.txt"
-      - name: Archive chiffrée (seule sortie conservée)
-        if: always()
+          bash outils/supabase/sauvegarde/references_production.sh "$RUNNER_TEMP/ref_apres"
+          C="$DOSSIER/controle"; mkdir -p "$C"
+          # Une table modifiée pendant l'export (avant ≠ après) est marquée « * » : seul export = restauré est alors exigé.
+          for f in tables.csv auth.csv; do
+            awk -F';' 'NR==FNR{a[$1]=$2; next} FNR==1{print; next} {print $1";"(a[$1]==$2?$2:"*")}' "$RUNNER_TEMP/ref_avant/$f" "$RUNNER_TEMP/ref_apres/$f" > "$C/$f"
+          done
+          if [ "$MODE" = complete ]; then cp "$RUNNER_TEMP/ref_apres/stockage.tsv" "$C/stockage.tsv"; else : > "$C/stockage.tsv"; fi
+          cp "$RUNNER_TEMP/ref_apres/comptes.txt" "$C/comptes.txt"
+          echo "$MODE" > "$C/mode.txt"
+          echo "tables modifiées pendant l'export : $(grep -c ';\*$' "$C/tables.csv" "$C/auth.csv" | paste -sd' ')"
+      - name: Archive chiffrée
         env:
           BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+          MODE: ${{ steps.mode.outputs.mode }}
         run: |
-          cd "$RUNNER_TEMP/sauv" && tar -czf sauvegarde.tar.gz "$(basename "$DOSSIER")"
-          openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -in sauvegarde.tar.gz -out "$RUNNER_TEMP/bellaia_sauvegarde.tar.gz.enc" -pass env:BACKUP_PASSPHRASE
-          rm -rf sauvegarde.tar.gz "$DOSSIER"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        if: always()
+          N="bellaia_$(date -u +%Y-%m-%d_%H%M)_$MODE.tar.gz.enc"
+          cd "$RUNNER_TEMP/sauv" && tar -czf - "$(basename "$DOSSIER")" | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -out "$RUNNER_TEMP/$N" -pass env:BACKUP_PASSPHRASE
+          rm -rf "$DOSSIER"
+          cd "$RUNNER_TEMP" && sha256sum "$N" > "$N.sha256"
+          echo "ARCHIVE=$N" >> "$GITHUB_ENV"; ls -l "$RUNNER_TEMP/$N" | awk '{print "archive : " $5 " octets"}'
+      - name: Publication de l'archive chiffrée (release du dépôt privé)
+        id: publier
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MODE: ${{ steps.mode.outputs.mode }}
+        run: |
+          TAG="sauvegarde-$(date -u +%Y-%m-%d-%H%M)-$MODE"
+          cd "$RUNNER_TEMP"
+          gh release create "$TAG" "$ARCHIVE" "$ARCHIVE.sha256" --repo "$GITHUB_REPOSITORY" --title "Sauvegarde $MODE du $(date -u +%d/%m/%Y %H:%M) UTC" \
+            --notes "Archive chiffrée (AES-256, phrase BACKUP_PASSPHRASE). Empreinte : $(cut -d' ' -f1 "$ARCHIVE.sha256"). Vérification : voir l'exécution $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+  verification:
+    needs: sauvegarde
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    outputs:
+      verdict: ${{ steps.restauration.outputs.verdict }}
+    steps:
+      - name: Scripts publics (sans aucun secret)
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          name: bellaia-sauvegarde-chiffree
-          path: ${{ runner.temp }}/bellaia_sauvegarde.tar.gz.enc
-          retention-days: 7
+          repository: Renee-Lise/bellaia-mvp
+          ref: 4eb085e1b7347cc2e454c6cf1966543369f974e3
+          path: outils
+          persist-credentials: false
+      - name: PostgreSQL 17 (même version que la production)
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -qq postgresql-17
+      - name: Téléchargement, empreinte et déchiffrement de l'archive PUBLIÉE
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.sauvegarde.outputs.tag }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/v" && cd "$RUNNER_TEMP/v"
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY"
+          sha256sum -c ./*.sha256
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in ./*.enc -pass env:BACKUP_PASSPHRASE | tar -xzf -
+          rm -f ./*.enc
+          D=$(ls -d "$RUNNER_TEMP"/v/bellaia_sauvegarde_*); echo "DOSSIER=$D" >> "$GITHUB_ENV"
+          cd "$D" && sha256sum -c --quiet empreintes.sha256 && sha256sum -c --quiet empreintes_complements.txt && echo "déchiffrement réussi ; empreintes : $(wc -l < empreintes.sha256) fichier(s) + compléments, tous conformes"
+      - name: Restauration réelle depuis l'archive déchiffrée
+        id: restauration
+        run: |
+          export PGBIN=$(ls -d /usr/lib/postgresql/*/bin | sort -V | tail -1)
+          C="$DOSSIER/controle"
+          sh "$GITHUB_WORKSPACE/outils/supabase/tests/restauration/verifier_restauration.sh" "$RUNNER_TEMP/verif" "$DOSSIER" "$C/tables.csv" "$C/stockage.tsv" "$(cat "$C/comptes.txt")" "$C/auth.csv" | tee "$RUNNER_TEMP/resultat.txt"
+          [ "$(cat "$C/mode.txt")" = complete ] || echo "fichiers du stockage : non inclus (sauvegarde quotidienne ; complète le dimanche)" | tee -a "$RUNNER_TEMP/resultat.txt"
+          { echo '## Résultat de la sauvegarde'; echo '```'; grep -v '^ÉCART  .*@' "$RUNNER_TEMP/resultat.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          echo "verdict=$(grep -E '^(COMPLET|ÉCARTS)' "$RUNNER_TEMP/resultat.txt" | tail -1)" >> "$GITHUB_OUTPUT"
+          rm -rf "$DOSSIER"
+          grep -q '^COMPLET' "$RUNNER_TEMP/resultat.txt"
+
+  conservation:
+    needs: [sauvegarde, verification]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Politique de conservation (14 quotidiennes, 4 hebdomadaires, 6 mensuelles)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COURANT: ${{ needs.sauvegarde.outputs.tag }}
+        run: |
+          gh release list --repo "$GITHUB_REPOSITORY" --limit 1000 --json tagName --jq '.[].tagName' | grep '^sauvegarde-' > tags.txt || true
+          python3 -I - tags.txt "$COURANT" > a_supprimer.txt <<'PY'
+          import sys, datetime as dt
+          tags = [t.strip() for t in open(sys.argv[1]) if t.strip()]; courant = sys.argv[2]
+          today = dt.datetime.now(dt.timezone.utc).date(); garder = {courant}
+          def info(t):
+              p = t.split("-")  # sauvegarde-AAAA-MM-JJ-HHMM-mode
+              return dt.date(int(p[1]), int(p[2]), int(p[3])), p[5] if len(p) > 5 else "?"
+          sures = []
+          for t in tags:
+              try: sures.append((t,) + info(t))
+              except Exception: garder.add(t)  # format inconnu : jamais supprimé
+          for t, d, m in sures:
+              if m == "quotidienne" and (today - d).days < 14: garder.add(t)
+          completes = sorted([x for x in sures if x[2] == "complete"], key=lambda x: x[0], reverse=True)
+          garder.update(t for t, _, _ in completes[:4])
+          mois = {}
+          for t, d, _ in sorted(completes, key=lambda x: x[0]):
+              mois.setdefault((d.year, d.month), t)
+          for (a, m), t in sorted(mois.items(), reverse=True)[:6]: garder.add(t)
+          for t, _, _ in sures:
+              if t not in garder: print(t)
+          PY
+          echo "archives conservées : $(( $(wc -l < tags.txt) - $(wc -l < a_supprimer.txt) )) ; supprimées : $(wc -l < a_supprimer.txt)"
+          while read -r t; do [ -n "$t" ] && gh release delete "$t" --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag; done < a_supprimer.txt
+
+  alerte:
+    needs: [sauvegarde, verification]
+    if: failure() || cancelled()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Ticket d'alerte dans le dépôt privé
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CAUSE: ${{ needs.sauvegarde.outputs.cause }}
+          VERDICT: ${{ needs.verification.outputs.verdict }}
+          ETAT1: ${{ needs.sauvegarde.result }}
+          ETAT2: ${{ needs.verification.result }}
+        run: |
+          gh label create sauvegarde --repo "$GITHUB_REPOSITORY" --color B60205 --description "Alerte de sauvegarde" --force >/dev/null
+          LIEN="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          if [ -n "$CAUSE" ]; then MOTIF="Accès : $CAUSE"
+          elif [ -n "$VERDICT" ]; then MOTIF="Contrôle de restauration : $VERDICT"
+          else MOTIF="Étapes : sauvegarde = $ETAT1, vérification = $ETAT2 (voir le journal)"; fi
+          CORPS=$(printf '%s\n\n%s\n\n%s\n\n%s' "@Renee-Lise — la sauvegarde automatique de Bellaïa n'a pas abouti au verdict COMPLET." "**Motif** : $MOTIF" "**Exécution** : $LIEN" "Production non modifiée. Ce ticket se referme automatiquement à la prochaine sauvegarde COMPLET.")
+          gh issue create --repo "$GITHUB_REPOSITORY" --label sauvegarde --title "Sauvegarde Bellaïa : échec du $(date -u +%d/%m/%Y)" --body "$CORPS"
+
+  retablissement:
+    needs: [verification, conservation]
+    if: success()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Refermer les alertes ouvertes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERDICT: ${{ needs.verification.outputs.verdict }}
+        run: |
+          for n in $(gh issue list --repo "$GITHUB_REPOSITORY" --label sauvegarde --state open --json number --jq '.[].number' 2>/dev/null); do
+            gh issue close "$n" --repo "$GITHUB_REPOSITORY" --comment "Rétabli : $VERDICT ($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)"
+          done
