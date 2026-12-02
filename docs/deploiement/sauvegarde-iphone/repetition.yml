@@ -1,0 +1,78 @@
+# ═══════════════════════════════════════════════════════════════════════════════
+# Répétition générale des migrations publiques sur PostgreSQL 17, sur une COPIE restaurée de la dernière
+# sauvegarde (données réelles), dans une base jetable de la machine GitHub du dépôt PRIVÉ. Aucune action sur la
+# production. Copie de référence de .github/workflows/repetition.yml du dépôt privé bellaia-sauvegardes.
+# Contrôles : chaque migration appliquée deux fois (idempotence) ; nombre de lignes de chaque table identique avant
+# et après (aucune donnée perdue) ; retours arrière en ordre inverse ; structure comparée ; réapplication complète.
+# Seuls des noms d'objets et des nombres sont affichés (aucune donnée).
+# ═══════════════════════════════════════════════════════════════════════════════
+name: Répétition des migrations (PostgreSQL 17, copie de sauvegarde)
+on:
+  workflow_dispatch:
+    inputs:
+      scripts:
+        description: "Commit du dépôt public contenant les migrations à répéter"
+        required: true
+permissions: {}
+jobs:
+  repetition:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - name: Migrations et scripts publics (version demandée, sans secret)
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          repository: Renee-Lise/bellaia-mvp
+          ref: ${{ inputs.scripts }}
+          path: outils
+          persist-credentials: false
+      - name: PostgreSQL 17
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -qq postgresql-17
+      - name: Dernière sauvegarde publiée, déchiffrée et restaurée
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/v" && cd "$RUNNER_TEMP/v"
+          TAG=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 1 --json tagName --jq '.[0].tagName'); echo "sauvegarde : $TAG"
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" && sha256sum -c ./*.sha256
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in ./*.enc -pass env:BACKUP_PASSPHRASE | tar -xzf - && rm -f ./*.enc
+          D=$(ls -d "$RUNNER_TEMP"/v/bellaia_sauvegarde_*); echo "DOSSIER=$D" >> "$GITHUB_ENV"
+          export PGBIN=$(ls -d /usr/lib/postgresql/*/bin | sort -V | tail -1); echo "PGBIN=$PGBIN" >> "$GITHUB_ENV"
+          C="$D/controle"
+          sh "$GITHUB_WORKSPACE/outils/supabase/tests/restauration/verifier_restauration.sh" "$RUNNER_TEMP/verif" "$D" "$C/tables.csv" "$C/stockage.tsv" "$(cat "$C/comptes.txt")" "$C/auth.csv" | grep -E '^(COMPLET|ÉCARTS|tables|auth)'
+      - name: Répétition des migrations sur la copie
+        run: |
+          V="$RUNNER_TEMP/verif"; $PGBIN/pg_ctl -D "$V/pg" -o "-p 55450 -k $V -c listen_addresses=''" -l "$V/pg3.log" start >/dev/null
+          P="$PGBIN/psql -h $V -p 55450 -U postgres -X -q -d restauration"; M="$GITHUB_WORKSPACE/outils/supabase/migrations"
+          export PGOPTIONS="-c client_min_messages=warning"
+          ORDRE=$(grep -m1 '^ORDRE=' "$GITHUB_WORKSPACE/outils/supabase/tests/chaine_complete/executer.sh" | cut -d'"' -f2)
+          compter() { $P -At -F';' -c "select c.relname, (xpath('/row/c/text()', query_to_xml(format('select count(*) c from public.%I', c.relname), false, true, '')))[1]::text from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' order by 1"; }
+          empreinte() { $P -At -c "select md5(string_agg(x, ',' order by x)) from (select 'c:'||table_name||'.'||column_name x from information_schema.columns where table_schema = 'public' union all select 'p:'||tablename||'.'||policyname from pg_policies where schemaname = 'public' union all select 'f:'||p.oid::regprocedure::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' union all select 'i:'||indexname from pg_indexes where schemaname = 'public') s"; }
+          compter > avant.csv; e0=$(empreinte); echo "copie restaurée : $(wc -l < avant.csv) tables publiques"
+          ok=0; ko=0
+          for m in $ORDRE; do
+            if $P -v ON_ERROR_STOP=1 -f "$M/$m.sql" > "a_$m.log" 2>&1 && $P -v ON_ERROR_STOP=1 -f "$M/$m.sql" >> "a_$m.log" 2>&1; then ok=$((ok+1)); echo "  OK  $m (deux fois)"; else ko=$((ko+1)); echo "  ÉCHEC $m : $(grep -m1 -o 'ERROR: .*' "a_$m.log" | sed -E 's/\(.*\)/(…)/' | cut -c1-160)"; fi
+          done
+          compter > apres.csv
+          perdues=$(join -t';' avant.csv apres.csv | awk -F';' '$2 != $3' | wc -l)
+          echo "application : $ok OK, $ko échec(s) ; tables existantes dont le nombre de lignes a changé : $perdues"
+          join -t';' avant.csv apres.csv | awk -F';' '$2 != $3 {print "    " $1 " : " $2 " → " $3}'
+          rb=0; rbko=0
+          for m in $(echo $ORDRE | tr ' ' '\n' | tac); do
+            f="$M/rollback/${m}_rollback.sql"; [ -f "$f" ] || { echo "  (retour arrière privé, hors répétition) $m"; continue; }
+            if $P -v ON_ERROR_STOP=1 -f "$f" > "r_$m.log" 2>&1; then rb=$((rb+1)); else rbko=$((rbko+1)); echo "  ÉCHEC retour $m : $(grep -m1 -o 'ERROR: .*' "r_$m.log" | cut -c1-160)"; fi
+          done
+          compter > retour.csv
+          echo "retours arrière : $rb OK, $rbko échec(s) ; lignes des tables d'origine après retour : $(join -t';' avant.csv retour.csv | awk -F';' '$2 != $3' | wc -l) différence(s)"
+          e1=$(empreinte); [ "$e0" = "$e1" ] && echo "structure après retours arrière : identique à l'origine" || echo "structure après retours arrière : différente (conservations volontaires attendues, voir ECARTS_RETOURS_ARRIERE.md)"
+          re=0; for m in $ORDRE; do $P -v ON_ERROR_STOP=1 -f "$M/$m.sql" > "re_$m.log" 2>&1 && re=$((re+1)) || echo "  ÉCHEC réapplication $m : $(grep -m1 -o 'ERROR: .*' "re_$m.log" | cut -c1-160)"; done
+          echo "réapplication : $re / $(echo $ORDRE | wc -w)"
+          $PGBIN/pg_ctl -D "$V/pg" stop >/dev/null; rm -rf "$DOSSIER" "$V"
+          { echo '## Répétition PostgreSQL 17'; echo "application $ok OK / $ko échec ; retours $rb OK / $rbko échec ; réapplication $re"; } >> "$GITHUB_STEP_SUMMARY"
+          [ "$ko" = 0 ] && [ "$rbko" = 0 ]

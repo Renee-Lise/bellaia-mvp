@@ -43,7 +43,7 @@ jobs:
     outputs:
       tag: ${{ steps.publier.outputs.tag }}
       mode: ${{ steps.mode.outputs.mode }}
-      cause: ${{ steps.acces.outputs.cause }}
+      cause: ${{ steps.acces.outputs.cause }}${{ steps.surveillance.outputs.alerte }}
     steps:
       - name: Scripts publics (sans aucun secret)
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -87,6 +87,16 @@ jobs:
           echo "cause=$cause" >> "$GITHUB_OUTPUT"
           if [ -n "$cause" ]; then echo "::error::$cause"; exit 1; fi
           echo "accès : base et chiffrement disponibles"
+      - name: Surveillance des nouveaux comptes (7 jours après le correctif du 02/12)
+        id: surveillance
+        env:
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: |
+          if [ "$(date -u +%Y%m%d)" -gt 20261210 ]; then echo "surveillance terminée (10/12/2026)"; exit 0; fi
+          ENC=$(python3 -I -c 'import os,urllib.parse as u;print(u.quote(os.environ["SUPABASE_DB_PASSWORD"],safe=""))'); echo "::add-mask::$ENC"
+          n=$(psql "postgresql://postgres.$PROJET:$ENC@$POOLER:5432/postgres" -At -c "select count(*) from public.profiles where created_at > '2026-12-02 23:54:37+00' and role <> 'cliente'")
+          echo "nouveaux comptes avec un rôle autre que « cliente » depuis le 02/12 : $n"
+          if [ "$n" != 0 ]; then echo "alerte=$n nouveau(x) compte(s) avec un rôle autre que « cliente » depuis le 02/12 : à vérifier (attribution volontaire ?)" >> "$GITHUB_OUTPUT"; echo "::error::$n nouveau(x) compte(s) à vérifier"; exit 1; fi
       - name: Références de production AVANT l'export (lecture seule)
         env:
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
@@ -208,9 +218,19 @@ jobs:
           sh "$GITHUB_WORKSPACE/outils/supabase/tests/restauration/verifier_restauration.sh" "$RUNNER_TEMP/verif" "$DOSSIER" "$C/tables.csv" "$C/stockage.tsv" "$(cat "$C/comptes.txt")" "$C/auth.csv" | tee "$RUNNER_TEMP/resultat.txt"
           [ "$(cat "$C/mode.txt")" = complete ] || echo "fichiers du stockage : non inclus (sauvegarde quotidienne ; complète le dimanche)" | tee -a "$RUNNER_TEMP/resultat.txt"
           { echo '## Résultat de la sauvegarde'; echo '```'; grep -v '^ÉCART  .*@' "$RUNNER_TEMP/resultat.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          # Règles d'accès du stockage : rejouées dans la base restaurée (preuve de leur restauration).
+          V="$RUNNER_TEMP/verif"; $PGBIN/pg_ctl -D "$V/pg" -o "-p 55450 -k $V -c listen_addresses=''" -l "$V/pg2.log" start >/dev/null
+          Q="$PGBIN/psql -h $V -p 55450 -U postgres -X -q -d restauration"
+          $Q -c "do \$\$ begin if to_regprocedure('storage.foldername(text)') is null then create function storage.foldername(name text) returns text[] language sql immutable as 'select (string_to_array(name, ''/''))[1:array_length(string_to_array(name, ''/''), 1) - 1]'; end if; end \$\$;" >/dev/null 2>&1 || true
+          attendu=$(grep -c 'create policy' "$DOSSIER/configuration_politiques_stockage.sql" || true)
+          $Q -f "$DOSSIER/configuration_politiques_stockage.sql" > "$V/politiques.log" 2>&1 || true
+          obtenu=$($Q -At -c "select count(*) from pg_policies where schemaname = 'storage'")
+          $PGBIN/pg_ctl -D "$V/pg" stop >/dev/null
+          if [ "$obtenu" = "$attendu" ]; then echo "règles du stockage rejouées : $obtenu / $attendu" | tee -a "$RUNNER_TEMP/resultat.txt"
+          else echo "ÉCART  règles du stockage rejouées : $obtenu / $attendu" | tee -a "$RUNNER_TEMP/resultat.txt"; echo "ÉCARTS : règles du stockage" >> "$RUNNER_TEMP/resultat.txt"; fi
           echo "verdict=$(grep -E '^(COMPLET|ÉCARTS)' "$RUNNER_TEMP/resultat.txt" | tail -1)" >> "$GITHUB_OUTPUT"
           rm -rf "$DOSSIER"
-          grep -q '^COMPLET' "$RUNNER_TEMP/resultat.txt"
+          grep -q '^COMPLET' "$RUNNER_TEMP/resultat.txt" && ! grep -q '^ÉCART' "$RUNNER_TEMP/resultat.txt"
 
   conservation:
     needs: [sauvegarde, verification]
