@@ -25,6 +25,9 @@ P="$B/psql -h $T -p 55450 -U postgres -X -q"
 $P -c 'create database restauration' >/dev/null
 $P -d restauration -f "$R/supabase/tests/0129_secret_stories/1_environnement_supabase_minimal.sql" >/dev/null 2>&1 || true
 $P -d restauration -c "do \$\$ begin begin create role service_role nologin; exception when others then null; end; begin create role supabase_admin nologin; exception when others then null; end; end \$\$; create schema if not exists extensions; create extension if not exists pgcrypto; create extension if not exists \"uuid-ossp\" with schema extensions;" >/dev/null 2>&1 || true
+# L'environnement minimal (tests 0129) crée des versions simplifiées de tables publiques : on repart d'un schéma
+# public vide pour que la structure sauvegardée soit restaurée telle quelle ; auth.users minimal pour les liens.
+$P -d restauration -c "drop schema if exists public cascade; create schema public; create table if not exists auth.users (id uuid primary key);" >/dev/null 2>&1 || true
 for f in roles structure donnees; do
   [ -f "$S/$f.sql" ] || { echo "ÉCART  $f.sql absent"; ecarts=$((ecarts+1)); continue; }
   # Données : contrôles de dépendance suspendus pendant le chargement (méthode standard d'une restauration
