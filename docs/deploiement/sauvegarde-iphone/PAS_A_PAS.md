@@ -27,6 +27,7 @@ Astuce : si « Settings » n'apparaît pas, « aA » dans la barre de Safari →
 ## État au 02/12/2026
 - Dépôt privé créé et 4 secrets saisis par la fondatrice. Tâche installée par Claude (commit `50d5499` du dépôt privé), version durcie : actions et CLI figées par empreinte, secrets donnés seulement aux étapes qui en ont besoin, restauration sur PostgreSQL 17. Scripts figés : `36a86be`.
 - Le fichier `blank.yml` proposé par GitHub n'est pas utile : ne pas le valider.
+- **Verdict obtenu le 02/12/2026 : COMPLET** (exécution 46804303025). Relancer : Actions → Sauvegarde Bellaïa → Run workflow. Le secret `SUPABASE_DB_URL` n'est plus utilisé (l'adresse est construite à partir de `SUPABASE_DB_PASSWORD`).
 
 ## Sécurité
 - Dépôt **privé**, aucun collaborateur, double authentification GitHub active.

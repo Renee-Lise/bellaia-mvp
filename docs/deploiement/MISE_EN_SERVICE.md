@@ -4,7 +4,7 @@ Chaque étape exige l'accord indiqué ; aucune ne dépense d'argent. « Testé �
 
 | N° | Étape | Prérequis | Accord | Retour arrière | Fiche |
 |---|---|---|---|---|---|
-| 1 | Sauvegarde + restauration **COMPLET** | dépôt privé + 4 secrets | — (votre action) | sans objet | `sauvegarde-iphone/PAS_A_PAS.md` |
+| 1 | Sauvegarde + restauration **COMPLET** — **obtenu le 02/12/2026** | dépôt privé + 4 secrets | — | sans objet | `../checkpoints/sauvegarde.md` |
 | 2 | **0134a** (une fonction, inscription) | aucun (exception décidée : peut précéder la sauvegarde) | « GO 0134a » | une instruction | Drive privé, fiche d'exécution |
 | 3 | **Lot S** (sécurité Auth, code seul) | — | « GO lot S » | Vercel : promouvoir le déploiement précédent | `lot_S/LISEZMOI.md` |
 | 4 | **Lot A** (branche complète, fonctions dépendantes fermées) | 3 conseillé avant | « GO lot A » | Vercel + `git revert` | `LOTS_DEPLOYABLES.md` |

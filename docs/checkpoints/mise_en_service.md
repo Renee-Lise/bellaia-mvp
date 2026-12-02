@@ -5,7 +5,7 @@ Condition ajoutée avant migrations générales : tester 0142, 0134a et le retou
 
 | Point | État | Preuve / fichier | Prochaine action |
 |---|---|---|---|
-| 1. Sauvegarde COMPLET | Prête ; dépôt privé absent | `docs/deploiement/sauvegarde-iphone/PAS_A_PAS.md` ; scripts figés vérifiés | Fondatrice : étapes A à D |
+| 1. Sauvegarde COMPLET | **FAIT le 02/12/2026 : COMPLET** (run 46804303025, dépôt privé) | `docs/checkpoints/sauvegarde.md` | Prochaine étape : 5 bis puis GO de la fondatrice |
 | 2. 0134a puis lot S | Prêts, autorisations séparées | Drive privé (0134a) ; `lot_S/` inchangé depuis 2c03a3e ; production 0b3c20a | « GO 0134a », « GO lot S » |
 | 3. Migrations | 27 en attente (25 testées + 0142 + 0134a), aucune en production, dépendances OK, 131 écarts attribués | `docs/deploiement/RAPPROCHEMENT_MIGRATIONS.md` | Après COMPLET : vagues |
 | 4. Lot A + Turnstile | Prêts (contrôle : 0 sans garde, 34/34, TypeScript 0, compilation OK) | `LOTS_DEPLOYABLES.md`, `MISE_EN_SERVICE.md` §5 | « GO lot A », widget Cloudflare |
