@@ -16,12 +16,19 @@ COMPARTIMENTS="bellaia-branding bsh-documents bsh-visuels equipe-prive events-me
 command -v supabase >/dev/null || { echo "Supabase CLI absente. Installation : https://supabase.com/docs/guides/cli"; exit 1; }
 mkdir -p "$D/stockage"; umask 077
 echo "1/6 Liaison au projet (mot de passe de la base demandé par la CLI, ou lu dans SUPABASE_DB_PASSWORD en exécution automatique)"
-if [ -n "${SUPABASE_DB_PASSWORD:-}" ]; then supabase link --project-ref "$PROJET" -p "$SUPABASE_DB_PASSWORD"; else supabase link --project-ref "$PROJET"; fi
-echo "2/6 Rôles";      supabase db dump --role-only -f "$D/roles.sql"
-echo "3/6 Structure";  supabase db dump -f "$D/structure.sql"
-echo "4/6 Données";    supabase db dump --data-only -f "$D/donnees.sql"
+# Exécution automatique (GitHub Actions) : les exports passent par SUPABASE_DB_URL (Session pooler, IPv4),
+# méthode documentée par Supabase, car les machines GitHub n'ont pas d'IPv6 (connexion directe impossible).
+export SUPABASE_PROJECT_ID="$PROJET"
+CIBLE=()
+if [ -n "${SUPABASE_DB_URL:-}" ]; then
+  CIBLE=(--db-url "$SUPABASE_DB_URL")
+  supabase link --project-ref "$PROJET" -p "${SUPABASE_DB_PASSWORD:-}" || echo "  ⚠ liaison directe à la base impossible ; exports via SUPABASE_DB_URL, fichiers via l'API"
+elif [ -n "${SUPABASE_DB_PASSWORD:-}" ]; then supabase link --project-ref "$PROJET" -p "$SUPABASE_DB_PASSWORD"; else supabase link --project-ref "$PROJET"; fi
+echo "2/6 Rôles";      supabase db dump "${CIBLE[@]}" --role-only -f "$D/roles.sql"
+echo "3/6 Structure";  supabase db dump "${CIBLE[@]}" -f "$D/structure.sql"
+echo "4/6 Données";    supabase db dump "${CIBLE[@]}" --data-only -f "$D/donnees.sql"
 echo "5/6 Comptes (fichier TRÈS sensible : mots de passe chiffrés, e-mails)"
-supabase db dump --data-only --schema auth -f "$D/auth_donnees.sql"
+supabase db dump "${CIBLE[@]}" --data-only --schema auth -f "$D/auth_donnees.sql"
 echo "6/6 Fichiers du stockage"
 for b in $COMPARTIMENTS; do
   mkdir -p "$D/stockage/$b"
