@@ -31,7 +31,7 @@ jobs:
         with:
           repository: Renee-Lise/bellaia-mvp
           # Version FIGÉE des scripts (relus) : une modification ultérieure du dépôt public ne peut pas atteindre vos secrets.
-          ref: cb9571ada11159efa709fa69fd5574dc677c3c46
+          ref: e39779f56594080fe3c479518c26401a8cf989de
           path: outils
           persist-credentials: false
       - uses: supabase/setup-cli@1dedf2c611547ede7232d26866dd3c56ab903bbb # v1.7.3
@@ -53,10 +53,12 @@ jobs:
           export SUPABASE_DB_URL="postgresql://postgres.juewoennvtumkgbrbhme:$ENC@aws-1-eu-central-1.pooler.supabase.com:5432/postgres"
           # Clé de service lue par l'API de gestion (jeton personnel), masquée avant tout usage, jamais affichée :
           # sert uniquement à télécharger les fichiers du stockage.
-          KEY=$(supabase projects api-keys --project-ref juewoennvtumkgbrbhme -o json 2>/dev/null | python3 -I -c 'import json,sys
-          d=json.load(sys.stdin); d=d if isinstance(d,list) else d.get("keys",[])
-          k=[x.get("api_key") for x in d if x.get("name")=="service_role"] or [x.get("api_key") for x in d if x.get("type")=="secret"]
-          print(k[0] if k and k[0] else "")' || true)
+          KEY=$(curl -sS --fail -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "https://api.supabase.com/v1/projects/juewoennvtumkgbrbhme/api-keys?reveal=true" | python3 -I -c 'import json,sys
+          d=json.load(sys.stdin); d=d if isinstance(d,list) else []
+          noms=[str(x.get("name"))+"/"+str(x.get("type")) for x in d]; print("clés disponibles (noms seulement) :", ", ".join(noms), file=sys.stderr)
+          ok=lambda v: isinstance(v,str) and len(v)>40 and "·" not in v
+          k=[x.get("api_key") for x in d if x.get("name")=="service_role" and ok(x.get("api_key"))] or [x.get("api_key") for x in d if x.get("type")=="secret" and ok(x.get("api_key"))]
+          print(k[0] if k else "")' || true)
           if [ -n "$KEY" ]; then echo "::add-mask::$KEY"; export SUPABASE_SERVICE_KEY="$KEY"; else echo "clé de service indisponible : copie par la CLI"; fi
           mkdir -p "$RUNNER_TEMP/sauv" && cd "$RUNNER_TEMP/sauv"
           bash "$GITHUB_WORKSPACE/outils/supabase/sauvegarde/sauvegarde_complete.sh" "$RUNNER_TEMP/sauv" > journal.txt 2>&1 || { tail -30 journal.txt; exit 1; }
