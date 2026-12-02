@@ -107,6 +107,7 @@ jobs:
       - name: Compléments (suivi des migrations, configuration ; code source le dimanche)
         env:
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           MODE: ${{ steps.mode.outputs.mode }}
         run: |
           ENC=$(python3 -I -c 'import os,urllib.parse as u;print(u.quote(os.environ["SUPABASE_DB_PASSWORD"],safe=""))'); echo "::add-mask::$ENC"
@@ -116,6 +117,16 @@ jobs:
           psql "$SUPABASE_DB_URL" -c "\\copy (select id, name, public, file_size_limit, allowed_mime_types from storage.buckets order by id) to 'configuration_compartiments.csv' csv header"
           psql "$SUPABASE_DB_URL" -At -c "select extname || ' ' || extversion from pg_extension order by 1" > configuration_extensions.txt
           psql "$SUPABASE_DB_URL" -At -c "select version()" > configuration_version_postgres.txt
+          # Règles d'accès du stockage (schéma storage, non exporté par « supabase db dump ») : instructions prêtes à rejouer.
+          psql "$SUPABASE_DB_URL" -At -c "select format('drop policy if exists %I on %I.%I; create policy %I on %I.%I as %s for %s to %s%s%s;', policyname, schemaname, tablename, policyname, schemaname, tablename, permissive, cmd, array_to_string(roles, ', '), coalesce(' using (' || qual || ')', ''), coalesce(' with check (' || with_check || ')', '')) from pg_policies where schemaname = 'storage' order by tablename, policyname" > configuration_politiques_stockage.sql
+          echo "politiques du stockage exportées : $(grep -c 'create policy' configuration_politiques_stockage.sql)"
+          # Configuration de l'authentification (hors base) par l'API de gestion ; toute valeur secrète est retirée.
+          if [ -n "${SUPABASE_ACCESS_TOKEN:-}" ] && curl -sS --fail -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "https://api.supabase.com/v1/projects/$PROJET/config/auth" -o /tmp/auth_brut.json; then
+            python3 -I -c 'import json,re,sys
+          d=json.load(open("/tmp/auth_brut.json")); s=re.compile(r"(secret|password|pass$|token|_key|apikey|private)", re.I)
+          json.dump({k:(None if s.search(k) and v not in (None,"",False,True) else v) for k,v in d.items()}, open("configuration_auth_sans_secrets.json","w"), indent=1, ensure_ascii=False, sort_keys=True)'
+            rm -f /tmp/auth_brut.json; echo "configuration Auth exportée (secrets retirés) : $(python3 -I -c 'import json;print(len(json.load(open("configuration_auth_sans_secrets.json"))))') réglages"
+          else echo "configuration Auth : non exportée (jeton absent ou refusé)" >> manques.txt; rm -f /tmp/auth_brut.json; fi
           if [ "$MODE" = complete ]; then git clone --quiet --mirror https://github.com/Renee-Lise/bellaia-mvp.git code.git && git -C code.git bundle create ../code_bellaia-mvp.bundle --all && rm -rf code.git; fi
           sha256sum migrations_suivi.sql configuration_* $( [ -f code_bellaia-mvp.bundle ] && echo code_bellaia-mvp.bundle ) > empreintes_complements.txt
       - name: Références de production APRÈS l'export et rapprochement
