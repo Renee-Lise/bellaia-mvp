@@ -31,7 +31,7 @@ jobs:
         with:
           repository: Renee-Lise/bellaia-mvp
           # Version FIGÉE des scripts (relus) : une modification ultérieure du dépôt public ne peut pas atteindre vos secrets.
-          ref: e39779f56594080fe3c479518c26401a8cf989de
+          ref: 32e0c8656c74b31fa50f65d4a9e31c59b9b612e5
           path: outils
           persist-credentials: false
       - uses: supabase/setup-cli@1dedf2c611547ede7232d26866dd3c56ab903bbb # v1.7.3
