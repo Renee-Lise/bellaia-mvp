@@ -54,6 +54,8 @@ jobs:
           ORDRE=$(grep -m1 '^ORDRE=' "$GITHUB_WORKSPACE/outils/supabase/tests/chaine_complete/executer.sh" | cut -d'"' -f2)
           compter() { $P -At -F';' -c "select c.relname, (xpath('/row/c/text()', query_to_xml(format('select count(*) c from public.%I', c.relname), false, true, '')))[1]::text from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' order by 1"; }
           empreinte() { $P -At -c "select md5(string_agg(x, ',' order by x)) from (select 'c:'||table_name||'.'||column_name x from information_schema.columns where table_schema = 'public' union all select 'p:'||tablename||'.'||policyname from pg_policies where schemaname = 'public' union all select 'f:'||p.oid::regprocedure::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' union all select 'i:'||indexname from pg_indexes where schemaname = 'public') s"; }
+          # Fonction fournie d'office par Supabase dans le schéma storage (absente d'une base PostgreSQL nue).
+          $P -c "do \$\$ begin if to_regprocedure('storage.foldername(text)') is null then create function storage.foldername(name text) returns text[] language sql immutable as 'select (string_to_array(name, ''/''))[1:array_length(string_to_array(name, ''/''), 1) - 1]'; end if; end \$\$;"
           compter > avant.csv; e0=$(empreinte); echo "copie restaurée : $(wc -l < avant.csv) tables publiques"
           ok=0; ko=0
           for m in $ORDRE; do
