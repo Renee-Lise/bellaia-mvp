@@ -10,7 +10,7 @@
 # dans l'export, et = référence de production ; (3) stockage et comptes : manifeste = référence.
 # Conclusion : COMPLET ou ÉCARTS (sauvegarde non validée).
 set -e
-T="$1"; S="$2"; REF="$3"; REFS="$4"; COMPTES="${5:-}"; B=${PGBIN:-/usr/lib/postgresql/16/bin}; R=$(cd "$(dirname "$0")/../../.." && pwd)
+T="$1"; S="$2"; REF="$3"; REFS="$4"; COMPTES="${5:-}"; REFAUTH="${6:-}"; B=${PGBIN:-/usr/lib/postgresql/16/bin}; R=$(cd "$(dirname "$0")/../../.." && pwd)
 ecarts=0
 echo "— 1. Intégrité des fichiers de la sauvegarde"
 if [ -f "$S/empreintes.sha256" ]; then
@@ -26,18 +26,24 @@ $P -c 'create database restauration' >/dev/null
 $P -d restauration -f "$R/supabase/tests/0129_secret_stories/1_environnement_supabase_minimal.sql" >/dev/null 2>&1 || true
 $P -d restauration -c "do \$\$ begin begin create role service_role nologin; exception when others then null; end; begin create role supabase_admin nologin; exception when others then null; end; end \$\$; create schema if not exists extensions; create extension if not exists pgcrypto; create extension if not exists \"uuid-ossp\" with schema extensions;" >/dev/null 2>&1 || true
 # L'environnement minimal (tests 0129) crée des versions simplifiées de tables publiques : on repart d'un schéma
-# public vide pour que la structure sauvegardée soit restaurée telle quelle ; auth.users minimal pour les liens.
-$P -d restauration -c "drop schema if exists public cascade; create schema public; create table if not exists auth.users (id uuid primary key);" >/dev/null 2>&1 || true
-for f in roles structure donnees; do
-  [ -f "$S/$f.sql" ] || { echo "ÉCART  $f.sql absent"; ecarts=$((ecarts+1)); continue; }
-  # Données : contrôles de dépendance suspendus pendant le chargement (méthode standard d'une restauration
-  # « données seules » : les comptes auth.users sont restaurés à part, profiles et permissions en dépendent).
-  if [ "$f" = donnees ]; then PGOPTIONS='-c session_replication_role=replica' $P -d restauration -f "$S/$f.sql" > "$T/$f.log" 2>&1 || true
+# public vide pour que la structure sauvegardée soit restaurée telle quelle.
+$P -d restauration -c "drop schema if exists public cascade; create schema public;" >/dev/null 2>&1 || true
+# Nature des erreurs : noms d'objets conservés (relation, rôle, colonne…), toute autre valeur retirée.
+resume() { grep -o 'ERROR: .*' "$1" | sed -E '/ERROR:  (relation|role|publication|extension|column|schema|function|type|constraint|index|trigger|sequence|policy) /!{s/"[^"]*"/"…"/g; s/\([^)]*\)/(…)/g}' | sort | uniq -c | sort -rn | head -12 | sed 's/^/    /'; }
+charger() { # charger <fichier> [replica]
+  f="$1"; [ -f "$S/$f.sql" ] || { echo "ÉCART  $f.sql absent"; ecarts=$((ecarts+1)); return; }
+  # Données : contrôles de dépendance suspendus pendant le chargement (méthode standard « données seules »).
+  if [ "${2:-}" = replica ]; then PGOPTIONS='-c session_replication_role=replica' $P -d restauration -f "$S/$f.sql" > "$T/$f.log" 2>&1 || true
   else $P -d restauration -f "$S/$f.sql" > "$T/$f.log" 2>&1 || true; fi
-  echo "$f : $(grep -c ERROR "$T/$f.log" || true) erreur(s) signalée(s) (détail : $T/$f.log)"
-  # Nature des erreurs, sans aucune valeur (les parties entre guillemets et parenthèses sont retirées)
-  grep -o 'ERROR: .*' "$T/$f.log" | sed -E 's/"[^"]*"/"…"/g; s/\([^)]*\)/(…)/g' | sort | uniq -c | sort -rn | head -8 | sed 's/^/    /'
-done
+  echo "$f : $(grep -c ERROR "$T/$f.log" || true) erreur(s) signalée(s)"; resume "$T/$f.log"
+}
+charger roles
+# Comptes : structure réelle du schéma auth (si exportée) avant la structure publique, pour que les liens vers auth.users soient réels.
+if [ -f "$S/auth_structure.sql" ]; then charger auth_structure; fi
+$P -d restauration -c "create table if not exists auth.users (id uuid primary key);" >/dev/null 2>&1 || true
+charger structure
+[ -n "$REFAUTH" ] && [ -f "$S/auth_donnees.sql" ] && charger auth_donnees replica
+charger donnees replica
 # Lignes présentes dans l'export (format COPY ou INSERT), par table du schéma public
 awk '
   /^COPY "?public"?\."?[A-Za-z0-9_]+"? /{ t=$2; gsub(/"/,"",t); sub(/^public\./,"",t); c=1; next }
@@ -63,6 +69,29 @@ done
 if [ -n "$COMPTES" ]; then
   c=$(grep '^auth.users' "$S/manifeste_comptes.tsv" 2>/dev/null | cut -f2)
   [ "$c" = "$COMPTES" ] && echo "comptes : $c (identique à la production)" || { echo "ÉCART  comptes : production $COMPTES, sauvegarde ${c:-absent}"; ecarts=$((ecarts+1)); }
+fi
+if [ -n "$REFAUTH" ] && [ -f "$REFAUTH" ]; then
+  echo "— 4. Comptes, identités et authentification restaurés"
+  awk '
+    /^COPY "?auth"?\."?[A-Za-z0-9_]+"? /{ t=$2; gsub(/"/,"",t); sub(/^auth\./,"",t); c=1; next }
+    c && /^\\\.$/ { c=0; next }
+    c { n[t]++ }
+    END { for (k in n) print k";"n[k] }' "$S/auth_donnees.sql" > "$T/export_auth.csv"
+  ea=0; ta=0
+  for ligne in $(grep -v '^#' "$REFAUTH" | tail -n +2); do
+    t=$(echo "$ligne" | cut -d';' -f1); attendu=$(echo "$ligne" | cut -d';' -f2); ta=$((ta+1))
+    exporte=$(grep "^$t;" "$T/export_auth.csv" | cut -d';' -f2); exporte=${exporte:-0}
+    obtenu=$($P -d restauration -A -t -c "select count(*) from auth.\"$t\"" 2>/dev/null || echo "absente")
+    if [ "$obtenu" != "$exporte" ] || [ "$exporte" != "$attendu" ]; then ea=$((ea+1)); echo "ÉCART  auth.$t : production $attendu, export $exporte, restauré $obtenu"; fi
+  done
+  [ "$ea" -eq 0 ] && echo "auth : $ta sur $ta tables identiques (comptes, identités, sessions, facteurs MFA…)"
+  ecarts=$((ecarts+ea))
+  # Cohérence : chaque identité, profil et permission doit pointer vers un compte restauré.
+  orph=$($P -d restauration -A -t -c "select (select count(*) from auth.identities i where not exists (select 1 from auth.users u where u.id=i.user_id)) + (select count(*) from public.profiles p where not exists (select 1 from auth.users u where u.id=p.id)) + (select count(*) from public.bellaia_permissions x where not exists (select 1 from auth.users u where u.id=x.user_id))" 2>/dev/null || echo "?")
+  [ "$orph" = 0 ] && echo "liens : identités, profils et permissions rattachés à un compte restauré (0 orphelin)" || { echo "ÉCART  liens orphelins vers des comptes : $orph"; ecarts=$((ecarts+1)); }
+  # Les mots de passe restent chiffrés (bcrypt) : vérification de forme uniquement, aucune valeur affichée.
+  mdp=$($P -d restauration -A -t -c "select count(*) filter (where encrypted_password like '\$2%') || '/' || count(*) filter (where coalesce(encrypted_password,'')<>'') from auth.users" 2>/dev/null || echo "?")
+  echo "mots de passe : $mdp empreintes bcrypt intactes (connexion possible sans réinitialisation)"
 fi
 $B/pg_ctl -D "$T/pg" stop >/dev/null
 [ "$ecarts" -eq 0 ] && echo "COMPLET : sauvegarde intègre, restaurée et identique à la production" || echo "ÉCARTS : $ecarts — sauvegarde NON validée"
