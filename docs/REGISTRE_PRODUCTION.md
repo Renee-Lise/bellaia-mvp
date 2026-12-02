@@ -1,4 +1,4 @@
-# Registre central de production Bellaïa : état au 30/11/2026
+# Registre central de production Bellaïa : état au 02/12/2026
 
 **Légende des statuts :**
 - Présent : existe et fonctionne dans le code ;
@@ -18,7 +18,7 @@
 
 | Élément | Statut | Détail et action nécessaire |
 |---|---|---|
-| Sauvegarde complète et restauration vérifiée | **Bloqué** | Fondatrice : créer le dépôt privé `bellaia-sauvegardes` et ses 4 secrets (procédure `docs/deploiement/sauvegarde-iphone/PROCEDURE_IPHONE.md`) |
+| Sauvegarde complète et restauration vérifiée | **Opérationnel** (02/12) | Quotidienne + complète le dimanche, archive déchiffrée et restaurée à chaque fois, alertes par ticket (`docs/sauvegarde/POLITIQUE_SAUVEGARDE.md`) |
 | 0134a, correctif d'urgence des inscriptions | Testé (réplique) · **décision de la fondatrice** | Fiche présentée séparément ; fichiers dans le Drive privé |
 | Chaîne des migrations 0129 → 0149 | Testé (réplique de la structure de production, 20 migrations, retours arrière comparés) | Application après sauvegarde restaurée et accord, migration par migration |
 | Paiements par entreprise (SumUp de Vil'Dor indépendant) | En développement · Testé (règles 61/61, service 56/56, base 40/40, simulateurs iPhone et Android 44/44) | Fondatrice : enregistrer l'application OAuth chez SumUp, demander la portée `payments`, saisir les variables dans Vercel. Voir `docs/paiements/SUMUP_PAR_ENTREPRISE.md` |
@@ -112,6 +112,21 @@ Utilisable depuis le téléphone aujourd'hui : la clôture de `go_p1` (compteur 
 | Lot A (contrôle final du sprint) | Oui | — | 198 fichiers, 27 dépendants, 0 sans garde ; unitaires 34/34 ; TypeScript 0 ; compilation de production OK ; chaîne de 25 migrations OK | Non | Non | Non | Accord | — |
 | Accès aux sources officielles | — | Hôtes ajoutés à l'environnement (accord) | Légifrance : défi anti-robot (403), non lisible automatiquement | — | — | — | — | Vérification via service-public, CNIL, EUR-Lex, economie.gouv.fr |
 
+## Mise à jour du 02/12/2026 (reprise contrôlée)
+
+| Élément | Cahier des charges | Développé | Testé | Validé | Déployé | Fonctionne réellement | Blocage | Prochaine action |
+|---|---|---|---|---|---|---|---|---|
+| Sauvegarde quotidienne vérifiée | Oui | Oui (dépôt privé, tâche planifiée 02:17 UTC) | Exécutions réelles 46992490400 (complète) et 46993809825 (quotidienne) : **COMPLET** | Oui (déchiffrement et restauration réels) | Oui (dépôt privé) | **Oui** | — | Télécharger une archive avant le 09/12 (facultatif : les releases sont conservées) |
+| Restauration des comptes et identités | Oui | Oui | 26/26 tables auth, 0 orphelin, 14/14 mots de passe, déclencheur d'inscription rétabli | Oui | Sans objet | Oui (à chaque sauvegarde) | — | — |
+| Alertes de sauvegarde | Oui | Ticket dans le dépôt privé | Ticket créé lors d'un échec réel, refermé seul au COMPLET suivant | Oui | Oui | Oui | — | — |
+| Fichiers privés futurs | Oui | Clé dédiée prévue (`SUPABASE_SERVICE_KEY`) | Écart signalé si un fichier privé n'est pas sauvegardé | — | — | Sans objet (0 fichier privé) | — | Créer la clé quand un compartiment privé sera utilisé |
+| Compartiments publics | — | — | Audit : 733 images, **aucun document** | — | — | — | — | Vérifier visuellement 10 photos d'appareil (`POLITIQUE_SAUVEGARDE.md` §6) |
+| Étape 5 bis (0142, 0134a, retour arrière 0138) | Oui | Kit privé (Drive) | **Conforme** : 27/27 migrations, 551/551 contrôles, 27 retours arrière, réapplication | Non (production) | Non | Non | Accord | `docs/deploiement/VAGUES_MIGRATIONS.md` |
+| Plan des vagues (V0 à V12) | Oui | Oui | — | Non | Non | Non | Accords | « GO 0134a » puis « GO lot A » |
+| Non-régression | — | — | Unitaires 34/34, TypeScript 0, lot A 0 fichier sans garde | — | — | — | — | — |
+
+État par pôle et calendrier : `docs/deploiement/MISE_EN_SERVICE.md`.
+
 ## P3 : intelligence artificielle et Bellaïa Core
 
 | Élément | Statut | Détail |
@@ -121,7 +136,7 @@ Utilisable depuis le téléphone aujourd'hui : la clôture de `go_p1` (compteur 
 
 ## Interventions de la fondatrice
 
-1. Créer le dépôt `bellaia-sauvegardes` et ses 4 secrets, puis lancer la sauvegarde et la restauration de vérification.
+1. ~~Créer le dépôt `bellaia-sauvegardes` et ses 4 secrets~~ : fait (sauvegarde COMPLET le 02/12, quotidienne depuis).
 2. Décider de 0134a (fiche séparée).
 3. SumUp :
    - enregistrer l'application OAuth ;

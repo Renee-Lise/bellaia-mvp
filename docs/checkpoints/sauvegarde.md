@@ -27,3 +27,10 @@ Erreurs résiduelles de restauration, sans effet sur les 203 tables : rôles 1, 
 
 ## Prochaine action
 Étape 5 bis (0142, 0134a, retour arrière privé 0138 dans la chaîne complète), puis accord de la fondatrice pour les vagues de migrations. Aucune migration lancée.
+
+## Reprise du 02/12/2026 (soir) — sauvegarde pérennisée
+- Tâche quotidienne (02:17 UTC), complète le dimanche ; archive publiée, retéléchargée, déchiffrée et restaurée à chaque exécution ; conservation 14/4/6 ; alertes par ticket (vérifiées : créé puis refermé automatiquement).
+- Preuves : 46992490400 (complète, COMPLET), 46993809825 (quotidienne, COMPLET).
+- Limite : configuration Auth non exportable avec le jeton actuel (403).
+- Documentation : `docs/sauvegarde/POLITIQUE_SAUVEGARDE.md`.
+- Prochaine action : aucune (surveillance par tickets).

@@ -12,3 +12,9 @@ Condition ajoutée avant migrations générales : tester 0142, 0134a et le retou
 | 5. Activation progressive + tests réels | Plan et grille prêts | `MISE_EN_SERVICE.md` | Tests sur vos appareils |
 | 6. 25 documents | Bloqués : 27 références non lisibles automatiquement | `docs/documents/REFERENCES_A_LIRE.md` | API PISTE (gratuite) ou lecture humaine |
 | 7. Elsa + SumUp | Préparés, non exécutés | `docs/vildor/…`, `MISE_EN_SERVICE.md` §8 | Après migrations + accords |
+
+## 02/12/2026 (soir) — reprise contrôlée
+- Étape 5 bis conforme (27/27, 551/551, retours arrière 27/27) ; kit et détails au Drive privé.
+- Plan des vagues : `docs/deploiement/VAGUES_MIGRATIONS.md` (V0 = 0134a ; lot A avant V1).
+- Plan par pôle et calendrier : `docs/deploiement/MISE_EN_SERVICE.md`.
+- Prochaine action : attendre « GO 0134a » puis « GO lot A ». Aucune migration appliquée.
