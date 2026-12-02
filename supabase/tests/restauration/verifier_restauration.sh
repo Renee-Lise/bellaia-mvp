@@ -27,8 +27,13 @@ $P -d restauration -f "$R/supabase/tests/0129_secret_stories/1_environnement_sup
 $P -d restauration -c "do \$\$ begin begin create role service_role nologin; exception when others then null; end; begin create role supabase_admin nologin; exception when others then null; end; end \$\$; create schema if not exists extensions; create extension if not exists pgcrypto; create extension if not exists \"uuid-ossp\" with schema extensions;" >/dev/null 2>&1 || true
 for f in roles structure donnees; do
   [ -f "$S/$f.sql" ] || { echo "ÉCART  $f.sql absent"; ecarts=$((ecarts+1)); continue; }
-  $P -d restauration -f "$S/$f.sql" > "$T/$f.log" 2>&1 || true
+  # Données : contrôles de dépendance suspendus pendant le chargement (méthode standard d'une restauration
+  # « données seules » : les comptes auth.users sont restaurés à part, profiles et permissions en dépendent).
+  if [ "$f" = donnees ]; then PGOPTIONS='-c session_replication_role=replica' $P -d restauration -f "$S/$f.sql" > "$T/$f.log" 2>&1 || true
+  else $P -d restauration -f "$S/$f.sql" > "$T/$f.log" 2>&1 || true; fi
   echo "$f : $(grep -c ERROR "$T/$f.log" || true) erreur(s) signalée(s) (détail : $T/$f.log)"
+  # Nature des erreurs, sans aucune valeur (les parties entre guillemets et parenthèses sont retirées)
+  grep -o 'ERROR: .*' "$T/$f.log" | sed -E 's/"[^"]*"/"…"/g; s/\([^)]*\)/(…)/g' | sort | uniq -c | sort -rn | head -8 | sed 's/^/    /'
 done
 # Lignes présentes dans l'export (format COPY ou INSERT), par table du schéma public
 awk '

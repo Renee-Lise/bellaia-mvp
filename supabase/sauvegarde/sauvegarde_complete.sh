@@ -26,14 +26,22 @@ if [ -n "${SUPABASE_DB_URL:-}" ]; then
 elif [ -n "${SUPABASE_DB_PASSWORD:-}" ]; then supabase link --project-ref "$PROJET" -p "$SUPABASE_DB_PASSWORD"; else supabase link --project-ref "$PROJET"; fi
 echo "2/6 Rôles";      supabase db dump "${CIBLE[@]}" --role-only -f "$D/roles.sql"
 echo "3/6 Structure";  supabase db dump "${CIBLE[@]}" -f "$D/structure.sql"
-echo "4/6 Données";    supabase db dump "${CIBLE[@]}" --data-only -f "$D/donnees.sql"
+# --use-copy : une ligne par enregistrement, ce qui permet de compter exactement les lignes exportées.
+echo "4/6 Données";    supabase db dump "${CIBLE[@]}" --data-only --use-copy -f "$D/donnees.sql"
 echo "5/6 Comptes (fichier TRÈS sensible : mots de passe chiffrés, e-mails)"
-supabase db dump "${CIBLE[@]}" --data-only --schema auth -f "$D/auth_donnees.sql"
+supabase db dump "${CIBLE[@]}" --data-only --use-copy --schema auth -f "$D/auth_donnees.sql"
 echo "6/6 Fichiers du stockage"
-for b in $COMPARTIMENTS; do
-  mkdir -p "$D/stockage/$b"
-  supabase storage cp -r "ss:///$b" "$D/stockage/$b" --experimental || echo "  ⚠ $b : téléchargement incomplet ou compartiment vide — à vérifier"
-done
+for b in $COMPARTIMENTS; do mkdir -p "$D/stockage/$b"; done
+if [ -n "${SUPABASE_SERVICE_KEY:-}" ] && [ -n "${SUPABASE_DB_URL:-}" ]; then
+  # Exécution automatique : liste lue dans storage.objects, téléchargement fichier par fichier par l'API.
+  L=$(mktemp); psql "$SUPABASE_DB_URL" -At -F"$(printf '\t')" -c "select bucket_id, name from storage.objects order by 1, 2" > "$L"
+  python3 -I "$ICI/telecharger_stockage.py" "https://$PROJET.supabase.co" "$D/stockage" "$L" || echo "  ⚠ stockage : téléchargement incomplet — voir le contrôle"
+  rm -f "$L"
+else
+  for b in $COMPARTIMENTS; do
+    supabase storage cp -r "ss:///$b" "$D/stockage/$b" --experimental || echo "  ⚠ $b : téléchargement incomplet ou compartiment vide — à vérifier"
+  done
+fi
 echo "Manifeste et empreintes"
 bash "$ICI/manifeste_stockage.sh" "$D/stockage" > "$D/manifeste_stockage.tsv"
 compte_auth=$(awk '/^COPY "?auth"?\."?users"? /{c=1;next} c&&/^\\\.$/{c=0} c{n++} /^INSERT INTO "?auth"?\."?users"?/{n++} END{print n+0}' "$D/auth_donnees.sql")
