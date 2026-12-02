@@ -50,7 +50,7 @@ jobs:
         with:
           repository: Renee-Lise/bellaia-mvp
           # Version FIGÉE des scripts (relus) : une modification ultérieure du dépôt public ne peut pas atteindre vos secrets.
-          ref: 4eb085e1b7347cc2e454c6cf1966543369f974e3
+          ref: bdf3af2446c69763f4185e50d9765b0c85cdd3a9
           path: outils
           persist-credentials: false
       - uses: supabase/setup-cli@1dedf2c611547ede7232d26866dd3c56ab903bbb # v1.7.3
@@ -168,7 +168,7 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           repository: Renee-Lise/bellaia-mvp
-          ref: 4eb085e1b7347cc2e454c6cf1966543369f974e3
+          ref: bdf3af2446c69763f4185e50d9765b0c85cdd3a9
           path: outils
           persist-credentials: false
       - name: PostgreSQL 17 (même version que la production)
