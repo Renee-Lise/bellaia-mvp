@@ -42,6 +42,7 @@ async function scenario(nom, appareil, acces) {
   });
   const T = s => `[${nom}] ${s}`;
   const capture = async f => { if (CAPT) await p.screenshot({ path: path.join(CAPT, `${nom.replace(/\W+/g, '_')}_${f}.png`) }); };
+  const attendreMsg = async re => { await p.waitForFunction(src => new RegExp(src).test(document.querySelector('[data-test="voix-message"]')?.textContent || ''), re.source, { timeout: 5000 }).catch(() => {}); };
   const texte = async () => (await p.textContent('[data-test="voix-texte"]')) || '';
   await p.goto(BASE + '/apercu/voix'); await p.waitForSelector('[data-test="voice-studio"]', { timeout: 180000 });
 
@@ -82,18 +83,20 @@ async function scenario(nom, appareil, acces) {
     await p.click('[data-test="voix-parler"]'); t(T('reprise de l’écoute'), await p.isVisible('[data-test="voix-ecoute"]'));
     // Interruption téléphonique / arrière-plan
     await p.evaluate(() => { window.__dire('phrase coupée par un appel', false); Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
+    await attendreMsg(/arrière-plan/);
     t(T('appel / arrière-plan : pause automatique et message'), !(await p.isVisible('[data-test="voix-ecoute"]')) && /arrière-plan/.test(await p.textContent('[data-test="voix-message"]')));
     t(T('appel : la phrase en cours est conservée'), (await texte()).includes('phrase coupée par un appel'));
     t(T('aucune écoute en arrière-plan'), await p.evaluate(() => !window.__rec));
     await p.evaluate(() => { Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true }); });
     // Perte de connexion
-    await p.click('[data-test="voix-parler"]'); await ctx.setOffline(true); await p.evaluate(() => window.dispatchEvent(new Event('offline')));
+    await p.click('[data-test="voix-parler"]'); await ctx.setOffline(true); await p.evaluate(() => window.dispatchEvent(new Event('offline'))); await attendreMsg(/connexion/);
     t(T('perte de connexion : pause et message clair'), !(await p.isVisible('[data-test="voix-ecoute"]')) && /connexion/.test(await p.textContent('[data-test="voix-message"]')));
     await p.click('[data-test="voix-parler"]'); t(T('hors ligne : le micro ne démarre pas, explication'), !(await p.isVisible('[data-test="voix-ecoute"]')) && /connexion/i.test(await p.textContent('[data-test="voix-message"]')));
     await ctx.setOffline(false);
     // Commandes vocales
     await p.click('[data-test="voix-parler"]');
     await p.evaluate(() => window.__dire('Bellaïa mode commande', true));
+    await p.waitForFunction(() => document.querySelector('[data-test="voix-commande"]')?.getAttribute('aria-pressed') === 'true', null, { timeout: 5000 }).catch(() => {});
     t(T('« Bellaïa, mode commande » : bascule visible'), await p.getAttribute('[data-test="voix-commande"]', 'aria-pressed') === 'true');
     const avant = await texte();
     await p.evaluate(() => window.__dire('relis-moi le texte', true));
@@ -101,11 +104,12 @@ async function scenario(nom, appareil, acces) {
     await p.evaluate(() => window.__dire('répète la dernière phrase', true));
     t(T('commande « répète la dernière phrase »'), (await p.evaluate(() => window.__lu[window.__lu.length - 1])).includes('phrase coupée par un appel'));
     await p.evaluate(() => window.__dire('transmets cette fiche pour validation', true));
+    await p.waitForSelector('[data-test="voix-confirmation"]', { timeout: 5000 }).catch(() => {});
     t(T('action sensible : confirmation demandée'), await p.isVisible('[data-test="voix-confirmation"]'));
     await capture('05_confirmation');
     await p.evaluate(() => window.__dire('oui', true));
-    t(T('confirmation vocale « oui » : transmis (À valider)'), /À valider/.test(await p.textContent('[data-test="voix-statut"]')));
-    await p.evaluate(() => window.__dire('fais le ménage', true));
+    t(T('confirmation vocale « oui » : transmission annoncée « en attente, NON envoyée » (jamais présentée comme réussie)'), /NON envoyée|pas encore envoy/i.test(await p.textContent('[data-test="voix-message"]')));
+    await p.evaluate(() => window.__dire('fais le ménage', true)); await attendreMsg(/non comprise/);
     t(T('commande inconnue : aucune action, message'), /non comprise/.test(await p.textContent('[data-test="voix-message"]')));
     await p.click('[data-test="voix-pause"]');
     // Micro refusé
@@ -152,11 +156,44 @@ async function scenario(nom, appareil, acces) {
     t(T('coupure réseau : dernières missions connues, datées (jamais « 0 »)'), (await p.$$('[data-test="voix-mission"]')).length === 2 && /dernières missions connues/.test(await p.textContent('[data-test="voix-missions-hors-ligne"]')));
     coupe = false;
     await p.click('[data-test="voix-mission"] button'); t(T('travailler sur une mission : studio ouvert, rattaché à la mission'), /Mission : Fiche GS fictive/.test(await p.inputValue('[data-test="voix-titre"]')));
+    // Assistance conversationnelle (à la voix, aucune IA)
+    await p.click('[data-test="voix-parler"]'); await p.click('[data-test="voix-commande"]');
+    await p.evaluate(() => window.__dire('Bellaïa crée une histoire pour un enfant de cinq ans', true));
+    await p.waitForSelector('[data-test="voix-confirmation"]', { timeout: 5000 }).catch(() => {});
+    t(T('« crée une histoire pour un enfant de cinq ans » : confirmation demandée'), await p.isVisible('[data-test="voix-confirmation"]'));
+    await p.evaluate(() => window.__dire('oui', true)); await p.waitForSelector('[data-test="voix-guide"]');
+    t(T('nouveau travail pendant l’écoute : le bandeau du micro reste affiché (jamais d’écoute masquée)'), await p.isVisible('[data-test="voix-ecoute"]') && await p.evaluate(() => !!window.__rec));
+    t(T('accompagnement : âge déjà compris, première question = personnages, lue à voix haute'), /personnages/.test(await p.textContent('[data-test="voix-guide-question"]')) && /personnages/.test(await p.evaluate(() => window.__lu[window.__lu.length - 1])));
+    await p.evaluate(() => window.__dire('Awa et son chien Kali', true));
+    t(T('réponse dictée : question suivante (lieu), réponse gardée dans la transcription originale'), /Où se passe/.test(await p.textContent('[data-test="voix-guide-question"]')) && (await texte()).includes('Awa et son chien Kali'));
+    await p.evaluate(() => window.__dire('Bellaïa transmets mon travail pour validation', true));
+    t(T('sécurité : une instruction dictée pendant l’accompagnement reste du texte (aucune confirmation, aucune action)'), !(await p.isVisible('[data-test="voix-confirmation"]')) && /thème/.test(await p.textContent('[data-test="voix-guide-question"]')));
+    await p.evaluate(() => window.__dire('répète', true)); t(T('« répète » : la question est relue'), /thème/.test(await p.evaluate(() => window.__lu[window.__lu.length - 1])));
+    await p.click('[data-test="voix-guide-passer"]');
+    await p.fill('[data-test="voix-guide-reponse"]', 'Awa se perd puis retrouve son chemin'); await p.click('[data-test="voix-guide-envoyer"]');
+    t(T('réponse au clavier acceptée'), /dialogues/.test(await p.textContent('[data-test="voix-guide-question"]')));
+    await p.click('[data-test="voix-guide-terminer"]'); await p.waitForSelector('[data-test="voix-proposition"]');
+    const plan = await p.textContent('[data-test="voix-proposition"]');
+    t(T('plan : âge 5 ans, idées de l’assistante, aucune proposition d’IA inventée, manques « à compléter »'), /5 ans/.test(plan) && /Idées de l'assistante/.test(plan) && /Propositions de l'intelligence artificielle : aucune/.test(plan) && /\[à compléter\]/.test(plan));
+    await capture('12_accompagnement');
+    await p.click('[data-test="voix-garder"]');
+    await p.click('[data-test="voix-commande"]');
+    await p.evaluate(() => window.__dire('Bellaïa lis-moi les corrections de la fondatrice', true)); await attendreMsg(/Aucune correction/);
+    t(T('« lis-moi les corrections » : réponse honnête (rien n’est simulé)'), /Aucune correction à lire/.test(await p.textContent('[data-test="voix-message"]')));
+    await p.evaluate(() => window.__dire('Bellaïa simplifie cette consigne', true)); await attendreMsg(/intelligence artificielle/);
+    t(T('« simplifie cette consigne » : indisponible annoncé (aucune IA simulée)'), /intelligence artificielle/.test(await p.textContent('[data-test="voix-message"]')));
+    await p.evaluate(() => window.__dire('Bellaïa ouvre ma dernière mission', true)); await p.waitForFunction(() => /Mission : /.test(document.querySelector('[data-test="voix-titre"]')?.value || ''));
+    t(T('« ouvre ma dernière mission » : mission ouverte dans le studio'), /Mission : Fiche GS fictive/.test(await p.inputValue('[data-test="voix-titre"]')));
+    await p.click('[data-test="voix-pause"]');
     // Ce qui fonctionne réellement
     await p.click('[data-test="voix-retour"]'); await p.click('[data-test="voix-tuile-fonctions"]');
     const fx = await p.$$eval('[data-test="voix-fonction"]', l => l.map(e => [e.textContent, e.getAttribute('data-statut')]));
     t(T('statuts réels : transcription de fichier indisponible, dictée expérimentale (simulateur)'), fx.some(([x, s]) => /importé/.test(x) && s === 'indisponible') && fx.some(([x, s]) => /en direct/.test(x) && s === 'experimental'));
     await capture('09_fonctionnalites');
+    // Appareil partagé : effacement des brouillons de la personne
+    await p.click('[data-test="voix-retour"]'); await p.click('[data-test="voix-mode-avance"]'); await p.click('[data-test="voix-tuile-creations"]');
+    p.once('dialog', d => d.accept()); await p.click('[data-test="voix-effacer-appareil"]');
+    t(T('appareil partagé : brouillons de la personne effacés de l’appareil'), (await p.$$('[data-test="voix-creation"]')).length === 0 && /effacés/.test(await p.textContent('[data-test="voix-message"]')));
   } else {
     // Assistante éditoriale : seulement « Dictée » et « Consulter » ; aucune permission « transmettre » ni « fiches »
     await p.click('[data-test="voix-tuto-fin"]').catch(async () => { for (let i = 0; i < 4; i++) await p.click('[data-test="voix-tuto-suivant"]'); await p.click('[data-test="voix-tuto-fin"]'); });
@@ -166,7 +203,7 @@ async function scenario(nom, appareil, acces) {
     await capture('10_assistante_permissions');
     await p.click('[data-test="voix-tuile-dicter"]'); await p.click('summary:has-text("Écrire ou dicter avec le clavier")'); await p.fill('[data-test="voix-saisie"]', 'texte de test'); await p.click('[data-test="voix-saisie-ajouter"]');
     await p.click('[data-test="voix-transmettre"]'); await p.click('[data-test="voix-oui"]');
-    t(T('assistante : transmission refusée sans la permission'), /n'est pas accordée/.test(await p.textContent('[data-test="voix-message"]')) && !/À valider/.test(await p.textContent('[data-test="voix-statut"]')));
+    t(T('assistante : transmission refusée sans la permission'), /n'est pas accordée/.test(await p.textContent('[data-test="voix-message"]')) && !/attente/.test(await p.textContent('[data-test="voix-statut"]')));
     await p.click('[data-test="voix-couche-valide"]'); t(T('assistante : ne peut pas écrire la version validée'), await p.isDisabled('[data-test="voix-modifier"]'));
   }
   t(T('aucun débordement horizontal'), !(await p.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)));

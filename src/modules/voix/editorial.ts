@@ -25,34 +25,44 @@ export const INTERDITS_PAR_DEFAUT = [
   "Contenus adultes BSH Secret Stories et After Dark", "Modification de ses propres permissions", "Publication commerciale et modification définitive d'un ouvrage validé",
 ];
 
-// ── Statuts de production ────────────────────────────────────
-export const STATUTS_PRODUCTION = [
-  ["idee", "Idée"], ["dictee_en_cours", "Dictée en cours"], ["transcription_terminee", "Transcription terminée"], ["redaction", "Rédaction en cours"],
-  ["correction", "Correction"], ["illustration", "Illustration"], ["mise_en_page", "Mise en page"], ["narration", "Narration audio"],
-  ["a_valider", "À valider"], ["corrections_demandees", "Corrections demandées"], ["valide", "Validé"], ["finalise", "Finalisé"], ["publie", "Publié"], ["archive", "Archivé"],
+// ── Circuit de validation (12 statuts demandés par la fondatrice, 04/12/2026) ──────────────
+// Le STATUT dit où en est la validation ; l'ÉTAPE dit sur quoi on travaille (dictée, rédaction, illustration…).
+export const STATUTS_CIRCUIT = [
+  ["mission_attribuee", "Mission attribuée"], ["en_cours", "En cours"], ["brouillon", "Brouillon"], ["a_completer", "À compléter"],
+  ["a_relire", "À relire"], ["transmis", "Transmis pour validation"], ["corrections_demandees", "Corrections demandées"], ["corrige", "Corrigé"],
+  ["valide", "Validé par la fondatrice"], ["pret_publication", "Prêt pour publication"], ["publie", "Publié"], ["archive", "Archivé"],
 ] as const;
-export type StatutProduction = typeof STATUTS_PRODUCTION[number][0];
-export const libelleProduction = (s: string) => STATUTS_PRODUCTION.find(x => x[0] === s)?.[1] || s;
-/** Correspondance avec les statuts de Bellaïa Library (aucun doublon de référentiel). */
-export const VERS_LIBRARY: Record<StatutProduction, string> = {
-  idee: "idee", dictee_en_cours: "commence", transcription_terminee: "commence", redaction: "redaction", correction: "correction", illustration: "illustration",
-  mise_en_page: "mise_en_page", narration: "narration", a_valider: "validation", corrections_demandees: "revision", valide: "validation", finalise: "finalise", publie: "publie", archive: "archive",
+export type StatutCircuit = typeof STATUTS_CIRCUIT[number][0];
+export const ETAPES = [["idee", "Idée"], ["dictee", "Dictée"], ["transcription", "Transcription"], ["redaction", "Rédaction"], ["correction", "Correction"],
+  ["illustration", "Illustration"], ["mise_en_page", "Mise en page"], ["narration", "Narration audio"]] as const;
+export type Etape = typeof ETAPES[number][0];
+export const libelleStatut = (s: string) => STATUTS_CIRCUIT.find(x => x[0] === s)?.[1] || s;
+export const libelleEtape = (s: string) => ETAPES.find(x => x[0] === s)?.[1] || s;
+/** Correspondance avec Bellaïa Library (aucun référentiel parallèle). */
+export const VERS_LIBRARY: Record<StatutCircuit, string> = {
+  mission_attribuee: "a_commencer", en_cours: "redaction", brouillon: "redaction", a_completer: "redaction", a_relire: "correction", transmis: "validation",
+  corrections_demandees: "revision", corrige: "validation", valide: "finalise", pret_publication: "pret", publie: "publie", archive: "archive",
 };
-
-/** Statuts réservés à la fondatrice : l'assistante ne peut ni valider, ni finaliser, ni publier, ni archiver. */
-const RESERVES_FONDATRICE: StatutProduction[] = ["valide", "finalise", "publie", "archive", "corrections_demandees"];
-const SUIVANTS: Record<StatutProduction, StatutProduction[]> = {
-  idee: ["dictee_en_cours", "redaction", "archive"], dictee_en_cours: ["transcription_terminee", "redaction"], transcription_terminee: ["redaction", "correction"],
-  redaction: ["correction", "illustration", "a_valider"], correction: ["redaction", "illustration", "mise_en_page", "a_valider"], illustration: ["mise_en_page", "a_valider"],
-  mise_en_page: ["narration", "a_valider"], narration: ["a_valider"], a_valider: ["valide", "corrections_demandees"], corrections_demandees: ["redaction", "correction", "a_valider"],
-  valide: ["finalise", "corrections_demandees"], finalise: ["publie", "archive"], publie: ["archive"], archive: [],
+/** Réservés à la fondatrice : l'assistante ne valide, ne publie et n'archive jamais son propre travail. */
+export const RESERVES_FONDATRICE: StatutCircuit[] = ["mission_attribuee", "corrections_demandees", "valide", "pret_publication", "publie", "archive"];
+const SUIVANTS: Record<StatutCircuit, StatutCircuit[]> = {
+  mission_attribuee: ["en_cours"], en_cours: ["brouillon", "a_completer", "a_relire", "transmis"], brouillon: ["en_cours", "a_completer", "a_relire", "transmis"],
+  a_completer: ["en_cours", "brouillon", "a_relire"], a_relire: ["en_cours", "a_completer", "transmis"], transmis: ["corrections_demandees", "valide"],
+  corrections_demandees: ["corrige", "en_cours"], corrige: ["transmis"], valide: ["pret_publication", "corrections_demandees"],
+  pret_publication: ["publie", "valide"], publie: ["archive"], archive: [],
 };
-export function peutPasser(de: StatutProduction, vers: StatutProduction, fondatrice: boolean, permissions: string[] = []): { ok: boolean; raison?: string } {
-  if (!SUIVANTS[de]?.includes(vers)) return { ok: false, raison: `Passage de « ${libelleProduction(de)} » à « ${libelleProduction(vers)} » non prévu.` };
+export function peutPasser(de: StatutCircuit, vers: StatutCircuit, fondatrice: boolean, permissions: string[] = []): { ok: boolean; raison?: string } {
+  if (!SUIVANTS[de]?.includes(vers)) return { ok: false, raison: `Passage de « ${libelleStatut(de)} » à « ${libelleStatut(vers)} » non prévu.` };
   if (RESERVES_FONDATRICE.includes(vers) && !fondatrice) return { ok: false, raison: "Étape réservée à la fondatrice." };
-  if (vers === "a_valider" && !fondatrice && !permissions.includes("editions.transmettre")) return { ok: false, raison: "La permission « Transmettre pour validation » n'est pas accordée." };
-  if (vers === "publie") return { ok: fondatrice, raison: fondatrice ? "Publication commerciale : jamais automatique, confirmation explicite requise." : "Étape réservée à la fondatrice." };
+  if (vers === "transmis" && !fondatrice && !permissions.includes("editions.transmettre")) return { ok: false, raison: "La permission « Transmettre pour validation » n'est pas accordée." };
+  if (vers === "publie") return { ok: fondatrice, raison: "Publication commerciale : jamais automatique, confirmation explicite requise." };
   return { ok: true };
+}
+/** Transmission : « transmis » n'est affiché qu'après confirmation du serveur. Sinon l'envoi reste « en attente » (local). */
+export type Transmission = { etat: "en_attente_serveur" | "envoye"; demandee_le: string; envoyee_le?: string | null };
+export function libelleTransmission(t?: Transmission | null): string | null {
+  if (!t) return null;
+  return t.etat === "envoye" ? `Transmis à la fondatrice le ${new Date(t.envoyee_le || t.demandee_le).toLocaleString("fr-FR")}` : "Transmission en attente : NON envoyée à la fondatrice (espace privé pas encore activé). Votre travail est gardé sur cet appareil.";
 }
 
 // ── Avancement calculé à partir des livrables réellement présents ──

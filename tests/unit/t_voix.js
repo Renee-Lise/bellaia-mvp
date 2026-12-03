@@ -70,8 +70,8 @@ t('historique : uniquement les sessions de la personne, à reprendre', h.length 
 
 // ── Document structuré (gabarit, rien d'inventé)
 let sf = S.nouvelleSession('f1', 'a1', 'fiche'); sf.niveau = 'GS';
-const gf = S.structurer(sf, 'Colorie les fruits de Guyane.');
-t('fiche GS structurée : niveau, âge indicatif, consignes, corrigé séparé, manques signalés', /Grande section \(GS\)/.test(gf) && /5-6 ans \(indicatif/.test(gf) && gf.includes('Colorie les fruits') && /Corrigé : document séparé/.test(gf) && /Objectifs pédagogiques : \[à compléter\]/.test(gf));
+const gfi = S.structurer(sf, 'Colorie les fruits de Guyane.');
+t('fiche GS structurée : niveau, âge indicatif, consignes, corrigé séparé, manques signalés', /Grande section \(GS\)/.test(gfi) && /5-6 ans \(indicatif/.test(gfi) && gfi.includes('Colorie les fruits') && /Corrigé : document séparé/.test(gfi) && /Objectifs pédagogiques : \[à compléter\]/.test(gfi));
 let sh = S.nouvelleSession('h1', 'a1', 'histoire'); sh.collection = 'Ti-Colibri'; sh.personnages = ['Awa'];
 sh = S.recevoir(sh, 'il était une fois', true, 'web_speech'); sh.chapitre = 2; sh = S.recevoir(sh, 'le lendemain virgule il pleut', true, 'web_speech');
 const gh = S.structurer(sh);
@@ -100,15 +100,16 @@ t('langues : seul le français activé', L.LANGUES.filter(l => l[3]).map(l => l[
 
 // ── Éditorial
 t('11 permissions éditoriales individuelles', E.PERMISSIONS_EDITORIALES.length === 11 && E.PERMISSIONS_EDITORIALES.every(p => p.code.startsWith('editions.')));
-t('14 statuts de production', E.STATUTS_PRODUCTION.length === 14);
-t('assistante : ne valide pas, ne publie pas', !E.peutPasser('a_valider', 'valide', false).ok && !E.peutPasser('finalise', 'publie', false).ok);
-t('assistante : transmet seulement avec la permission', !E.peutPasser('redaction', 'a_valider', false, []).ok && E.peutPasser('redaction', 'a_valider', false, ['editions.transmettre']).ok);
-t('fondatrice : demande de corrections puis retour en rédaction', E.peutPasser('a_valider', 'corrections_demandees', true).ok && E.peutPasser('corrections_demandees', 'redaction', false).ok);
-t('passage non prévu refusé', !E.peutPasser('idee', 'publie', true).ok);
+t('circuit : 12 statuts de validation (demande du 04/12) et 8 étapes de travail', E.STATUTS_CIRCUIT.length === 12 && E.ETAPES.length === 8);
+t('assistante : ne valide pas, ne publie pas, n’archive pas', !E.peutPasser('transmis', 'valide', false).ok && !E.peutPasser('pret_publication', 'publie', false).ok && !E.peutPasser('publie', 'archive', false).ok);
+t('assistante : transmet seulement avec la permission', !E.peutPasser('a_relire', 'transmis', false, []).ok && E.peutPasser('a_relire', 'transmis', false, ['editions.transmettre']).ok);
+t('fondatrice : demande de corrections, puis l’assistante corrige et retransmet', E.peutPasser('transmis', 'corrections_demandees', true).ok && E.peutPasser('corrections_demandees', 'corrige', false).ok && E.peutPasser('corrige', 'transmis', false, ['editions.transmettre']).ok);
+t('passage non prévu refusé', !E.peutPasser('en_cours', 'publie', true).ok);
+t('transmission locale jamais présentée comme envoyée', /NON envoyée/.test(E.libelleTransmission({ etat: 'en_attente_serveur', demandee_le: '2026-12-04T10:00:00Z' })) && /Transmis à la fondatrice/.test(E.libelleTransmission({ etat: 'envoye', demandee_le: '2026-12-04T10:00:00Z', envoyee_le: '2026-12-04T10:01:00Z' })));
 t('avancement calculé à partir des livrables', E.avancement({ texte_mots: 700, objectif_mots: 700, corrige: true, structure: false, illustrations: 0, illustrations_prevues: 0, mise_en_page: false, audio: false, audio_prevu: false, valide: false }).pourcentage === 60);
 t('isolation : contenus adultes jamais proposés', !E.ouvrageAutorise('after_dark') && !E.ouvrageAutorise('editions', 'secret-stories') && E.ouvrageAutorise('jeunesse', 'ti-colibri'));
 t('mission incomplète signalée', E.missionComplete({ projet: 'Ti-Colibri 2' }).length === 3);
-t('statuts reliés à Bellaïa Library (aucun doublon)', Object.keys(E.VERS_LIBRARY).length === 14);
+t('statuts reliés à Bellaïa Library (aucun doublon)', Object.keys(E.VERS_LIBRARY).length === 12);
 
 // ── Moteur vocal commun (Bellaïa Core)
 const MV = charger(path.join(__dirname, '../../src/lib/voix/moteurVocal.ts'));
@@ -128,5 +129,35 @@ const MV = charger(path.join(__dirname, '../../src/lib/voix/moteurVocal.ts'));
   m.demarrer(); inst.onerror({ error: 'not-allowed' }); t('moteur commun : erreurs remontées telles quelles', erreurs[0] === 'not-allowed');
   t('moteur commun : absent (Firefox) : indisponible, ne démarre pas', !new MV.MoteurVocal({ resultat() {}, erreur() {}, fin() {} }, 'fr-FR', {}).demarrer());
 }
+
+// ── Assistance conversationnelle (commandes de la fondatrice, 04/12)
+const conv = [
+  ['Bellaïa, crée une histoire pour un enfant de cinq ans', 'creer_histoire'], ['Bellaïa, crée une fiche de mathématiques', 'creer_fiche'], ['Bellaïa, relis mon histoire', 'relire'],
+  ['Bellaïa, corrige mes fautes', 'corriger'], ['Bellaïa, ajoute un personnage', 'ajouter_personnage'], ['Bellaïa, simplifie cette consigne', 'simplifier'],
+  ['Bellaïa, ouvre ma dernière mission', 'ouvrir_derniere_mission'], ['Bellaïa, lis-moi les corrections de la fondatrice', 'lire_corrections'],
+  ['Bellaïa, enregistre mon travail', 'enregistrer'], ['Bellaïa, transmets mon travail pour validation', 'transmettre_validation'], ['Bellaïa, accompagne-moi', 'accompagner'],
+];
+for (const [ph, a] of conv) t(`conversation « ${ph} »`, K.interpreter(ph, 'commande').intention?.action === a);
+t('âge compris : « pour un enfant de cinq ans » → 5', K.interpreter('Bellaïa, crée une histoire pour un enfant de cinq ans', 'commande').intention.age === 5);
+t('matière comprise : « fiche de mathématiques »', K.interpreter('crée une fiche de mathématiques', 'commande').intention.matiere === 'Mathématiques');
+t('aide conversationnelle : 11 exemples', K.AIDE_CONVERSATION.length === 11);
+const G = charger(D('assistantGuide.ts'));
+let g = G.demarrer('histoire', { age: '5 ans' });
+t('guide : l’âge déjà donné n’est pas redemandé', G.questionCourante(g).cle === 'personnages' && G.progression(g).n === 2);
+let rr = G.repondre(g, 'Awa et son chien Kali'); g = rr.etat; t('guide : réponse enregistrée comme idée de l’assistante', rr.effet === 'enregistre' && g.reponses.personnages.origine === 'assistante' && G.questionCourante(g).cle === 'lieu');
+rr = G.repondre(g, 'répète'); t('guide : « répète » relit la même question', rr.effet === 'repete' && G.questionCourante(rr.etat).cle === 'lieu');
+rr = G.repondre(g, 'précédent'); t('guide : « précédent » revient en arrière et efface la réponse', rr.effet === 'precedent' && G.questionCourante(rr.etat).cle === 'personnages' && !rr.etat.reponses.personnages);
+g = G.repondre(g, 'Bellaïa, transmets mon travail pour validation').etat;
+t('sécurité : une instruction dictée pendant le guide reste du TEXTE (jamais exécutée)', g.reponses.lieu.texte === 'Bellaïa, transmets mon travail pour validation');
+g = G.repondre(g, 'passe').etat; t('guide : question obligatoire passée = notée « à compléter »', g.passees.includes('theme') && /Thème : \[à compléter\]/.test(G.plan(g)));
+for (const x of ['Awa se perd puis retrouve son chemin', 'passe', 'trois chapitres', 'Elle rentre et raconte tout', 'Awa et le fleuve', 'passe', 'oui']) g = G.repondre(g, x).etat;
+const pl = G.plan(g);
+t('guide terminé : plan avec titre, âge, provenance ; aucune proposition d’IA inventée', g.termine && /Titre : Awa et le fleuve/.test(pl) && /Âge du lecteur : 5 ans/.test(pl) && /Propositions de l'intelligence artificielle : aucune/.test(pl));
+let gfiche = G.demarrer('fiche', { niveau: 'grande section', matiere: 'mathématiques' });
+t('guide fiche : niveau et matière préremplis, question suivante = objectif', G.questionCourante(gfiche).cle === 'objectif');
+for (const x of ['compter jusqu’à 5', 'Colorie 5 fruits', 'relier les fruits aux nombres', 'passe', 'passe', 'oui', 'passe', 'Les fruits de Guyane']) gfiche = G.repondre(gfiche, x).etat;
+const pfiche = G.plan(gfiche);
+t('guide fiche : GS et âge indicatif, cursive liée rappelée, corrigé séparé « à compléter »', /Grande section \(GS\)/.test(pfiche) && /cursive scolaire, lettres liées/.test(pfiche) && /Corrigé \(document séparé\) : \[à compléter\]/.test(pfiche) && /Matière : Mathématiques/.test(pfiche));
+t('âge en lettres et en chiffres', G.ageDe('cinq ans') === 5 && G.ageDe('pour 7 ans') === 7 && G.ageDe('bébé') === null);
 
 console.log(`RÉSULTAT : ${ok}/${n}`); process.exit(ok === n ? 0 : 1);

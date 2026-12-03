@@ -31,3 +31,9 @@
 - Moteur vocal commun Core (`src/lib/voix/moteurVocal.ts`) branché ; « Mes missions » en lecture seule (bellaia_missions, pôle EDITIONS, données connues datées en cas de coupure).
 - Tests : unitaires 88/88 ; simulateurs 103/103 ; TypeScript 0.
 - Prochaine action : commentaires vocaux de la fondatrice et livrables (après 0158 sur bellaia-test) ; grammaires de commandes par pôle (Food recette, BSH agenda, Core navigation).
+
+## Mise à jour du 04/12
+- Circuit en 12 statuts et étape distincte (editorial.ts, 0158 mise à jour : base jetable 39/39) ; transmission locale annoncée « NON envoyée ».
+- Assistance conversationnelle (commandes.ts) et accompagnement pas à pas (assistantGuide.ts) ; appareil partagé ; correctif du bandeau d'écoute masqué.
+- Tests : unitaires 113/113, simulateurs 127/127, TypeScript 0.
+- Blocage : mot de passe de bellaia-test (réinitialisation nécessaire). Prochaine action : charger bellaia-test, puis 0158, sauvegarde serveur, transmission réelle via missions et fil de commentaires, recette sur téléphone.

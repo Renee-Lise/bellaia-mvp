@@ -96,9 +96,9 @@ Permissions individuelles (pôle Bella’Studio Éditions), accordées une à un
 
 | Contrôle | Résultat |
 |---|---|
-| Règles pures (`node tests/unit/t_voix.js`) | **88/88** (dont le moteur vocal commun de Core) |
-| Simulateurs iPhone 13 et Pixel 7 (fondatrice) et iPhone 13 (assistante) : `tests/iphone/t_voice_studio.js` | **103/103** (missions comprises) |
-| 0158 en base jetable PostgreSQL 16, réplique de structure de production (`supabase/tests/0158_voice_studio`) | Idempotente ; strictement additive (45 objets ajoutés, 0 modifié) ; retour arrière identique sur 7 680 objets ; **37/37 scénarios** ; retour arrière avec données : sessions et fichiers conservés, accès fermé ; réapplication OK |
+| Règles pures (`node tests/unit/t_voix.js`) | **113/113** (moteur vocal commun, circuit en 12 statuts, assistance conversationnelle) |
+| Simulateurs iPhone 13 et Pixel 7 (fondatrice) et iPhone 13 (assistante) : `tests/iphone/t_voice_studio.js` | **127/127** (missions, accompagnement à la voix, appareil partagé) |
+| 0158 en base jetable PostgreSQL 16, réplique de structure de production (`supabase/tests/0158_voice_studio`) | Idempotente ; strictement additive (47 objets ajoutés, 0 modifié) ; retour arrière identique sur 7 680 objets ; **39/39 scénarios** (circuit en 12 statuts) ; retour arrière avec données : sessions et fichiers conservés, accès fermé ; réapplication OK |
 | Répétition PostgreSQL 17 sur la copie restaurée de la dernière sauvegarde (03/12, 05 h 06), dépôt privé | 0158 appliquée deux fois ; retours arrière 27 OK, **0 différence de lignes** ; réapplication **28/28** |
 | Non-régression des écrans touchés | Accès & permissions **42/42** (5 groupes, dont Éditions) ; portails mobiles **12/12** ; espace professionnel **18/18** |
 | TypeScript | **0 erreur** |
@@ -125,6 +125,19 @@ Défauts trouvés **par la recette** et corrigés :
 5. La création du compartiment échouait sur un stockage sans limites de taille : 0158 est rendue portable.
 
 Captures (simulateurs, données fictives) : `docs/editions/voice_studio/*.jpg`.
+
+## 5 bis. Mise à jour du 04/12/2026 : assistante conversationnelle et circuit de validation
+
+| Élément | État |
+|---|---|
+| **Circuit de validation en 12 statuts** : Mission attribuée, En cours, Brouillon, À compléter, À relire, Transmis pour validation, Corrections demandées, Corrigé, Validé par la fondatrice, Prêt pour publication, Publié, Archivé. L'**étape** de travail (idée, dictée, rédaction, correction, illustration, mise en page, narration) est distincte du statut | Développé, testé (règles et base jetable 39/39). Attribution, demande de corrections, validation, préparation de la publication, publication et archivage sont réservés à la fondatrice ; la base les refuse à l'assistante (0158) |
+| **Transmission honnête** : sans espace privé actif, « Transmettre » affiche « transmission en attente, NON envoyée ». « Transmis » n'est affiché qu'après confirmation du serveur | Développé, testé (simulateurs) |
+| **Assistance conversationnelle** : 11 phrases naturelles comprises, dont « crée une histoire pour un enfant de cinq ans » (l'âge est compris), « crée une fiche de mathématiques » (la matière est comprise), « ouvre ma dernière mission », « lis-moi les corrections de la fondatrice », « accompagne-moi » | Développé, testé. « Lis-moi les corrections » répond honnêtement qu'aucune correction n'est encore reçue (avant 0158). « Simplifie » et « reformule » annoncent que l'IA n'est pas activée |
+| **Accompagnement pas à pas** (histoire : 11 questions ; fiche : 10 questions). Bellaïa lit chaque question à voix haute ; réponse à la voix ou au clavier ; « répète », « précédent », « passe », « termine » | Développé, testé. Aucune IA : Bellaïa questionne et range. Les réponses sont marquées « idées de l'assistante » et chaque réponse dictée est aussi gardée dans la transcription originale. Les manques restent « à compléter ». La rubrique « propositions de l'IA » indique « aucune » |
+| **Sécurité (instructions malveillantes)** : une phrase comme « Bellaïa, transmets mon travail », dictée pendant l'accompagnement, dans une histoire ou dans un texte importé, reste du **texte**. Seule la parole en direct, en mode commande, déclenche une action ; les actions sensibles demandent une confirmation. Aucun modèle d'IA ne lit les textes, donc aucune « injection » ne peut piloter Bellaïa | Testé (règles et simulateurs) |
+| **Appareil partagé** : brouillons rangés par compte ; bouton « effacer mes brouillons de cet appareil » | Développé, testé |
+| Défaut corrigé : ouvrir un nouveau travail **pendant l'écoute** masquait le bandeau du micro alors qu'il restait ouvert | Corrigé et testé (« jamais d'écoute masquée ») |
+| Recette sur téléphone physique | Fiche prête : `docs/editions/RECETTE_TELEPHONE_VOICE_STUDIO.md`. **Non réalisable** tant que bellaia-test est vide (aucun compte pour se connecter à la préversion) |
 
 ## 6. Limites techniques et ce qui reste à faire
 

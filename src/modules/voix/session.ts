@@ -67,10 +67,12 @@ export type SessionVoix = {
   audio?: { conserve: boolean; duree_ms?: number; nom?: string } | null;
   projet_id?: string | null; mission_id?: string | null;
   chapitre?: number; personnages?: string[];
+  guide?: any;   // accompagnement vocal en cours (assistantGuide.EtatGuide), repris après fermeture
+  etape?: string; transmission?: { etat: "en_attente_serveur" | "envoye"; demandee_le: string; envoyee_le?: string | null } | null;
 };
 export function nouvelleSession(id: string, auteur: string, type: TypeCreation = "texte", titre?: string, date = new Date().toISOString()): SessionVoix {
   const noms: Record<TypeCreation, string> = { texte: "Texte dicté", histoire: "Nouvelle histoire", fiche: "Nouvelle fiche pédagogique", livre: "Nouveau livre", import: "Enregistrement importé" };
-  return { id, titre: titre || `${noms[type]} du ${new Date(date).toLocaleDateString("fr-FR")}`, type, statut: "dictee_en_cours", creee_le: date, maj_le: date, auteur, mode: "dictee", moteur: "", doc: docVide(), segments: [], enCours: "", audio: null };
+  return { id, titre: titre || `${noms[type]} du ${new Date(date).toLocaleDateString("fr-FR")}`, type, statut: "en_cours", etape: "dictee", creee_le: date, maj_le: date, auteur, mode: "dictee", moteur: "", doc: docVide(), segments: [], enCours: "", audio: null };
 }
 /** Résultat du moteur : provisoire (affiché en direct) ou définitif (ajouté à la transcription originale). */
 export function recevoir(s: SessionVoix, texte: string, definitif: boolean, moteur: string, date = new Date().toISOString()): SessionVoix {
@@ -102,7 +104,7 @@ export function charger(json: string | null): SessionVoix | null {
 export function historique(entrees: [string, string | null][], utilisateur: string): (SessionVoix & { aReprendre: boolean; mots: number })[] {
   return entrees.filter(([k]) => k.startsWith(`${PREFIXE}${utilisateur}:`))
     .map(([, v]) => charger(v)).filter((s): s is SessionVoix => !!s)
-    .map(s => ({ ...s, aReprendre: !["a_valider", "valide", "finalise", "publie", "archive"].includes(s.statut), mots: nbMots(texteDeTravail(s.doc) || s.enCours) }))
+    .map(s => ({ ...s, aReprendre: !["transmis", "valide", "pret_publication", "publie", "archive"].includes(s.statut) && s.transmission?.etat !== "envoye", mots: nbMots(texteDeTravail(s.doc) || s.enCours) }))
     .sort((a, b) => b.maj_le.localeCompare(a.maj_le));
 }
 

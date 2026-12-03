@@ -42,3 +42,21 @@ Le bandeau permanent de la préversion indique « base de test isolée » quand 
 | Préversion Vercel | **Vérifiée** : la préversion `915a621` (protégée par l'authentification Vercel) affiche, au rendu serveur, « Préversion · commit 915a621 · branche claude/session-sdcuy0 — base de test isolée ». Lien stable de la branche : `bellaia-11-git-claude-session-sdcuy0-bella-studio-s-projects.vercel.app`. Elle reste vide tant que la structure n'est pas chargée |
 
 **Action fondatrice (1 minute)** : dans le dépôt privé, ouvrez Settings → Secrets and variables → Actions → `TEST_DB_URL` → Update. Enregistrez l'adresse **sans les crochets** autour du mot de passe. Si le mot de passe de la base de test est inconnu, réinitialisez-le d'abord dans Supabase → bellaia-test → Database → Settings. Le workflow passe ensuite tout seul en mode session (port 5432).
+
+## 4. Mise à jour du 04/12/2026 (secret actualisé)
+
+| Contrôle (aucune valeur affichée) | Résultat |
+|---|---|
+| Format du secret | Valide : pooler, utilisateur `postgres.ypxqpecnrxxpqqmnngkz`, base `postgres`. Mot de passe **entièrement entouré de crochets** |
+| Authentification avec le secret tel quel | **NON** (mot de passe refusé) |
+| Authentification sans les crochets | **NON** |
+| Accès Supabase de cette session à bellaia-test | Oui, en lecture : base **vide** (0 table, 0 compte, PostgreSQL 17.12) |
+| Jeton `SUPABASE_ACCESS_TOKEN` du dépôt privé sur bellaia-test | **Refusé (403, privilèges insuffisants)** : arrêt, aucun contournement |
+| Répliques de structure (25/11) comparées à la production actuelle (lecture seule) | Tables (203) et fonctions (94) identiques nom pour nom ; politiques en même nombre (373) |
+
+**Conclusion** : le mot de passe enregistré ne correspond pas à celui de la base bellaia-test. Le secret actualisé a bien été testé avant de conclure. Une **réinitialisation du mot de passe de bellaia-test** est maintenant nécessaire.
+
+**Action fondatrice (3 minutes)** :
+1. Supabase, projet **bellaia-test**, Database, Settings, **Reset database password**. Copier le nouveau mot de passe.
+2. Connect, **Session pooler**. Copier l'adresse en remplaçant `[YOUR-PASSWORD]` par le mot de passe, **sans les crochets**.
+3. Dépôt privé `bellaia-sauvegardes`, Settings, Secrets, `TEST_DB_URL`, Update, coller.

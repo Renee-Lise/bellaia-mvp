@@ -7,7 +7,7 @@
 --  • chaque personne ne voit que ses sessions ; la fondatrice voit tout ; aucun accès visiteur (anon) ;
 --  • la création exige la permission « editions.voix.dicter » (pôle EDITIONS) accordée par la fondatrice ;
 --  • l'historique des versions est en AJOUT SEUL (la transcription originale n'est jamais remplacée) ;
---  • seule la fondatrice valide, finalise, publie, archive ou demande des corrections ;
+--  • circuit de validation en 12 statuts ; seule la fondatrice attribue, demande des corrections, valide, prépare la publication, publie ou archive ;
 --  • aucun lien vers un ouvrage adulte (After Dark, Secret Stories) : isolation jeunesse / adulte en base ;
 --  • audio dans un compartiment PRIVÉ, rangé par personne ; suppression possible par son autrice.
 -- ═══════════════════════════════════════════════════════════════════════════════
@@ -20,8 +20,9 @@ create table if not exists public.editorial_sessions_voix (
   niveau text check (niveau in ('PS','MS','GS','CP','CE1','CE2','CM1','CM2')),
   collection text check (char_length(collection) <= 120),
   espace text not null default 'jeunesse' check (espace in ('jeunesse','editions','motipy')),
-  statut text not null default 'dictee_en_cours' check (statut in ('idee','dictee_en_cours','transcription_terminee','redaction','correction','illustration',
-    'mise_en_page','narration','a_valider','corrections_demandees','valide','finalise','publie','archive')),
+  statut text not null default 'en_cours' check (statut in ('mission_attribuee','en_cours','brouillon','a_completer','a_relire','transmis',
+    'corrections_demandees','corrige','valide','pret_publication','publie','archive')),
+  etape text not null default 'dictee' check (etape in ('idee','dictee','transcription','redaction','correction','illustration','mise_en_page','narration')),
   tome_id uuid,
   mission_id uuid,
   versions jsonb not null default '[]'::jsonb check (jsonb_typeof(versions) = 'array'),
@@ -32,7 +33,7 @@ create table if not exists public.editorial_sessions_voix (
   updated_at timestamptz not null default now()
 );
 create index if not exists editorial_sessions_voix_auteur_idx on public.editorial_sessions_voix (auteur, updated_at desc);
-create index if not exists editorial_sessions_voix_statut_idx on public.editorial_sessions_voix (statut) where statut = 'a_valider';
+create index if not exists editorial_sessions_voix_statut_idx on public.editorial_sessions_voix (statut) where statut = 'transmis';
 
 -- Garde : ajout seul, statuts réservés, auteur immuable, aucun ouvrage adulte, horodatage.
 create or replace function public.editorial_voix_garde() returns trigger language plpgsql security definer set search_path = public as $$
@@ -48,11 +49,11 @@ begin
     if not fondatrice and exists (select 1 from jsonb_array_elements(new.versions) with ordinality t(e, i) where i > n and e->>'couche' = 'valide') then
       raise exception 'Seule la fondatrice valide une version.';
     end if;
-    if not fondatrice and old.statut in ('valide','finalise','publie','archive') then raise exception 'Production validée : modification réservée à la fondatrice.'; end if;
+    if not fondatrice and old.statut in ('valide','pret_publication','publie','archive') then raise exception 'Production validée : modification réservée à la fondatrice.'; end if;
   else
     if not fondatrice and exists (select 1 from jsonb_array_elements(new.versions) e where e->>'couche' = 'valide') then raise exception 'Seule la fondatrice valide une version.'; end if;
   end if;
-  if not fondatrice and new.statut in ('valide','finalise','publie','archive','corrections_demandees')
+  if not fondatrice and new.statut in ('mission_attribuee','corrections_demandees','valide','pret_publication','publie','archive')
      and (tg_op = 'INSERT' or new.statut is distinct from old.statut) then
     raise exception 'Étape réservée à la fondatrice.';
   end if;
@@ -82,7 +83,7 @@ do $$ begin
     with check (public.is_fondatrice() or (auteur = auth.uid() and public.a_permission('editions.brouillons.modifier', 'EDITIONS')));
   drop policy if exists voix_supprimer on public.editorial_sessions_voix;
   create policy voix_supprimer on public.editorial_sessions_voix for delete to authenticated
-    using (public.is_fondatrice() or (auteur = auth.uid() and statut not in ('valide','finalise','publie')));
+    using (public.is_fondatrice() or (auteur = auth.uid() and statut not in ('valide','pret_publication','publie')));
 end $$;
 
 -- Compartiment audio PRIVÉ (50 Mo par fichier, formats audio uniquement). Chemin : <identifiant de l'autrice>/<session>/<fichier>

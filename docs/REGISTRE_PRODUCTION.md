@@ -14,6 +14,15 @@
 
 **Production :** migrations appliquées depuis 0128 : **0134a seule (02/12/2026, sur accord)**. Les migrations 0129 à 0155 et 0134a sont préparées, non appliquées. Condition préalable : une sauvegarde complète **restaurée** avec le verdict « COMPLET » — **obtenu le 02/12/2026** (dépôt privé `bellaia-sauvegardes`, exécution 46804303025 ; détail `docs/checkpoints/sauvegarde.md`). Restent avant les migrations générales : étape 5 bis et accord de la fondatrice.
 
+## Environnement de test et Voice Studio (04/12/2026)
+
+- **bellaia-test : bloqué.** Le secret actualisé a été testé : authentification refusée tel quel et sans crochets. Le jeton du dépôt privé est refusé (403). Une réinitialisation du mot de passe est nécessaire (`docs/deploiement/ENVIRONNEMENT_TEST.md`, § 4).
+- **Voice Studio** (`docs/editions/VOICE_STUDIO.md`, § 5 bis) : circuit en 12 statuts, transmission honnête, assistance conversationnelle, accompagnement pas à pas, protection sur appareil partagé.
+  - Testé : règles 113/113, simulateurs 127/127, 0158 en base jetable 39/39.
+  - Non testé sur appareil physique ; non déployé.
+- **Recette sur téléphone** préparée (`docs/editions/RECETTE_TELEPHONE_VOICE_STUDIO.md`) ; elle attend la base de test.
+- **Sauvegardes** : toujours aucune exécution planifiée constatée ; le workflow n'a pas été désactivé puis réactivé.
+
 ## Sécurisation des environnements et continuité (03/12/2026, nuit)
 
 - **Vercel** (`docs/securite/ENVIRONNEMENTS_VERCEL.md`) :

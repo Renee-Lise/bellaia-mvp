@@ -10,11 +10,12 @@
 // ═══════════════════════════════════════════════════════════
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { COUCHES, NomCouche, texteDe, modifier, annuler, corrigerDictee, difference, coucheDeTravail, texteDeTravail, dernierePhrase, nbMots, ajouterOriginal } from "./couches";
-import { interpreter, confirmation, Intention, Mode, NIVEAUX, AIDE_COMMANDES } from "./commandes";
+import { interpreter, confirmation, Intention, Mode, NIVEAUX, AIDE_COMMANDES, AIDE_CONVERSATION } from "./commandes";
+import { demarrer as guideDemarrer, repondre as guideRepondre, questionCourante, progression, plan as guidePlan, SCRIPTS, EtatGuide } from "./assistantGuide";
 import { SessionVoix, Etat, transition, nouvelleSession, recevoir, figerEnCours, serialiser, charger, cle, historique, PREFIXE, structurer, Evenement } from "./session";
 import { detecter, fonctionnalites, choisirMoteur, LIBELLE_STATUT, Capacites, StatutFonction } from "./moteurs";
 import { appliquerLexique } from "./lexique";
-import { libelleProduction, peutPasser, EXIGENCES_MOTIPY, StatutProduction } from "./editorial";
+import { libelleStatut, libelleEtape, libelleTransmission, peutPasser, EXIGENCES_MOTIPY, StatutCircuit } from "./editorial";
 import { mesAcces, aPerm } from "../equipe/equipeLib";
 import { MoteurVocal } from "../../lib/voix/moteurVocal";
 import { sbSelect } from "../events/eventsAtelierLib";
@@ -137,6 +138,8 @@ export default function VoiceStudio({ utilisateur }: { utilisateur?: { id?: stri
     if (phrase.trim()) relances.current = 0;   // parole reconnue : la protection « silence prolongé » repart de zéro
     const enAttente = confRef.current;
     if (enAttente) { const c = confirmation(phrase); if (c === "oui") { executer(enAttente, true); return; } if (c === "non") { setAConfirmer(null); setMsg({ t: "Action annulée." }); return; } }
+    const g: EtatGuide | null = sRef.current?.guide && !sRef.current.guide.termine ? sRef.current.guide : null;
+    if (g && modeRef.current === "dictee") { repondreGuide(phrase, true); return; }
     const r = interpreter(phrase, modeRef.current);
     if (r.type === "texte") maj(x => recevoir(x, r.texte, true, "web_speech"));
     else if (r.type === "commande") executer(r.intention);
@@ -169,32 +172,60 @@ export default function VoiceStudio({ utilisateur }: { utilisateur?: { id?: stri
     bip(880); setMsg(null); appliquer({ type: etat === "pause" ? "reprendre" : "demarrer" });
   };
   const pause = () => appliquer({ type: "pause" });
-  const arreter = () => { appliquer({ type: "arreter" }); maj(x => ({ ...x, statut: x.statut === "dictee_en_cours" ? "transcription_terminee" : x.statut })); };
+  const arreter = () => { appliquer({ type: "arreter" }); maj(x => ({ ...x, etape: x.etape === "dictee" ? "transcription" : x.etape })); };
   const annulerEcoute = () => appliquer({ type: "annuler" });
 
   // ── Sessions ───────────────────────────────────────────────
+  // Changer de travail ne doit jamais masquer une écoute en cours : si le micro est ouvert, l'état « écoute » (et son bandeau) reste affiché.
+  const garderEtatEcoute = () => { if (etatRef.current !== "ecoute") { setEtat("inactif"); etatRef.current = "inactif"; } };
   const ouvrir = (type: SessionVoix["type"], niveau?: string | null) => {
     const n = nouvelleSession(idNouveau(), uid, type); n.niveau = niveau || null; n.mode = "dictee";
-    setS(n); sRef.current = n; sauvegarder(n); setVue("original"); setMode("dictee"); setEtat("inactif"); etatRef.current = "inactif"; setEcran("studio"); setProposition(null); rafraichir();
+    setS(n); sRef.current = n; sauvegarder(n); setVue("original"); setMode("dictee"); garderEtatEcoute(); setEcran("studio"); setProposition(null); rafraichir();
   };
-  const reprendre = (id: string) => { const x = charger(lireLocal(cle(uid, id))); if (!x) { setMsg({ t: "Ce travail n'a pas pu être relu." }); return; } setS(x); sRef.current = x; setVue(coucheDeTravail(x.doc)); setEtat("inactif"); setEcran("studio"); setMsg({ t: "Travail repris là où vous l'aviez laissé.", ok: true }); };
+  const reprendre = (id: string) => { const x = charger(lireLocal(cle(uid, id))); if (!x) { setMsg({ t: "Ce travail n'a pas pu être relu." }); return; } setS(x); sRef.current = x; setVue(coucheDeTravail(x.doc)); garderEtatEcoute(); setEcran("studio"); setMsg({ t: "Travail repris là où vous l'aviez laissé.", ok: true }); };
   const supprimer = (id: string) => { if (!window.confirm("Supprimer définitivement ce travail de cet appareil ? Cette action ne peut pas être annulée.")) return; try { localStorage.removeItem(cle(uid, id)); } catch {} rafraichir(); };
+
+  // ── Accompagnement vocal guidé (aucune IA : Bellaïa questionne et range les réponses) ──
+  const lireQuestion = (g: EtatGuide | null) => { const q = g && questionCourante(g); if (q) parler(`${q.question} ${q.aide}`); };
+  const lancerGuide = (script: "histoire" | "fiche", prerempli: Record<string, string> = {}) => {
+    const g = guideDemarrer(script, prerempli); maj(x => ({ ...x, guide: g })); setMode("dictee");
+    setMsg({ t: "Je vous accompagne : je pose une question, vous répondez avec votre voix ou au clavier. Dites « passe », « précédent », « répète » ou « termine ».", ok: true });
+    lireQuestion(g);
+  };
+  function repondreGuide(texte: string, voix: boolean) {
+    const x = sRef.current; const g: EtatGuide | null = x?.guide; if (!x || !g) return;
+    const r = guideRepondre(g, texte);
+    // Toute réponse dictée est aussi gardée telle quelle dans la transcription originale.
+    const avecOriginal = r.effet === "enregistre" ? recevoir(x, texte, true, voix ? "web_speech" : "clavier") : x;
+    const n = { ...avecOriginal, guide: r.etat }; setS(n); sRef.current = n; sauvegarder(n);
+    if (r.effet === "repete") lireQuestion(g);
+    else if (r.etat.termine) {
+      setProposition({ texte: guidePlan(r.etat), couche: "structure", titre: "Plan préparé à partir de VOS réponses (aucune proposition d'IA)" });
+      parler("Merci. J'ai rangé vos réponses. Vérifiez le plan, puis touchez « Garder ».");
+    } else {
+      if (r.effet === "refus_passer") setMsg({ t: "Question laissée « à compléter » : vous pourrez y revenir." });
+      lireQuestion(r.etat);
+    }
+  }
 
   // ── Missions éditoriales (table bellaia_missions existante, lecture seule, droits vérifiés par la base) ──
   const CLE_MISSIONS = `bellaia-voix-missions:${uid}`;
-  const chargerMissions = async () => {
+  const chargerMissions = async (ouvrirPremiere = false) => {
     setEcran("missions");
     try {
       const id = await monIdentifiant();
       const filtre = fondatrice || !id ? "univers=eq.EDITIONS" : `assigne_a=eq.${id}&univers=eq.EDITIONS`;
       const l = await sbSelect<any>("bellaia_missions", `${filtre}&select=id,titre,type,statut,priorite,echeance,date_prevue,updated_at&order=updated_at.desc&limit=100`);
       const m = { liste: l, date: new Date().toISOString(), horsLigne: false }; setMissions(m); ecrireLocal(CLE_MISSIONS, JSON.stringify(m));
+      if (ouvrirPremiere) { if (l[0]) travaillerMission(l[0]); else { setMsg({ t: "Aucune mission ne vous est attribuée pour l'instant." }); parler("Aucune mission ne vous est attribuée pour l'instant."); } }
     } catch {
       // Règle réseau : une erreur n'est jamais « 0 mission » ; on affiche les dernières données connues, datées.
       let m: any = null; try { m = JSON.parse(lireLocal(CLE_MISSIONS) || "null"); } catch {}
       setMissions(m ? { ...m, horsLigne: true } : { liste: [], date: "", horsLigne: true });
     }
   };
+
+  const travaillerMission = (m: any) => { const n = nouvelleSession(idNouveau(), uid, "texte", `Mission : ${m.titre || "sans titre"}`); n.mission_id = m.id; setS(n); sRef.current = n; sauvegarder(n); setVue("original"); garderEtatEcoute(); setEcran("studio"); parler(`Mission ouverte : ${m.titre || "sans titre"}.`); };
 
   // ── Actions (boutons ou commandes vocales) ─────────────────
   const texteTravail = s ? texteDeTravail(s.doc) : "";
@@ -207,16 +238,20 @@ export default function VoiceStudio({ utilisateur }: { utilisateur?: { id?: stri
   const garderProposition = () => {
     if (!s || !proposition) return; const r = modifier(s.doc, proposition.couche, proposition.texte, uid, proposition.couche === "structure" ? "structuration" : "correction_auto");
     if (!r.ok) { setMsg({ t: (r as any).raison }); setProposition(null); return; }
-    maj(x => ({ ...x, doc: r.doc, statut: x.statut === "dictee_en_cours" || x.statut === "transcription_terminee" ? "correction" : x.statut })); setVue(proposition.couche); setProposition(null); setMsg({ t: "Enregistré. Le texte d'origine reste intact.", ok: true });
+    maj(x => ({ ...x, doc: r.doc, etape: proposition.couche === "structure" ? "redaction" : "correction" })); setVue(proposition.couche); setProposition(null); setMsg({ t: "Enregistré. Le texte d'origine reste intact.", ok: true });
   };
   const proposerStructure = () => { if (!s) return; setProposition({ texte: structurer(s, texteDe(s.doc, "corrige") || corrigerDictee(texteDe(s.doc, "original"))), couche: "structure", titre: "Document structuré proposé (les parties manquantes restent « à compléter », rien n'est inventé)" }); };
   const annulerModif = () => { if (!s) return; const c = vue; const r = annuler(s.doc, c, uid); if (!r.ok) { setMsg({ t: (r as any).raison }); return; } maj(x => ({ ...x, doc: r.doc })); setMsg({ t: "Dernière modification annulée (l'historique la garde).", ok: true }); };
   const relire = (t = texteTravail) => { if (!t.trim()) { setMsg({ t: "Il n'y a pas encore de texte à lire." }); return; } if (lecture) { window.speechSynthesis?.cancel(); setLecture(false); return; } if (parler(t, () => setLecture(false))) setLecture(true); else setMsg({ t: "La lecture à voix haute n'est pas disponible sur ce navigateur." }); };
   const transmettre = () => {
-    if (!s) return; const de = (["dictee_en_cours", "transcription_terminee", "idee"].includes(s.statut) ? "redaction" : s.statut) as StatutProduction;
-    const v = peutPasser(de, "a_valider", fondatrice, perms);
+    if (!s) return;
+    const de = s.statut as StatutCircuit;
+    const v = peutPasser(de, "transmis", fondatrice, perms);
     if (!v.ok) { setMsg({ t: v.raison || "Transmission impossible." }); return; }
-    maj(x => ({ ...x, statut: "a_valider" })); setMsg({ t: "Marqué « À valider » sur cet appareil. L'envoi à la fondatrice se fera dès l'activation de l'espace privé (mise à jour 0158, non appliquée).", ok: true });
+    // Aucun envoi serveur tant que l'espace privé (0158) n'est pas activé : on ne prétend JAMAIS avoir transmis.
+    maj(x => ({ ...x, transmission: { etat: "en_attente_serveur", demandee_le: new Date().toISOString() } }));
+    setMsg({ t: "Transmission en attente : votre travail n'est PAS encore envoyé à la fondatrice (espace privé pas encore activé). Il est gardé sur cet appareil." });
+    parler("Attention : le travail n'est pas encore envoyé. Il est gardé sur cet appareil.");
   };
 
   function executer(i: Intention, confirme = false) {
@@ -227,9 +262,12 @@ export default function VoiceStudio({ utilisateur }: { utilisateur?: { id?: stri
       case "mode_dictee": setMode("dictee"); setMsg({ t: "Mode dictée : tout ce que vous dites devient du texte.", ok: true }); break;
       case "pause": pause(); break;
       case "arreter": arreter(); break;
-      case "creer_histoire": ouvrir("histoire"); break;
+      case "creer_histoire": ouvrir("histoire"); lancerGuide("histoire", i.age ? { age: `${i.age} ans` } : {}); break;
       case "creer_livre": ouvrir("livre"); break;
-      case "creer_fiche": ouvrir("fiche", i.niveau || null); break;
+      case "creer_fiche": { ouvrir("fiche", i.niveau || null); const niv = NIVEAUX.find(n => n[0] === i.niveau); lancerGuide("fiche", { ...(niv ? { niveau: niv[1] } : {}), ...(i.matiere ? { matiere: i.matiere } : {}) }); break; }
+      case "accompagner": lancerGuide(sRef.current?.type === "fiche" ? "fiche" : "histoire"); break;
+      case "ouvrir_derniere_mission": chargerMissions(true); break;
+      case "lire_corrections": { const t = "Aucune correction à lire : les corrections et commentaires de la fondatrice arriveront ici quand l'espace privé sera activé. Je ne peux pas encore les recevoir."; setMsg({ t }); parler(t); break; }
       case "ouvrir_dernier": { const d = liste[0]; if (d) reprendre(d.id); else setMsg({ t: "Aucun travail enregistré pour l'instant." }); break; }
       case "ajouter_personnage": maj(x => ({ ...x, personnages: [...(x.personnages || []), i.nom || `Personnage ${(x.personnages || []).length + 1}`] })); setMsg({ t: `Personnage ajouté${i.nom ? ` : ${i.nom}` : ""}.`, ok: true }); break;
       case "nouveau_chapitre": maj(x => ({ ...x, chapitre: (x.chapitre || 1) + 1 })); setMsg({ t: `Chapitre ${(sRef.current?.chapitre || 1) + 1} commencé.`, ok: true }); break;
@@ -317,7 +355,7 @@ export default function VoiceStudio({ utilisateur }: { utilisateur?: { id?: stri
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(150px,1fr))", gap: 12 }}>
           {TUTILES_FILTREES(simple).map(t => {
-            const autorise = perm(t.perm); const nbATerminer = liste.filter(x => x.aReprendre && x.statut !== "a_valider").length; const nbValidation = liste.filter(x => x.statut === "a_valider").length;
+            const autorise = perm(t.perm); const nbATerminer = liste.filter(x => x.aReprendre && !x.transmission).length; const nbValidation = liste.filter(x => !!x.transmission || x.statut === "transmis").length;
             const compte = t.id === "a_terminer" ? nbATerminer : t.id === "en_validation" ? nbValidation : t.id === "creations" ? liste.length : null;
             return <button key={t.id} data-test={`voix-tuile-${t.id}`} disabled={!autorise} aria-label={`${t.titre}. ${t.aide}${autorise ? "" : ". Non autorisé"}`}
               onClick={() => {
@@ -387,7 +425,7 @@ export default function VoiceStudio({ utilisateur }: { utilisateur?: { id?: stri
         {missions?.liste.map(m => <div key={m.id} data-test="voix-mission" style={{ background: C.carte, borderRadius: 16, padding: 12, marginBottom: 10 }}>
           <div style={{ fontWeight: 900, fontSize: 17 }}>{m.titre || "Mission sans titre"}</div>
           <div style={{ fontSize: 14, color: C.doux, marginTop: 3 }}>{({ a_faire: "À faire", en_cours: "En cours", a_valider: "À valider", fait: "Validée", annule: "Annulée" } as any)[m.statut] || m.statut}{m.priorite === 1 ? " · urgente" : ""}{m.echeance || m.date_prevue ? ` · échéance ${new Date(String(m.echeance || m.date_prevue).length <= 10 ? String(m.echeance || m.date_prevue) + "T12:00:00" : String(m.echeance || m.date_prevue)).toLocaleDateString("fr-FR")}` : ""}</div>
-          <button style={{ ...btn(C.vert, true), marginTop: 8 }} onClick={() => { const n = nouvelleSession(idNouveau(), uid, "texte", `Mission : ${m.titre || "sans titre"}`); n.mission_id = m.id; setS(n); sRef.current = n; sauvegarder(n); setVue("original"); setEtat("inactif"); setEcran("studio"); }}>🎙️ Travailler sur cette mission</button>
+          <button style={{ ...btn(C.vert, true), marginTop: 8 }} onClick={() => travaillerMission(m)}>🎙️ Travailler sur cette mission</button>
         </div>)}
         <div style={{ fontSize: 13, color: C.doux, marginTop: 8 }}>Lecture seule. Commentaires vocaux de la fondatrice et envoi des livrables : après la mise à jour 0158.</div>
       </div>}
@@ -395,9 +433,14 @@ export default function VoiceStudio({ utilisateur }: { utilisateur?: { id?: stri
       {ecran === "creations" && <div data-test="voix-creations">
         <div style={{ fontSize: 19, fontWeight: 900, marginBottom: 8 }}>🗂️ Mes créations ({liste.length})</div>
         {!liste.length && <div style={{ fontSize: 16, color: C.doux }}>Aucun travail pour l'instant. Touchez « Dicter un texte » pour commencer.</div>}
+        {liste.length > 0 && <button data-test="voix-effacer-appareil" style={{ ...btn(C.rouge), width: "100%", marginBottom: 10 }} onClick={() => {
+          if (!window.confirm("Appareil partagé : effacer TOUS vos brouillons de cet appareil ? Ce qui n'a pas été envoyé sera perdu.")) return;
+          try { Object.keys(localStorage).filter(k => k.startsWith(`${PREFIXE}${uid}:`)).forEach(k => localStorage.removeItem(k)); } catch {}
+          setS(null); sRef.current = null; rafraichir(); setMsg({ t: "Vos brouillons ont été effacés de cet appareil.", ok: true });
+        }}>🧹 Appareil partagé : effacer mes brouillons de cet appareil</button>}
         {liste.map(x => <div key={x.id} data-test="voix-creation" style={{ background: C.carte, borderRadius: 16, padding: 12, marginBottom: 10 }}>
           <div style={{ fontWeight: 900, fontSize: 17 }}>{x.titre}</div>
-          <div style={{ fontSize: 14, color: C.doux, margin: "3px 0 8px" }}>{libelleProduction(x.statut)} · {x.mots} mot(s) · modifié le {new Date(x.maj_le).toLocaleString("fr-FR")}{x.collection ? ` · ${x.collection}` : ""}</div>
+          <div style={{ fontSize: 14, color: C.doux, margin: "3px 0 8px" }}>{libelleStatut(x.statut)}{x.etape ? ` · ${libelleEtape(x.etape)}` : ""}{x.transmission ? (x.transmission.etat === "envoye" ? " · transmis" : " · transmission en attente (non envoyée)") : ""} · {x.mots} mot(s) · modifié le {new Date(x.maj_le).toLocaleString("fr-FR")}{x.collection ? ` · ${x.collection}` : ""}</div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <button data-test="voix-reprendre" style={btn(C.vert, true)} onClick={() => reprendre(x.id)}>▶ Reprendre</button>
             <button style={btn(C.rouge)} onClick={() => supprimer(x.id)}>🗑 Supprimer</button>
@@ -408,14 +451,14 @@ export default function VoiceStudio({ utilisateur }: { utilisateur?: { id?: stri
       {ecran === "studio" && s && <div data-test="voix-studio">
         <div style={{ background: C.carte, borderRadius: 18, padding: 14, marginBottom: 12 }}>
           <input aria-label="Titre" data-test="voix-titre" value={s.titre} onChange={e => maj(x => ({ ...x, titre: e.target.value }))} style={{ width: "100%", boxSizing: "border-box", background: "transparent", border: "none", borderBottom: `1px solid ${C.ligne}`, color: C.texte, fontSize: 19, fontWeight: 900, padding: "4px 0", fontFamily: POLICE }} />
-          <div style={{ fontSize: 14, color: C.doux, marginTop: 6 }} data-test="voix-statut">{libelleProduction(s.statut)}{s.niveau ? ` · ${s.niveau}` : ""}{s.collection ? ` · ${s.collection}` : ""}{s.type === "histoire" || s.type === "livre" ? ` · chapitre ${s.chapitre || 1}` : ""}{(s.personnages || []).length ? ` · personnages : ${(s.personnages || []).join(", ")}` : ""} · {nbMots(texteTravail || s.enCours)} mot(s){sauve ? ` · ✓ enregistré à ${sauve}` : ""}</div>
+          <div style={{ fontSize: 14, color: C.doux, marginTop: 6 }} data-test="voix-statut">{libelleStatut(s.statut)}{s.etape ? ` · ${libelleEtape(s.etape)}` : ""}{s.niveau ? ` · ${s.niveau}` : ""}{s.collection ? ` · ${s.collection}` : ""}{s.type === "histoire" || s.type === "livre" ? ` · chapitre ${s.chapitre || 1}` : ""}{(s.personnages || []).length ? ` · personnages : ${(s.personnages || []).join(", ")}` : ""} · {nbMots(texteTravail || s.enCours)} mot(s){sauve ? ` · ✓ enregistré à ${sauve}` : ""}</div>
         </div>
 
         <div role="group" aria-label="Mode d'écoute" style={{ display: "flex", gap: 8, marginBottom: 10 }}>
           <button data-test="voix-dictee" aria-pressed={mode === "dictee"} style={{ ...btn(C.vert, mode === "dictee"), flex: 1 }} onClick={() => setMode("dictee")}>📝 Dictée</button>
           <button data-test="voix-commande" aria-pressed={mode === "commande"} style={{ ...btn(C.bleu, mode === "commande"), flex: 1 }} onClick={() => setMode("commande")}>🗣️ Commande</button>
         </div>
-        <div style={{ fontSize: 14, color: C.doux, marginBottom: 10 }}>{mode === "dictee" ? "Tout ce que vous dites devient du texte. Pour donner un ordre : « Bellaïa, mode commande »." : `Je comprends : ${AIDE_COMMANDES.slice(0, 5).join(" · ")}…`}</div>
+        <div style={{ fontSize: 14, color: C.doux, marginBottom: 10 }}>{mode === "dictee" ? "Tout ce que vous dites devient du texte. Pour donner un ordre : « Bellaïa, mode commande »." : `Vous pouvez dire : ${AIDE_CONVERSATION.slice(0, 6).join(" · ")}…`}</div>
 
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 12 }}>
           {!ecoute ? <button data-test="voix-parler" style={{ ...btn(C.rouge, true), flex: "1 1 100%", minHeight: 76, fontSize: 21, color: "#fff" }} onClick={commencer}>🎙️ {etat === "pause" ? "Reprendre" : "Commencer à parler"}</button>
@@ -425,6 +468,23 @@ export default function VoiceStudio({ utilisateur }: { utilisateur?: { id?: stri
         </div>
 
         {s.enCours && <div data-test="voix-provisoire" aria-live="polite" style={{ fontSize: 18, color: C.doux, fontStyle: "italic", background: "rgba(255,255,255,0.05)", borderRadius: 12, padding: 10, marginBottom: 10 }}>… {s.enCours}</div>}
+
+        {s.guide && !s.guide.termine && questionCourante(s.guide) && <div data-test="voix-guide" role="region" aria-label="Accompagnement" style={{ background: "linear-gradient(135deg,#1f3550,#1d1527)", border: `2px solid ${C.bleu}`, borderRadius: 18, padding: 14, marginBottom: 12 }}>
+          <div style={{ fontSize: 13, color: C.doux }}>{SCRIPTS[s.guide.script as "histoire" | "fiche"].titre} · question {progression(s.guide).n} sur {progression(s.guide).total}</div>
+          <div data-test="voix-guide-question" style={{ fontSize: 20, fontWeight: 900, margin: "6px 0" }}>{questionCourante(s.guide)!.question}</div>
+          <div style={{ fontSize: 15, color: C.doux }}>{questionCourante(s.guide)!.aide}</div>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
+            <button data-test="voix-guide-repeter" style={btn(C.bleu)} onClick={() => repondreGuide("répète", false)}>🔊 Répéter</button>
+            <button data-test="voix-guide-precedent" style={btn(C.doux)} onClick={() => repondreGuide("précédent", false)}>↩️ Précédent</button>
+            <button data-test="voix-guide-passer" style={btn(C.doux)} onClick={() => repondreGuide("passe", false)}>⏭ Passer</button>
+            <button data-test="voix-guide-terminer" style={btn(C.vert)} onClick={() => repondreGuide("termine", false)}>✔ Terminer</button>
+          </div>
+          <form onSubmit={e => { e.preventDefault(); const f = e.currentTarget.elements.namedItem("reponse") as HTMLInputElement; if (f.value.trim()) { repondreGuide(f.value, false); f.value = ""; } }} style={{ display: "flex", gap: 8, marginTop: 10 }}>
+            <input name="reponse" data-test="voix-guide-reponse" aria-label="Répondre au clavier" placeholder="Ou répondez au clavier…" style={{ flex: 1, minHeight: 48, fontSize: 17, borderRadius: 12, padding: "0 12px", fontFamily: POLICE }} />
+            <button data-test="voix-guide-envoyer" style={btn(C.vert, true)}>OK</button>
+          </form>
+        </div>}
+        {(s.type === "histoire" || s.type === "fiche") && !s.guide && <button data-test="voix-guide-lancer" style={{ ...btn(C.bleu), width: "100%", marginBottom: 12 }} onClick={() => lancerGuide(s.type === "fiche" ? "fiche" : "histoire")}>🧭 M'accompagner pas à pas</button>}
 
         <div role="tablist" aria-label="Versions du texte" style={{ display: "flex", gap: 6, overflowX: "auto", marginBottom: 8, paddingBottom: 4 }}>
           {COUCHES.map(([c, nom]) => <button key={c} role="tab" aria-selected={vue === c} data-test={`voix-couche-${c}`} onClick={() => { setVue(c); setEdition(null); }} style={{ ...btn(C.or, vue === c), minHeight: 44, padding: "6px 12px", fontSize: 14, whiteSpace: "nowrap", opacity: texteDe(s.doc, c) || c === "original" ? 1 : 0.6 }}>{nom}</button>)}
