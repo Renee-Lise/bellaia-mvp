@@ -29,8 +29,8 @@ export default function ValidationRapports({ userId = null }: { userId?: string 
   const [props, setProps] = useState<Proposition[] | null>(null);
   const [decides, setDecides] = useState<Record<string, string>>({});
   const [msg, setMsg] = useState(""); const [occupe, setOccupe] = useState("");
-  const [branche, setBranche] = useState<RapportBranche | null>(null);
-  useEffect(() => { fetch("/core/rapport-branche.json").then(r => r.ok ? r.json() : null).then(setBranche).catch(() => setBranche(null)); }, []);
+  const [branche] = useState<RapportBranche | null>(null);
+  // L'ancien relevé statique et public (30/11) est retiré : la synchronisation sécurisée le remplacera (lecture après connexion).
 
   const charger = useCallback(async () => {
     try {
@@ -106,6 +106,7 @@ export default function ValidationRapports({ userId = null }: { userId?: string 
           <button data-test="core-analyser" style={btn(true)} disabled={!texte.trim() || !actions} onClick={analyser}>🧭 Analyser le rapport</button>
           {props && props.length > 0 && <button data-test="core-conserver" style={btn()} onClick={enregistrerRapport}>💾 Conserver le rapport</button>}
         </div>
+        {!branche && <div data-test="core-auto-indisponible" style={{ fontSize: 12, color: C.doux, borderTop: `1px solid ${C.ligne}`, paddingTop: 8 }}>Relevé automatique des développements : non synchronisé (l'ancien relevé du 30/11 était figé). Collez un rapport ci-dessus pour le rapprocher des actions.</div>}
         {branche && <div data-test="core-auto" style={{ borderTop: `1px solid ${C.ligne}`, paddingTop: 8, display: "flex", flexDirection: "column", gap: 6 }}>
           <div style={{ fontSize: 13 }}>Rapprochement automatique : <b>{branche.commits.length}</b> commit(s) de développement non déployé(s) (production {branche.production}), relevé du {new Date(branche.genere_le).toLocaleString("fr-FR")}.</div>
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>

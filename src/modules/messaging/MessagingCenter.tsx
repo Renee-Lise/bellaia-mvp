@@ -4,7 +4,7 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import type { Conversation, Message } from "./messagingTypes";
 import {
-  getConversations, getProfiles, creerConversationDirecte, creerGroupe,
+  getConversations, getProfiles, creerConversationDirecte, creerGroupe, messageErreurMessagerie,
   getMessages, envoyerMessage, supprimerMessage, marquerLu,
   toggleReaction, uploadAttachment, subscribeToMessages,
   getAutreMembreId, getTelephoneProfil,
@@ -173,7 +173,7 @@ export default function MessagingCenter({ user, onClose, initialConvId }: Props)
       setGroupNom(""); setSelected([]);
       await charger();
       ouvrirConv(conv);
-    } catch(e: any) { setErreur(e.message); }
+    } catch(e: any) { setErreur(messageErreurMessagerie(e)); }
     finally { setLoading(false); }
   };
 
@@ -183,7 +183,7 @@ export default function MessagingCenter({ user, onClose, initialConvId }: Props)
       const conv = await creerConversationDirecte(user.id, otherId, autreNom);
       await charger();
       ouvrirConv(conv);
-    } catch(e: any) { setErreur(e.message); }
+    } catch(e: any) { setErreur(messageErreurMessagerie(e)); }
     finally { setLoading(false); }
   };
 

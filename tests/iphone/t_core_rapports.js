@@ -81,17 +81,12 @@ async function automatique(nomAppareil, appareil) {
     return r.fulfill({ status: 200, json: [] });
   });
   const T = s => `[${nomAppareil} · automatique] ${s}`;
-  await p.goto(BASE + '/apercu/core-rapports'); await p.waitForSelector('[data-test="core-auto"]', { timeout: 90000 });
-  t(T('relevé des commits non déployés affiché (2, production 0b3c20a)'), (await p.textContent('[data-test="core-auto"]')).includes('0b3c20a'));
+  // Lot A-bis : l'ancien relevé public et figé (30/11) est retiré ; rien ne doit le demander ni l'afficher.
+  const demandes = []; p.on('request', q => { if (q.url().includes('rapport-branche.json')) demandes.push(q.url()); });
+  await p.goto(BASE + '/apercu/core-rapports'); await p.waitForSelector('[data-test="core-auto-indisponible"]', { timeout: 90000 });
+  t(T('relevé figé retiré : indisponibilité annoncée, aucun commit affiché'), /non synchronisé/.test(await p.textContent('[data-test="core-auto-indisponible"]')) && !(await p.isVisible('[data-test="core-auto"]')));
+  t(T('aucune demande du fichier public retiré'), demandes.length === 0);
   await p.waitForFunction(() => document.querySelector('[data-test="core-compteurs"]').textContent.includes('À traiter'));
-  await p.click('[data-test="core-analyser-auto"]'); await p.waitForSelector('[data-test="core-groupes"]');
-  const g = await p.textContent('[data-test="core-groupes"]');
-  t(T('groupes : 1 sûre, 1 à vérifier (déployé non prouvé)'), g.includes('1 sûre') && g.includes('1 à vérifier'));
-  t(T('« déployé » sur commit de branche : ni acceptation ni clôture possibles'), !(await p.isVisible('[data-test="core-cloturer-ACT-0002"]')) && await p.isDisabled('[data-test="core-accepter-ACT-0002"]'));
-  t(T('preuve : lien vers le commit du dépôt public'), (await p.getAttribute(`[data-test="core-prop-ACT-0001"] a`, 'href')) === 'https://github.com/x/y/commit/abc1234');
-  p.once('dialog', d => d.accept()); await p.click('[data-test="core-accepter-sures"]');
-  await p.waitForFunction(() => /Décision : acceptée/.test(document.querySelector('[data-test="core-prop-ACT-0001"]').textContent));
-  t(T('acceptation groupée : 1 écriture, étape « testé », aucune clôture'), patchs.length === 1 && patchs[0].corps.etape_livraison === 'teste' && !('statut' in patchs[0].corps));
   t(T('aucun débordement / aucune erreur JavaScript'), !(await p.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)) && erreurs.length === 0);
   await b.close();
 }

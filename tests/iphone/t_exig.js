@@ -20,7 +20,7 @@ const jwt = sub => { const b = o => Buffer.from(JSON.stringify(o)).toString('bas
   await p.waitForSelector('text=🧭 Suivi des exigences', { timeout: 30000 }); await p.waitForTimeout(1500);
   ok('écran accessible depuis l\'interface fondatrice', /Exigences \(3\)/.test(await texte()));
   ok('compteurs par statut', /À faire · 1/.test(await texte()) && /Bloqué · 1/.test(await texte()) && /À valider · 1/.test(await texte()));
-  ok('décisions attendues comptées', /1 décision attendue de votre part/.test(await texte()));
+  ok('décisions comptées (réconciliées : décisions personnelles, validations, GO séparés)', /\d+ décisions? de votre part/.test(await texte()) && /accords? inclus dans les GO/.test(await texte()));
   await p.screenshot({ path: `${out}/exig_1_liste.png` });
   await p.locator('button', { hasText: 'Bloqué · 1' }).click(); await p.waitForTimeout(300);
   ok('filtre par statut', /1 exigence affichée/.test(await texte()) && /Exigence bloquée/.test(await texte()));

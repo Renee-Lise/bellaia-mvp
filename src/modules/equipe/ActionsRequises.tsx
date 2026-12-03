@@ -9,10 +9,10 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { sbSelect, sbUpdate, sbInsert } from "../events/eventsAtelierLib";
 import { deposerPrive, ouvrirPrive, nomFichierSur } from "./equipeLib";
-import { compterActions, estOuverte, vuesMissions } from "../../lib/actionsRequises";
+import { compterActions, estOuverte, vuesMissions, classer, LIBELLES_TYPE } from "../../lib/actionsRequises";
 
 const CLE_CACHE_LISTE = "bellaia_actions_liste";
-const VUES: [string, string][] = [["toutes", "Toutes"], ["mesActions", "Mes actions"], ["mesValidations", "Mes validations"], ["documentsAttendus", "Documents attendus"], ["travauxEnCours", "Travaux en cours"], ["bloquees", "Bloquées"], ["echues", "Échues"], ["terminees", "Terminées"]];
+const VUES: [string, string][] = [["mesDecisions", "Mes décisions"], ["mesValidations", "Mes validations"], ["aFournir", "À fournir"], ["claude", "Tâches de Claude"], ["core", "Bellaïa Core"], ["deleguees", "Déléguées"], ["bloquees", "Bloquées"], ["recurrentes", "Récurrentes"], ["aCloturer", "À clôturer"], ["echues", "Échues"], ["terminees", "Terminées"], ["toutes", "Toutes"]];
 
 const SA = "system-ui, -apple-system, sans-serif";
 const C = { card: "rgba(255,255,255,0.05)", ligne: "rgba(255,255,255,0.12)", texte: "#f1ece0", doux: "rgba(241,236,224,0.62)", or: "#c9a96e", ok: "#4ade80", rouge: "#f87171", orange: "#fb923c", bleu: "#60a5fa" };
@@ -39,7 +39,7 @@ export default function ActionsRequises() {
   const [brouillon, setBrouillon] = useState<Record<string, string>>({});
   const [msg, setMsg] = useState("");
   const [horsLigne, setHorsLigne] = useState<string | null>(null);
-  const [vue, setVue] = useState("toutes");
+  const [vue, setVue] = useState("mesDecisions");
 
   const charger = async () => {
     setCharge(true); setErreur("");
@@ -73,7 +73,7 @@ export default function ActionsRequises() {
     } catch (e: any) { setMsg("❌ " + String(e?.message || e)); }
   };
   const compte = compterActions(actions);
-  const nbOuvertes = compte.aTraiter;
+  const nbOuvertes = compte.personnelles;
   const nbUrgentes = compte.urgentes;
 
   const maj = async (a: any, patch: any) => {
@@ -83,6 +83,22 @@ export default function ActionsRequises() {
       setMsg(`✅ Enregistré à ${new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}`);
     } catch (e: any) { setMsg("❌ " + String(e?.message || e)); }
   };
+
+  // Validation groupée : une seule réponse pour un groupe (ex. les aperçus) ; chaque action garde son historique.
+  const validerGroupe = async (liste: any[]) => {
+    if (!confirm(`Valider ensemble :\n\n${liste.map(x => "• " + x.titre).join("\n")}\n\nChaque action est enregistrée séparément, avec son historique.`)) return;
+    for (const x of liste) await maj(x, { reponse: `Validé en groupe le ${new Date().toLocaleDateString("fr-FR")}`, statut: "fait" });
+  };
+  const cloturerSurPreuve = async (a: any) => {
+    const k = classer(a);
+    if (!confirm(`Clôturer « ${a.titre} » ?\n\nPreuve : ${k.preuve}`)) return;
+    await maj(a, { reponse: `Clôturée sur preuve le ${new Date().toLocaleDateString("fr-FR")} : ${k.preuve}`, statut: "fait" });
+  };
+  const groupesValidation = useMemo(() => {
+    const m = new Map<string, any[]>();
+    for (const a of (vues.mesValidations || [])) { const g = classer(a).groupe; if (g && a.statut === "a_faire") m.set(g, [...(m.get(g) || []), a]); }
+    return [...m.entries()].filter(([, l]) => l.length > 1);
+  }, [vues]);
 
   const ajouter = async () => {
     const titre = prompt("Titre de la nouvelle action ?"); if (!titre) return;
@@ -100,7 +116,8 @@ export default function ActionsRequises() {
       </div>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         <div style={{ ...btn(true, C.rouge), cursor: "default" }}>{nbUrgentes} urgente{nbUrgentes > 1 ? "s" : ""}</div>
-        <div style={{ ...btn(true), cursor: "default" }}>{nbOuvertes} en attente</div>
+        <div data-test="actions-personnelles" style={{ ...btn(true), cursor: "default" }}>{nbOuvertes} intervention{nbOuvertes > 1 ? "s" : ""} personnelle{nbOuvertes > 1 ? "s" : ""}</div>
+        <div style={{ ...btn(false), cursor: "default" }}>{compte.ouvertes} ouvertes au total</div>
         {compte.enCours > 0 && <div style={{ ...btn(false), cursor: "default" }}>{compte.enCours} en cours</div>}
         <button style={btn()} onClick={ajouter}>＋ Ajouter</button>
       </div>
@@ -125,6 +142,11 @@ export default function ActionsRequises() {
       {msg && <div style={{ fontSize: 13, color: msg.startsWith("❌") ? C.rouge : C.ok }}>{msg}</div>}
       {charge && <div style={{ color: C.doux }}>Chargement…</div>}
       {erreur && <div style={{ color: C.rouge }}>{erreur}</div>}
+      {vue === "mesValidations" && groupesValidation.map(([g, l]) => (
+        <div key={g} data-test={`groupe-${g}`} style={{ border: `1px solid ${C.or}55`, borderRadius: 14, padding: 12, display: "flex", justifyContent: "space-between", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+          <div style={{ fontSize: 13, lineHeight: 1.45 }}><b>Groupe : {l.length} validations liées</b><br /><span style={{ color: C.doux }}>{l.map(x => x.titre).join(" · ")}</span></div>
+          <button style={btn(true, C.ok)} onClick={() => validerGroupe(l)}>✓ Valider le groupe</button>
+        </div>))}
       {!charge && !visibles.length && <div style={{ color: C.doux, padding: 20, textAlign: "center" }}>Rien en attente ici. 🎉</div>}
 
       {visibles.map(a => {
@@ -142,6 +164,7 @@ export default function ActionsRequises() {
                 {bloquePar(a).length > 0 && <span style={{ fontSize: 11, color: C.doux }}>🔗 après {bloquePar(a).length} action(s)</span>}
               </div>
               <div style={{ fontSize: 16, fontWeight: 800 }}>{a.titre}</div>
+              {estOuverte(a) && <div style={{ fontSize: 12, color: C.or, marginTop: 3 }}>{LIBELLES_TYPE[classer(a).type]} · {classer(a).motif}</div>}
               {!ouv && <div style={{ fontSize: 13, color: C.doux, marginTop: 4, lineHeight: 1.45 }}>{a.decision}</div>}
             </button>
             {ouv && (
@@ -152,6 +175,11 @@ export default function ActionsRequises() {
                 {(a.depend_de || []).length > 0 && (
                   <div><div style={{ fontSize: 11, fontWeight: 800, color: C.doux, textTransform: "uppercase" }}>Dépend de</div>
                     {(a.depend_de || []).map((c: string) => { const d = actions.find(x => x.cle === c); return <div key={c} style={{ fontSize: 13 }}>{d?.statut === "fait" ? "✅" : "⏳"} {titreDe(c)}</div>; })}
+                  </div>)}
+                {estOuverte(a) && classer(a).preuve && (
+                  <div data-test="cloture-preuve" style={{ border: `1px solid ${C.ok}55`, borderRadius: 10, padding: 10, display: "flex", flexDirection: "column", gap: 8 }}>
+                    <div style={{ fontSize: 13, lineHeight: 1.5 }}><b>Preuve vérifiée :</b> {classer(a).preuve}</div>
+                    <button style={btn(true, C.ok)} onClick={() => cloturerSurPreuve(a)}>✓ Clôturer avec cette preuve</button>
                   </div>)}
                 <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
                   <div style={{ fontSize: 11, fontWeight: 800, color: C.doux, textTransform: "uppercase" }}>Date limite</div>

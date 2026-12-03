@@ -25,7 +25,7 @@ const lignes = [
   ok(`badge du menu = 60 (lu : « ${txt.trim()} »)`, /\b60\b/.test(txt) && !/\b50\b/.test(txt));
   await bouton.click(); await p.waitForTimeout(2500);
   const corps = await p.evaluate(() => document.body.innerText);
-  ok('écran : 60 à traiter', /60\s*(action|à traiter|ouverte|en attente)/i.test(corps));
+  ok('écran : 60 interventions personnelles (actions non classées comptées par prudence)', /60\s*(interventions? personnelles?|action|à traiter|en attente)/i.test(corps));
   ok('écran : « 2 en cours » affiché', /2\s*en cours/i.test(corps));
   ok('ligne technique du registre absente de la liste', !/Registre \(ligne technique\)/.test(corps));
   ok('actions terminées / annulées absentes', !/Action d'essai 7[0-5]\b|Action d'essai 8[0-3]\b|Action d'essai 9[01]\b/.test(corps));

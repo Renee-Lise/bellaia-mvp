@@ -15,20 +15,27 @@ const L = [
   { statut: 'fait', cle: 'go_p0', titre: 'Valider la mise en production P0', priorite: 1 },
 ];
 const v = A.vuesMissions(L, new Date('2026-11-30T12:00:00Z'));
-t('mes actions (décisions)', v.mesActions.map(a => a.cle).join() === 'regime_fiscal,rgpd');
-t('mes validations (aperçus, GO, migrations)', v.mesValidations.map(a => a.cle).join() === 'apercu_boutiques,go_p1,migrations_0130_0131');
-t('documents attendus', v.documentsAttendus.map(a => a.cle).join() === 'ticolibri_manuscrits,food_couts');
-t('travaux en cours, ligne technique exclue', v.travauxEnCours.length === 1 && v.travauxEnCours[0].cle === 'hotes_docs');
-t('bloquées', v.bloquees.length === 1);
+// Réconciliation du 03/12 : chaque action a un responsable ; le badge ne compte que les interventions personnelles.
+t('mes décisions : RGPD (non classée → décision par prudence)', v.mesDecisions.map(a => a.cle).join() === 'rgpd');
+t('mes validations : aperçu + GO', v.mesValidations.map(a => a.cle).join() === 'apercu_boutiques,go_p1');
+t('déléguée : régime fiscal (comptable)', v.deleguees.map(a => a.cle).join() === 'regime_fiscal');
+t('tâches de Claude : manuscrits (retrouvés au Drive) et travail en cours', v.claude.map(a => a.cle).join() === 'ticolibri_manuscrits,hotes_docs');
+t('récurrente : coûts réels', v.recurrentes.map(a => a.cle).join() === 'food_couts');
+t('à clôturer sur preuve : migrations remplacées par les vagues (rien n\'est clôturé automatiquement)', v.aCloturer.map(a => a.cle).join() === 'migrations_0130_0131' && v.aCloturer[0].statut === 'a_faire');
+t('ligne technique exclue de toutes les vues', !Object.values(v).flat().some(a => a.cle === 'suivi_exigences'));
 t('échues', v.echues.length === 1 && v.echues[0].cle === 'rgpd');
 t('terminées', v.terminees.length === 1);
-t('les vues « à faire » couvrent exactement le badge', v.mesActions.length + v.mesValidations.length + v.documentsAttendus.length === A.compterActions(L).aTraiter);
+t('badge = 3 interventions personnelles (RGPD, aperçus, GO P1)', A.compterActions(L).personnelles === 3);
+t('aucune action ouverte perdue : le total reste 8', A.compterActions(L).ouvertes === 8);
+const ap = [1, 2, 3, 4].map(i => ({ statut: 'a_faire', cle: ['apercu_bsh_hotes', 'apercu_boutiques', 'apercu_secret_stories', 'apercu_portails_assistante_cliente'][i - 1] }));
+t('4 aperçus regroupés = 1 intervention', A.compterActions(ap).personnelles === 1);
+t('les 5 actions vérifiées portent une preuve datée', ['bsh_prix_provisoires_publics', 'assistante_compte', 'migrations_0130_0131', 'assistante_espace_fondatrice', 'typescript_lots'].every(k => A.CLASSEMENT[k].type === 'a_cloturer' && /\d/.test(A.CLASSEMENT[k].preuve)));
 // Badge
 let b = A.lireBadgeCache(null); t('sans cache : valeur inconnue (pas 0)', b.valeur === null && b.synchro === 'inconnu');
 b = A.badgeApresLecture(b, { ok: false }); t('erreur réseau sans historique : inconnu, jamais 0', b.valeur === null && b.synchro === 'inconnu');
-b = A.badgeApresLecture(b, { ok: true, actions: L }, new Date('2026-11-30T12:00:00Z')); t('lecture réussie : 7 à traiter, à jour', b.valeur === 7 && b.synchro === 'a_jour');
-const b2 = A.badgeApresLecture(b, { ok: false }); t('coupure réseau : dernière valeur conservée, marquée hors ligne', b2.valeur === 7 && b2.synchro === 'hors_ligne' && b2.le === b.le);
-const stock = { v: JSON.stringify({ valeur: 7, le: b.le }), getItem() { return this.v; } };
-t('reconnexion : valeur relue du cache puis actualisée', A.lireBadgeCache(stock).valeur === 7 && A.badgeApresLecture(A.lireBadgeCache(stock), { ok: true, actions: L.slice(0, 2) }).valeur === 2);
+b = A.badgeApresLecture(b, { ok: true, actions: L }, new Date('2026-11-30T12:00:00Z')); t('lecture réussie : 3 interventions personnelles, à jour', b.valeur === 3 && b.synchro === 'a_jour');
+const b2 = A.badgeApresLecture(b, { ok: false }); t('coupure réseau : dernière valeur conservée, marquée hors ligne', b2.valeur === 3 && b2.synchro === 'hors_ligne' && b2.le === b.le);
+const stock = { v: JSON.stringify({ valeur: 3, le: b.le }), getItem() { return this.v; } };
+t('reconnexion : valeur relue du cache puis actualisée', A.lireBadgeCache(stock).valeur === 3 && A.badgeApresLecture(A.lireBadgeCache(stock), { ok: true, actions: L.slice(0, 2) }).valeur === 1);
 t('cache illisible ignoré', A.lireBadgeCache({ getItem: () => '{oops' }).valeur === null);
 console.log(`RÉSULTAT : ${ok}/${n}`); process.exit(ok === n ? 0 : 1);

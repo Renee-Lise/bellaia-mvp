@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import BandeauEnvironnement from "../components/BandeauEnvironnement";
 
 export const metadata: Metadata = {
   metadataBase: process.env.NEXT_PUBLIC_APP_URL ? new URL(process.env.NEXT_PUBLIC_APP_URL) : undefined,
@@ -81,6 +82,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         WebkitUserSelect: "none",
         overscrollBehavior: "none",
       }}>
+        <BandeauEnvironnement />
         {children}
       </body>
     </html>

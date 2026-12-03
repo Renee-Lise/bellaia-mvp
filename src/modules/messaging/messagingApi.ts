@@ -208,3 +208,14 @@ export function subscribeToMessages(
   })();
   return () => { if (channel) channel.unsubscribe(); };
 }
+
+// Messagerie interne : tant que la migration 0133 (vague 2) n'est pas appliquée, la base n'a pas les colonnes
+// `cree_par` et `type` : la création échoue. On l'annonce clairement au lieu d'afficher l'erreur technique.
+// Ce message n'est PAS une correction : la correction est l'application de 0133 (GO vague 2).
+export const MESSAGE_MESSAGERIE_INDISPONIBLE =
+  "Création de conversation temporairement indisponible : la mise à jour de sécurité de la messagerie (vague 2) n'est pas encore installée. Aucune donnée n'a été envoyée.";
+export function messageErreurMessagerie(e: unknown): string {
+  const m = String((e as any)?.message || e || "");
+  if (/cree_par|'type' column|schema cache|PGRST204|column .* does not exist/i.test(m)) return MESSAGE_MESSAGERIE_INDISPONIBLE;
+  return m || "Erreur inconnue";
+}

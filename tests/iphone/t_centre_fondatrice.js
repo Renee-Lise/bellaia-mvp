@@ -22,7 +22,6 @@ async function scenario(nom, ctxOpts) {
     if (coupe) return r.abort('internetdisconnected');
     return r.fulfill({ status: 200, json: DATA[u.pathname.split('/').pop()] || [] });
   });
-  await p.route('**/core/rapport-branche.json', r => r.fulfill({ status: 200, json: { genere_le: '2026-11-30T15:00:00Z', production: '0b3c20a', commits: [{}, {}, {}] } }));
   const T = s => `[${nom}] ${s}`;
   const corps = async () => (await p.textContent('[data-test="pf-centre"]')).replace(/\s+/g, ' ');
   const deborde = () => p.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
@@ -30,7 +29,7 @@ async function scenario(nom, ctxOpts) {
   t(T('indicateurs réels affichés (37 clientes, 2 commandes)'), (await corps()).includes('37') && /Commandes du mois\s*2/.test(await corps()));
   t(T('ordre par défaut : indicateurs puis actions'), await p.evaluate(() => [...document.querySelectorAll('[data-test^="pf-bloc-"]')].map(e => e.dataset.test).slice(0, 2).join()) === 'pf-bloc-indicateurs,pf-bloc-actions');
   t(T('aucun débordement horizontal'), !(await deborde()));
-  t(T('bloc Core : 3 développements non déployés, production 0b3c20a'), /3 développement\(s\)[\s\S]*non déployé[\s\S]*0b3c20a/.test(await p.textContent('[data-test="pf-core"]')));
+  t(T('bloc Core : interventions personnelles et version réellement servie (plus de relevé figé)'), /intervention\(s\) personnelle\(s\)[\s\S]*Version de cette page/.test(await p.textContent('[data-test="pf-core"]')) && !/non déployé/.test(await p.textContent('[data-test="pf-core"]')));
   // Personnalisation
   await p.click('[data-test="pf-personnaliser"]'); await p.waitForSelector('[data-test="pf-edition"]');
   t(T('mode personnalisation sans débordement'), !(await deborde()));

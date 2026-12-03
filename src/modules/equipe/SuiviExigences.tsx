@@ -11,11 +11,12 @@
 // ═══════════════════════════════════════════════════════════
 import React, { useEffect, useMemo, useState } from "react";
 import { sbSelect, sbUpdate } from "../events/eventsAtelierLib";
+import { decompteDecisions } from "../../lib/exigences";
 
 const SA = "system-ui, -apple-system, sans-serif";
 const C = { card: "rgba(255,255,255,0.05)", ligne: "rgba(255,255,255,0.12)", texte: "#f1ece0", doux: "rgba(241,236,224,0.62)", or: "#c9a96e", ok: "#4ade80", rouge: "#f87171", orange: "#fb923c", bleu: "#60a5fa", violet: "#a78bfa" };
 export const STATUTS_SUIVI: [string, string, string][] = [
-  ["a_faire", "À faire", C.doux], ["en_cours", "En cours", C.bleu], ["bloque", "Bloqué", C.rouge], ["a_tester", "À tester", C.violet],
+  ["a_faire", "À faire", C.doux], ["en_cours", "En cours", C.bleu], ["bloque", "Bloqué", C.rouge], ["a_tester", "À tester", C.violet], ["a_decider", "À décider", C.orange],
   ["a_valider", "À valider", C.orange], ["valide", "Validé", C.ok], ["deploye", "Déployé", "#22d3ee"], ["archive", "Archivé", "rgba(241,236,224,0.35)"],
 ];
 const BLOCS: Record<string, string> = { "1": "Entreprise & univers", "2": "Atelier, Pinterest, Etsy, sécurité", "3": "PHB, Red Team, Bloxks, outils", "4": "Jeux, audiovisuel, délégation, 30 k€", "5": "Éditions", "6": "Autres consignes", "7": "Messagerie, design et veille", "8": "Administration générale", "9": "Bella'Food — bar à boissons" };
@@ -54,7 +55,8 @@ export default function SuiviExigences({ onRetour }: { onRetour?: () => void }) 
   const rapports = pieces.filter(p => p?.type === "rapport");
   const visibles = useMemo(() => items.filter(x => (!bloc || x.b === bloc) && (!statut || x.s === statut) && (!prio || x.pr === prio)
     && (!q || `${x.id} ${x.t} ${x.u} ${x.re} ${x.p} ${x.resp || ""} ${x.dec || ""}`.toLowerCase().includes(q.toLowerCase()))), [items, bloc, statut, prio, q]);
-  const nbDecisions = items.filter(x => x.dec && x.s !== "archive").length;
+  const dd = useMemo(() => decompteDecisions(items), [items]);
+  const nbDecisions = dd.personnelles;
   const compte = (s: string) => items.filter(x => x.s === s).length;
 
   // Relit la ligne avant d'écrire (évite d'écraser une modification faite ailleurs), puis remplace l'exigence modifiée.
@@ -101,13 +103,14 @@ export default function SuiviExigences({ onRetour }: { onRetour?: () => void }) 
       {onglet === "exigences" && ligne && <>
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
           {STATUTS_SUIVI.map(([k, l, c]) => <button key={k} style={{ ...btn(statut === k, c), minHeight: 34, padding: "4px 10px", fontSize: 12 }} onClick={() => setStatut(statut === k ? "" : k)}>{l} · {compte(k)}</button>)}
+          {(() => { const n = items.filter(x => !STATUTS_SUIVI.some(t => t[0] === x.s)).length; return n ? <span data-test="statut-inconnu" style={{ ...btn(true, C.rouge), minHeight: 34, padding: "4px 10px", fontSize: 12, cursor: "default" }}>Statut non reconnu · {n}</span> : null; })()}
         </div>
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
           <input style={{ ...champ, flex: "1 1 200px" }} placeholder="Rechercher une exigence…" value={q} onChange={e => setQ(e.target.value)} />
           <select style={champ} value={bloc} onChange={e => setBloc(e.target.value)}><option value="">Toutes les consignes</option>{Object.entries(BLOCS).map(([k, l]) => <option key={k} value={k}>{k}. {l}</option>)}</select>
           <select style={champ} value={prio} onChange={e => setPrio(Number(e.target.value))}><option value={0}>Toutes priorités</option>{Object.entries(PRIO).map(([k, [l]]) => <option key={k} value={k}>{l}</option>)}</select>
         </div>
-        <div style={{ fontSize: 12, color: C.doux }}>{visibles.length} exigence{visibles.length > 1 ? "s" : ""} affichée{visibles.length > 1 ? "s" : ""} · {nbDecisions} décision{nbDecisions > 1 ? "s" : ""} attendue{nbDecisions > 1 ? "s" : ""} de votre part</div>
+        <div style={{ fontSize: 12, color: C.doux }}>{visibles.length} exigence{visibles.length > 1 ? "s" : ""} affichée{visibles.length > 1 ? "s" : ""} · {nbDecisions} décision{nbDecisions > 1 ? "s" : ""} de votre part (dont {dd.financiere} financière{dd.financiere > 1 ? "s" : ""}) · {dd.validation} validation{dd.validation > 1 ? "s" : ""} groupable{dd.validation > 1 ? "s" : ""} · {dd.a_fournir} information{dd.a_fournir > 1 ? "s" : ""} à fournir · {dd.go_vague + dd.go_lot} accord{dd.go_vague + dd.go_lot > 1 ? "s" : ""} inclus dans les GO de vague ou de lot · {dd.a_confirmer} à requalifier</div>
         {visibles.map(x => {
           const st = STATUTS_SUIVI.find(t => t[0] === x.s) || STATUTS_SUIVI[0];
           const ouvert = ouverte === x.id;

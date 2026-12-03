@@ -35,6 +35,15 @@ async function sbGet(table: string, params: string): Promise<any[]> {
     return Array.isArray(d) ? d : [];
   } catch { return []; }
 }
+// Lecture stricte : distingue « 0 ligne » d'une erreur réseau (une erreur n'est jamais affichée comme « 0 »).
+async function sbGetStrict(table: string, params: string): Promise<any[]> {
+  if (!SB_URL()) throw new Error("Base non configurée");
+  const r = await fetch(`${SB_URL()}/rest/v1/${table}?${params}`, { headers:{ apikey:SB_KEY(), Authorization:"Bearer "+await tok() } });
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  const d = await r.json();
+  return Array.isArray(d) ? d : [];
+}
+const ETATS_ATELIER: Record<string, string> = { idee:"Idée", a_ecrire:"À écrire", brouillon:"Brouillon", texte_fourni:"Texte fourni", correction:"En correction", validation:"En validation", finalise:"Finalisé", pret:"Prêt" };
 async function sbPost(table: string, body: object): Promise<any> {
   if (!SB_URL()) return null;
   try {
@@ -125,25 +134,27 @@ export default function EditionsF({ user }: { user?: any }) {
   const [modal,    setModal]    = useState(false);
   const [editing,  setEditing]  = useState<Contenu|null>(null);
   const [form,     setForm]     = useState<Partial<Contenu>>({ ...FORM0 });
-  const [source,   setSource]   = useState<"local"|"supabase">("local");
+  const [source,   setSource]   = useState<"chargement"|"base"|"hors_ligne">("chargement");
+  const [atelier,  setAtelier]  = useState<any[]>([]);
   const [saving,   setSaving]   = useState(false);
   const [filtreType, setFiltreType] = useState<TypeContenu|"tous">("tous");
 
+  // Véritable source : la base. Catalogue = produits Éditions enregistrés (bellaia_documents) ;
+  // atelier privé = les ouvrages de la bibliothèque (histoires_tomes), lus sans copie. Aucun catalogue fictif.
   useEffect(() => {
-    sbGet("bellaia_documents",
-      "module=eq.EDITIONS&order=created_at.desc&limit=100&select=id,reference,titre,categorie,statut,notes,tags,created_at"
-    ).then(rows => {
-      if (rows.length > 0) {
-        setContenus(rows.map(r => ({
-          id:r.id, reference:r.reference, titre:r.titre,
-          type: (r.categorie as TypeContenu)||"ebook",
-          description:r.notes,
-          statut: r.statut==="final"?"publie":r.statut==="brouillon"?"brouillon":"en_cours",
-          tags:r.tags||[], createdAt:r.created_at,
-        })));
-        setSource("supabase");
-      }
-    }).catch(()=>{});
+    Promise.all([
+      sbGetStrict("bellaia_documents", "module=eq.EDITIONS&order=created_at.desc&limit=100&select=id,reference,titre,categorie,statut,notes,tags,created_at"),
+      sbGetStrict("histoires_tomes", "select=id,titre,espace,etat_editorial,publie,collection_titre&order=espace.asc,collection_titre.asc,titre.asc"),
+    ]).then(([rows, tomes]) => {
+      setContenus(rows.map(r => ({
+        id:r.id, reference:r.reference, titre:r.titre,
+        type: (r.categorie as TypeContenu)||"ebook",
+        description:r.notes,
+        statut: r.statut==="final"?"publie":r.statut==="brouillon"?"brouillon":"en_cours",
+        tags:r.tags||[], createdAt:r.created_at,
+      })));
+      setAtelier(tomes); setSource("base");
+    }).catch(() => setSource("hors_ligne"));
   }, []);
 
   const visibles = useMemo(() =>
@@ -222,8 +233,9 @@ ${c.modules?`<p><strong>Modules :</strong> ${c.modules}</p>`:""}
       <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center" }}>
         <div>
           <div style={{ fontFamily:FS, fontSize:15, color:CE.accL }}>📚 Bella'Studio Éditions</div>
-          <div style={{ fontSize:10, color:source==="supabase"?CE.vert:"rgba(255,255,255,0.35)" }}>
-            {source==="supabase"?"✅ Connecté":"📦 Local"} · {contenus.length} contenu{contenus.length>1?"s":""}
+          <div data-test="editions-source" style={{ fontSize:10, color:source==="base"?CE.vert:source==="hors_ligne"?"#fb923c":"rgba(255,255,255,0.45)" }}>
+            {source==="base" ? `✅ Base connectée · ${contenus.length} produit${contenus.length>1?"s":""} au catalogue · ${atelier.length} ouvrage${atelier.length>1?"s":""} dans l'atelier privé`
+              : source==="hors_ligne" ? "⚠️ Hors ligne : données non chargées (aucun chiffre n'est affiché)" : "Chargement…"}
           </div>
         </div>
         <button onClick={()=>{setForm({...FORM0});setEditing(null);setModal(true);}}
@@ -232,6 +244,17 @@ ${c.modules?`<p><strong>Modules :</strong> ${c.modules}</p>`:""}
           + Nouveau contenu
         </button>
       </div>
+
+      {source==="base" && (
+        <div data-test="editions-atelier" style={{ background:CE.card, border:`1px solid ${CE.line}`, borderRadius:10, padding:10, display:"flex", flexDirection:"column", gap:6 }}>
+          <div style={{ fontSize:12, fontWeight:700, color:CE.accL }}>🔒 Atelier privé : {atelier.length} ouvrage{atelier.length>1?"s":""} en base, {atelier.filter(t=>t.publie).length} publié{atelier.filter(t=>t.publie).length>1?"s":""}</div>
+          <div style={{ fontSize:10, color:CE.creamD, lineHeight:1.4 }}>Lu directement dans la bibliothèque (aucune copie). Le catalogue ci-dessous ne contient que les produits mis en vente ; il reste vide tant que rien n'est autorisé à la publication.</div>
+          {atelier.slice(0, 60).map(t => (
+            <div key={t.id} style={{ display:"flex", justifyContent:"space-between", gap:8, fontSize:11 }}>
+              <span>{t.titre}</span>
+              <span style={{ color:CE.creamD, flexShrink:0 }}>{ETATS_ATELIER[t.etat_editorial] || t.etat_editorial || "—"}{t.publie ? " · publié" : ""}</span>
+            </div>))}
+        </div>)}
 
       {/* KPI */}
       <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr", gap:6 }}>
