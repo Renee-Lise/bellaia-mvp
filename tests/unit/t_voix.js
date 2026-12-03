@@ -90,9 +90,10 @@ t('données vocales : l’envoi au service du navigateur est annoncé', /ne rest
 t('transcription de fichier importé : indisponible (non supposée)', M.fonctionnalites(ci).find(x => /importé/.test(x.nom)).statut === 'indisponible');
 
 // ── Lexique
-const lx = L.appliquerLexique('le petit colibri de courou mange du couaque à saint laurent du maroni');
+const lx = L.appliquerLexique('le ti colibri de courou mange du couaque à saint laurent du maroni');
 t('lexique : noms de collection et lieux rétablis', lx.texte === 'le Ti-Colibri de Kourou mange du couac à Saint-Laurent-du-Maroni' && lx.remplacements.length === 4);
 const lx2 = L.ajouterEntree(L.LEXIQUE_INITIAL, { forme: 'mo kontan', variantes: [], categorie: 'creole', langue: 'gcr' }, true);
+t('lexique : une expression ordinaire (« petit colibri », « petit lion ») n’est jamais transformée en nom de collection', L.appliquerLexique('un petit colibri et un petit lion').texte === 'un petit colibri et un petit lion');
 t('créole : toujours « à vérifier », même ajouté par la fondatrice', lx2.find(e => e.forme === 'mo kontan').verifie === false && L.appliquerLexique('Awa dit mo kontan', lx2).aVerifier.includes('mo kontan'));
 t('aucun mot créole fourni d’office', !L.LEXIQUE_INITIAL.some(e => e.categorie === 'creole' || e.langue === 'gcr'));
 t('langues : seul le français activé', L.LANGUES.filter(l => l[3]).map(l => l[0]).join() === 'fr');

@@ -17,8 +17,8 @@ export type Entree = { forme: string; variantes: string[]; categorie: "collectio
 /** Lexique de départ : noms des collections et lieux de Guyane (noms officiels), termes courants vérifiables. */
 export const LEXIQUE_INITIAL: Entree[] = [
   { forme: "Bellaïa", variantes: ["bella ia", "bella ya", "belaya", "bellaya"], categorie: "autre", langue: "fr", verifie: true },
-  { forme: "Ti-Colibri", variantes: ["ti colibri", "tic colibri", "petit colibri"], categorie: "collection", langue: "fr", verifie: true },
-  { forme: "P’tit Lion", variantes: ["p'tit lion", "ptit lion", "petit lion"], categorie: "collection", langue: "fr", verifie: true },
+  { forme: "Ti-Colibri", variantes: ["ti colibri", "tic colibri", "ti-colibri"], categorie: "collection", langue: "fr", verifie: true },
+  { forme: "P’tit Lion", variantes: ["p'tit lion", "ptit lion", "p tit lion"], categorie: "collection", langue: "fr", verifie: true },
   { forme: "Mo Ti-Péyi", variantes: ["mo ti péyi", "mo ti pays", "mo ti peyi", "mot ti péyi"], categorie: "collection", langue: "fr", verifie: true },
   { forme: "Cayenne", variantes: [], categorie: "lieu", langue: "fr", verifie: true },
   { forme: "Kourou", variantes: ["courou"], categorie: "lieu", langue: "fr", verifie: true },

@@ -64,8 +64,8 @@ async function scenario(nom, appareil, acces) {
     t(T('écoute : bandeau rouge visible'), await p.isVisible('[data-test="voix-ecoute"]') && (await p.evaluate(() => window.__demarrages)) === 1);
     await p.evaluate(() => window.__dire('il était une', false));
     t(T('transcription affichée en direct (provisoire)'), (await p.textContent('[data-test="voix-provisoire"]')).includes('il était une'));
-    await p.evaluate(() => window.__dire('il était une fois virgule un petit colibri point final', true));
-    await p.waitForFunction(() => document.querySelector('[data-test="voix-texte"]').textContent.includes('petit colibri'));
+    await p.evaluate(() => window.__dire('il était une fois virgule un ti colibri point final', true));
+    await p.waitForFunction(() => document.querySelector('[data-test="voix-texte"]').textContent.includes('ti colibri'));
     t(T('phrase définitive ajoutée à la transcription originale'), (await texte()).startsWith('il était une fois virgule'));
     await capture('04_ecoute');
     await p.evaluate(() => window.__dire('Léa dit crée une histoire', true));
@@ -95,7 +95,7 @@ async function scenario(nom, appareil, acces) {
     t(T('« Bellaïa, mode commande » : bascule visible'), await p.getAttribute('[data-test="voix-commande"]', 'aria-pressed') === 'true');
     const avant = await texte();
     await p.evaluate(() => window.__dire('relis-moi le texte', true));
-    t(T('commande « relis-moi le texte » : lecture à voix haute, rien ajouté au texte'), (await p.evaluate(() => window.__lu[window.__lu.length - 1] || '')).includes('petit colibri') && (await texte()) === avant);
+    t(T('commande « relis-moi le texte » : lecture à voix haute, rien ajouté au texte'), (await p.evaluate(() => window.__lu[window.__lu.length - 1] || '')).includes('ti colibri') && (await texte()) === avant);
     await p.evaluate(() => window.__dire('répète la dernière phrase', true));
     t(T('commande « répète la dernière phrase »'), (await p.evaluate(() => window.__lu[window.__lu.length - 1])).includes('phrase coupée par un appel'));
     await p.evaluate(() => window.__dire('transmets cette fiche pour validation', true));
@@ -116,7 +116,7 @@ async function scenario(nom, appareil, acces) {
     await capture('06_correction');
     await p.click('[data-test="voix-garder"]');
     t(T('texte corrigé : ponctuation et lexique (Ti-Colibri)'), (await texte()).includes('Il était une fois, un Ti-Colibri.'));
-    await p.click('[data-test="voix-couche-original"]'); t(T('transcription originale intacte'), (await texte()).includes('virgule un petit colibri point final'));
+    await p.click('[data-test="voix-couche-original"]'); t(T('transcription originale intacte'), (await texte()).includes('virgule un ti colibri point final'));
     await p.click('[data-test="voix-couche-corrige"]'); await p.click('[data-test="voix-modifier"]'); await p.fill('[data-test="voix-edition"]', 'Texte corrigé à la main.'); await p.click('[data-test="voix-edition-ok"]');
     t(T('correction manuelle au clavier'), (await texte()) === 'Texte corrigé à la main.');
     await p.click('[data-test="voix-annuler"]'); t(T('annulation de la dernière modification'), (await texte()).includes('Ti-Colibri'));

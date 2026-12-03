@@ -86,9 +86,16 @@ do $$ begin
 end $$;
 
 -- Compartiment audio PRIVÉ (50 Mo par fichier, formats audio uniquement). Chemin : <identifiant de l'autrice>/<session>/<fichier>
-insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('voix-prive', 'voix-prive', false, 52428800, array['audio/webm','audio/mp4','audio/mpeg','audio/ogg','audio/wav','audio/x-wav','audio/aac','audio/x-m4a'])
-on conflict (id) do update set public = false, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
+-- Les limites (taille, formats) s'appliquent quand le stockage les gère (Supabase) ; sinon le compartiment est créé privé.
+do $$ begin
+  if exists (select 1 from information_schema.columns where table_schema = 'storage' and table_name = 'buckets' and column_name = 'allowed_mime_types') then
+    execute $x$insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+      values ('voix-prive', 'voix-prive', false, 52428800, array['audio/webm','audio/mp4','audio/mpeg','audio/ogg','audio/wav','audio/x-wav','audio/aac','audio/x-m4a'])
+      on conflict (id) do update set public = false, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types$x$;
+  else
+    insert into storage.buckets (id, name, public) values ('voix-prive', 'voix-prive', false) on conflict (id) do update set public = false;
+  end if;
+end $$;
 do $$ begin
   drop policy if exists voix_prive_deposer on storage.objects;
   create policy voix_prive_deposer on storage.objects for insert to authenticated with check (
