@@ -32,7 +32,7 @@ Référence proposée : **« Dossier maître consolidé, 16 tomes, 20/11 »**. L
 
 | Tomes | Source au Drive | En base |
 |---|---|---|
-| 1 à 4 | « textes sources intégraux » : 8 118 mots pour les 4 | 4 tomes : 1 231 à 1 914 mots (6 242 au total). **Écart à comparer** : versions courtes en base ou découpage différent. |
+| 1 à 4 | « textes sources intégraux » : 8 118 mots pour les 4 | **Comparés le 03/12** : le récit en base est identique à plus de 99 % au récit du Drive (1 seule différence par tome : environ 22 mots en plus dans le Drive, correspondant aux titres de scènes). L'écart de 8 118 à 6 242 mots vient des **repères de production** du fichier (consignes, catalogue, direction artistique, conditions de validation), qui ne font pas partie du récit. Aucune version n'est choisie automatiquement ; les deux sont conservées. |
 | 5, 6, 7 | 1 146 / 1 183 / 1 233 mots, « développés » | fiches vides |
 | 8, 9, 10 | 874 / 973 / 1 027 mots ; note : « développés à partir des versions courtes, à relire, illustrations et audios non produits » | fiches vides |
 

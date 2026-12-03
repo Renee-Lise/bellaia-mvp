@@ -115,3 +115,40 @@ Prochaine étape : un relevé automatique de ces chiffres dans la tâche de sauv
 ## 12. Autres pôles
 - **Bella'Food** : 112 produits visibles mais non commandables (allergènes manquants, blocage par la base et le serveur) ; 135 recettes sans allergène. La régularisation se fera à partir des recettes et des sources uniquement.
 - **Vil'Dor, BSH, Éditions, Mo Ti-Péyi, Core** : pas de nouveau développement dans cette livraison. La priorité a été donnée à la sécurité, aux sauvegardes et aux dossiers de GO.
+
+## Mise à jour du 03/12, midi (stabilisation finale)
+
+**Sauvegarde automatique : NON CONFIRMÉE.**
+- Aucune exécution « planifiée » à ce jour : ni 02:17, ni 05:43, ni 09:19 le 03/12. Toutes les exécutions sont manuelles.
+- Le fichier est correct (branche `main`, flux actif).
+- Hypothèse non prouvée : tous les commits du flux ont été faits par l'identité d'application « claude ». Le planificateur de GitHub s'appuie sur l'auteur de la dernière modification de la planification.
+- Remède (1 min, par vous) : GitHub › bellaia-sauvegardes › Actions › « Sauvegarde Bellaïa » › « … » › Disable workflow, puis Enable workflow. Ou modifier vous-même une ligne de commentaire du fichier.
+- Ce qui est prouvé, par la dernière sauvegarde manuelle, verdict COMPLET :
+  - chiffrement ;
+  - restauration de la base (203/203) et de l'auth (26/26, comptes, mots de passe chiffrés) ;
+  - fonctions et déclencheurs (déclencheur d'inscription contrôlé) ;
+  - règles du stockage 40/40 ;
+  - fichiers du stockage 733/733 (sauvegarde complète du 02/12).
+- Ce qui ne l'est **pas** : la configuration Auth du tableau de bord (export refusé, 403, à noter par captures), et les secrets, qui ne sont pas dans les sauvegardes. Leur récupération dépend de vous (phrase de chiffrement conservée hors ligne).
+
+**Lot A-bis (`84559c0`) : écart exact avec la production (`0b3c20a`).**
+- 171 commits ; **217 fichiers de l'application** (+18 664 / −4 467 lignes) : tout le lot A et le lot A-bis, pas seulement 6 correctifs.
+- 52 fichiers de migration sont présents dans le dépôt, mais **Vercel n'applique jamais de migration**.
+- Dépendances : aucune migration nécessaire (24 fichiers dépendants, tous gardés ; colonnes vérifiées).
+- Erreurs serveur en production sur 7 jours : aucune (journaux Vercel).
+- Retour arrière : promouvoir le déploiement précédent dans Vercel.
+
+**TypeScript, « environ 1 400 erreurs »** : commande `npx tsc --noEmit -p .` sur le commit de production `0b3c20a`, soit **1 419 erreurs**.
+- Ce sont des erreurs de **typage à la compilation** : la production est construite avec `ignoreBuildErrors: true`.
+- Ce ne sont **pas** des erreurs rencontrées à l'exécution : aucune erreur serveur sur 7 jours dans Vercel. Les erreurs côté navigateur ne sont pas collectées.
+- Répartition : 1 001 dans `BellaiaApp.tsx`, 178 dans `ClientEvents.tsx`, etc.
+- Le candidat en compte 0, et sa compilation bloque désormais sur toute erreur de typage.
+
+**25 migrations, 24 retours arrière** : la migration restante est **0138**. Son retour arrière est **privé** : il contient des détails de sécurité et n'est pas publié.
+- Il est conservé dans le dossier privé, avec sa procédure.
+- Il a été testé dans la chaîne complète locale (étape 5 bis du 02/12).
+- En cas de besoin : rejouer ce fichier privé, ou restaurer depuis la sauvegarde de la veille.
+
+**Répétition du 03/12** (exécution 47093684728) avec 0156 et 0157 : application 27/27 (deux fois), 0 ligne modifiée, retours arrière 26/26, réapplication 27/27.
+
+**P'tit Lion 1 à 4** : les récits sont identiques à plus de 99 %. L'écart de 8 118 à 6 242 mots vient des repères de production du fichier source (voir l'inventaire).
