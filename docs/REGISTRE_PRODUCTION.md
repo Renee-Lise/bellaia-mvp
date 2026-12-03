@@ -14,6 +14,22 @@
 
 **Production :** migrations appliquées depuis 0128 : **0134a seule (02/12/2026, sur accord)**. Les migrations 0129 à 0155 et 0134a sont préparées, non appliquées. Condition préalable : une sauvegarde complète **restaurée** avec le verdict « COMPLET » — **obtenu le 02/12/2026** (dépôt privé `bellaia-sauvegardes`, exécution 46804303025 ; détail `docs/checkpoints/sauvegarde.md`). Restent avant les migrations générales : étape 5 bis et accord de la fondatrice.
 
+## Reprise qualitative du 03/12/2026 (audit des captures iPhone)
+
+Détail : `docs/qualite/AUDIT_IPHONE_2026-12-03.md` ; tableurs nominatifs au Drive privé (167 exigences réconciliées, 61 actions réparties).
+
+| Constat | Statut | Action |
+|---|---|---|
+| L'iPhone affichait `6f87ef2` : préversion de la branche (code du lot A) **branchée sur la base de production** | Vérifié (Vercel) | Tester en préversion = écrire dans les données réelles |
+| Erreur `cree_par` (groupe Partenaires) : colonnes absentes en production, **même code en production** ; 0 conversation | Bloqué : migration 0133 (V2) | GO vague 2 ; aucune colonne improvisée |
+| 167 exigences, 165 réparties : 2 au statut « a_decider » inconnu de l'écran | Correctif prêt (lot A-bis) | Accord lot A-bis ou lot suivant |
+| 107 « décisions » : toutes les exigences ayant un champ décision ; 20 décisions réelles + 9 financières après réconciliation | Réconcilié | Nouveau compteur (lot A-bis) |
+| 59 actions : 13 décisions, 14 validations, 7 fichiers à fournir, 5 tâches de Claude, 11 déléguées, 5 bloquées, 5 obsolètes, 1 récurrente | Réparti | Badge ≈ 20 regroupées ; clôtures sur accord |
+| Relevé « 123 commits » : fichier public statique du 30/11 | Obsolète | Remplacé par la synchronisation (conception) |
+| Library : 35 fiches, 6 384 mots ; textes Ti-Colibri 1-16 et P'tit Lion 1-10 au Drive non importés | Import préparé (aperçu) | GO import après aperçu |
+| Papeteries : « 1 ans » → « 1 an » | **Fait le 03/12** (28 brouillons, original au Drive privé) | — |
+| Maquette du nouvel accueil Fondatrice (3 niveaux, thème clair, sombre, auto) | À valider | Votre avis avant généralisation |
+
 ## P0 : sécurité, sauvegardes, restauration, permissions, infrastructure
 
 | Élément | Statut | Détail et action nécessaire |
