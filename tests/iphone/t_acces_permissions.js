@@ -122,7 +122,7 @@ async function sauver(p, attendu = /enregistrée|interrompu/) {
   t('second pôle (équipe interne) ajouté, Vil’Dor intact', DB.roles.some(r => r.user_id === A && r.role === 'assistante' && r.organisation_id === null) && DB.roles.filter(r => r.user_id === A && r.organisation_id === ORG && r.statut === 'actif').length === 3);
   t('fonction déjà présente : non proposée (pas de doublon)', (await groupeVildor.locator('[data-testid=ajouter-fonction] option[value=hote]').count()) === 0);
   // Permissions par pôle
-  t('permissions rangées par pôle (Missions, Transversal, Bella’Food, BSH)', (await p.getByTestId('groupe-permissions').count()) === 4);
+  t('permissions rangées par pôle (Missions, Transversal, Bella’Food, BSH, Bella’Studio Éditions)', (await p.getByTestId('groupe-permissions').count()) === 5 && (await p.locator('[data-testid=groupe-permissions][data-groupe="Bella’Studio Éditions"]').count()) === 1);
   await p.locator('[data-testid=groupe-permissions][data-groupe="Bella’Food"] summary').tap();
   await p.getByTestId('perm-food.commandes').check();
   await p.getByTestId('perm-food.consulter').uncheck();

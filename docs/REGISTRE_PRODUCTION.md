@@ -14,6 +14,13 @@
 
 **Production :** migrations appliquées depuis 0128 : **0134a seule (02/12/2026, sur accord)**. Les migrations 0129 à 0155 et 0134a sont préparées, non appliquées. Condition préalable : une sauvegarde complète **restaurée** avec le verdict « COMPLET » — **obtenu le 02/12/2026** (dépôt privé `bellaia-sauvegardes`, exécution 46804303025 ; détail `docs/checkpoints/sauvegarde.md`). Restent avant les migrations générales : étape 5 bis et accord de la fondatrice.
 
+## Bellaïa Voice Studio et rôle « Assistante éditoriale » (03/12/2026)
+
+- Détail : `docs/editions/VOICE_STUDIO.md`.
+- Phases 1 et 2 **développées et testées sur simulateurs** : unitaires 81/81, iPhone 13 et Pixel 7 97/97. **Non testées sur appareil réel**, non déployées.
+- Migration 0158 **préparée, non appliquée** : base jetable 37/37 ; répétition PostgreSQL 17 sur la copie de sauvegarde 28/28.
+- Coût : 0 €.
+
 ## Environnement de test bellaia-test (03/12/2026, soir)
 
 - Détail : `docs/deploiement/ENVIRONNEMENT_TEST.md`.

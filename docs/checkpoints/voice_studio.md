@@ -1,0 +1,28 @@
+# Checkpoint : Bellaïa Voice Studio
+
+- **Fichiers** :
+  - `src/modules/voix/` : couches, commandes, session, moteurs, lexique, editorial, VoiceStudio ;
+  - `src/app/apercu/voix` ;
+  - `repertoire.ts` : 11 permissions et le modèle ;
+  - `PortailAssistante.tsx` et `BellaiaApp.tsx` : menu fondatrice et vue de l'assistante ;
+  - 0158 et son retour arrière ;
+  - `supabase/tests/0158_voice_studio` ;
+  - chaîne complète ;
+  - `tests/unit/t_voix.js`, `tests/iphone/t_voice_studio.js` ;
+  - `tests/iphone/t_acces_permissions.js` (5 groupes de permissions).
+- **Tests** :
+  - unitaires 81/81 ;
+  - simulateurs 97/97 ;
+  - 0158 en base jetable : 37/37, retour arrière identique ;
+  - répétition PostgreSQL 17 : 28/28 (run 47210125731) ;
+  - non-régression : accès 42/42, portails 12/12, espace pro 18/18 ;
+  - TypeScript : 0 erreur.
+- **Progression** : phases 1 et 2 développées ; phases 3 à 6 en partie (gabarits ; tuiles « bientôt »).
+- **Blocages** :
+  - 0158 non appliquée ; bellaia-test bloqué par le secret TEST_DB_URL ;
+  - essais sur appareils réels à faire ;
+  - transcription de fichiers et reformulation : pas de moteur gratuit installé.
+- **Prochaine action** :
+  1. Après correction de TEST_DB_URL : appliquer 0158 sur bellaia-test, relier la sauvegarde serveur et l'envoi à la fondatrice (missions et fil de commentaires).
+  2. Essai sur iPhone et Android réels.
+  3. Étude Whisper local.
