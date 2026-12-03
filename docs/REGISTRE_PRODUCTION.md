@@ -1,4 +1,4 @@
-# Registre central de production Bellaïa : état au 02/12/2026
+# Registre central de production Bellaïa : état au 03/12/2026
 
 **Légende des statuts :**
 - Présent : existe et fonctionne dans le code ;
@@ -12,7 +12,7 @@
 
 **Règle :** un bouton, une maquette ou un écran de démonstration ne fait pas un module terminé. Rien n'est indiqué « validé sur appareil réel » sans test fait par la fondatrice sur son appareil.
 
-**Production :** aucune migration depuis 0128. Les migrations 0129 à 0155 et 0134a sont préparées, non appliquées. Condition préalable : une sauvegarde complète **restaurée** avec le verdict « COMPLET » — **obtenu le 02/12/2026** (dépôt privé `bellaia-sauvegardes`, exécution 46804303025 ; détail `docs/checkpoints/sauvegarde.md`). Restent avant les migrations générales : étape 5 bis et accord de la fondatrice.
+**Production :** migrations appliquées depuis 0128 : **0134a seule (02/12/2026, sur accord)**. Les migrations 0129 à 0155 et 0134a sont préparées, non appliquées. Condition préalable : une sauvegarde complète **restaurée** avec le verdict « COMPLET » — **obtenu le 02/12/2026** (dépôt privé `bellaia-sauvegardes`, exécution 46804303025 ; détail `docs/checkpoints/sauvegarde.md`). Restent avant les migrations générales : étape 5 bis et accord de la fondatrice.
 
 ## P0 : sécurité, sauvegardes, restauration, permissions, infrastructure
 
@@ -126,6 +126,16 @@ Utilisable depuis le téléphone aujourd'hui : la clôture de `go_p1` (compteur 
 | Non-régression | — | — | Unitaires 34/34, TypeScript 0, lot A 0 fichier sans garde | — | — | — | — | — |
 
 État par pôle et calendrier : `docs/deploiement/MISE_EN_SERVICE.md`.
+
+## Mise à jour du 03/12/2026 (V0)
+
+| Élément | Développé | Testé | Validé | Déployé | Fonctionne réellement | Prochaine action |
+|---|---|---|---|---|---|---|
+| **0134a** (correctif de sécurité, détail au Drive privé) | Oui | Réplique, simulation annulée sur PostgreSQL 17.6 | Contrôles en production conformes | **Oui (02/12/2026)** | **Oui** | Surveillance automatique jusqu'au 10/12 |
+| Répétition des 25 migrations sur PostgreSQL 17 (copie de sauvegarde) | Oui | 25/25, 0 ligne modifiée, retours 24/24, réapplication 25/25 | — | Non | — | V1 après lot A |
+| Règles du stockage | — | Rejouées dans la base restaurée : 40/40 | Oui | — | Oui (à chaque sauvegarde) | — |
+| Lot A | Oui | Build 79 pages, TS 0, unitaires 34/34, 0 sans garde | Non | Non | Non | « GO lot A » + recette `RECETTE_LOT_A.md` |
+| Catalogue Bella'Food public | — | Audit : **12 produits contraires à la règle d'exclusion encore publics** | — | Oui | Oui | Votre décision de retrait (`docs/food/OFFRE_BROUILLON_APRES_0143.md`) |
 
 ## P3 : intelligence artificielle et Bellaïa Core
 

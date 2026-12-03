@@ -18,3 +18,8 @@ Condition ajoutée avant migrations générales : tester 0142, 0134a et le retou
 - Plan des vagues : `docs/deploiement/VAGUES_MIGRATIONS.md` (V0 = 0134a ; lot A avant V1).
 - Plan par pôle et calendrier : `docs/deploiement/MISE_EN_SERVICE.md`.
 - Prochaine action : attendre « GO 0134a » puis « GO lot A ». Aucune migration appliquée.
+
+## 03/12/2026 — V0 faite
+- 0134a appliquée le 02/12 (23:54 UTC) après sauvegarde COMPLET ; contrôles conformes ; fiche et retour sûr au Drive privé.
+- Répétition PostgreSQL 17 sur copie de sauvegarde : 25/25 ; lot A prêt (`RECETTE_LOT_A.md`) ; offre Food en brouillon.
+- Prochaine action : attendre « GO lot A ». Aucune autre migration.

@@ -12,7 +12,7 @@ Dépôt **privé** `Renee-Lise/bellaia-sauvegardes`, tâche `.github/workflows/s
 | Vérification **à chaque sauvegarde** | l'archive **publiée** est retéléchargée, son empreinte contrôlée, **déchiffrée**, les empreintes de chaque fichier vérifiées, puis tout est restauré dans une base PostgreSQL 17 jetable et comparé à la production (tables, comptes, identités, liens, mots de passe chiffrés, déclencheur d'inscription, fichiers) |
 | Conservation | 14 quotidiennes ; 4 complètes hebdomadaires ; 1 complète par mois sur 6 mois (≈ 10 archives complètes de 250 Mo au maximum) ; une archive n'est supprimée qu'après une vérification COMPLET |
 | Alertes | échec, écart ou accès refusé → **ticket** dans le dépôt privé (notification GitHub à la fondatrice : e-mail et application), avec le motif (mot de passe de la base changé, base injoignable, phrase absente, verdict ÉCARTS) ; **refermé automatiquement** à la sauvegarde COMPLET suivante ; jeton Supabase expiré : avertissement non bloquant |
-| Coût | **0 €** : quotidienne ≈ 3 min, complète ≈ 8 min ; ≈ 250 minutes GitHub Actions par mois (offre gratuite des dépôts privés : 2 000), releases sans plafond de volume, offre Supabase gratuite inchangée |
+| Coût | **0 €** : mesuré le 03/12 : quotidienne ≈ 7 min facturées, complète ≈ 9 min ; ≈ 220-250 minutes par mois sur les 2 000 gratuites ; 73 min consommées au total depuis la création (essais compris) ; archives en releases : 506 Mo (sans plafond global) ; anciennes pièces jointes (310 Mo sur le quota gratuit de 500 Mo) expirées automatiquement le 09/12 (offre gratuite des dépôts privés : 2 000), releases sans plafond de volume, offre Supabase gratuite inchangée |
 
 ## 2. Preuves (exécutions réelles)
 | Exécution | Résultat |
@@ -60,3 +60,9 @@ Procédure de reconstruction en cas de perte du projet (à exécuter seulement a
 | `bellaia-branding`, `bsh-visuels`, `food-recettes-media` | oui | vides | — |
 | `bsh-documents`, `equipe-prive`, `histoires-medias` | non | vides | règles d'accès en place |
 Constat annexe : quelques règles d'accès visent des compartiments qui n'existent pas ; sans effet, à nettoyer lors d'une prochaine migration.
+
+## 7. Contrôles ajoutés le 03/12/2026
+- **Règles du stockage** : rejouées à chaque vérification dans la base restaurée (40/40 le 03/12).
+- **Surveillance des nouveaux comptes** jusqu'au 10/12 : tout nouveau compte au rôle autre que « cliente » ouvre un ticket (0 le 03/12).
+- **Répétition des migrations** (`repetition.yml`, lancement manuel) : migrations publiques appliquées sur une copie restaurée de la dernière sauvegarde, sous PostgreSQL 17.
+- **Fichiers privés futurs** : chemin prêt (secret `SUPABASE_SERVICE_KEY` facultatif) ; sans lui, un fichier privé non sauvegardé produit un écart et un ticket.

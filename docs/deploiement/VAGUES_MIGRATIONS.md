@@ -1,6 +1,6 @@
 # Plan définitif des migrations par vagues — 02/12/2026
 
-**Rien n'est appliqué en production.** Chaque vague exige un accord écrit distinct de la fondatrice (« GO vague n »).
+**État au 03/12/2026 : V0 (0134a) appliquée le 02/12/2026** ; rien d'autre n'est appliqué. Chaque vague exige un accord écrit distinct de la fondatrice (« GO vague n »).
 Préalables remplis : sauvegarde restaurée **COMPLET** (02/12, exécution 46804303025) et **étape 5 bis conforme** (ci-dessous).
 Procédure de chaque migration : `PLAN_MIGRATIONS_CONSOLIDE.md` §5 (vérifier l'absence en production → appliquer une à une sous le nom du fichier → contrôles → retour arrière si anomalie → registre). **Jamais `supabase db push`.**
 
@@ -28,7 +28,7 @@ Vagues courtes : une à quatre migrations, chacune réversible séparément, 24 
 
 | Vague | Contenu | Pré-requis hors base | Autorisation |
 |---|---|---|---|
-| **V0** | **0134a** | aucun (compatible avec le code en production) | « GO 0134a » |
+| **V0** | **0134a** — **appliquée le 02/12/2026** (contrôles conformes, §5) | aucun | « GO 0134a » reçu |
 | — | **Déploiement du code (lot A)**, sans migration | interrupteurs laissés fermés (`LOTS_DEPLOYABLES.md`) | « GO lot A » |
 | V1 | 0142 | **lot A déployé** (le code de production lit encore les annonces BSH directement) | « GO vague 1 » |
 | V2 | 0134 → 0133 → 0138 | — | « GO vague 2 » |
@@ -76,6 +76,14 @@ Risque : **H** élevé (droits ou données sensibles), **M** moyen (comportement
 | 0132 | Documents des hôtes | BSH | 0128 (en production) | H (pièces d'identité) | application et retour arrière (chaîne) | V11 | testé | Dépôt sécurisé des documents des hôtes |
 | 0129 | BSH Secret Stories | Studio éditorial privé 18+ | — | H (contenus 18+) | application et retour arrière (chaîne) | V12 | testé | Enregistrement en base du studio ; séparation 18+ à vérifier |
 | 0152 | Arbitrages éditoriaux | Writing Studio | 0129 | F | 12/12 | V12 | testé | Arbitrages enregistrés (aujourd'hui en mode local) |
+
+## 5. Exécutions et répétitions depuis le 02/12
+| Élément | Résultat |
+|---|---|
+| **V0 — 0134a en production** (02/12/2026, 23:54 UTC) | sauvegarde fraîche COMPLET juste avant ; simulation annulée sur PostgreSQL 17.6 conforme ; application ; profils et permissions inchangés (empreintes identiques) ; contrôles d'inscription et d'accès par rôle conformes (transactions annulées) ; journaux sans erreur ; site 200 ; sauvegarde suivante COMPLET. Détail et retour arrière sûr : Drive privé |
+| **Répétition des 25 migrations publiques sur PostgreSQL 17**, sur une copie restaurée de la dernière sauvegarde (données réelles, base jetable du dépôt privé, exécution 46999506835) | **25/25 appliquées deux fois** ; **0 ligne modifiée** dans les tables existantes ; retours arrière **24/24** (0138 : retour privé, testé à l'étape 5 bis) ; 0 différence de données après retour ; **réapplication 25/25** |
+| 0142 (privée) | testée sur PostgreSQL 16 (étape 5 bis) ; répétition sur 17 à faire au moment de V1 par simulation annulée, comme pour 0134a |
+| Écarts conservés après retours arrière | détaillés un par un : `ECARTS_RETOURS_ARRIERE.md` |
 
 ## 4. Risques résiduels
 | Risque | Mesure |

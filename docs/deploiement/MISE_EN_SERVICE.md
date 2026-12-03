@@ -5,7 +5,7 @@ Chaque étape exige l'accord indiqué ; aucune ne dépense d'argent. « Testé �
 | N° | Étape | État au 02/12 | Accord | Retour arrière | Fiche |
 |---|---|---|---|---|---|
 | 1 | Sauvegarde + restauration **COMPLET** | **Fait** ; quotidienne vérifiée (déchiffrement + restauration) en service depuis le 02/12 | — | sans objet | `../sauvegarde/POLITIQUE_SAUVEGARDE.md` |
-| 2 | **0134a** (une fonction, inscription) — **prioritaire** | Prêt ; production revérifiée le 02/12 identique à la fiche | « GO 0134a » | une instruction | Drive privé, fiche d'exécution |
+| 2 | **0134a** | **Appliqué le 02/12/2026** : contrôles conformes ; surveillance automatique jusqu'au 10/12 | « GO 0134a » reçu | retour sûr prêt (Drive privé) | Drive privé, fiche d'exécution |
 | 3 | **Lot S** (sécurité Auth, code seul) | Prêt (facultatif si le lot A suit) | « GO lot S » | Vercel : promouvoir le déploiement précédent | `lot_S/LISEZMOI.md` |
 | 4 | **Lot A** (branche complète, fonctions dépendantes fermées) | Prêt : 0 fichier sans garde, unitaires 34/34, TypeScript 0 (02/12) ; **préalable de la vague 1 (0142)** | « GO lot A » | Vercel + `git revert` | `LOTS_DEPLOYABLES.md` |
 | 5 | **Turnstile** | Prêt (inactif sans clé) | création du widget (vous) | désactiver le CAPTCHA dans Supabase | ci-dessous |
@@ -17,7 +17,7 @@ Chaque étape exige l'accord indiqué ; aucune ne dépense d'argent. « Testé �
 ## Calendrier prévisionnel (indicatif, chaque date suppose l'accord de la veille)
 | Date | Étape | Durée de votre côté |
 |---|---|---|
-| J (dès « GO 0134a ») | 0134a + contrôles | 0 (15 min de mon côté) |
+| ~~J~~ 02/12 | 0134a + contrôles : **fait** | — |
 | J+1 | Lot A déployé ; tests réels iPhone et Android (grille ci-dessous) | 30 min |
 | J+2 | V1 (0142) | 5 min de contrôle (annonces BSH) |
 | J+3 | V2 (0134, 0133, 0138) | 5 min (messagerie, profil) |
@@ -28,7 +28,7 @@ Chaque étape exige l'accord indiqué ; aucune ne dépense d'argent. « Testé �
 | J+10 à J+13 | V9 (Documents), V10 (BSH Club/World), V11, V12 (Secret Stories 18+) | 10 min chacune |
 | ensuite | Turnstile ; rôle d'Elsa ; SumUp en compte de test | selon vos créations de comptes |
 
-Avec un premier accord le 03/12, l'ensemble se termine vers le **18-19/12/2026** (une vague par jour ouvré, 24 h d'observation, sauvegarde vérifiée chaque nuit).
+0134a faite le 02/12. Avec « GO lot A » le 04/12, l'ensemble se termine vers le **21-22/12/2026** (une vague par jour ouvré, 24 h d'observation, sauvegarde vérifiée chaque nuit). Recette du lot A : `RECETTE_LOT_A.md` ; offre Bella'Food : `../food/OFFRE_BROUILLON_APRES_0143.md`.
 
 ## État par pôle (02/12/2026)
 Développé = code écrit ; Testé = simulateur ou base isolée ; Déployé = présent dans `main` (0b3c20a) ; Opérationnel = utilisé en production avec des données réelles (relevé en lecture seule le 02/12) ; aucune case « validé sur appareil réel » n'est cochée sans votre test.
@@ -53,7 +53,7 @@ Développé = code écrit ; Testé = simulateur ou base isolée ; Déployé = pr
 | Bibliothèque et Writing Studio | Oui (Library 35 ouvrages, arbitrages) | 23 + 24 + 12 unitaires ; simulateurs 30 + 40 + 24 | Non | Non | Lien du studio dans la navigation | 0129, 0152 (V12) | Séparation 18+ à contrôler |
 | Documents administratifs | Oui (53 modèles, export Word) | 90/90 ; simulateurs 54/54 ; 0155 59/59 | Non (ancien module `docs`) | 17 documents en base | 25 modèles « à compléter », relecture juridique | 0155 (V9) | Vérification juridique (vous) |
 | Paiements Stripe et SumUp | Oui (par entreprise, assistant) | 61 + 56 + 21 ; base 40 ; simulateurs 64 | Partiel (`payments`, route Stripe neutralisée) | Non (aucun encaissement) | Clés Stripe de test ; application SumUp | 0148 (V7), 0149 (V8) | Vos comptes Stripe et SumUp |
-| Organisation, permissions, collaborateurs | Oui | 0134 13, 0135-0137 65, accès 11, 0145 20, 0147 10 | Partiel (`equipe`) | Oui : 6 fonctions, 11 permissions, 1 organisation | Candidatures en ligne | 0134a (V0), 0134/0138 (V2), V5, V6 | Accords des vagues |
+| Organisation, permissions, collaborateurs | Oui | 0134 13, 0135-0137 65, accès 11, 0145 20, 0147 10 | Partiel (`equipe`) ; **0134a en production (02/12)** | Oui : 6 fonctions, 11 permissions, 1 organisation | Candidatures en ligne | 0134a (V0), 0134/0138 (V2), V5, V6 | Accords des vagues |
 | Tâches et notifications | Oui (centre de missions, badge résistant) | 19/19 ; compteur 12/12 | Partiel | Oui : 76 actions | Centre de notifications | 0140 (V3), 0150 (V8) | — |
 
 ## Étape 5 — Turnstile, dans cet ordre uniquement
