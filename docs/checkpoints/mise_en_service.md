@@ -23,3 +23,8 @@ Condition ajoutée avant migrations générales : tester 0142, 0134a et le retou
 - 0134a appliquée le 02/12 (23:54 UTC) après sauvegarde COMPLET ; contrôles conformes ; fiche et retour sûr au Drive privé.
 - Répétition PostgreSQL 17 sur copie de sauvegarde : 25/25 ; lot A prêt (`RECETTE_LOT_A.md`) ; offre Food en brouillon.
 - Prochaine action : attendre « GO lot A ». Aucune autre migration.
+
+## 03/12/2026 — images publiques et médiathèque privée
+- 10 images : vérification visuelle de la fondatrice + correspondance (dimensions, empreintes) et OCR : aucun prénom dans les images ; prénoms dans 24 papeteries privées (détail au Drive privé).
+- Plan de transfert vers une médiathèque privée : `docs/events/PLAN_MEDIATHEQUE_PRIVEE.md` (à valider ; rien déplacé).
+- Lot A : candidat inchangé (`4a91257`).
