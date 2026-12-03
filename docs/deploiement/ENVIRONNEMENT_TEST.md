@@ -1,0 +1,44 @@
+# Environnement de test isolé « bellaia-test » (03/12/2026)
+
+Autorisé par la fondatrice le 03/12, **sur l'offre gratuite uniquement**. Aucune donnée réelle, aucun secret de production, aucune migration ni aucun déploiement en production.
+
+## 1. Base de test
+
+- Projet Supabase **bellaia-test** (`ypxqpecnrxxpqqmnngkz`), région eu-central-1, offre gratuite, organisation gratuite. Il est distinct de la production (`juewoennvtumkgbrbhme`).
+- Le chargement se fait par le workflow **« Environnement de test »** du dépôt privé de sauvegardes, déclenché manuellement.
+
+| Étape | Ce qu'elle fait | Garde-fous |
+|---|---|---|
+| Garde-fou (toujours) | Refuse si `TEST_DB_URL` est absent, vise la production ou un autre projet | Le secret n'est jamais affiché : le diagnostic répond seulement par oui / non |
+| `structure` | Dernière sauvegarde vérifiée. On garde **uniquement** la structure (tables, fonctions, déclencheurs, politiques RLS), la configuration des compartiments (sans fichier) et les règles de stockage. Le reste est effacé avant toute connexion | Refus si la structure contient une seule instruction de données (`COPY`, `INSERT`) |
+| Comptes fictifs | Un compte par rôle (fondatrice, assistante, prestataire, cliente ×2, hôte, partenaire ×2), sur le domaine non distribuable `bellaia-test.invalid` | Mots de passe générés sur place, remis dans un artefact privé conservé 3 jours, jamais dans les journaux |
+| `vague2` | Applique 0134, 0133 et 0138 (commit public donné) | Base de test uniquement |
+| Contrôle | Tables, tables sans RLS, politiques, vues, fonctions, déclencheurs, compartiments, comptes hors test (doit être 0) | Lecture seule |
+
+## 2. Préversion Vercel (branche `claude/session-sdcuy0`)
+
+21 variables **propres à cette branche** (cible « preview » limitée à la branche). Les enregistrements de production ne sont **pas modifiés**.
+
+| Domaine | Valeur dans la préversion |
+|---|---|
+| Base | URL et clé publique de bellaia-test |
+| Clé de service | Neutralisée (valeur factice). La fondatrice peut y placer la clé de service de bellaia-test ; d'ici là, les fonctions serveur échouent sans jamais toucher la production |
+| Paiements | SumUp et PayPal désactivés, identifiants factices, adresse d'API `*.invalid` ; boutique et vente réelle fermées ; Stripe inactif |
+| IA | Clés Anthropic et OpenAI neutralisées (aucune consommation) |
+| Notifications | Clé privée VAPID neutralisée (aucun envoi réel) |
+| E-mails | Aucun service d'envoi n'est configuré dans l'application. Les comptes de test sont créés directement, sans e-mail, sur un domaine non distribuable |
+
+Le bandeau permanent de la préversion indique « base de test isolée » quand l'URL n'est pas celle de la production. Il affiche un avertissement rouge dans le cas contraire.
+
+**Reste à décider (fondatrice)** : les **autres branches** de préversion héritent encore des enregistrements partagés « production + preview », dont la clé de service et les identifiants de paiement de production. Il faut retirer la cible « preview » de ces enregistrements. La valeur de production n'est pas touchée, mais l'opération porte sur des enregistrements de production : elle demande donc votre accord explicite. Les anciennes préversions déjà construites restent reliées à la production.
+
+## 3. État au 03/12 (soir)
+
+| Point | État |
+|---|---|
+| Garde-fou de cible | **Vérifié** : la connexion vise bellaia-test, pas la production |
+| Connexion | **Bloquée** : authentification refusée. Le diagnostic sans affichage montre que le mot de passe du secret `TEST_DB_URL` est entouré de crochets `[ ]`, reste du gabarit Supabase `[YOUR-PASSWORD]` |
+| Structure, comptes fictifs, vague 2, contrôles | Prêts, en attente de la correction du secret |
+| Préversion Vercel | Variables de test en place pour la branche de session |
+
+**Action fondatrice (1 minute)** : dans le dépôt privé, ouvrez Settings → Secrets and variables → Actions → `TEST_DB_URL` → Update. Enregistrez l'adresse **sans les crochets** autour du mot de passe. Si le mot de passe de la base de test est inconnu, réinitialisez-le d'abord dans Supabase → bellaia-test → Database → Settings. Le workflow passe ensuite tout seul en mode session (port 5432).
