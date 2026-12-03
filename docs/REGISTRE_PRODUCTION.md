@@ -14,6 +14,14 @@
 
 **Production :** migrations appliquées depuis 0128 : **0134a seule (02/12/2026, sur accord)**. Les migrations 0129 à 0155 et 0134a sont préparées, non appliquées. Condition préalable : une sauvegarde complète **restaurée** avec le verdict « COMPLET » — **obtenu le 02/12/2026** (dépôt privé `bellaia-sauvegardes`, exécution 46804303025 ; détail `docs/checkpoints/sauvegarde.md`). Restent avant les migrations générales : étape 5 bis et accord de la fondatrice.
 
+## Environnement de test bellaia-test (03/12/2026, soir)
+
+- Détail : `docs/deploiement/ENVIRONNEMENT_TEST.md`.
+- Garde-fou de cible **vérifié** (bellaia-test, jamais la production).
+- Connexion **bloquée** : mot de passe entre crochets dans le secret `TEST_DB_URL`, à corriger par la fondatrice.
+- Préversion de la branche de session reliée à la base de test, **vérifiée** au rendu serveur. Paiements, IA et notifications neutralisés par des variables propres à la branche ; aucun enregistrement de production modifié.
+- Décision à prendre : retirer la cible « preview » des enregistrements partagés avec la production, pour les autres branches.
+
 ## Reprise qualitative du 03/12/2026 (audit des captures iPhone)
 
 Détail : `docs/qualite/AUDIT_IPHONE_2026-12-03.md` ; tableurs nominatifs au Drive privé (167 exigences réconciliées, 61 actions réparties).

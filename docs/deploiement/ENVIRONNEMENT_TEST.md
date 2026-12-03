@@ -39,6 +39,6 @@ Le bandeau permanent de la préversion indique « base de test isolée » quand 
 | Garde-fou de cible | **Vérifié** : la connexion vise bellaia-test, pas la production |
 | Connexion | **Bloquée** : authentification refusée. Le diagnostic sans affichage montre que le mot de passe du secret `TEST_DB_URL` est entouré de crochets `[ ]`, reste du gabarit Supabase `[YOUR-PASSWORD]` |
 | Structure, comptes fictifs, vague 2, contrôles | Prêts, en attente de la correction du secret |
-| Préversion Vercel | Variables de test en place pour la branche de session |
+| Préversion Vercel | **Vérifiée** : la préversion `915a621` (protégée par l'authentification Vercel) affiche, au rendu serveur, « Préversion · commit 915a621 · branche claude/session-sdcuy0 — base de test isolée ». Lien stable de la branche : `bellaia-11-git-claude-session-sdcuy0-bella-studio-s-projects.vercel.app`. Elle reste vide tant que la structure n'est pas chargée |
 
 **Action fondatrice (1 minute)** : dans le dépôt privé, ouvrez Settings → Secrets and variables → Actions → `TEST_DB_URL` → Update. Enregistrez l'adresse **sans les crochets** autour du mot de passe. Si le mot de passe de la base de test est inconnu, réinitialisez-le d'abord dans Supabase → bellaia-test → Database → Settings. Le workflow passe ensuite tout seul en mode session (port 5432).
