@@ -35,76 +35,82 @@ export function compterActions(actions: ActionMin[], aujourdhui = new Date()) {
 // Le badge principal ne compte QUE les interventions personnelles de la fondatrice (décisions, validations),
 // regroupées quand une seule réponse suffit (ex. les aperçus). Rien n'est supprimé ni clôturé par cette règle :
 // une action « à clôturer » reste ouverte tant que la fondatrice n'a pas confirmé la preuve.
-export type TypeAction = "decision" | "validation" | "a_fournir" | "claude" | "core" | "deleguee" | "bloquee" | "recurrente" | "a_cloturer";
-export type Classement = { type: TypeAction; groupe?: string; motif: string; preuve?: string };
+export type TypeAction = "decision" | "validation" | "a_fournir" | "claude" | "core" | "collaborateur" | "partenaire" | "prestataire" | "bloquee" | "recurrente" | "a_cloturer";
+/** responsable, dépendances, prochaine étape et preuve de l'état (source vérifiée) accompagnent chaque action.
+ *  `realisable: false` = intervention personnelle, mais pas réalisable immédiatement (exclue du badge, affichée). */
+export type Classement = { type: TypeAction; motif: string; responsable: string; dependances: string[]; suite: string; preuve: string; groupe?: string; realisable?: boolean };
 export const LIBELLES_TYPE: Record<TypeAction, string> = {
   decision: "Mes décisions", validation: "Mes validations", a_fournir: "Informations à fournir", claude: "Tâches de Claude",
-  core: "Missions de Bellaïa Core", deleguee: "Missions déléguées", bloquee: "Bloquées", recurrente: "Récurrentes", a_cloturer: "À clôturer (preuve)",
+  core: "Tâches de Bellaïa Core", collaborateur: "Tâches des collaborateurs", partenaire: "Tâches des partenaires",
+  prestataire: "Prestataires externes", bloquee: "Bloquées", recurrente: "Récurrentes", a_cloturer: "Terminées avec preuve (à confirmer)",
 };
-const D = (motif: string, groupe?: string): Classement => ({ type: "decision", motif, groupe });
-const V = (motif: string, groupe?: string): Classement => ({ type: "validation", motif, groupe });
+const R = "Registre des actions, relu le 03/12/2026";
+const F = "Fondatrice";
+type Opt = Partial<Pick<Classement, "groupe" | "realisable" | "preuve">>;
+const c = (type: TypeAction, motif: string, responsable: string, dependances: string[], suite: string, o: Opt = {}): Classement =>
+  ({ type, motif, responsable, dependances, suite, preuve: o.preuve || R, groupe: o.groupe, realisable: o.realisable });
 export const CLASSEMENT: Record<string, Classement> = {
-  rgpd_incident_1811: D("Notifier la CNIL avec le motif du retard, ou consigner la non-notification."),
-  auth_mots_de_passe: D("Option payante de Supabase : accepter la dépense ou garder les protections gratuites."),
-  test_import_reel: D("Dépense plafonnée à 2 €."),
-  creole_relecture: D("Désigner la personne qui valide les mots créoles."),
-  ebooks_questions: D("Répondre aux 3 questions éditoriales."),
-  ia_credits: D("Dépense : crédits et budget IA."),
-  missions_cadre: D("Choisir le cadre contractuel des missions."),
-  secret_stories_ligne_editoriale: D("Ligne éditoriale, avertissements, quota IA."),
-  food_barquette: D("Composition, portion et prix de la barquette."),
-  bsh_anniversaire: D("Confirmer une date."),
-  ticolibri_arbitrages: D("Arbitrages éditoriaux Ti-Colibri."),
-  paypal_vars: D("Garder ou retirer PayPal."),
-  canva_connexion: D("Créer l'application Canva Connect (gratuite) ou abandonner."),
-  massena_lot_essai: V("Lancer le lot d'essai gratuit de 5 fiches."),
-  packs_validation_graphique: V("Valider graphiquement les 35 PDF."),
-  apercu_bsh_hotes: V("Aperçu : espace hôtes BSH.", "apercus"),
-  apercu_boutiques: V("Aperçu : boutiques clientes.", "apercus"),
-  apercu_secret_stories: V("Aperçu : Secret Stories.", "apercus"),
-  apercu_portails_assistante_cliente: V("Aperçu : portails assistante et cliente.", "apercus"),
-  go_visuels_premium_production: V("Couvert par la validation du nouvel accueil.", "accueil"),
-  premium_phase1: V("Couvert par la validation du nouvel accueil.", "accueil"),
-  revente_prix: V("Valider 14 prix de revente."),
-  assistante_permissions_food: V("Cocher les accès Bella'Food de l'assistante."),
-  concorde_demande_celine: V("Relire et envoyer le brouillon prêt."),
-  emetteurs_par_pole: V("Relire les fiches émetteurs."),
-  biblio_valider_recettes: V("Comparer 8 recettes à l'original."),
-  push_iphone: V("Activer les notifications sur l'iPhone (1 min)."),
-  food_recettes_manquantes: { type: "a_fournir", motif: "Quantités de 4 recettes." },
-  ptitlion_medias: { type: "a_fournir", motif: "Illustrations et narrations du P'tit Lion (ou accord pour les produire)." },
-  bsh_hotes_comptes: { type: "a_fournir", motif: "E-mails de connexion des deux hôtes." },
-  documents_editoriaux_attendus: { type: "a_fournir", motif: "Fichiers introuvables dans le Drive." },
-  ticolibri_registre: { type: "a_fournir", motif: "Neuf pièces du registre Ti-Colibri." },
-  atelier_mesures: { type: "a_fournir", motif: "Formats réels des produits papeterie." },
-  biblio_droits_massena: { type: "a_fournir", motif: "Justificatif des droits Massena." },
-  hotes_transmission_documents: { type: "claude", motif: "Développement, après 0132." },
-  boutiques_panier_premium: { type: "claude", motif: "Développement, après stabilisation." },
-  ticolibri_manuscrits: { type: "claude", motif: "Textes retrouvés au Drive : aperçu d'import préparé par Claude." },
-  concorde_photos: { type: "claude", motif: "Rattachement des photos, après accord écrit sur les droits." },
-  fichiers_inutilises: { type: "claude", motif: "Archivage des anciens fichiers non chargés." },
-  regime_fiscal: { type: "deleguee", motif: "Comptable, puis votre décision." },
-  vdp_cumul_patisserie: { type: "deleguee", motif: "Partenaire : demande au rectorat." },
-  facturation_electronique: { type: "deleguee", motif: "Question au comptable." },
-  vdp_cumul_assistante: { type: "deleguee", motif: "Partenaire : rectorat." },
-  vdp_cumul_hotesse: { type: "deleguee", motif: "Partenaire : rectorat." },
-  vdp_immatriculation: { type: "deleguee", motif: "Partenaire, après le cumul." },
-  revente_fiches: { type: "deleguee", motif: "Informations de Vil'Dor Pâtisse." },
-  vdp_sanitaire: { type: "deleguee", motif: "Partenaire : DAAF." },
-  vdp_contrat: { type: "deleguee", motif: "Rédaction juridique (tiers)." },
-  repartition_paiement: { type: "deleguee", motif: "Comptable, puis votre décision." },
-  revente_cotisations: { type: "deleguee", motif: "Comptable." },
-  sumup_test: { type: "bloquee", motif: "Attend 0149 et l'ouverture des paiements par entreprise." },
-  allergenes_recettes: { type: "bloquee", motif: "Attend la mise en production de l'assistant (lot A-bis)." },
-  migration_0129_secret_stories: { type: "bloquee", motif: "Couvert par « GO vague 12 »." },
-  secret_stories_paiements: { type: "bloquee", motif: "Attend la ligne éditoriale et 0129." },
-  ebooks_prix: { type: "bloquee", motif: "Attend les réponses éditoriales." },
-  food_couts: { type: "recurrente", motif: "Tickets d'achat, chaque mois." },
-  bsh_prix_provisoires_publics: { type: "a_cloturer", motif: "Réglée.", preuve: "03/12/2026 : 0 produit BSH visible en boutique (lecture de catalogue_produits)." },
-  assistante_compte: { type: "a_cloturer", motif: "Réglée.", preuve: "03/12/2026 : 2 comptes au rôle partenaire existent (lecture de profiles)." },
-  migrations_0130_0131: { type: "a_cloturer", motif: "Remplacée.", preuve: "03/12/2026 : 0130, 0131 et 0132 sont inscrites au plan des vagues (docs/deploiement/VAGUES_MIGRATIONS.md) ; décision par GO de vague." },
-  assistante_espace_fondatrice: { type: "a_cloturer", motif: "Corrigée.", preuve: "Déploiement 0b3c20a : rôle relu en base, seul le rôle fondatrice ouvre l'espace fondatrice." },
-  typescript_lots: { type: "a_cloturer", motif: "Atteint.", preuve: "03/12/2026 : npx tsc --noEmit = 0 erreur sur la branche ; la production le reçoit avec le lot A-bis." },
+  rgpd_incident_1811: c("decision", "Notifier la CNIL (motif du retard) ou consigner la non-notification.", F, [], "Choisir A ou B ; saisie sur notifications.cnil.fr si A.", { preuve: "Fiche v4 (Drive privé), contrôle anonyme du 03/12 : 0 ligne personnelle" }),
+  auth_mots_de_passe: c("decision", "Option payante de Supabase : accepter la dépense ou y renoncer.", F, [], "Oui ou non ; les protections gratuites restent actives.", { preuve: "Analyse de sécurité Supabase du 03/12 (auth_leaked_password_protection)" }),
+  test_import_reel: c("decision", "Dépense plafonnée à 2 €.", F, ["ia_credits"], "Décider après le budget IA.", { realisable: false }),
+  creole_relecture: c("decision", "Désigner la personne qui valide les mots créoles.", F, [], "Donner un nom."),
+  ebooks_questions: c("decision", "Répondre aux 3 questions éditoriales.", F, [], "Répondre dans Actions requises."),
+  ia_credits: c("decision", "Budget IA mensuel (dépense).", F, [], "Fixer un montant ou aucun."),
+  missions_cadre: c("decision", "Cadre contractuel des missions.", F + " et comptable", [], "Choisir le cadre."),
+  secret_stories_ligne_editoriale: c("decision", "Ligne éditoriale, avertissements, quota IA.", F, [], "Valider ou modifier la proposition."),
+  food_barquette: c("decision", "Composition, portion et prix de la barquette.", F, [], "Répondre dans Actions requises."),
+  bsh_anniversaire: c("decision", "Date anniversaire BSH.", F, [], "Donner une date."),
+  ticolibri_arbitrages: c("decision", "Titres hors registre Ti-Colibri.", F, [], "Trancher à l'aide de l'inventaire du 03/12.", { preuve: "Inventaire du Drive du 03/12 (docs/editions/INVENTAIRE_DRIVE_2026-12-03.md)" }),
+  paypal_vars: c("decision", "Garder ou retirer PayPal.", F, [], "Oui ou non."),
+  canva_connexion: c("decision", "Créer Canva Connect (gratuit) ou abandonner.", F, [], "Oui ou non."),
+  massena_lot_essai: c("validation", "Lancer le lot d'essai gratuit de 5 fiches.", F, [], "Bella'Food › Bibliothèque › Atelier d'import."),
+  packs_validation_graphique: c("validation", "Valider graphiquement les 35 PDF.", F, [], "Relire et noter les retouches."),
+  apercu_bsh_hotes: c("validation", "Aperçu : espace hôtes BSH.", F, ["lot A-bis déployé"], "Valider le groupe après déploiement.", { groupe: "apercus", realisable: false }),
+  apercu_boutiques: c("validation", "Aperçu : boutiques clientes.", F, ["lot A-bis déployé"], "Valider le groupe après déploiement.", { groupe: "apercus", realisable: false }),
+  apercu_secret_stories: c("validation", "Aperçu : Secret Stories.", F, ["lot A-bis déployé"], "Valider le groupe après déploiement.", { groupe: "apercus", realisable: false }),
+  apercu_portails_assistante_cliente: c("validation", "Aperçu : portails assistante et cliente.", F, ["lot A-bis déployé"], "Valider le groupe après déploiement.", { groupe: "apercus", realisable: false }),
+  go_visuels_premium_production: c("validation", "Couvert par la validation du nouvel accueil.", F, [], "Valider la maquette d'accueil.", { groupe: "accueil" }),
+  premium_phase1: c("validation", "Couvert par la validation du nouvel accueil.", F, [], "Valider la maquette d'accueil.", { groupe: "accueil" }),
+  revente_prix: c("validation", "Valider 14 prix de revente.", F, ["revente_fiches"], "Après les fiches de Vil'Dor Pâtisse.", { realisable: false }),
+  assistante_permissions_food: c("validation", "Cocher les accès Bella'Food de l'assistante.", F, [], "Organisation › Accès & permissions."),
+  concorde_demande_celine: c("validation", "Relire et envoyer le brouillon prêt.", F, [], "Relire docs/concorde/DIAGNOSTIC_IMAGES_CONCORDE_PRO.md §5 et envoyer."),
+  emetteurs_par_pole: c("validation", "Relire les fiches émetteurs.", F, [], "Administratif › Émetteurs."),
+  biblio_valider_recettes: c("validation", "Comparer 8 recettes à l'original.", F, [], "Bella'Food › Bibliothèque."),
+  push_iphone: c("validation", "Activer les notifications sur l'iPhone (1 min).", F, [], "Safari › Sur l'écran d'accueil › Activer."),
+  food_recettes_manquantes: c("a_fournir", "Quantités de 4 recettes.", F, [], "Donner les quantités."),
+  ptitlion_medias: c("a_fournir", "Illustrations et narrations du P'tit Lion (ou accord pour les produire).", F, [], "Déposer les fichiers ou donner l'accord."),
+  bsh_hotes_comptes: c("a_fournir", "E-mails de connexion des deux hôtes.", F, [], "Donner les deux adresses."),
+  documents_editoriaux_attendus: c("a_fournir", "Fichiers introuvables dans le Drive.", F, [], "Déposer les fichiers.", { preuve: "Recherche Drive du 19/11 et du 03/12 : absents" }),
+  ticolibri_registre: c("a_fournir", "Neuf pièces du registre Ti-Colibri.", F, [], "Déposer les pièces."),
+  atelier_mesures: c("a_fournir", "Formats réels des produits papeterie.", F, [], "Donner les dimensions."),
+  biblio_droits_massena: c("a_fournir", "Justificatif des droits Massena.", F, [], "Joindre le justificatif."),
+  hotes_transmission_documents: c("claude", "Développement, après 0132.", "Claude", ["0132"], "Développer après la vague concernée."),
+  boutiques_panier_premium: c("claude", "Développement, après stabilisation.", "Claude", [], "Reprendre après la stabilisation."),
+  ticolibri_manuscrits: c("claude", "Textes retrouvés au Drive : aperçu d'import préparé par Claude.", "Claude", [], "Aperçu d'import, puis GO de la fondatrice pour l'écriture.", { preuve: "Inventaire du Drive du 03/12 : 16 tomes" }),
+  concorde_photos: c("claude", "Rattachement des photos, après accord écrit sur les droits.", "Claude", ["concorde_demande_celine"], "Attendre l'accord écrit."),
+  fichiers_inutilises: c("claude", "Archivage des anciens fichiers non chargés.", "Claude", [], "Archiver dans Git et présenter la liste."),
+  vdp_cumul_patisserie: c("partenaire", "Demande de cumul (rectorat).", "Partenaire Vil'Dor Pâtisse", [], "Suivre l'avancement de la demande."),
+  vdp_cumul_assistante: c("partenaire", "Autorisation pour les missions d'assistante.", "Partenaire Vil'Dor Pâtisse", [], "Suivre."),
+  vdp_cumul_hotesse: c("partenaire", "Autorisation pour les missions d'hôtesse.", "Partenaire Vil'Dor Pâtisse", [], "Suivre."),
+  vdp_immatriculation: c("partenaire", "Immatriculation, après le cumul.", "Partenaire Vil'Dor Pâtisse", ["vdp_cumul_patisserie"], "Après le cumul."),
+  vdp_sanitaire: c("partenaire", "Déclarations sanitaires (DAAF).", "Partenaire Vil'Dor Pâtisse", [], "Suivre."),
+  revente_fiches: c("partenaire", "Parfums, allergènes, photos de la collection.", "Partenaire Vil'Dor Pâtisse", [], "Obtenir les fiches."),
+  regime_fiscal: c("prestataire", "Régime fiscal et mention TVA.", "Comptable, puis fondatrice", [], "Question au comptable."),
+  facturation_electronique: c("prestataire", "Facturation électronique.", "Comptable", [], "Question au comptable."),
+  repartition_paiement: c("prestataire", "Modèle de répartition des paiements.", "Comptable, puis fondatrice", [], "Question au comptable."),
+  revente_cotisations: c("prestataire", "Frais et cotisations de la revente.", "Comptable", [], "Question au comptable."),
+  vdp_contrat: c("prestataire", "Contrat de fourniture.", "Juriste ou rédacteur juridique", [], "Faire rédiger."),
+  sumup_test: c("bloquee", "Attend 0149 et l'ouverture des paiements par entreprise.", F, ["0149"], "Après la vague concernée."),
+  allergenes_recettes: c("bloquee", "Attend la mise en production de l'assistant (lot A-bis).", F + " (validation)", ["lot A-bis déployé"], "Validation fiche par fiche après déploiement."),
+  migration_0129_secret_stories: c("bloquee", "Couvert par « GO vague 12 ».", F, ["vagues 1 à 11"], "GO vague 12."),
+  secret_stories_paiements: c("bloquee", "Attend la ligne éditoriale et 0129.", F, ["secret_stories_ligne_editoriale", "0129"], "Après les deux."),
+  ebooks_prix: c("bloquee", "Attend les réponses éditoriales.", F, ["ebooks_questions"], "Après les réponses."),
+  food_couts: c("recurrente", "Tickets d'achat, chaque mois.", F, [], "Déposer les tickets du mois."),
+  bsh_prix_provisoires_publics: c("a_cloturer", "Réglée.", "Claude (preuve), fondatrice (confirmation)", [], "Clôturer avec la preuve.", { preuve: "03/12/2026 : 0 produit BSH visible en boutique (lecture de catalogue_produits)." }),
+  assistante_compte: c("a_cloturer", "Réglée.", "Claude (preuve), fondatrice (confirmation)", [], "Clôturer avec la preuve.", { preuve: "03/12/2026 : 2 comptes au rôle partenaire existent (lecture de profiles)." }),
+  migrations_0130_0131: c("a_cloturer", "Remplacée par le plan des vagues.", "Claude (preuve), fondatrice (confirmation)", [], "Clôturer avec la preuve.", { preuve: "03/12/2026 : 0130, 0131 et 0132 sont inscrites au plan des vagues (docs/deploiement/VAGUES_MIGRATIONS.md) ; décision par GO de vague." }),
+  assistante_espace_fondatrice: c("a_cloturer", "Corrigée.", "Claude (preuve), fondatrice (confirmation)", [], "Clôturer avec la preuve.", { preuve: "Déploiement 0b3c20a : rôle relu en base, seul le rôle fondatrice ouvre l'espace fondatrice." }),
+  typescript_lots: c("a_cloturer", "Atteint.", "Claude (preuve), fondatrice (confirmation)", [], "Clôturer avec la preuve.", { preuve: "03/12/2026 : npx tsc --noEmit = 0 erreur sur la branche ; la production le reçoit avec le lot A-bis." }),
 };
 
 // Catégorie de secours (action absente du classement) : déduite de la clé et du titre. Par prudence, une action
@@ -123,12 +129,14 @@ export function classer(a: ActionCat): Classement {
   const k = CLASSEMENT[a.cle || ""];
   if (k) return k;
   const c = categorie(a);
-  if (c === "validation") return { type: "validation", motif: "Validation." };
-  if (c === "document_attendu") return { type: "a_fournir", motif: "Information ou fichier attendu." };
-  if (c === "travail_en_cours") return { type: "claude", motif: "Travail en cours." };
-  return { type: "decision", motif: "Décision (action non classée : comptée par prudence)." };
+  const base = { responsable: F, dependances: [] as string[], suite: "À classer lors de la prochaine revue.", preuve: "Action non encore classée" };
+  if (c === "validation") return { ...base, type: "validation", motif: "Validation." };
+  if (c === "document_attendu") return { ...base, type: "a_fournir", motif: "Information ou fichier attendu." };
+  if (c === "travail_en_cours") return { ...base, type: "claude", responsable: "Claude", motif: "Travail en cours." };
+  return { ...base, type: "decision", motif: "Décision (action non classée : comptée par prudence)." };
 }
-export const estPersonnelle = (a: ActionCat) => aTraiter(a) && ["decision", "validation"].includes(classer(a).type);
+/** Intervention personnelle IMMÉDIATEMENT réalisable : décision ou validation, sans dépendance en attente. */
+export const estPersonnelle = (a: ActionCat) => { const k = classer(a); return aTraiter(a) && ["decision", "validation"].includes(k.type) && k.realisable !== false; };
 /** Badge : nombre d'interventions personnelles, un groupe comptant pour une seule réponse. */
 export function interventionsPersonnelles(actions: ActionCat[]): number {
   const groupes = new Set<string>();
@@ -141,7 +149,7 @@ export function vuesMissions(actions: ActionCat[], aujourdhui = new Date()) {
   const par = (t: TypeAction) => ouvertes.filter(a => classer(a).type === t);
   return {
     mesDecisions: par("decision"), mesValidations: par("validation"), aFournir: par("a_fournir"),
-    claude: par("claude"), core: par("core"), deleguees: par("deleguee"),
+    claude: par("claude"), core: par("core"), collaborateurs: par("collaborateur"), partenaires: par("partenaire"), prestataires: par("prestataire"),
     bloquees: par("bloquee"), recurrentes: par("recurrente"), aCloturer: par("a_cloturer"),
     echues: ouvertes.filter(a => !!a.date_limite && (a.date_limite as string) < jour),
     terminees: actions.filter(a => !estTechnique(a) && STATUTS_FERMES.includes(a.statut || "")),

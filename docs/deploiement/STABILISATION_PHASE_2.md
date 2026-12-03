@@ -128,3 +128,23 @@ En attendant la base isolée : bandeau d'avertissement en place. Le blocage tech
 5. Tests fonctionnels et de sécurité, TypeScript 0, `next build`.
 6. Retour arrière : fichier `rollback/` testé, et déploiement précédent promouvable dans Vercel.
 7. Présentation des changements, puis **votre autorisation finale**.
+
+## 11. Mise à jour du 03/12, matin : contrôles avant le GO du lot A-bis
+
+| Contrôle | Résultat |
+|---|---|
+| Sauvegarde réelle | **Anomalie corrigée** : le planificateur GitHub n'avait jamais déclenché la sauvegarde (rien à 02:17 le 03/12). Sauvegarde lancée à la main à 05:03 UTC : **COMPLET** (exécution 47039794621 : 203/203 tables, 26/26 tables auth, 14 comptes, 0 orphelin, restaurée dans une base PostgreSQL 17 jetable). Dépôt privé `ab26fe0` : 3 créneaux planifiés, garde « déjà faite aujourd'hui », alerte si aucune réussite depuis 26 h. À confirmer demain. |
+| Compatibilité avec le schéma déployé | Colonnes lues par le lot A-bis présentes en production (`histoires_tomes`, `bellaia_actions`, `bellaia_documents`). Déclencheur d'historique des actions (0112) présent. **Aucune dépendance à une migration non appliquée.** |
+| Périmètre du déploiement | Code de l'application = lot A (`4a91257`) + fichiers du lot A-bis, rien d'autre. Les migrations du dépôt ne sont jamais appliquées par Vercel. |
+| Anomalie Studio préexistante | **Corrigée** : c'était une course dans le test (lecture avant la fin du chargement). Le test attend désormais le chargement : 24/24. |
+| Reclassement des actions | 11 catégories : décisions, validations, informations, Claude, Bellaïa Core, collaborateurs, partenaires, prestataires, bloquées, récurrentes, terminées avec preuve. Responsable, dépendances, prochaine étape et preuve pour chacune des 61 actions. Badge = interventions personnelles **immédiatement réalisables** (20). |
+| Retour arrière | Vercel › Deployments › déploiement de production précédent › Promote to Production ; puis `git revert -m 1` de la fusion. |
+| Permissions par rôle | Écrans : boutons de l'accueil 81/81 (fondatrice), 49/49 (cliente), 42/42 (assistante) ; Accès et permissions 42/42. |
+
+**Sécurité (lecture seule)** : 203 tables, 333 politiques (toutes permissives), 20 vues, 0 table sans RLS, 10 tables RLS sans politique (aucun accès par l'API). 0134a présente (`20261202235437`). Analyse détaillée et priorités : document privé du 03/12 (Drive).
+
+**Environnement de test** : l'organisation Supabase compte 2 projets, dont « Ti-Panier », inactif (en pause). Pour créer ou réactiver une base de test gratuite, il faut soit réactiver ce projet en pause, soit le remplacer, ce qui est **votre décision** (rien n'a été touché).
+
+**Bella'Food** : 148 produits ; 116 visibles, dont **112 non commandables** (allergènes non renseignés : blocage par la base et par le serveur, conforme aux CGV) et 4 commandables. 135 produits ont une recette mais aucun allergène : leur régularisation partira des recettes, avec l'assistant du lot A-bis et votre validation fiche par fiche.
+
+**Bibliothèque** : aperçu d'import (Drive privé) ; les 22 manuscrits retrouvés (Ti-Colibri 1-16, P'tit Lion 5-10) correspondent tous à une fiche existante ; aucune création. P'tit Lion 1-4 : comparaison des versions à faire avant import.

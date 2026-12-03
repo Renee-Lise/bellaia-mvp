@@ -12,7 +12,7 @@ import { deposerPrive, ouvrirPrive, nomFichierSur } from "./equipeLib";
 import { compterActions, estOuverte, vuesMissions, classer, LIBELLES_TYPE } from "../../lib/actionsRequises";
 
 const CLE_CACHE_LISTE = "bellaia_actions_liste";
-const VUES: [string, string][] = [["mesDecisions", "Mes décisions"], ["mesValidations", "Mes validations"], ["aFournir", "À fournir"], ["claude", "Tâches de Claude"], ["core", "Bellaïa Core"], ["deleguees", "Déléguées"], ["bloquees", "Bloquées"], ["recurrentes", "Récurrentes"], ["aCloturer", "À clôturer"], ["echues", "Échues"], ["terminees", "Terminées"], ["toutes", "Toutes"]];
+const VUES: [string, string][] = [["mesDecisions", "Mes décisions"], ["mesValidations", "Mes validations"], ["aFournir", "À fournir"], ["claude", "Tâches de Claude"], ["core", "Bellaïa Core"], ["collaborateurs", "Collaborateurs"], ["partenaires", "Partenaires"], ["prestataires", "Prestataires"], ["bloquees", "Bloquées"], ["recurrentes", "Récurrentes"], ["aCloturer", "Terminées (preuve)"], ["echues", "Échues"], ["terminees", "Terminées"], ["toutes", "Toutes"]];
 
 const SA = "system-ui, -apple-system, sans-serif";
 const C = { card: "rgba(255,255,255,0.05)", ligne: "rgba(255,255,255,0.12)", texte: "#f1ece0", doux: "rgba(241,236,224,0.62)", or: "#c9a96e", ok: "#4ade80", rouge: "#f87171", orange: "#fb923c", bleu: "#60a5fa" };
@@ -164,7 +164,7 @@ export default function ActionsRequises() {
                 {bloquePar(a).length > 0 && <span style={{ fontSize: 11, color: C.doux }}>🔗 après {bloquePar(a).length} action(s)</span>}
               </div>
               <div style={{ fontSize: 16, fontWeight: 800 }}>{a.titre}</div>
-              {estOuverte(a) && <div style={{ fontSize: 12, color: C.or, marginTop: 3 }}>{LIBELLES_TYPE[classer(a).type]} · {classer(a).motif}</div>}
+              {estOuverte(a) && (() => { const k = classer(a); return <div data-test="classement" style={{ fontSize: 12, color: C.or, marginTop: 3, lineHeight: 1.45 }}>{LIBELLES_TYPE[k.type]} · {k.motif}{k.realisable === false ? " · pas encore réalisable" : ""}<br /><span style={{ color: C.doux }}>Responsable : {k.responsable}{k.dependances.length ? ` · Dépend de : ${k.dependances.join(", ")}` : ""} · Prochaine étape : {k.suite} · Preuve : {k.preuve}</span></div>; })()}
               {!ouv && <div style={{ fontSize: 13, color: C.doux, marginTop: 4, lineHeight: 1.45 }}>{a.decision}</div>}
             </button>
             {ouv && (
@@ -176,7 +176,7 @@ export default function ActionsRequises() {
                   <div><div style={{ fontSize: 11, fontWeight: 800, color: C.doux, textTransform: "uppercase" }}>Dépend de</div>
                     {(a.depend_de || []).map((c: string) => { const d = actions.find(x => x.cle === c); return <div key={c} style={{ fontSize: 13 }}>{d?.statut === "fait" ? "✅" : "⏳"} {titreDe(c)}</div>; })}
                   </div>)}
-                {estOuverte(a) && classer(a).preuve && (
+                {estOuverte(a) && classer(a).type === "a_cloturer" && (
                   <div data-test="cloture-preuve" style={{ border: `1px solid ${C.ok}55`, borderRadius: 10, padding: 10, display: "flex", flexDirection: "column", gap: 8 }}>
                     <div style={{ fontSize: 13, lineHeight: 1.5 }}><b>Preuve vérifiée :</b> {classer(a).preuve}</div>
                     <button style={btn(true, C.ok)} onClick={() => cloturerSurPreuve(a)}>✓ Clôturer avec cette preuve</button>

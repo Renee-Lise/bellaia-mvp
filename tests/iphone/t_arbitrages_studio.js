@@ -41,6 +41,8 @@ async function scenario(nomAppareil, appareil, mode) {
     await p.click('[data-test="ss-arb-creer"]'); await p.waitForSelector('[data-test="ss-arb-ligne"]');
     t(T('arbitrage créé avec deux versions'), (await p.textContent('[data-test="ss-arb-ligne"]')).includes('2 versions'));
   } else {
+    // La liste est lue en base de façon asynchrone : on attend le chargement (8 s au plus) au lieu de lire trop tôt.
+    await p.waitForFunction(() => /1/.test(document.querySelector('[data-test="ss-arb-resume"]')?.textContent || ''), null, { timeout: 8000 }).catch(() => {});
     t(T('base privée : arbitrages chargés, pas de mode local'), !(await p.isVisible('[data-test="ss-arb-local"]')) && (await p.textContent('[data-test="ss-arb-resume"]')).includes('1'));
   }
   await p.click('[data-test="ss-arb-ligne"]'); await p.waitForSelector('[data-test="ss-arb-diff"]');
