@@ -67,10 +67,22 @@ export const PERMISSIONS: DefPermission[] = [
   { code: "notifications.commandes", libelle: "Recevoir les alertes de nouvelles commandes", univers: "*", domaine: "Commandes", sensibilite: "standard", portee: "Tous les pôles (alertes)" },
   { code: "ia.utiliser", libelle: "Utiliser l’IA Bellaïa (consomme vos crédits)", univers: "*", domaine: "Intelligence artificielle", sensibilite: "critique", portee: "Tous les pôles — crédits IA" },
   { code: "paiements.creer_lien", libelle: "Créer des liens de paiement", univers: "*", domaine: "Paiements", sensibilite: "critique", portee: "Tous les pôles — paiements" },
+  // Bella'Studio Éditions — assistante éditoriale (Voice Studio, 03/12/2026) : permissions individuelles, portée Éditions.
+  { code: "editions.fiches.creer", libelle: "Créer des fiches pédagogiques", univers: "EDITIONS", domaine: "Édition", sensibilite: "standard", portee: "Bella’Studio Éditions uniquement" },
+  { code: "editions.histoires.creer", libelle: "Créer des histoires pour enfants", univers: "EDITIONS", domaine: "Édition", sensibilite: "standard", portee: "Bella’Studio Éditions uniquement" },
+  { code: "editions.manuscrits.rediger", libelle: "Rédiger des manuscrits (jeunesse et tout public)", univers: "EDITIONS", domaine: "Édition", sensibilite: "standard", portee: "Bella’Studio Éditions uniquement" },
+  { code: "editions.voix.dicter", libelle: "Dictée et transcription vocales (Voice Studio)", univers: "EDITIONS", domaine: "Édition", sensibilite: "standard", portee: "Bella’Studio Éditions uniquement" },
+  { code: "editions.correction", libelle: "Correction et reformulation", univers: "EDITIONS", domaine: "Édition", sensibilite: "standard", portee: "Bella’Studio Éditions uniquement" },
+  { code: "editions.illustrations.creer", libelle: "Créer des illustrations (outils gratuits autorisés uniquement)", univers: "EDITIONS", domaine: "Édition", sensibilite: "sensible", portee: "Bella’Studio Éditions uniquement" },
+  { code: "editions.ressources.consulter", libelle: "Consulter les ressources attribuées", univers: "EDITIONS", domaine: "Édition", sensibilite: "standard", portee: "Bella’Studio Éditions uniquement" },
+  { code: "editions.brouillons.modifier", libelle: "Modifier ses brouillons", univers: "EDITIONS", domaine: "Édition", sensibilite: "standard", portee: "Bella’Studio Éditions uniquement" },
+  { code: "editions.projets.collectifs", libelle: "Participer aux projets collectifs autorisés", univers: "EDITIONS", domaine: "Édition", sensibilite: "standard", portee: "Bella’Studio Éditions uniquement" },
+  { code: "editions.transmettre", libelle: "Transmettre ses productions pour validation", univers: "EDITIONS", domaine: "Édition", sensibilite: "standard", portee: "Bella’Studio Éditions uniquement" },
+  { code: "editions.exporter", libelle: "Exporter (Word, PDF)", univers: "EDITIONS", domaine: "Édition", sensibilite: "sensible", portee: "Bella’Studio Éditions uniquement" },
   { code: "acces_complet", libelle: "Accès complet (équivalent fondatrice)", univers: "*", domaine: "Administration", sensibilite: "critique", portee: "TOUT Bellaïa, y compris finances et données clientes" },
 ];
 
-export const DOMAINES = ["Commandes", "Catalogue", "Recettes", "Stocks", "Fournisseurs", "Événements", "Missions", "Communication", "Comptabilité", "Paiements", "Intelligence artificielle", "Administration", "Coordonnées personnelles", "Jeux et animation communautaire"];
+export const DOMAINES = ["Commandes", "Catalogue", "Recettes", "Stocks", "Fournisseurs", "Événements", "Missions", "Communication", "Comptabilité", "Paiements", "Intelligence artificielle", "Administration", "Coordonnées personnelles", "Jeux et animation communautaire", "Édition"];
 
 export function groupeDePermission(p: DefPermission): string {
   if (p.limitable) return "Missions (portée au choix)";
@@ -89,6 +101,8 @@ export const MODELES: { id: string; nom: string; fonctions: string[]; permission
   { id: "prestataire_externe", nom: "Prestataire externe", fonctions: ["prestataire"], permissions: [] },
   { id: "responsable_pole", nom: "Responsable de pôle", fonctions: ["collaborateur"], permissions: ["notifications.commandes", "missions.gerer"] },
   { id: "moderateur", nom: "Modérateur", fonctions: ["autre"], permissions: [] },
+  // Assistante éditoriale : création et dictée seulement ; illustrations et export (sensibles) restent à accorder une à une.
+  { id: "assistante_editoriale", nom: "Assistante éditoriale (Bella’Studio Éditions)", fonctions: ["assistante"], permissions: ["editions.fiches.creer", "editions.histoires.creer", "editions.manuscrits.rediger", "editions.voix.dicter", "editions.correction", "editions.ressources.consulter", "editions.brouillons.modifier", "editions.projets.collectifs", "editions.transmettre"] },
 ];
 
 /** Application d'un modèle : AJOUTE les permissions du modèle au brouillon, ne retire rien (aucune autorisation

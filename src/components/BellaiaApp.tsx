@@ -7859,7 +7859,7 @@ function EspaceClientPremium({ user, produits, evenements, onLogout, onNewComman
 // Aucune page de l'espace fondatrice n'est atteignable (ni par défaut, ni par navigation).
 const OUTILS_ASSISTANTE_VERS_VUE: Record<string,string> = {
   missions:"equipe", equipe_gerer:"equipe", messagerie:"messagerie", notifications:"notifications", agenda:"agenda",
-  food_catalogue:"food_equipe", food_commande:"food_equipe", food_recette:"food_equipe", bibliotheque:"food_equipe", revente:"food_equipe",
+  food_catalogue:"food_equipe", food_commande:"food_equipe", food_recette:"food_equipe", bibliotheque:"food_equipe", revente:"food_equipe", voice_studio:"voice_studio",
 };
 // ═══ Une identité, plusieurs espaces ═══
 // L'accueil client « Ma maison Bellaïa » reste l'accueil de chacun. Le sélecteur « Mes espaces » n'affiche que les
@@ -7950,7 +7950,8 @@ function EspaceAssistanteApp({ user, onLogout }: any) {
       : vue === "food_equipe" ? <FoodEquipeWrapper user={user}/>
       : vue === "messagerie" ? <MessagerieWrapper user={user}/>
       : vue === "notifications" ? <NotificationsF user={user}/>
-      : vue === "agenda" ? <AgendaAssistante user={user}/> : null;
+      : vue === "agenda" ? <AgendaAssistante user={user}/>
+      : vue === "voice_studio" ? <ModuleEquipe nom="VoiceStudio" props={{ utilisateur: user }} libelle="de Bellaïa Voice Studio"/> : null;
     return <div style={{minHeight:"100vh",background:COQUE_PREMIUM.fond,color:COQUE_PREMIUM.texte,fontFamily:SA}}>
       <div style={{position:"sticky",top:0,zIndex:50,display:"flex",alignItems:"center",gap:10,padding:"calc(env(safe-area-inset-top,0px) + 10px) 14px 10px",background:COQUE_PREMIUM.barre,borderBottom:"1px solid "+COQUE_PREMIUM.ligne}}>
         <button onClick={()=>setVue(null)} style={{background:"none",border:"none",color:COQUE_PREMIUM.or,fontSize:14,fontWeight:700,minHeight:40,fontFamily:SA}}>‹ Mon espace</button>
@@ -14279,7 +14280,7 @@ const NAV_GROUPES: {id:string; ico:string; l:string; pages:[string,string][]}[] 
   {id:"g_accueil",  ico:"◈",  l:"Accueil",      pages:[["dashboard","Tableau de bord"],["actions","📌 Actions requises"],["exigences","🧭 Suivi des exigences"],["notifications","Notifications"],["messagerie","Messages"],["recherche","Recherche"]]},
   {id:"g_clients",  ico:"👥", l:"Clients",      pages:[["crm","Clientes"],["crm_central","CRM central"]]},
   {id:"g_gestion",  ico:"🧾", l:"Gestion",      pages:[["administratif","Documents & factures"],["reductions","🎁 Réductions"],["finances","Finances"],["compta","Compta"],["workflow_erp","Suivi factures ERP"],["documents","Fichiers"]]},
-  {id:"g_orga",     ico:"📅", l:"Organisation", pages:[["equipe","🤝 Équipe"],["partenaires","✨ Vil'Dor Pâtisse"],["acces","🔐 Accès & permissions"],["repertoire","📇 Répertoire"],["documents_bib","📚 Bellaïa Documents"],["library","📖 Bellaïa Library"],["core_rapports","🧭 Core · Rapports et tâches"],["candidatures","📨 Candidatures"],["consignes","🧠 Consignes IA"],["planning","Planning"],["calendrier","Calendrier"],["erp_projets","Projets"],["erp_taches","Tâches"]]},
+  {id:"g_orga",     ico:"📅", l:"Organisation", pages:[["equipe","🤝 Équipe"],["partenaires","✨ Vil'Dor Pâtisse"],["acces","🔐 Accès & permissions"],["repertoire","📇 Répertoire"],["documents_bib","📚 Bellaïa Documents"],["library","📖 Bellaïa Library"],["voice_studio","🎙️ Bellaïa Voice Studio"],["core_rapports","🧭 Core · Rapports et tâches"],["candidatures","📨 Candidatures"],["consignes","🧠 Consignes IA"],["planning","Planning"],["calendrier","Calendrier"],["erp_projets","Projets"],["erp_taches","Tâches"]]},
   {id:"g_events",   ico:"✨", l:"Events",       pages:[["events","Bella'Even's"]]},
   {id:"g_food",     ico:"🍃", l:"Food",         pages:[["food","Bella'Food"]]},
   {id:"g_bsh",      ico:"✦",  l:"BSH",          pages:[["bsh","Bella'Secret Home"],["bsh_members","Membres"]]},
@@ -14693,7 +14694,7 @@ function MessagerieWrapper({ user }: any) {
 function ModuleEquipe({ nom, props, libelle }: { nom: string; props: any; libelle: string }) {
   const [Comp, setComp] = React.useState<any>(null);
   React.useEffect(() => {
-    const charge = nom === "EspaceVildor" ? import("../modules/equipe/EspaceVildor") : nom === "BellaiaDocuments" ? import("../modules/documents/BellaiaDocuments") : nom === "BellaiaLibrary" ? import("../modules/bibliotheque/BellaiaLibrary") : nom === "ValidationRapports" ? import("../modules/core/ValidationRapports") : nom === "ReductionsF" ? import("../modules/admin/ReductionsF") : nom === "Candidatures" ? import("../modules/equipe/Candidatures") : nom === "BibliothequeConsignes" ? import("../modules/equipe/BibliothequeConsignes") : nom === "Repertoire" ? import("../modules/repertoire/Repertoire") : import("../modules/equipe/AccesPermissions");
+    const charge = nom === "EspaceVildor" ? import("../modules/equipe/EspaceVildor") : nom === "BellaiaDocuments" ? import("../modules/documents/BellaiaDocuments") : nom === "BellaiaLibrary" ? import("../modules/bibliotheque/BellaiaLibrary") : nom === "ValidationRapports" ? import("../modules/core/ValidationRapports") : nom === "ReductionsF" ? import("../modules/admin/ReductionsF") : nom === "Candidatures" ? import("../modules/equipe/Candidatures") : nom === "BibliothequeConsignes" ? import("../modules/equipe/BibliothequeConsignes") : nom === "Repertoire" ? import("../modules/repertoire/Repertoire") : nom === "VoiceStudio" ? import("../modules/voix/VoiceStudio") : import("../modules/equipe/AccesPermissions");
     charge.then(m => setComp(()=>m.default)).catch(rechargerSiVersionObsolete);
   }, [nom]);
   if (!Comp) return <div style={{textAlign:"center",color:"rgba(255,255,255,0.4)",padding:40}}>Chargement {libelle}…</div>;
@@ -15135,6 +15136,7 @@ export default function BellaiaApp() {
     repertoire:  <ModuleEquipe nom="Repertoire" props={{}} libelle="du répertoire"/>,
     documents_bib: <ModuleEquipe nom="BellaiaDocuments" props={{}} libelle="de Bellaïa Documents"/>,
     library: <ModuleEquipe nom="BellaiaLibrary" props={{}} libelle="de Bellaïa Library"/>,
+    voice_studio: <ModuleEquipe nom="VoiceStudio" props={{ utilisateur: user }} libelle="de Bellaïa Voice Studio"/>,
     core_rapports: <ModuleEquipe nom="ValidationRapports" props={{}} libelle="de Bellaïa Core"/>,
     candidatures: <ModuleEquipe nom="Candidatures" props={{}} libelle="des candidatures"/>,
     consignes:   <ModuleEquipe nom="BibliothequeConsignes" props={{}} libelle="de la bibliothèque de consignes"/>,

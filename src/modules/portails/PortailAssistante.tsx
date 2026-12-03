@@ -30,6 +30,7 @@ const OUTILS: [string, string, string, string | null, string][] = [
   ["bibliotheque", "Bibliothèque Bella'Food", "📚", "bibliotheque.gerer", "FOOD"],
   ["revente", "Collection de revente", "🛍", "food.revente.gerer", "FOOD"],
   ["paiement_lien", "Lien de paiement", "💳", "paiements.creer_lien", "*"],
+  ["voice_studio", "Bellaïa Voice Studio (dictée et création)", "🎙️", "editions.voix.dicter", "EDITIONS"],
   ["assistant_ia", "Assistant Bellaïa (IA)", "✦", "ia.utiliser", "*"],
   ["alertes", "Alertes de commandes", "🔔", "notifications.commandes", "*"],
 ];
