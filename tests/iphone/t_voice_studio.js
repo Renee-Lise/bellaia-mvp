@@ -32,10 +32,12 @@ async function scenario(nom, appareil, acces) {
   const externes = []; p.on('request', r => { const u = new URL(r.url()); if (!['localhost', '127.0.0.1'].includes(u.hostname)) externes.push(u.hostname); });
   await p.addInitScript(SIMULATION);
   // La page d'aperçu est gardée par un compte fondatrice (1er appel) ; le studio reçoit ensuite les accès du scénario.
-  let appels = 0;
+  let appels = 0; let coupe = false;
+  const MISSIONS = [{ id: 'm1', titre: 'Fiche GS fictive : les fruits', type: 'fiche', statut: 'a_faire', priorite: 1, echeance: '2026-12-10', updated_at: '2026-12-03T10:00:00Z' }, { id: 'm2', titre: 'Relecture fictive Ti-Colibri 2', type: 'relecture', statut: 'en_cours', priorite: 2, echeance: null, updated_at: '2026-12-02T10:00:00Z' }];
   await p.route((process.env.SUPA || 'http://localhost:54337') + '/**', r => {
     const u = new URL(r.request().url());
     if (u.pathname.endsWith('/rpc/mes_acces')) return r.fulfill({ status: 200, json: appels++ === 0 ? { fondatrice: true, roles: [], permissions: [] } : acces });
+    if (u.pathname.endsWith('/bellaia_missions')) { if (coupe) return r.abort('internetdisconnected'); return r.fulfill({ status: 200, json: u.searchParams.get('univers') === 'eq.EDITIONS' ? MISSIONS : [] }); }
     return r.fulfill({ status: 200, json: [] });
   });
   const T = s => `[${nom}] ${s}`;
@@ -142,6 +144,14 @@ async function scenario(nom, appareil, acces) {
     await p.setInputFiles('[data-test="voix-fichier"]', { name: 'consigne-fictive.wav', mimeType: 'audio/wav', buffer: wav });
     t(T('import audio : lecteur et message, transcription annoncée indisponible'), await p.isVisible('[data-test="voix-lecteur"]') && /consigne-fictive\.wav/.test(await p.textContent('[data-test="voix-message"]')) && /pas encore disponible/.test(await p.textContent('[data-test="voix-import"]')));
     await capture('08_import');
+    // Mes missions (table existante, lecture seule) et règle réseau
+    await p.click('[data-test="voix-retour"]'); await p.click('[data-test="voix-tuile-missions"]'); await p.waitForSelector('[data-test="voix-mission"]');
+    t(T('mes missions : missions éditoriales listées (urgence, échéance)'), (await p.$$('[data-test="voix-mission"]')).length === 2 && /urgente/.test(await p.textContent('[data-test="voix-missions"]')));
+    await capture('11_missions');
+    coupe = true; await p.click('[data-test="voix-retour"]'); await p.click('[data-test="voix-tuile-missions"]'); await p.waitForSelector('[data-test="voix-missions-hors-ligne"]');
+    t(T('coupure réseau : dernières missions connues, datées (jamais « 0 »)'), (await p.$$('[data-test="voix-mission"]')).length === 2 && /dernières missions connues/.test(await p.textContent('[data-test="voix-missions-hors-ligne"]')));
+    coupe = false;
+    await p.click('[data-test="voix-mission"] button'); t(T('travailler sur une mission : studio ouvert, rattaché à la mission'), /Mission : Fiche GS fictive/.test(await p.inputValue('[data-test="voix-titre"]')));
     // Ce qui fonctionne réellement
     await p.click('[data-test="voix-retour"]'); await p.click('[data-test="voix-tuile-fonctions"]');
     const fx = await p.$$eval('[data-test="voix-fonction"]', l => l.map(e => [e.textContent, e.getAttribute('data-statut')]));

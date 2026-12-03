@@ -16,6 +16,9 @@ import { detecter, fonctionnalites, choisirMoteur, LIBELLE_STATUT, Capacites, St
 import { appliquerLexique } from "./lexique";
 import { libelleProduction, peutPasser, EXIGENCES_MOTIPY, StatutProduction } from "./editorial";
 import { mesAcces, aPerm } from "../equipe/equipeLib";
+import { MoteurVocal } from "../../lib/voix/moteurVocal";
+import { sbSelect } from "../events/eventsAtelierLib";
+import { monIdentifiant } from "../portails/portailsLib";
 
 const C = { fond: "#120c18", carte: "#1d1527", ligne: "rgba(255,255,255,0.12)", texte: "#f6f1ea", doux: "rgba(246,241,234,0.72)", or: "#f5c76a", rouge: "#e2483d", vert: "#4fbf7a", bleu: "#5aa6ff", orange: "#f39b3a" };
 const POLICE = "-apple-system, system-ui, 'Segoe UI', Roboto, sans-serif";
@@ -38,7 +41,7 @@ function parler(texte: string, surFin?: () => void) {
   } catch { surFin?.(); return false; }
 }
 
-type Ecran = "accueil" | "studio" | "creations" | "import" | "atelier" | "fonctions";
+type Ecran = "accueil" | "studio" | "creations" | "import" | "atelier" | "fonctions" | "missions";
 type Tuile = { id: string; emoji: string; titre: string; aide: string; perm?: string; simple: boolean; dispo?: string };
 const TUILES: Tuile[] = [
   { id: "parler", emoji: "🗣️", titre: "Parler à Bellaïa", aide: "Donnez un ordre avec votre voix", perm: "editions.voix.dicter", simple: true },
@@ -48,7 +51,7 @@ const TUILES: Tuile[] = [
   { id: "livre", emoji: "📚", titre: "Créer un livre", aide: "Chapitres, personnages, manuscrit", perm: "editions.manuscrits.rediger", simple: false },
   { id: "import", emoji: "📥", titre: "Importer un enregistrement", aide: "Un fichier audio de votre téléphone", perm: "editions.voix.dicter", simple: false },
   { id: "creations", emoji: "🗂️", titre: "Mes créations", aide: "Reprendre un travail", simple: true },
-  { id: "missions", emoji: "🎯", titre: "Mes missions", aide: "Ce que la fondatrice vous confie", simple: true, dispo: "Phase 4 : missions éditoriales reliées à Bellaïa (en préparation)." },
+  { id: "missions", emoji: "🎯", titre: "Mes missions", aide: "Ce que la fondatrice vous confie", simple: true },
   { id: "corrections", emoji: "🖍️", titre: "Mes corrections", aide: "Commentaires à reprendre", simple: false, dispo: "Phase 4 : commentaires écrits et vocaux de la fondatrice (en préparation)." },
   { id: "bibliotheque", emoji: "🏛️", titre: "Ma bibliothèque", aide: "Ouvrages jeunesse et ressources", perm: "editions.ressources.consulter", simple: false, dispo: "Phase 4 : ouvrages jeunesse et tout public de Bellaïa Library (aucun contenu adulte)." },
   { id: "a_terminer", emoji: "⏳", titre: "Productions à terminer", aide: "Ce qui attend encore", simple: false },
@@ -85,7 +88,8 @@ export default function VoiceStudio({ utilisateur }: { utilisateur?: { id?: stri
   const [audio, setAudio] = useState<{ url: string; nom: string; duree?: number } | null>(null);
   const [garderAudio, setGarderAudio] = useState(false);
   const [sauve, setSauve] = useState<string | null>(null);
-  const recRef = useRef<any>(null); const etatRef = useRef<Etat>("inactif"); const relances = useRef(0); const sRef = useRef<SessionVoix | null>(null); const modeRef = useRef<Mode>("dictee");
+  const [missions, setMissions] = useState<{ liste: any[]; date: string; horsLigne: boolean } | null>(null);
+  const etatRef = useRef<Etat>("inactif"); const relances = useRef(0); const sRef = useRef<SessionVoix | null>(null); const modeRef = useRef<Mode>("dictee");
   const confRef = useRef<Intention | null>(null);
   etatRef.current = etat; sRef.current = s; modeRef.current = mode; confRef.current = aConfirmer;
 
@@ -123,7 +127,7 @@ export default function VoiceStudio({ utilisateur }: { utilisateur?: { id?: stri
     if (r.message) setMsg({ t: r.message });
     if (r.jeterEnCours) maj(x => ({ ...x, enCours: "" }));
     if (r.sauvegarder) setS(prev => { if (!prev) return prev; const f = figerEnCours(prev); sRef.current = f; sauvegarder(f); return f; });
-    if (r.etat !== "ecoute" && recRef.current) { try { recRef.current.onend = null; recRef.current.stop(); } catch {} recRef.current = null; }
+    if (r.etat !== "ecoute") moteurRef.current?.arreter();
     if (r.relancer) { relances.current += 1; demarrerMoteur(); } else if (ev.type === "demarrer" || ev.type === "reprendre") relances.current = 0;
     if (etatRef.current === "ecoute" && r.etat !== "ecoute") bip(440);
     etatRef.current = r.etat; setEtat(r.etat);
@@ -139,19 +143,14 @@ export default function VoiceStudio({ utilisateur }: { utilisateur?: { id?: stri
     else { setMsg({ t: `Commande non comprise : « ${r.phrase} ». Dites par exemple « Relis-moi le texte ».` }); parler("Je n'ai pas compris cette commande."); }
   }
 
-  function demarrerMoteur() {
-    const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition; if (!SR) return false;
-    const rec = new SR(); rec.lang = "fr-FR"; rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 1;
-    rec.onresult = (e: any) => {
-      let provisoire = "";
-      for (let i = e.resultIndex; i < e.results.length; i++) { const r = e.results[i]; const t = r[0]?.transcript || ""; if (r.isFinal) L.current.traiterPhrase(t); else provisoire += t; }
-      if (modeRef.current === "dictee") L.current.maj((x: SessionVoix) => recevoir(x, provisoire, false, "web_speech"), false);
-    };
-    rec.onerror = (e: any) => L.current.appliquer({ type: "erreur", code: e?.error || "inconnue" });
-    rec.onend = () => { if (recRef.current === rec) { recRef.current = null; L.current.appliquer({ type: "fin_moteur" }); } };
-    recRef.current = rec;
-    try { rec.start(); return true; } catch { recRef.current = null; return false; }
-  }
+  // Moteur vocal commun (Bellaïa Core) : ouverture et fermeture de la reconnaissance uniquement.
+  const moteurRef = useRef<MoteurVocal | null>(null);
+  if (!moteurRef.current) moteurRef.current = new MoteurVocal({
+    resultat: (t, definitif) => { if (definitif) L.current.traiterPhrase(t); else if (modeRef.current === "dictee") L.current.maj((x: SessionVoix) => recevoir(x, t, false, "web_speech"), false); },
+    erreur: code => L.current.appliquer({ type: "erreur", code }),
+    fin: () => L.current.appliquer({ type: "fin_moteur" }),
+  });
+  function demarrerMoteur() { return moteurRef.current!.demarrer(); }
 
   // Interruptions : arrière-plan (appel, autre application, verrouillage) et coupure réseau → pause + sauvegarde.
   useEffect(() => {
@@ -159,7 +158,7 @@ export default function VoiceStudio({ utilisateur }: { utilisateur?: { id?: stri
     const horsLigne = () => { if (etatRef.current === "ecoute") L.current.appliquer({ type: "hors_ligne" }); };
     const quitter = () => { const x = sRef.current; if (x) L.current.sauvegarder(figerEnCours(x)); };
     document.addEventListener("visibilitychange", vis); window.addEventListener("offline", horsLigne); window.addEventListener("pagehide", quitter);
-    return () => { document.removeEventListener("visibilitychange", vis); window.removeEventListener("offline", horsLigne); window.removeEventListener("pagehide", quitter); try { recRef.current?.abort?.(); } catch {} };
+    return () => { document.removeEventListener("visibilitychange", vis); window.removeEventListener("offline", horsLigne); window.removeEventListener("pagehide", quitter); moteurRef.current?.arreter(); };
   }, []);
 
   const commencer = () => {
@@ -180,6 +179,22 @@ export default function VoiceStudio({ utilisateur }: { utilisateur?: { id?: stri
   };
   const reprendre = (id: string) => { const x = charger(lireLocal(cle(uid, id))); if (!x) { setMsg({ t: "Ce travail n'a pas pu être relu." }); return; } setS(x); sRef.current = x; setVue(coucheDeTravail(x.doc)); setEtat("inactif"); setEcran("studio"); setMsg({ t: "Travail repris là où vous l'aviez laissé.", ok: true }); };
   const supprimer = (id: string) => { if (!window.confirm("Supprimer définitivement ce travail de cet appareil ? Cette action ne peut pas être annulée.")) return; try { localStorage.removeItem(cle(uid, id)); } catch {} rafraichir(); };
+
+  // ── Missions éditoriales (table bellaia_missions existante, lecture seule, droits vérifiés par la base) ──
+  const CLE_MISSIONS = `bellaia-voix-missions:${uid}`;
+  const chargerMissions = async () => {
+    setEcran("missions");
+    try {
+      const id = await monIdentifiant();
+      const filtre = fondatrice || !id ? "univers=eq.EDITIONS" : `assigne_a=eq.${id}&univers=eq.EDITIONS`;
+      const l = await sbSelect<any>("bellaia_missions", `${filtre}&select=id,titre,type,statut,priorite,echeance,date_prevue,updated_at&order=updated_at.desc&limit=100`);
+      const m = { liste: l, date: new Date().toISOString(), horsLigne: false }; setMissions(m); ecrireLocal(CLE_MISSIONS, JSON.stringify(m));
+    } catch {
+      // Règle réseau : une erreur n'est jamais « 0 mission » ; on affiche les dernières données connues, datées.
+      let m: any = null; try { m = JSON.parse(lireLocal(CLE_MISSIONS) || "null"); } catch {}
+      setMissions(m ? { ...m, horsLigne: true } : { liste: [], date: "", horsLigne: true });
+    }
+  };
 
   // ── Actions (boutons ou commandes vocales) ─────────────────
   const texteTravail = s ? texteDeTravail(s.doc) : "";
@@ -310,6 +325,7 @@ export default function VoiceStudio({ utilisateur }: { utilisateur?: { id?: stri
                 if (t.id === "parler") { if (!s) ouvrir("texte"); else setEcran("studio"); setMode("commande"); setMsg({ t: "Mode commande : touchez « Commencer à parler » puis dites par exemple « Crée une histoire ».", ok: true }); return; }
                 if (t.id === "dicter") return ouvrir("texte"); if (t.id === "histoire") return ouvrir("histoire"); if (t.id === "livre") return ouvrir("livre");
                 if (t.id === "fiche") { setEcran("atelier"); return; } if (t.id === "import") { setEcran("import"); return; }
+                if (t.id === "missions") { chargerMissions(); return; }
                 setEcran("creations");
               }}
               style={{ minHeight: 140, borderRadius: 22, border: `2px solid ${autorise ? "rgba(245,199,106,0.45)" : C.ligne}`, background: autorise ? "linear-gradient(160deg,#2b1f3d,#1d1527)" : "#18131f", color: autorise ? C.texte : "#857c8f", padding: 14, textAlign: "left", cursor: autorise ? "pointer" : "not-allowed", fontFamily: POLICE, position: "relative" }}>
@@ -359,6 +375,21 @@ export default function VoiceStudio({ utilisateur }: { utilisateur?: { id?: stri
           <label style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 15, marginTop: 8 }}><input type="checkbox" checked={garderAudio} onChange={e => { setGarderAudio(e.target.checked); maj(x => ({ ...x, audio: { ...(x.audio || {}), conserve: e.target.checked } as any })); }} /> Garder l'enregistrement original (sinon il est oublié quand vous quittez)</label>
           <button data-test="voix-import-studio" style={{ ...btn(C.vert, true), width: "100%", marginTop: 10 }} onClick={() => setEcran("studio")}>Ouvrir le studio pour écrire le texte</button>
         </div>}
+      </div>}
+
+      {ecran === "missions" && <div data-test="voix-missions">
+        <div style={{ fontSize: 19, fontWeight: 900, marginBottom: 8 }}>🎯 Mes missions éditoriales</div>
+        {!missions && <div style={{ fontSize: 16, color: C.doux }}>Chargement…</div>}
+        {missions?.horsLigne && <div data-test="voix-missions-hors-ligne" role="status" style={{ background: "rgba(243,155,58,0.14)", border: `1px solid ${C.orange}`, borderRadius: 14, padding: 12, fontSize: 15, marginBottom: 10 }}>
+          {missions.date ? `Connexion impossible : voici les dernières missions connues (${new Date(missions.date).toLocaleString("fr-FR")}).` : "Connexion impossible : les missions ne peuvent pas être affichées pour l'instant. Réessayez quand la connexion revient."}
+        </div>}
+        {missions && !missions.horsLigne && !missions.liste.length && <div data-test="voix-missions-vide" style={{ fontSize: 16, color: C.doux }}>Aucune mission éditoriale ne vous est attribuée pour l'instant. Elles apparaissent ici dès que la fondatrice vous en confie une.</div>}
+        {missions?.liste.map(m => <div key={m.id} data-test="voix-mission" style={{ background: C.carte, borderRadius: 16, padding: 12, marginBottom: 10 }}>
+          <div style={{ fontWeight: 900, fontSize: 17 }}>{m.titre || "Mission sans titre"}</div>
+          <div style={{ fontSize: 14, color: C.doux, marginTop: 3 }}>{({ a_faire: "À faire", en_cours: "En cours", a_valider: "À valider", fait: "Validée", annule: "Annulée" } as any)[m.statut] || m.statut}{m.priorite === 1 ? " · urgente" : ""}{m.echeance || m.date_prevue ? ` · échéance ${new Date(String(m.echeance || m.date_prevue).length <= 10 ? String(m.echeance || m.date_prevue) + "T12:00:00" : String(m.echeance || m.date_prevue)).toLocaleDateString("fr-FR")}` : ""}</div>
+          <button style={{ ...btn(C.vert, true), marginTop: 8 }} onClick={() => { const n = nouvelleSession(idNouveau(), uid, "texte", `Mission : ${m.titre || "sans titre"}`); n.mission_id = m.id; setS(n); sRef.current = n; sauvegarder(n); setVue("original"); setEtat("inactif"); setEcran("studio"); }}>🎙️ Travailler sur cette mission</button>
+        </div>)}
+        <div style={{ fontSize: 13, color: C.doux, marginTop: 8 }}>Lecture seule. Commentaires vocaux de la fondatrice et envoi des livrables : après la mise à jour 0158.</div>
       </div>}
 
       {ecran === "creations" && <div data-test="voix-creations">

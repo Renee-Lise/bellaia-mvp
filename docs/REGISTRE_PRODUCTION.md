@@ -14,6 +14,18 @@
 
 **Production :** migrations appliquées depuis 0128 : **0134a seule (02/12/2026, sur accord)**. Les migrations 0129 à 0155 et 0134a sont préparées, non appliquées. Condition préalable : une sauvegarde complète **restaurée** avec le verdict « COMPLET » — **obtenu le 02/12/2026** (dépôt privé `bellaia-sauvegardes`, exécution 46804303025 ; détail `docs/checkpoints/sauvegarde.md`). Restent avant les migrations générales : étape 5 bis et accord de la fondatrice.
 
+## Sécurisation des environnements et continuité (03/12/2026, nuit)
+
+- **Vercel** (`docs/securite/ENVIRONNEMENTS_VERCEL.md`) :
+  - la cible preview est retirée de 18 variables sensibles (production et valeurs inchangées ; mécanisme vérifié par empreinte) ;
+  - toutes les préversions utilisent bellaia-test par défaut ;
+  - Vercel Authentication est activée pour les préversions. Vérifié de l'extérieur : production 200, anciennes préversions 302 (connexion exigée).
+  - Reste : la copie preview et la copie development d'OPENAI_API_KEY (décision) ; la rotation des clés, plan préparé et non exécuté.
+- **bellaia-test** : le secret TEST_DB_URL contient toujours des crochets (diagnostic du 03/12 à 22 h). Lot B en attente de sa correction.
+- **Sauvegardes** (`docs/deploiement/SAUVEGARDES_PLANIFICATION.md`) : aucune exécution planifiée à ce jour ; le workflow n'a pas encore été désactivé puis réactivé. Une alerte d'absence indépendante est proposée.
+- **Core** : moteur vocal commun (`src/lib/voix/moteurVocal.ts`), branché sur le Voice Studio ; architecture dans `docs/core/MOTEUR_VOCAL_COMMUN.md`.
+- **Éditions** : « Mes missions » du Voice Studio fonctionne en lecture seule (simulateurs 103/103).
+
 ## Bellaïa Voice Studio et rôle « Assistante éditoriale » (03/12/2026)
 
 - Détail : `docs/editions/VOICE_STUDIO.md`.

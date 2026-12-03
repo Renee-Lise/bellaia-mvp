@@ -96,8 +96,8 @@ Permissions individuelles (pôle Bella’Studio Éditions), accordées une à un
 
 | Contrôle | Résultat |
 |---|---|
-| Règles pures (`node tests/unit/t_voix.js`) | **81/81** |
-| Simulateurs iPhone 13 et Pixel 7 (fondatrice) et iPhone 13 (assistante) : `tests/iphone/t_voice_studio.js` | **97/97** |
+| Règles pures (`node tests/unit/t_voix.js`) | **88/88** (dont le moteur vocal commun de Core) |
+| Simulateurs iPhone 13 et Pixel 7 (fondatrice) et iPhone 13 (assistante) : `tests/iphone/t_voice_studio.js` | **103/103** (missions comprises) |
 | 0158 en base jetable PostgreSQL 16, réplique de structure de production (`supabase/tests/0158_voice_studio`) | Idempotente ; strictement additive (45 objets ajoutés, 0 modifié) ; retour arrière identique sur 7 680 objets ; **37/37 scénarios** ; retour arrière avec données : sessions et fichiers conservés, accès fermé ; réapplication OK |
 | Répétition PostgreSQL 17 sur la copie restaurée de la dernière sauvegarde (03/12, 05 h 06), dépôt privé | 0158 appliquée deux fois ; retours arrière 27 OK, **0 différence de lignes** ; réapplication **28/28** |
 | Non-régression des écrans touchés | Accès & permissions **42/42** (5 groupes, dont Éditions) ; portails mobiles **12/12** ; espace professionnel **18/18** |
@@ -135,7 +135,7 @@ Captures (simulateurs, données fictives) : `docs/editions/voice_studio/*.jpg`.
 | Transcription d’un fichier importé | Indisponible : il faut Whisper local (étude) ou un service autorisé |
 | Reformulation et simplification automatiques | Indisponibles sans moteur d’IA (aucune dépense) ; reformulation manuelle disponible |
 | Phase 3 : création assistée (titres, objectifs, exercices, illustrations) | Gabarits structurés livrés ; aucune génération par IA. Les objectifs et compétences officiels restent « à compléter », jamais inventés |
-| Phase 4 : missions éditoriales, commentaires vocaux de la fondatrice, bibliothèque | Tuiles présentes et marquées « bientôt ». À relier à `bellaia_missions` et à son fil de commentaires (types « correction » et « validation » existants) |
+| Phase 4 : missions éditoriales, commentaires vocaux de la fondatrice, bibliothèque | **« Mes missions » fonctionnel** en lecture seule, sur la table `bellaia_missions` existante (pôle EDITIONS ; droits vérifiés par la base). En cas de coupure, les dernières missions connues sont affichées et datées. « Travailler sur cette mission » ouvre le studio rattaché. Reste : commentaires vocaux de la fondatrice et envoi des livrables (après 0158) ; bibliothèque |
 | Phase 5 : illustrations, mise en page, narration, export | À venir (réutilisation du générateur de documents et de l’atelier papeterie) |
 | Phase 6 : voix dans les autres pôles | À venir |
 | Langues | Français activé ; créole guyanais, anglais et portugais brésilien prévus dans l’architecture. Créole : relecture humaine obligatoire |

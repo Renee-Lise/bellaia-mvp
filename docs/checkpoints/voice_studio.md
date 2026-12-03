@@ -26,3 +26,8 @@
   1. Après correction de TEST_DB_URL : appliquer 0158 sur bellaia-test, relier la sauvegarde serveur et l'envoi à la fondatrice (missions et fil de commentaires).
   2. Essai sur iPhone et Android réels.
   3. Étude Whisper local.
+
+## Mise à jour du 03/12 (nuit)
+- Moteur vocal commun Core (`src/lib/voix/moteurVocal.ts`) branché ; « Mes missions » en lecture seule (bellaia_missions, pôle EDITIONS, données connues datées en cas de coupure).
+- Tests : unitaires 88/88 ; simulateurs 103/103 ; TypeScript 0.
+- Prochaine action : commentaires vocaux de la fondatrice et livrables (après 0158 sur bellaia-test) ; grammaires de commandes par pôle (Food recette, BSH agenda, Core navigation).

@@ -110,4 +110,23 @@ t('isolation : contenus adultes jamais proposés', !E.ouvrageAutorise('after_dar
 t('mission incomplète signalée', E.missionComplete({ projet: 'Ti-Colibri 2' }).length === 3);
 t('statuts reliés à Bellaïa Library (aucun doublon)', Object.keys(E.VERS_LIBRARY).length === 14);
 
+// ── Moteur vocal commun (Bellaïa Core)
+const MV = charger(path.join(__dirname, '../../src/lib/voix/moteurVocal.ts'));
+{
+  const journal = []; let inst = null;
+  class Faux { start() { inst = this; journal.push('start'); } stop() { journal.push('stop'); } }
+  const w = { webkitSpeechRecognition: Faux };
+  const recus = []; let fins = 0; const erreurs = [];
+  const m = new MV.MoteurVocal({ resultat: (x, d) => recus.push([x, d]), erreur: c => erreurs.push(c), fin: () => fins++ }, 'fr-FR', w);
+  t('moteur commun : disponible si le navigateur le propose, jamais démarré tout seul', m.disponible && !m.actif && journal.length === 0);
+  t('moteur commun : démarrage explicite, français, résultats provisoires', m.demarrer() && inst.lang === 'fr-FR' && inst.interimResults === true);
+  const r1 = [{ transcript: 'il était' }]; r1.isFinal = false; inst.onresult({ resultIndex: 0, results: [r1] });
+  const r2 = [{ transcript: 'il était une fois' }]; r2.isFinal = true; inst.onresult({ resultIndex: 0, results: [r2] });
+  t('moteur commun : provisoire puis définitif remontés', recus[0][0] === 'il était' && !recus[0][1] && recus.some(([x, d]) => d && x === 'il était une fois'));
+  const ancien = inst; ancien.onend(); t('moteur commun : fin décidée par le moteur signalée une fois', fins === 1 && !m.actif);
+  m.demarrer(); const courant = inst; m.arreter(); t('moteur commun : arrêt volontaire sans signal de fin (aucune relance)', fins === 1 && !m.actif && courant.onend === null && journal.includes('stop'));
+  m.demarrer(); inst.onerror({ error: 'not-allowed' }); t('moteur commun : erreurs remontées telles quelles', erreurs[0] === 'not-allowed');
+  t('moteur commun : absent (Firefox) : indisponible, ne démarre pas', !new MV.MoteurVocal({ resultat() {}, erreur() {}, fin() {} }, 'fr-FR', {}).demarrer());
+}
+
 console.log(`RÉSULTAT : ${ok}/${n}`); process.exit(ok === n ? 0 : 1);

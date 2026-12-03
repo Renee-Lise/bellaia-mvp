@@ -30,7 +30,7 @@ Autorisé par la fondatrice le 03/12, **sur l'offre gratuite uniquement**. Aucun
 
 Le bandeau permanent de la préversion indique « base de test isolée » quand l'URL n'est pas celle de la production. Il affiche un avertissement rouge dans le cas contraire.
 
-**Reste à décider (fondatrice)** : les **autres branches** de préversion héritent encore des enregistrements partagés « production + preview », dont la clé de service et les identifiants de paiement de production. Il faut retirer la cible « preview » de ces enregistrements. La valeur de production n'est pas touchée, mais l'opération porte sur des enregistrements de production : elle demande donc votre accord explicite. Les anciennes préversions déjà construites restent reliées à la production.
+**Fait le 03/12 au soir (autorisé)** : la cible preview est retirée des variables de production, **toutes** les préversions utilisent bellaia-test par défaut, et Vercel Authentication protège toutes les préversions. Détail : `docs/securite/ENVIRONNEMENTS_VERCEL.md`. Constat antérieur : les **autres branches** de préversion héritent encore des enregistrements partagés « production + preview », dont la clé de service et les identifiants de paiement de production. Il faut retirer la cible « preview » de ces enregistrements. La valeur de production n'est pas touchée, mais l'opération porte sur des enregistrements de production : elle demande donc votre accord explicite. Les anciennes préversions déjà construites restent reliées à la production.
 
 ## 3. État au 03/12 (soir)
 
