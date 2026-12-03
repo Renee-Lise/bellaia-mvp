@@ -21,7 +21,7 @@ t('mes validations : aperçu + GO', v.mesValidations.map(a => a.cle).join() === 
 t('prestataire externe : régime fiscal (comptable)', v.prestataires.map(a => a.cle).join() === 'regime_fiscal');
 t('tâches de Claude : manuscrits (retrouvés au Drive) et travail en cours', v.claude.map(a => a.cle).join() === 'ticolibri_manuscrits,hotes_docs');
 t('récurrente : coûts réels', v.recurrentes.map(a => a.cle).join() === 'food_couts');
-t('à clôturer sur preuve : migrations remplacées par les vagues (rien n\'est clôturé automatiquement)', v.aCloturer.map(a => a.cle).join() === 'migrations_0130_0131' && v.aCloturer[0].statut === 'a_faire');
+t('migrations 0130-0132 planifiées = bloquées (pas terminées)', v.bloquees.map(a => a.cle).includes('migrations_0130_0131') && v.aCloturer.length === 0);
 t('ligne technique exclue de toutes les vues', !Object.values(v).flat().some(a => a.cle === 'suivi_exigences'));
 t('échues', v.echues.length === 1 && v.echues[0].cle === 'rgpd');
 t('terminées', v.terminees.length === 1);
@@ -32,8 +32,11 @@ t('4 aperçus : 0 tant que le lot A-bis n\'est pas déployé (pas immédiatement
 const acc = [{ statut: 'a_faire', cle: 'go_visuels_premium_production' }, { statut: 'a_faire', cle: 'premium_phase1' }];
 t('2 validations du même groupe = 1 intervention', A.compterActions(acc).personnelles === 1);
 t('chaque action classée porte responsable, dépendances, prochaine étape et preuve', Object.values(A.CLASSEMENT).every(k => k.responsable && Array.isArray(k.dependances) && k.suite && k.preuve));
-t('61 actions classées en 11 catégories possibles', Object.keys(A.CLASSEMENT).length === 61 && Object.keys(A.LIBELLES_TYPE).length === 11);
-t('les 5 actions vérifiées portent une preuve datée', ['bsh_prix_provisoires_publics', 'assistante_compte', 'migrations_0130_0131', 'assistante_espace_fondatrice', 'typescript_lots'].every(k => A.CLASSEMENT[k].type === 'a_cloturer' && /\d/.test(A.CLASSEMENT[k].preuve)));
+t('61 actions classées en 11 catégories possibles', Object.keys(A.CLASSEMENT).length === 61 && Object.keys(A.LIBELLES_TYPE).length === 13);
+t('décision prise (en cours) : plus une décision à prendre, hors badge', A.classer({ cle: 'rgpd_incident_1811', statut: 'en_cours' }).type === 'execution' && A.compterActions([{ cle: 'rgpd_incident_1811', statut: 'en_cours' }]).personnelles === 0);
+t('reporté : décision prise, hors badge', A.compterActions([{ cle: 'test_import_reel', statut: 'reporte' }]).personnelles === 0);
+t('masqué ou planifié n\'est pas terminé (BSH, 0130-0132)', A.CLASSEMENT.bsh_prix_provisoires_publics.type !== 'a_cloturer' && A.CLASSEMENT.migrations_0130_0131.type !== 'a_cloturer');
+t('les 5 actions vérifiées gardent une preuve datée ; seule la correction déployée (rôle assistante) est terminée', ['bsh_prix_provisoires_publics', 'assistante_compte', 'migrations_0130_0131', 'assistante_espace_fondatrice', 'typescript_lots'].every(k => /\d/.test(A.CLASSEMENT[k].preuve)) && Object.entries(A.CLASSEMENT).filter(([, k]) => k.type === 'a_cloturer').map(([c]) => c).join() === 'assistante_espace_fondatrice');
 // Badge
 let b = A.lireBadgeCache(null); t('sans cache : valeur inconnue (pas 0)', b.valeur === null && b.synchro === 'inconnu');
 b = A.badgeApresLecture(b, { ok: false }); t('erreur réseau sans historique : inconnu, jamais 0', b.valeur === null && b.synchro === 'inconnu');

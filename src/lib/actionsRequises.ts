@@ -35,12 +35,13 @@ export function compterActions(actions: ActionMin[], aujourdhui = new Date()) {
 // Le badge principal ne compte QUE les interventions personnelles de la fondatrice (décisions, validations),
 // regroupées quand une seule réponse suffit (ex. les aperçus). Rien n'est supprimé ni clôturé par cette règle :
 // une action « à clôturer » reste ouverte tant que la fondatrice n'a pas confirmé la preuve.
-export type TypeAction = "decision" | "validation" | "a_fournir" | "claude" | "core" | "collaborateur" | "partenaire" | "prestataire" | "bloquee" | "recurrente" | "a_cloturer";
+export type TypeAction = "decision" | "validation" | "a_fournir" | "execution" | "validation_technique" | "claude" | "core" | "collaborateur" | "partenaire" | "prestataire" | "bloquee" | "recurrente" | "a_cloturer";
 /** responsable, dépendances, prochaine étape et preuve de l'état (source vérifiée) accompagnent chaque action.
  *  `realisable: false` = intervention personnelle, mais pas réalisable immédiatement (exclue du badge, affichée). */
 export type Classement = { type: TypeAction; motif: string; responsable: string; dependances: string[]; suite: string; preuve: string; groupe?: string; realisable?: boolean };
 export const LIBELLES_TYPE: Record<TypeAction, string> = {
-  decision: "Mes décisions", validation: "Mes validations", a_fournir: "Informations à fournir", claude: "Tâches de Claude",
+  decision: "Mes décisions", validation: "Mes validations", a_fournir: "Informations à fournir", execution: "Décision prise · exécution en cours",
+  validation_technique: "Validation technique attendue", claude: "Tâches de Claude",
   core: "Tâches de Bellaïa Core", collaborateur: "Tâches des collaborateurs", partenaire: "Tâches des partenaires",
   prestataire: "Prestataires externes", bloquee: "Bloquées", recurrente: "Récurrentes", a_cloturer: "Terminées avec preuve (à confirmer)",
 };
@@ -106,11 +107,11 @@ export const CLASSEMENT: Record<string, Classement> = {
   secret_stories_paiements: c("bloquee", "Attend la ligne éditoriale et 0129.", F, ["secret_stories_ligne_editoriale", "0129"], "Après les deux."),
   ebooks_prix: c("bloquee", "Attend les réponses éditoriales.", F, ["ebooks_questions"], "Après les réponses."),
   food_couts: c("recurrente", "Tickets d'achat, chaque mois.", F, [], "Déposer les tickets du mois."),
-  bsh_prix_provisoires_publics: c("a_cloturer", "Réglée.", "Claude (preuve), fondatrice (confirmation)", [], "Clôturer avec la preuve.", { preuve: "03/12/2026 : 0 produit BSH visible en boutique (lecture de catalogue_produits)." }),
-  assistante_compte: c("a_cloturer", "Réglée.", "Claude (preuve), fondatrice (confirmation)", [], "Clôturer avec la preuve.", { preuve: "03/12/2026 : 2 comptes au rôle partenaire existent (lecture de profiles)." }),
-  migrations_0130_0131: c("a_cloturer", "Remplacée par le plan des vagues.", "Claude (preuve), fondatrice (confirmation)", [], "Clôturer avec la preuve.", { preuve: "03/12/2026 : 0130, 0131 et 0132 sont inscrites au plan des vagues (docs/deploiement/VAGUES_MIGRATIONS.md) ; décision par GO de vague." }),
+  bsh_prix_provisoires_publics: c("bloquee", "Produits masqués (0 visible le 03/12) mais prix toujours provisoires : masquer n'est pas régler.", F, ["prix fournisseurs Concorde Pro"], "Fixer les prix définitifs, puis réafficher.", { preuve: "03/12/2026 : 0 produit BSH visible en boutique (lecture de catalogue_produits)." }),
+  assistante_compte: c("validation_technique", "Comptes créés ; reste à vérifier que la bonne personne a les bons accès.", "Claude (contrôle), fondatrice (confirmation)", [], "Contrôler les accès de la partenaire Vil'Dor dans Accès & permissions.", { preuve: "03/12/2026 : 2 comptes partenaires, 11 permissions attribuées (lecture de profiles et bellaia_permissions)." }),
+  migrations_0130_0131: c("bloquee", "Planifiées dans les vagues, NON appliquées : une migration planifiée n'est pas exécutée.", F, ["GO de la vague concernée"], "GO de vague, puis application et contrôle.", { preuve: "03/12/2026 : 0130, 0131, 0132 absentes de supabase_migrations en production ; inscrites au plan des vagues." }),
   assistante_espace_fondatrice: c("a_cloturer", "Corrigée.", "Claude (preuve), fondatrice (confirmation)", [], "Clôturer avec la preuve.", { preuve: "Déploiement 0b3c20a : rôle relu en base, seul le rôle fondatrice ouvre l'espace fondatrice." }),
-  typescript_lots: c("a_cloturer", "Atteint.", "Claude (preuve), fondatrice (confirmation)", [], "Clôturer avec la preuve.", { preuve: "03/12/2026 : npx tsc --noEmit = 0 erreur sur la branche ; la production le reçoit avec le lot A-bis." }),
+  typescript_lots: c("validation_technique", "0 erreur sur la branche ; la production en compte encore environ 1 400 jusqu'au déploiement du lot A-bis.", "Claude", ["lot A-bis déployé"], "Contrôler après déploiement.", { preuve: "03/12/2026 : npx tsc --noEmit = 0 erreur sur le commit candidat." }),
 };
 
 // Catégorie de secours (action absente du classement) : déduite de la clé et du titre. Par prudence, une action
@@ -126,7 +127,11 @@ export function categorie(a: ActionCat): CategorieAction {
   return "decision";
 }
 export function classer(a: ActionCat): Classement {
-  const k = CLASSEMENT[a.cle || ""];
+  const k0 = CLASSEMENT[a.cle || ""];
+  // Le statut enregistré l'emporte : une décision prise n'apparaît plus comme une décision à prendre.
+  if (k0 && a.statut === "en_cours" && ["decision", "validation", "a_fournir", "bloquee"].includes(k0.type)) return { ...k0, type: "execution", realisable: false };
+  if (k0 && a.statut === "reporte") return { ...k0, type: "bloquee", motif: "Reporté par décision de la fondatrice. " + k0.motif, realisable: false };
+  const k = k0;
   if (k) return k;
   const c = categorie(a);
   const base = { responsable: F, dependances: [] as string[], suite: "À classer lors de la prochaine revue.", preuve: "Action non encore classée" };
@@ -149,7 +154,7 @@ export function vuesMissions(actions: ActionCat[], aujourdhui = new Date()) {
   const par = (t: TypeAction) => ouvertes.filter(a => classer(a).type === t);
   return {
     mesDecisions: par("decision"), mesValidations: par("validation"), aFournir: par("a_fournir"),
-    claude: par("claude"), core: par("core"), collaborateurs: par("collaborateur"), partenaires: par("partenaire"), prestataires: par("prestataire"),
+    execution: par("execution"), validationTechnique: par("validation_technique"), claude: par("claude"), core: par("core"), collaborateurs: par("collaborateur"), partenaires: par("partenaire"), prestataires: par("prestataire"),
     bloquees: par("bloquee"), recurrentes: par("recurrente"), aCloturer: par("a_cloturer"),
     echues: ouvertes.filter(a => !!a.date_limite && (a.date_limite as string) < jour),
     terminees: actions.filter(a => !estTechnique(a) && STATUTS_FERMES.includes(a.statut || "")),

@@ -12,7 +12,7 @@ import { deposerPrive, ouvrirPrive, nomFichierSur } from "./equipeLib";
 import { compterActions, estOuverte, vuesMissions, classer, LIBELLES_TYPE } from "../../lib/actionsRequises";
 
 const CLE_CACHE_LISTE = "bellaia_actions_liste";
-const VUES: [string, string][] = [["mesDecisions", "Mes décisions"], ["mesValidations", "Mes validations"], ["aFournir", "À fournir"], ["claude", "Tâches de Claude"], ["core", "Bellaïa Core"], ["collaborateurs", "Collaborateurs"], ["partenaires", "Partenaires"], ["prestataires", "Prestataires"], ["bloquees", "Bloquées"], ["recurrentes", "Récurrentes"], ["aCloturer", "Terminées (preuve)"], ["echues", "Échues"], ["terminees", "Terminées"], ["toutes", "Toutes"]];
+const VUES: [string, string][] = [["mesDecisions", "Mes décisions"], ["mesValidations", "Mes validations"], ["aFournir", "À fournir"], ["execution", "Décidé · en cours"], ["validationTechnique", "Validation technique"], ["claude", "Tâches de Claude"], ["core", "Bellaïa Core"], ["collaborateurs", "Collaborateurs"], ["partenaires", "Partenaires"], ["prestataires", "Prestataires"], ["bloquees", "Bloquées"], ["recurrentes", "Récurrentes"], ["aCloturer", "Terminées (preuve)"], ["echues", "Échues"], ["terminees", "Terminées"], ["toutes", "Toutes"]];
 
 const SA = "system-ui, -apple-system, sans-serif";
 const C = { card: "rgba(255,255,255,0.05)", ligne: "rgba(255,255,255,0.12)", texte: "#f1ece0", doux: "rgba(241,236,224,0.62)", or: "#c9a96e", ok: "#4ade80", rouge: "#f87171", orange: "#fb923c", bleu: "#60a5fa" };
