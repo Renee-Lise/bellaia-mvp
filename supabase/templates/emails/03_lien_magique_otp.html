@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light only"><title>Votre lien de connexion</title></head>
+<body style="margin:0;padding:0;background:#f6e3e0">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f6e3e0"><tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;background:#ffffff;border-radius:14px;overflow:hidden">
+<tr><td style="background:#0f1b33;padding:22px 32px;font-family:Georgia,'Times New Roman',serif;font-size:24px;color:#c9a96e;letter-spacing:1px">Bellaïa</td></tr>
+<tr><td style="height:3px;background:#c9a96e;font-size:0;line-height:0">&nbsp;</td></tr>
+<tr><td style="padding:28px 32px 8px;font-family:Georgia,'Times New Roman',serif;font-size:22px;line-height:28px;color:#0f1b33">Votre lien de connexion</td></tr>
+<tr><td style="padding:0 32px 16px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:23px;color:#1d2433">Voici votre lien de connexion à Bellaïa. Vous pouvez aussi saisir le code ci-dessous.</td></tr>
+<tr><td align="center" style="padding:0 32px 24px"><div style="display:inline-block;padding:12px 24px;background:#f6e3e0;border-radius:8px;font-family:'Courier New',monospace;font-size:28px;letter-spacing:6px;font-weight:bold;color:#0f1b33">{{ .Token }}</div></td></tr><tr><td align="center" style="padding:8px 32px 24px">
+<table role="presentation" cellpadding="0" cellspacing="0"><tr><td bgcolor="#c9a96e" style="border-radius:8px">
+<a href="{{ .ConfirmationURL }}" style="display:inline-block;padding:14px 28px;font-family:Arial,Helvetica,sans-serif;font-size:16px;font-weight:bold;color:#0f1b33;text-decoration:none;border-radius:8px">Me connecter</a>
+</td></tr></table></td></tr>
+<tr><td style="padding:0 32px 16px;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:18px;color:#5b6170">Si le bouton ne fonctionne pas, copiez ce lien dans votre navigateur :<br><a href="{{ .ConfirmationURL }}" style="color:#0f1b33;word-break:break-all">{{ .ConfirmationURL }}</a></td></tr>
+<tr><td style="padding:0 32px 20px;font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:21px;color:#5b6170">Ce lien est personnel, à usage unique et expire rapidement. Si vous n'êtes pas à l'origine de cette demande, ignorez ce message : rien ne sera modifié.</td></tr>
+
+<tr><td style="background:#0f1b33;padding:18px 32px;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:18px;color:#c9cfdb">Message automatique de Bellaïa, envoyé à {{ .Email }}. Ne transférez pas cet e-mail : ses liens sont personnels.</td></tr>
+</table></td></tr></table></body></html>
