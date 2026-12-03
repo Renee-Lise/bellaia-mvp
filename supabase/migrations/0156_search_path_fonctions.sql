@@ -10,10 +10,10 @@ do $$ begin if to_regprocedure('public.log_document_statut()') is not null then 
 do $$ begin if to_regprocedure('public.log_paiement_statut()') is not null then alter function public.log_paiement_statut() set search_path = public, extensions; end if; end $$;
 do $$ begin if to_regprocedure('public.log_pay_statut()') is not null then alter function public.log_pay_statut() set search_path = public, extensions; end if; end $$;
 do $$ begin if to_regprocedure('public.maj_conversation_updated_at()') is not null then alter function public.maj_conversation_updated_at() set search_path = public, extensions; end if; end $$;
-do $$ begin if to_regprocedure('public.salon_pseudo_propre(p text)') is not null then alter function public.salon_pseudo_propre(p text) set search_path = public, extensions; end if; end $$;
+do $$ begin if to_regprocedure('public.salon_pseudo_propre(text)') is not null then alter function public.salon_pseudo_propre(text) set search_path = public, extensions; end if; end $$;
 do $$ begin if to_regprocedure('public.set_invoice_number()') is not null then alter function public.set_invoice_number() set search_path = public, extensions; end if; end $$;
 do $$ begin if to_regprocedure('public.set_quote_number()') is not null then alter function public.set_quote_number() set search_path = public, extensions; end if; end $$;
 do $$ begin if to_regprocedure('public.set_updated_at()') is not null then alter function public.set_updated_at() set search_path = public, extensions; end if; end $$;
-do $$ begin if to_regprocedure('public.unaccent_safe(t text)') is not null then alter function public.unaccent_safe(t text) set search_path = public, extensions; end if; end $$;
+do $$ begin if to_regprocedure('public.unaccent_safe(text)') is not null then alter function public.unaccent_safe(text) set search_path = public, extensions; end if; end $$;
 do $$ begin if to_regprocedure('public.update_invoice_on_payment()') is not null then alter function public.update_invoice_on_payment() set search_path = public, extensions; end if; end $$;
 do $$ begin if to_regprocedure('public.update_nb_mots()') is not null then alter function public.update_nb_mots() set search_path = public, extensions; end if; end $$;
