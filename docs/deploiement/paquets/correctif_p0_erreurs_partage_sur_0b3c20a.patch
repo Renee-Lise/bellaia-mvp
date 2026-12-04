@@ -1,0 +1,676 @@
+From 12e0d63ff787abdc0e6d5a6fc7336618b5911abf Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 4 Dec 2026 05:06:15 +0000
+Subject: [PATCH 1/2] =?UTF-8?q?P0=20iPhone=20:=20plus=20d'=C3=A9cran=20?=
+ =?UTF-8?q?=C2=AB=20Erreur=20captur=C3=A9e=20=E2=80=94=20Script=20error.?=
+ =?UTF-8?q?=20=C2=BB=20au=20partage=20;=20erreurs=20class=C3=A9es,=20anony?=
+ =?UTF-8?q?mis=C3=A9es,=20not=C3=A9es=20;=20bandeau=20discret=20pour=20les?=
+ =?UTF-8?q?=20seules=20erreurs=20de=20Bella=C3=AFa?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Correctif ciblé et indépendant sur la production 0b3c20a ; aucune migration.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_011dUoRTpeNEWd2mYPTAH8uJ
+---
+ next.config.js                         |   2 +
+ src/app/api/diagnostic/route.ts        |  40 ++++++++
+ src/components/ClientWrapper.tsx       |  66 ++-----------
+ src/components/SurveillanceErreurs.tsx |  97 +++++++++++++++++++
+ src/lib/erreursClient.ts               | 126 +++++++++++++++++++++++++
+ tests/iphone/t_erreurs_partage.js      |  88 +++++++++++++++++
+ tests/unit/charger_ts.js               |  16 ++++
+ tests/unit/t_erreurs_client.js         |  61 ++++++++++++
+ 8 files changed, 437 insertions(+), 59 deletions(-)
+ create mode 100644 src/app/api/diagnostic/route.ts
+ create mode 100644 src/components/SurveillanceErreurs.tsx
+ create mode 100644 src/lib/erreursClient.ts
+ create mode 100644 tests/iphone/t_erreurs_partage.js
+ create mode 100644 tests/unit/charger_ts.js
+ create mode 100644 tests/unit/t_erreurs_client.js
+
+diff --git a/next.config.js b/next.config.js
+index aa4aa13..affd7a7 100644
+--- a/next.config.js
++++ b/next.config.js
+@@ -1,6 +1,8 @@
+ /** @type {import('next').NextConfig} */
+ const nextConfig = {
+   reactStrictMode: true,
++  // Version notée avec chaque incident de diagnostic (7 premiers caractères du commit).
++  env: { NEXT_PUBLIC_VERSION_APP: (process.env.VERCEL_GIT_COMMIT_SHA || "").slice(0, 7) || "locale" },
+   typescript: {
+     ignoreBuildErrors: true,
+   },
+diff --git a/src/app/api/diagnostic/route.ts b/src/app/api/diagnostic/route.ts
+new file mode 100644
+index 0000000..f7c3c91
+--- /dev/null
++++ b/src/app/api/diagnostic/route.ts
+@@ -0,0 +1,40 @@
++// Journal de diagnostic côté client (anomalie P0 du 24/11) : incidents de navigation et de chargement.
++// Reçoit UNIQUEMENT des champs techniques sur liste blanche (type, module, version, écran, appareil
++// résumé) ; tout le reste est ignoré. Rien n'est stocké en base : une ligne est écrite dans les journaux
++// du serveur (Vercel), préfixée [diagnostic-client], pour recouper un incident signalé sur iPhone.
++import { NextRequest, NextResponse } from "next/server";
++
++export const dynamic = "force-dynamic";
++
++const TYPES = new Set(["module_version_obsolete", "module_erreur", "ecran_erreur", "nouvelle_version_detectee", "mise_a_jour_acceptee", "ecran_restaure", "session_autre_base_ecartee", "cache_reinitialise", "actualisation_manuelle", "erreur_client"]);
++const CATEGORIES = new Set(["externe_opaque", "externe_script", "version_obsolete", "reseau", "sans_gravite", "application"]);
++const nombre = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 && v < 1e7 ? Math.floor(v) : undefined);
++const court = (v: unknown, n = 120) => (typeof v === "string" ? v.replace(/[\r\n\t]+/g, " ").replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, "[courriel]").replace(/eyJ[\w-]+\.[\w-]+\.[\w-]+/g, "[jeton]").slice(0, n) : undefined);
++
++export async function POST(req: NextRequest) {
++  let corps: any = null;
++  try { const t = await req.text(); if (t.length > 4000) return new NextResponse(null, { status: 413 }); corps = JSON.parse(t); } catch { return new NextResponse(null, { status: 400 }); }
++  if (!corps || !TYPES.has(corps.type)) return new NextResponse(null, { status: 400 });
++  const ligne = {
++    type: corps.type,
++    module: court(corps.module, 60),
++    detail: court(corps.detail, 240),
++    version_client: court(corps.version, 20),
++    version_serveur: process.env.NEXT_PUBLIC_VERSION_APP || "locale",
++    ecran: court(corps.ecran, 60),
++    appareil: court(corps.appareil, 60),
++    // Erreur du navigateur (P0 iPhone) : classement et contexte techniques uniquement, déjà anonymisés côté client.
++    ...(corps.type === "erreur_client" ? {
++      categorie: CATEGORIES.has(corps.categorie) ? corps.categorie : "inconnue",
++      fichier: court(corps.fichier, 120),
++      ligne: nombre(corps.ligne), colonne: nombre(corps.colonne),
++      pile: court(corps.pile, 160),
++      rejet: corps.rejet === true,
++      visibilite: corps.visibilite === "hidden" || corps.visibilite === "visible" ? corps.visibilite : "inconnue",
++      autour_du_partage: corps.autourDuPartage === true,
++      installee: corps.installee === true,
++    } : {}),
++  };
++  console.log("[diagnostic-client]", JSON.stringify(ligne));
++  return new NextResponse(null, { status: 204 });
++}
+diff --git a/src/components/ClientWrapper.tsx b/src/components/ClientWrapper.tsx
+index 1a20e20..4489df9 100644
+--- a/src/components/ClientWrapper.tsx
++++ b/src/components/ClientWrapper.tsx
+@@ -1,7 +1,7 @@
+ 'use client';
+ 
+-import { useEffect, useState } from "react";
+ import dynamic from "next/dynamic";
++import SurveillanceErreurs from "./SurveillanceErreurs";
+ 
+ const BellaiaApp = dynamic(
+   () => import("./BellaiaApp"),
+@@ -25,64 +25,12 @@ const BellaiaApp = dynamic(
+ );
+ 
+ // ═══════════════════════════════════════════════════════════
+-// Capture directe des erreurs non catchées (event handler, promesse
+-// non gérée) — error.tsx/global-error.tsx ne couvrent que les erreurs
+-// de rendu React ; l'écran générique "Application error: a
+-// client-side exception has occurred" que Next.js affiche à la place
+-// vient justement d'une erreur de CE type (sinon error.tsx l'aurait
+-// affichée). Ce composant écoute les mêmes évènements navigateur que
+-// Next.js, mais affiche le message réel au lieu de le masquer.
++// Erreurs du navigateur (P0 du 04/12/2026) : l'ancien écran plein « Erreur capturée » remplaçait toute
++// l'application pour n'importe quelle erreur, y compris « Script error. » (erreur opaque injectée par Safari
++// à l'ouverture du menu Partager). Désormais : SurveillanceErreurs classe chaque erreur, l'anonymise et la note ;
++// seules les erreurs du code de Bellaïa affichent un bandeau discret, et l'application reste utilisable.
++// Les erreurs d'affichage React restent gérées par error.tsx et global-error.tsx.
+ // ═══════════════════════════════════════════════════════════
+ export default function ClientWrapper() {
+-  const [erreur, setErreur] = useState<string | null>(null);
+-
+-  useEffect(() => {
+-    const surErreur = (e: ErrorEvent) => {
+-      setErreur(
+-        (e.error?.stack || e.message || "Erreur inconnue") +
+-        "\n\n(fichier: " + (e.filename || "?") + ":" + (e.lineno || "?") + ")"
+-      );
+-    };
+-    const surRejet = (e: PromiseRejectionEvent) => {
+-      const r = e.reason;
+-      setErreur(
+-        "Promesse rejetée : " + (r?.stack || r?.message || String(r))
+-      );
+-    };
+-    window.addEventListener("error", surErreur);
+-    window.addEventListener("unhandledrejection", surRejet);
+-    return () => {
+-      window.removeEventListener("error", surErreur);
+-      window.removeEventListener("unhandledrejection", surRejet);
+-    };
+-  }, []);
+-
+-  if (erreur) {
+-    return (
+-      <div style={{
+-        minHeight: "100vh", display: "flex", flexDirection: "column",
+-        alignItems: "center", justifyContent: "center", padding: 24,
+-        background: "#0d0b12", color: "#f4f0e8",
+-        fontFamily: "system-ui, -apple-system, sans-serif", textAlign: "center",
+-      }}>
+-        <div style={{ fontSize: 40, marginBottom: 12 }}>⚠️</div>
+-        <div style={{ fontFamily: "Georgia, serif", fontSize: 18, color: "#c9a84c", marginBottom: 10 }}>
+-          Erreur capturée
+-        </div>
+-        <pre style={{
+-          fontSize: 11, color: "rgba(244,240,232,0.8)", maxWidth: 480,
+-          background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)",
+-          borderRadius: 10, padding: "12px 14px", marginBottom: 20,
+-          whiteSpace: "pre-wrap", wordBreak: "break-word", textAlign: "left", lineHeight: 1.6,
+-        }}>{erreur}</pre>
+-        <button onClick={() => { setErreur(null); window.location.reload(); }} style={{
+-          background: "rgba(201,168,76,0.15)", border: "1px solid rgba(201,168,76,0.4)",
+-          borderRadius: 10, padding: "10px 20px", color: "#c9a84c", fontWeight: 700,
+-          cursor: "pointer", fontSize: 13,
+-        }}>Recharger</button>
+-      </div>
+-    );
+-  }
+-
+-  return <BellaiaApp />;
++  return <><BellaiaApp /><SurveillanceErreurs /></>;
+ }
+diff --git a/src/components/SurveillanceErreurs.tsx b/src/components/SurveillanceErreurs.tsx
+new file mode 100644
+index 0000000..0df9ea8
+--- /dev/null
++++ b/src/components/SurveillanceErreurs.tsx
+@@ -0,0 +1,97 @@
++"use client";
++// ═══════════════════════════════════════════════════════════
++// Surveillance des erreurs du navigateur (04/12/2026, P0 iPhone « Script error. » au partage).
++// Remplace l'ancien écran plein « Erreur capturée » qui effaçait toute l'application pour n'importe quelle erreur,
++// y compris les erreurs opaques injectées par Safari à l'ouverture du menu Partager.
++//  • erreurs extérieures, réseau ou sans gravité : notées, jamais affichées ;
++//  • erreur du code de Bellaïa : bandeau discret (Actualiser / Fermer), l'application reste utilisable ;
++//  • version obsolète : proposition de mise à jour (ou délégation à l'alerte de version si elle existe) ;
++//  • visibilitychange / pagehide / pageshow : mémorisés pour reconnaître une erreur survenue autour du partage ;
++//  • journal local anonymisé (« bellaia-erreurs ») + transmission technique à /api/diagnostic (liste blanche).
++// Règles : src/lib/erreursClient.ts
++// ═══════════════════════════════════════════════════════════
++import { useEffect, useRef, useState } from "react";
++import { CLE_JOURNAL_ERREURS, MAX_JOURNAL_ERREURS, estDoublon, incident, type Incident } from "@/lib/erreursClient";
++
++const VERSION = process.env.NEXT_PUBLIC_VERSION_APP || "locale";
++
++export function journalErreurs(): Incident[] { try { return JSON.parse(localStorage.getItem(CLE_JOURNAL_ERREURS) || "[]") || []; } catch { return []; } }
++
++function noter(inc: Incident): boolean {
++  const l = journalErreurs();
++  if (estDoublon(l, inc)) return false;
++  try { localStorage.setItem(CLE_JOURNAL_ERREURS, JSON.stringify([...l, inc].slice(-MAX_JOURNAL_ERREURS))); } catch { /* stockage indisponible */ }
++  try {
++    const corps = JSON.stringify({ type: "erreur_client", ...inc, detail: inc.message, appareil: appareil() });
++    if (navigator.sendBeacon) navigator.sendBeacon("/api/diagnostic", new Blob([corps], { type: "application/json" }));
++    else fetch("/api/diagnostic", { method: "POST", body: corps, headers: { "Content-Type": "application/json" }, keepalive: true }).catch(() => {});
++  } catch { /* transmission impossible : le journal local suffit */ }
++  return true;
++}
++
++function installee(): boolean {
++  try { return (navigator as any).standalone === true || window.matchMedia?.("(display-mode: standalone)").matches === true; } catch { return false; }
++}
++function appareil(): string {
++  const ua = navigator.userAgent || "";
++  const ios = ua.match(/OS (\d+)_(\d+)/);
++  const a = /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) ? "iPad" : /Android/.test(ua) ? "Android" : /Mac/.test(ua) ? "Mac" : /Windows/.test(ua) ? "Windows" : "autre";
++  return `${a}${ios ? ` iOS ${ios[1]}.${ios[2]}` : ""} · ${installee() ? "application installée" : "navigateur"}`;
++}
++
++export default function SurveillanceErreurs({ surVersionObsolete, ecran }: { surVersionObsolete?: (raison: unknown) => void; ecran?: () => string | null }) {
++  const [bandeau, setBandeau] = useState<null | "erreur" | "mise_a_jour">(null);
++  const masque = useRef<number | null>(null);
++
++  useEffect(() => {
++    const ctx = () => ({ visibilite: document.visibilityState, dernierMasquageMs: masque.current, installee: installee(), version: VERSION, ecran: ecran?.() || null });
++    const traiter = (inc: Incident, raison: unknown) => {
++      noter(inc);
++      if (inc.decision === "mise_a_jour") { if (surVersionObsolete) surVersionObsolete(raison); else setBandeau("mise_a_jour"); }
++      else if (inc.decision === "bandeau") setBandeau(b => b || "erreur");
++    };
++    const surErreur = (e: ErrorEvent) => {
++      const inc = incident({ message: e.message, filename: e.filename, lineno: e.lineno, colno: e.colno, stack: e.error?.stack, nom: e.error?.name }, location.origin, ctx());
++      if (inc.decision !== "bandeau") e.preventDefault?.();
++      traiter(inc, e.error || e.message);
++    };
++    const surRejet = (e: PromiseRejectionEvent) => {
++      const r: any = e.reason;
++      const inc = incident({ message: r?.message ?? (typeof r === "string" ? r : ""), stack: r?.stack, nom: r?.name, rejet: true }, location.origin, ctx());
++      if (inc.decision !== "bandeau") e.preventDefault?.();
++      traiter(inc, r);
++    };
++    // Menu Partager, changement d'application, verrouillage : la page passe « hidden » puis revient.
++    const surVisibilite = () => { if (document.visibilityState === "hidden") masque.current = Date.now(); };
++    const surMasquage = () => { masque.current = Date.now(); };
++    const surRetour = (e: PageTransitionEvent) => { if (e.persisted) masque.current = Date.now(); };
++    window.addEventListener("error", surErreur);
++    window.addEventListener("unhandledrejection", surRejet);
++    document.addEventListener("visibilitychange", surVisibilite);
++    window.addEventListener("pagehide", surMasquage);
++    window.addEventListener("pageshow", surRetour);
++    return () => {
++      window.removeEventListener("error", surErreur);
++      window.removeEventListener("unhandledrejection", surRejet);
++      document.removeEventListener("visibilitychange", surVisibilite);
++      window.removeEventListener("pagehide", surMasquage);
++      window.removeEventListener("pageshow", surRetour);
++    };
++  }, [surVersionObsolete, ecran]);
++
++  if (!bandeau) return null;
++  const btn = (principal: boolean): React.CSSProperties => ({ minHeight: 44, padding: "8px 14px", borderRadius: 10, border: "1px solid " + (principal ? "#c9a84c" : "rgba(255,255,255,0.25)"), background: principal ? "rgba(201,168,76,0.2)" : "transparent", color: principal ? "#f5c76a" : "#f4f0e8", fontWeight: 700, fontSize: 14, cursor: "pointer" });
++  return (
++    <div role="status" data-testid="bandeau-erreur" style={{ position: "fixed", left: 12, right: 12, bottom: "calc(84px + env(safe-area-inset-bottom,0px))", zIndex: 2100, maxWidth: 520, margin: "0 auto", background: "#17131f", border: "1px solid rgba(201,168,76,0.5)", borderRadius: 14, padding: "12px 14px", color: "#f4f0e8", fontFamily: "-apple-system,system-ui,sans-serif", boxShadow: "0 10px 40px rgba(0,0,0,0.5)" }}>
++      <div style={{ fontSize: 14, lineHeight: 1.45 }}>
++        {bandeau === "mise_a_jour"
++          ? <>Une nouvelle version de Bellaïa est disponible. Mettez à jour pour continuer (rien n'est perdu).</>
++          : <>Une action n'a pas pu aboutir. Vous pouvez continuer ; si l'écran ne répond plus, actualisez Bellaïa. L'incident a été noté sans aucune donnée personnelle.</>}
++      </div>
++      <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
++        <button data-testid="bandeau-erreur-actualiser" style={btn(true)} onClick={() => { try { location.reload(); } catch { /* rien */ } }}>{bandeau === "mise_a_jour" ? "Mettre à jour" : "Actualiser"}</button>
++        <button data-testid="bandeau-erreur-fermer" style={btn(false)} onClick={() => setBandeau(null)}>Fermer</button>
++      </div>
++    </div>
++  );
++}
+diff --git a/src/lib/erreursClient.ts b/src/lib/erreursClient.ts
+new file mode 100644
+index 0000000..70ee019
+--- /dev/null
++++ b/src/lib/erreursClient.ts
+@@ -0,0 +1,126 @@
++// ═══════════════════════════════════════════════════════════
++// Erreurs du navigateur : classement, anonymisation, décision d'affichage (04/12/2026, P0 iPhone).
++//
++// Anomalie : sur iPhone, appuyer sur « Partager » affichait « Erreur capturée — Script error. (fichier: ?:?) »
++// et remplaçait toute l'application. « Script error. » sans fichier est une erreur OPAQUE : le navigateur en masque
++// le contenu parce qu'elle ne vient pas du code de Bellaïa (scripts injectés par Safari à l'ouverture du menu de
++// partage, extensions, traduction, gestionnaire de mots de passe…). Ce n'est pas une panne de Bellaïa.
++//
++// Règles :
++//  • une erreur extérieure (opaque, extension, autre domaine) n'interrompt JAMAIS l'application : elle est notée ;
++//  • une erreur du code de Bellaïa hors affichage (bouton, minuterie) n'efface plus l'écran : bandeau discret
++//    « Actualiser / Fermer » ; les erreurs d'affichage restent gérées par error.tsx / global-error.tsx ;
++//  • une version obsolète (fichier JavaScript introuvable après une mise en ligne) propose la mise à jour ;
++//  • le journal ne contient ni courriel, ni jeton, ni numéro, ni paramètres d'adresse, ni contenu.
++// Module autonome (aucune dépendance) : utilisable par la production comme par la branche.
++// Testé : tests/unit/t_erreurs_client.js
++// ═══════════════════════════════════════════════════════════
++
++export type Categorie = "externe_opaque" | "externe_script" | "version_obsolete" | "reseau" | "sans_gravite" | "application";
++export type Decision = "ignorer" | "bandeau" | "mise_a_jour";
++export type ErreurBrute = { message?: string | null; filename?: string | null; lineno?: number | null; colno?: number | null; stack?: string | null; nom?: string | null; rejet?: boolean };
++
++const RE_VERSION = /Loading chunk|ChunkLoadError|dynamically imported module|Importing a module script failed|Failed to fetch dynamically|error loading dynamically imported module/i;
++const RE_RESEAU = /^(TypeError: )?(Failed to fetch|Load failed|NetworkError when attempting to fetch resource|The network connection was lost|cancelled|annulé)\.?$/i;
++// Bruit connu des navigateurs, sans effet sur l'application.
++const RE_SANS_GRAVITE = /ResizeObserver loop (limit exceeded|completed with undelivered notifications)|^AbortError|The operation was aborted|The user aborted a request|NotAllowedError: The request is not allowed by the user agent|webkitExitFullScreen|Non-Error promise rejection captured/i;
++
++/** Origine d'un fichier : « meme » (code de Bellaïa), « autre » (autre domaine ou extension), « inconnue ». */
++export function origineFichier(fichier: string | null | undefined, origine: string): "meme" | "autre" | "inconnue" {
++  const f = String(fichier || "").trim();
++  if (!f) return "inconnue";
++  if (/^(safari-|webkit-|chrome-|moz-|ms-browser-)?extension:|^webkit-masked-url:|^user-script:|^about:|^blob:|^data:/i.test(f)) return "autre";
++  try { return new URL(f).origin === origine ? "meme" : "autre"; } catch { return "inconnue"; }
++}
++
++/** Classe une erreur. `origine` = window.location.origin. */
++export function classer(e: ErreurBrute, origine: string): Categorie {
++  const msg = String(e.message || "").trim();
++  const texte = `${e.nom || ""} ${msg} ${e.stack || ""}`;
++  if (RE_VERSION.test(texte)) return "version_obsolete";
++  if (RE_SANS_GRAVITE.test(texte)) return "sans_gravite";
++  if (RE_RESEAU.test(msg)) return "reseau";
++  // Erreur opaque : le navigateur masque une erreur venant d'ailleurs (message générique, sans fichier ni ligne).
++  if (!e.rejet && (/^Script error\.?$/i.test(msg) || (!msg && !e.filename)) && !e.stack) return "externe_opaque";
++  if (!e.rejet) {
++    const o = origineFichier(e.filename, origine);
++    if (o === "autre") return "externe_script";
++    if (o === "inconnue" && !e.stack) return "externe_opaque";
++  }
++  return "application";
++}
++
++/** Ce que voit la personne. Jamais d'écran plein qui remplace l'application. */
++export function decision(c: Categorie): Decision {
++  if (c === "version_obsolete") return "mise_a_jour";
++  if (c === "application") return "bandeau";
++  return "ignorer";
++}
++
++/** Retire tout ce qui pourrait identifier une personne ou exposer un secret. */
++export function anonymiser(texte: string | null | undefined, max = 240): string {
++  return String(texte || "")
++    .replace(/eyJ[\w-]+\.[\w-]+\.[\w-]+/g, "[jeton]")
++    .replace(/\b(sb_(publishable|secret)_|sk-|pk_|rk_|sk_live|sk_test)[\w-]+/gi, "[cle]")
++    .replace(/(apikey|token|key|secret|password|mot_de_passe|authorization)=([^&\s"']+)/gi, "$1=[masque]")
++    .replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, "[courriel]")
++    .replace(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi, "[id]")
++    .replace(/\+?\d[\d .-]{7,}\d/g, "[numero]")
++    .replace(/(https?:\/\/[^\s?#"')]+)[?#][^\s"')]*/g, "$1")
++    .replace(/[\r\n\t]+/g, " ")
++    .slice(0, max);
++}
++
++/** Fichier réduit à son chemin (sans domaine ni paramètres) quand il appartient à Bellaïa ; sinon « externe ». */
++export function fichierCourt(fichier: string | null | undefined, origine: string): string {
++  const o = origineFichier(fichier, origine);
++  if (o === "inconnue") return "?";
++  if (o === "autre") return "externe";
++  try { return new URL(String(fichier)).pathname.slice(0, 120); } catch { return "?"; }
++}
++
++/** Première ligne utile de la pile d'appels, anonymisée, sans domaine. */
++export function premiereLigne(stack: string | null | undefined, origine: string): string {
++  const l = String(stack || "").split("\n").map(x => x.trim()).find(x => /(\.js|\.tsx?|:\d+:\d+)/.test(x)) || "";
++  return anonymiser(l.split(origine).join(""), 160);
++}
++
++export type Contexte = { visibilite?: string; dernierMasquageMs?: number | null; installee?: boolean; version?: string; ecran?: string | null };
++export type Incident = {
++  quand: string; categorie: Categorie; decision: Decision; message: string; fichier: string; ligne: number | null; colonne: number | null;
++  pile: string; rejet: boolean; visibilite: string; autourDuPartage: boolean; installee: boolean; version: string; ecran: string | null;
++};
++
++/** Une erreur survenue page masquée ou moins de 5 s après un masquage (menu Partager, changement d'app) est marquée. */
++export function autourDuPartage(c: Contexte, maintenantMs: number): boolean {
++  if (c.visibilite === "hidden") return true;
++  return typeof c.dernierMasquageMs === "number" && maintenantMs - c.dernierMasquageMs >= 0 && maintenantMs - c.dernierMasquageMs < 5000;
++}
++
++/** Incident prêt à être noté et transmis : uniquement des informations techniques anonymisées. */
++export function incident(e: ErreurBrute, origine: string, ctx: Contexte = {}, maintenant = new Date()): Incident {
++  const categorie = classer(e, origine);
++  return {
++    quand: maintenant.toISOString(), categorie, decision: decision(categorie),
++    message: anonymiser(e.message || e.nom || "", 200),
++    fichier: fichierCourt(e.filename, origine),
++    ligne: typeof e.lineno === "number" && e.lineno > 0 ? e.lineno : null,
++    colonne: typeof e.colno === "number" && e.colno > 0 ? e.colno : null,
++    pile: premiereLigne(e.stack, origine),
++    rejet: !!e.rejet,
++    visibilite: ctx.visibilite || "inconnue",
++    autourDuPartage: autourDuPartage(ctx, maintenant.getTime()),
++    installee: !!ctx.installee,
++    version: anonymiser(ctx.version || "", 20),
++    ecran: ctx.ecran ? anonymiser(ctx.ecran, 60) : null,
++  };
++}
++
++/** Évite d'inonder le journal : même catégorie + même message en moins de 10 s = doublon. */
++export function estDoublon(precedents: Incident[], nouveau: Incident): boolean {
++  const t = Date.parse(nouveau.quand);
++  return precedents.some(p => p.categorie === nouveau.categorie && p.message === nouveau.message && t - Date.parse(p.quand) < 10_000);
++}
++
++export const CLE_JOURNAL_ERREURS = "bellaia-erreurs";
++export const MAX_JOURNAL_ERREURS = 30;
+diff --git a/tests/iphone/t_erreurs_partage.js b/tests/iphone/t_erreurs_partage.js
+new file mode 100644
+index 0000000..8f8df71
+--- /dev/null
++++ b/tests/iphone/t_erreurs_partage.js
+@@ -0,0 +1,88 @@
++// P0 iPhone : « Erreur capturée — Script error. (fichier: ?:?) » en appuyant sur Partager.
++// SIMULATEUR Chromium iPhone 13 (PAS un iPhone réel ; la feuille de partage d'iOS n'existe pas dans Chromium).
++// Reproduction fidèle de la cause : un script servi par une AUTRE origine lève une erreur ; le navigateur la masque
++// en « Script error. » sans fichier, exactement comme les scripts injectés par Safari. Le menu Partager est simulé
++// par le passage de la page en « hidden » (visibilitychange + pagehide) puis son retour (pageshow).
++// Usage : serveur de l'application sur BASE (défaut http://localhost:3160), puis node tests/iphone/t_erreurs_partage.js [captures]
++const { chromium, devices } = require('playwright'); const http = require('http');
++const BASE = process.env.BASE || 'http://localhost:3160'; const DOSSIER = process.argv[2] || null;
++let ok = 0, n = 0; const t = (nom, v) => { n++; if (v) ok++; console.log(v ? '✅' : '❌', nom); };
++const attendre = ms => new Promise(r => setTimeout(r, ms));
++
++(async () => {
++  // Origine étrangère : script qui lève une erreur (masquée par le navigateur car sans en-têtes CORS)
++  const etranger = http.createServer((q, r) => { r.writeHead(200, { 'Content-Type': 'application/javascript' }); r.end('throw new Error("secret marie@exemple.fr eyJa.eyJb.c");'); }).listen(3199);
++  const b = await chromium.launch(); const ctx = await b.newContext({ ...devices['iPhone 13'] }); const p = await ctx.newPage();
++  const diag = []; p.on('request', r => { if (r.url().includes('/api/diagnostic')) diag.push(r.postData() || ''); });
++  await p.goto(BASE + '/'); await p.waitForSelector('input[type="email"]', { timeout: 180000 });
++  const appVisible = async () => (await p.$('input[type="email"]')) !== null && (await p.locator('text=Erreur capturée').count()) === 0;
++  const journal = () => p.evaluate(() => JSON.parse(localStorage.getItem('bellaia-erreurs') || '[]'));
++
++  // 1. Erreur opaque réelle, pendant un « partage » (page masquée)
++  await p.evaluate(() => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' }); document.dispatchEvent(new Event('visibilitychange')); window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true })); });
++  const msg = await p.evaluate(() => new Promise(res => { const f = e => { window.removeEventListener('error', f); res(e.message + '|' + (e.filename || '')); }; window.addEventListener('error', f); const s = document.createElement('script'); s.src = 'http://127.0.0.1:3199/x.js'; document.head.appendChild(s); }));
++  t('reproduction : le navigateur produit bien « Script error. » sans fichier', /^Script error\.?\|$/.test(msg));
++  await attendre(600);
++  await p.evaluate(() => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' }); document.dispatchEvent(new Event('visibilitychange')); window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })); });
++  await attendre(400);
++  t('après le partage : l\'application reste affichée (plus d\'écran « Erreur capturée »)', await appVisible());
++  t('aucun bandeau pour une erreur extérieure', (await p.getByTestId('bandeau-erreur').count()) === 0);
++  let j = await journal();
++  t('journal : erreur extérieure opaque, marquée « autour du partage »', j.some(e => e.categorie === 'externe_opaque' && e.autourDuPartage === true && e.decision === 'ignorer'));
++  t('journal : aucun courriel ni jeton', !JSON.stringify(j).match(/@|eyJ/));
++  if (DOSSIER) await p.screenshot({ path: DOSSIER + '/1_apres_partage_sans_erreur.png' });
++
++  // 2. Rejet réseau au retour (Safari « Load failed »)
++  await p.evaluate(() => { Promise.reject(new TypeError('Load failed')); });
++  await attendre(500);
++  t('rejet réseau au retour : rien d\'affiché, application intacte', await appVisible() && (await p.getByTestId('bandeau-erreur').count()) === 0);
++  t('journal : catégorie réseau', (await journal()).some(e => e.categorie === 'reseau'));
++
++  // 3. Partage annulé par la personne (AbortError) : sans gravité
++  await p.evaluate(() => { const e = new Error('Share canceled'); e.name = 'AbortError'; Promise.reject(e); });
++  await attendre(400);
++  t('partage annulé (AbortError) : rien d\'affiché', await appVisible() && (await p.getByTestId('bandeau-erreur').count()) === 0);
++
++  // 4. Erreur réelle du code de Bellaïa (même origine) : bandeau discret, application conservée
++  await p.evaluate(() => { setTimeout(() => { throw new Error('Erreur de test pour joseph@exemple.fr'); }, 0); });
++  await attendre(700);
++  t('erreur de Bellaïa : bandeau discret affiché', (await p.getByTestId('bandeau-erreur').count()) === 1);
++  t('erreur de Bellaïa : l\'application reste sous le bandeau', await appVisible());
++  j = await journal();
++  t('journal : erreur de Bellaïa anonymisée', j.some(e => e.categorie === 'application' && e.message.includes('[courriel]') && !e.message.includes('joseph')));
++  if (DOSSIER) await p.screenshot({ path: DOSSIER + '/2_bandeau_erreur_application.png' });
++  await p.getByTestId('bandeau-erreur-fermer').click(); await attendre(200);
++  t('bandeau refermable', (await p.getByTestId('bandeau-erreur').count()) === 0);
++
++  // 5. Doublons : 5 erreurs identiques en rafale = 1 seule ligne
++  const avant = (await journal()).length;
++  await p.evaluate(() => { for (let i = 0; i < 5; i++) window.dispatchEvent(new ErrorEvent('error', { message: 'Script error.' })); });
++  await attendre(300);
++  t('rafale d\'erreurs identiques : une seule ligne au journal', (await journal()).length - avant <= 1);
++
++  // 6. Transmission au diagnostic serveur : liste blanche, anonyme
++  await attendre(500);
++  // Les envois par balise (sendBeacon) ne sont pas toujours visibles côté navigateur : on lit aussi le journal du serveur (JOURNAL_SERVEUR).
++  const serveur = process.env.JOURNAL_SERVEUR ? require('fs').readFileSync(process.env.JOURNAL_SERVEUR, 'utf8').split('\n').filter(l => l.includes('[diagnostic-client]') && l.includes('erreur_client')) : [];
++  t('incidents transmis à /api/diagnostic', diag.some(d => d.includes('"erreur_client"')) || serveur.length > 0);
++  t('transmission sans courriel ni jeton', !(diag.join('') + serveur.join('')).match(/@exemple|eyJa/));
++  t('serveur : contexte « autour du partage » reçu', !process.env.JOURNAL_SERVEUR || serveur.some(l => l.includes('"autour_du_partage":true') && l.includes('externe_opaque')));
++  const st = await p.evaluate(async () => [
++    (await fetch('/api/diagnostic', { method: 'POST', body: JSON.stringify({ type: 'erreur_client', categorie: 'externe_opaque', fichier: '?', autourDuPartage: true }) })).status,
++    (await fetch('/api/diagnostic', { method: 'POST', body: JSON.stringify({ type: 'autre', email: 'x@y.fr' }) })).status]);
++  t('route de diagnostic : accepte « erreur_client », refuse le reste', st[0] === 204 && st[1] === 400);
++
++  // 7. Version obsolète : mise à jour proposée, jamais d'écran d'erreur
++  await p.evaluate(() => { Promise.reject(new Error('Loading chunk 999 failed.')); });
++  await attendre(800);
++  const maj = (await p.getByTestId('alerte-version').count()) + (await p.locator('[data-testid="bandeau-erreur"]:has-text("nouvelle version")').count());
++  t('version obsolète : mise à jour proposée', maj >= 1 && await appVisible());
++
++  // 8. Rubrique Diagnostic (si présente dans cette version) : erreurs listées
++  if (await p.getByTestId('connexion-diagnostic').count()) {
++    await p.getByTestId('connexion-diagnostic').click(); await p.waitForSelector('[data-testid="diagnostic-bellaia"]');
++    t('Diagnostic : erreurs récentes listées et expliquées', /masquée par le navigateur/.test(await p.getByTestId('diag-erreurs').innerText()));
++    if (DOSSIER) await p.getByTestId('diag-erreurs').scrollIntoViewIfNeeded().then(() => p.screenshot({ path: DOSSIER + '/3_diagnostic_erreurs.png' }));
++  }
++  await b.close(); etranger.close(); console.log(`RÉSULTAT : ${ok}/${n}`); process.exit(ok === n ? 0 : 1);
++})().catch(e => { console.error(e); process.exit(1); });
+diff --git a/tests/unit/charger_ts.js b/tests/unit/charger_ts.js
+new file mode 100644
+index 0000000..37549fa
+--- /dev/null
++++ b/tests/unit/charger_ts.js
+@@ -0,0 +1,16 @@
++// Chargeur minimal de modules TypeScript pour les tests unitaires (transpilation à la volée, imports relatifs).
++const path = require('path'); const fs = require('fs'); const ts = require('typescript');
++const cache = new Map();
++function charger(fichier) {
++  const abs = path.resolve(fichier);
++  if (cache.has(abs)) return cache.get(abs).exports;
++  const js = ts.transpileModule(fs.readFileSync(abs, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true } }).outputText;
++  const m = { exports: {} }; cache.set(abs, m);
++  const req = (spec) => {
++    if (spec.startsWith('.')) { const base = path.resolve(path.dirname(abs), spec); for (const c of [base + '.ts', base + '.tsx', path.join(base, 'index.ts')]) if (fs.existsSync(c)) return charger(c); }
++    return require(spec);
++  };
++  new Function('module', 'exports', 'require', js)(m, m.exports, req);
++  return m.exports;
++}
++module.exports = { charger };
+diff --git a/tests/unit/t_erreurs_client.js b/tests/unit/t_erreurs_client.js
+new file mode 100644
+index 0000000..af3adab
+--- /dev/null
++++ b/tests/unit/t_erreurs_client.js
+@@ -0,0 +1,61 @@
++// Erreurs du navigateur : classement, décision, anonymisation (P0 iPhone « Script error. » au partage).
++// Usage : node tests/unit/t_erreurs_client.js
++const path = require('path'); const { charger } = require('./charger_ts');
++const E = charger(path.join(__dirname, '../../src/lib/erreursClient.ts'));
++let ok = 0, n = 0; const t = (nom, v) => { n++; if (v) ok++; else console.log('ÉCHEC', nom); };
++const O = 'https://bellaia-11-azure.vercel.app';
++
++// 1. L'anomalie exacte : « Script error. » sans fichier (menu Partager d'iOS)
++t('« Script error. » sans fichier = erreur extérieure opaque', E.classer({ message: 'Script error.', filename: '', lineno: 0 }, O) === 'externe_opaque');
++t('erreur opaque : ignorée (jamais d\'écran d\'erreur)', E.decision('externe_opaque') === 'ignorer');
++t('« Script error » sans point aussi', E.classer({ message: 'Script error' }, O) === 'externe_opaque');
++t('erreur vide sans fichier = opaque', E.classer({ message: '' }, O) === 'externe_opaque');
++
++// 2. Scripts extérieurs
++t('extension Safari = script extérieur', E.classer({ message: 'x is undefined', filename: 'safari-web-extension://abc/content.js', stack: 'at f' }, O) === 'externe_script');
++t('script masqué par WebKit = extérieur', E.classer({ message: 'TypeError', filename: 'webkit-masked-url://hidden/', stack: 'a' }, O) === 'externe_script');
++t('autre domaine = extérieur', E.classer({ message: 'boom', filename: 'https://exemple.com/a.js', stack: 'a' }, O) === 'externe_script');
++t('script extérieur : ignoré', E.decision('externe_script') === 'ignorer');
++
++// 3. Erreurs de Bellaïa
++const app = E.classer({ message: "Cannot read properties of undefined (reading 'x')", filename: O + '/_next/static/chunks/app.js?v=1', lineno: 12, colno: 3, stack: "TypeError: ...\n    at f (" + O + "/_next/static/chunks/app.js:12:3)" }, O);
++t('erreur du code de Bellaïa = application', app === 'application');
++t('application : bandeau discret (pas d\'écran plein)', E.decision('application') === 'bandeau');
++t('promesse rejetée avec pile = application', E.classer({ message: 'oups', stack: 'Error: oups\n at g (' + O + '/x.js:1:1)', rejet: true }, O) === 'application');
++
++// 4. Version obsolète, réseau, bruit
++t('module introuvable = version obsolète', E.classer({ message: 'Loading chunk 123 failed.', rejet: true }, O) === 'version_obsolete');
++t('import dynamique iOS = version obsolète', E.classer({ message: 'Importing a module script failed.', rejet: true }, O) === 'version_obsolete');
++t('version obsolète : mise à jour proposée', E.decision('version_obsolete') === 'mise_a_jour');
++t('« Load failed » (Safari hors ligne) = réseau, ignoré', E.classer({ message: 'Load failed', rejet: true }, O) === 'reseau' && E.decision('reseau') === 'ignorer');
++t('« Failed to fetch » = réseau', E.classer({ message: 'TypeError: Failed to fetch', rejet: true }, O) === 'reseau');
++t('ResizeObserver = sans gravité', E.classer({ message: 'ResizeObserver loop completed with undelivered notifications.' }, O) === 'sans_gravite');
++t('AbortError (partage annulé) = sans gravité', E.classer({ message: 'The user aborted a request.', nom: 'AbortError', rejet: true }, O) === 'sans_gravite');
++t('partage refusé (NotAllowedError) = sans gravité', E.classer({ message: 'NotAllowedError: The request is not allowed by the user agent or the platform in the current context.', rejet: true }, O) === 'sans_gravite');
++
++// 5. Anonymisation
++const sale = 'Erreur pour marie.dupont@exemple.fr jeton eyJhbGciOi.eyJzdWIiOi.abc tel +594 694 12 34 56 id 123e4567-e89b-12d3-a456-426614174000 https://x.supabase.co/rest/v1/t?apikey=abc&select=* cle sb_secret_ABCdef123 password=hunter2';
++const propre = E.anonymiser(sale);
++t('courriel masqué', !propre.includes('@') && propre.includes('[courriel]'));
++t('jeton masqué', !propre.includes('eyJ') && propre.includes('[jeton]'));
++t('numéro masqué', !/694/.test(propre));
++t('identifiant masqué', !propre.includes('123e4567'));
++t('paramètres d\'adresse retirés', !propre.includes('apikey=abc') && !propre.includes('select='));
++t('clé masquée', !propre.includes('sb_secret_ABC'));
++t('mot de passe masqué', !propre.includes('hunter2'));
++t('longueur bornée', E.anonymiser('x'.repeat(1000)).length === 240);
++t('fichier de Bellaïa réduit au chemin, sans paramètres', E.fichierCourt(O + '/_next/static/chunks/app.js?token=abc', O) === '/_next/static/chunks/app.js');
++t('fichier extérieur non détaillé', E.fichierCourt('https://exemple.com/x.js', O) === 'externe');
++t('pile sans domaine', !E.premiereLigne('Error\n    at f (' + O + '/_next/a.js:1:2)', O).includes('vercel.app'));
++
++// 6. Contexte « autour du partage » (visibilitychange / pagehide)
++const now = Date.parse('2026-12-04T10:00:00Z');
++t('page masquée = autour du partage', E.autourDuPartage({ visibilite: 'hidden' }, now));
++t('moins de 5 s après un masquage = autour du partage', E.autourDuPartage({ visibilite: 'visible', dernierMasquageMs: now - 2000 }, now));
++t('plus de 5 s après = non', !E.autourDuPartage({ visibilite: 'visible', dernierMasquageMs: now - 9000 }, now));
++const inc = E.incident({ message: 'Script error.', filename: '', lineno: 0 }, O, { visibilite: 'hidden', installee: true, version: 'abc1234' }, new Date(now));
++t('incident complet et anonyme', inc.categorie === 'externe_opaque' && inc.decision === 'ignorer' && inc.autourDuPartage && inc.installee && inc.fichier === '?' && inc.ligne === null);
++t('doublon en moins de 10 s détecté', E.estDoublon([inc], { ...inc, quand: new Date(now + 3000).toISOString() }));
++t('pas de doublon après 10 s', !E.estDoublon([inc], { ...inc, quand: new Date(now + 15000).toISOString() }));
++
++console.log(`RÉSULTAT : ${ok}/${n}`); process.exit(ok === n ? 0 : 1);
+-- 
+2.43.0
+
+
+From 661ef1f6e07756c775a9ec3af9e9d661dfd4bd29 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 4 Dec 2026 05:06:32 +0000
+Subject: [PATCH 2/2] =?UTF-8?q?Manifeste=20:=20retrait=20de=20la=20capture?=
+ =?UTF-8?q?=20d'=C3=A9cran=20r=C3=A9f=C3=A9renc=C3=A9e=20mais=20absente=20?=
+ =?UTF-8?q?(404=20=C3=A0=20l'installation),=20port=C3=A9e=20=C2=AB=20/=20?=
+ =?UTF-8?q?=C2=BB=20explicite=20;=20id=20=C2=AB=20/=20=C2=BB=20inchang?=
+ =?UTF-8?q?=C3=A9?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_011dUoRTpeNEWd2mYPTAH8uJ
+---
+ public/manifest.json | 28 ++++++++++++++++------------
+ 1 file changed, 16 insertions(+), 12 deletions(-)
+
+diff --git a/public/manifest.json b/public/manifest.json
+index 4bde1f3..890acce 100644
+--- a/public/manifest.json
++++ b/public/manifest.json
+@@ -3,21 +3,34 @@
+   "short_name": "Bellaïa",
+   "description": "L'application Bella'Studio — Boutique, réservations, événements",
+   "start_url": "/",
++  "scope": "/",
+   "id": "/",
+   "display": "standalone",
+-  "display_override": ["standalone", "minimal-ui"],
++  "display_override": [
++    "standalone",
++    "minimal-ui"
++  ],
+   "background_color": "#0d0b12",
+   "theme_color": "#0d0b12",
+   "orientation": "portrait-primary",
+   "lang": "fr",
+-  "categories": ["shopping", "lifestyle", "beauty"],
++  "categories": [
++    "shopping",
++    "lifestyle",
++    "beauty"
++  ],
+   "shortcuts": [
+     {
+       "name": "Mon espace client",
+       "short_name": "Mon espace",
+       "description": "Accéder directement à votre espace client",
+       "url": "/?espace=client",
+-      "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }]
++      "icons": [
++        {
++          "src": "/icon-192.png",
++          "sizes": "192x192"
++        }
++      ]
+     }
+   ],
+   "icons": [
+@@ -45,14 +58,5 @@
+       "type": "image/png",
+       "purpose": "maskable"
+     }
+-  ],
+-  "screenshots": [
+-    {
+-      "src": "/screenshot-mobile.png",
+-      "sizes": "390x844",
+-      "type": "image/png",
+-      "form_factor": "narrow",
+-      "label": "Bella'Studio — Espace client"
+-    }
+   ]
+ }
+-- 
+2.43.0
+

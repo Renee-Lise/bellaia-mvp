@@ -11,6 +11,9 @@ import { VERSION_APP, VERSION_DATE, journal, resumeAppareil, versionServeur } fr
 import { ENVIRONNEMENT, BRANCHE } from "@/lib/environnement";
 import { URL_PRODUCTION, baseDe, etatVersion, libelleBase, libelleEnv, modeAffichage, nbBrouillons, type EtatVersion } from "@/lib/pwa";
 import { actualiser, apercuReinitialisation, noterVersionVue, reinitialiserCache } from "@/lib/pwaClient";
+import { journalErreurs } from "./SurveillanceErreurs";
+
+const LIB_CAT: Record<string, string> = { externe_opaque: "Erreur extérieure masquée par le navigateur (sans effet sur Bellaïa)", externe_script: "Script extérieur (extension, Safari)", version_obsolete: "Version obsolète", reseau: "Réseau", sans_gravite: "Sans gravité", application: "Erreur de Bellaïa" };
 
 const date = (iso?: string | null) => { if (!iso) return "inconnue"; const d = new Date(iso); return isNaN(+d) ? "inconnue" : d.toLocaleString("fr-FR", { dateStyle: "long", timeStyle: "short" }); };
 
@@ -119,9 +122,13 @@ export default function DiagnosticBellaia({ sombre = true, surFermer }: { sombre
       {journal().length === 0 ? <div style={{ fontSize: 12, color: C.doux }}>Aucun incident enregistré.</div> :
         <ul style={{ fontSize: 11, paddingLeft: 16, margin: "4px 0", color: C.doux }}>{journal().slice(-10).reverse().map((i, k) => <li key={k}>{new Date(i.quand).toLocaleString("fr-FR")} — {i.type}{i.module ? ` (${i.module})` : ""} · v{i.version}{i.detail ? ` — ${i.detail}` : ""}</li>)}</ul>}
 
+      <div style={{ fontSize: 13, fontWeight: 700, margin: "10px 0 4px" }}>Erreurs récentes (anonymisées)</div>
+      {journalErreurs().length === 0 ? <div data-testid="diag-erreurs-vide" style={{ fontSize: 12, color: C.doux }}>Aucune erreur enregistrée sur cet appareil.</div> :
+        <ul data-testid="diag-erreurs" style={{ fontSize: 11, paddingLeft: 16, margin: "4px 0", color: C.doux }}>{journalErreurs().slice(-10).reverse().map((e, k) => <li key={k}>{new Date(e.quand).toLocaleString("fr-FR")} — {LIB_CAT[e.categorie] || e.categorie}{e.autourDuPartage ? " · autour d'un partage ou d'un changement d'application" : ""}{e.fichier && e.fichier !== "?" ? ` · ${e.fichier}${e.ligne ? `:${e.ligne}` : ""}` : ""}{e.message ? ` — ${e.message}` : ""} · v{e.version}</li>)}</ul>}
+
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
         <button style={bouton(false)} onClick={async () => {
-          const texte = [`Bellaïa ${VERSION_APP}`, libelleEnv(ENVIRONNEMENT, base), libelleBase(base), resumeAppareil(), ...journal().map(i => `${i.quand} ${i.type} ${i.module || ""} v${i.version} ${i.detail || ""}`)].join("\n");
+          const texte = [`Bellaïa ${VERSION_APP}`, libelleEnv(ENVIRONNEMENT, base), libelleBase(base), resumeAppareil(), ...journal().map(i => `${i.quand} ${i.type} ${i.module || ""} v${i.version} ${i.detail || ""}`), ...journalErreurs().map(e => `${e.quand} erreur ${e.categorie}${e.autourDuPartage ? " partage" : ""} ${e.fichier}:${e.ligne ?? "?"} v${e.version} ${e.message}`)].join("\n");
           try { await navigator.clipboard.writeText(texte); setCopie("Copié."); } catch { setCopie("Copie impossible sur cet appareil."); }
         }}>Copier le diagnostic</button>
         {surFermer && <button style={bouton(false)} onClick={surFermer}>Fermer</button>}
