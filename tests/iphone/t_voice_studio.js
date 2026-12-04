@@ -111,6 +111,19 @@ async function scenario(nom, appareil, acces) {
     t(T('confirmation vocale « oui » : transmission annoncée « en attente, NON envoyée » (jamais présentée comme réussie)'), /NON envoyée|pas encore envoy/i.test(await p.textContent('[data-test="voix-message"]')));
     await p.evaluate(() => window.__dire('fais le ménage', true)); await attendreMsg(/non comprise/);
     t(T('commande inconnue : aucune action, message'), /non comprise/.test(await p.textContent('[data-test="voix-message"]')));
+    // Espace vocal de l'assistante (04/12) : titre, chapitre, avancement, tutoriel vocal
+    await p.evaluate(() => window.__dire('Bellaïa, le titre est le voyage de Ti-Colibri', true)); await attendreMsg(/Titre enregistré/);
+    t(T('voix : « le titre est … » enregistre le titre (accents et tiret gardés) et le dit à voix haute'), /Titre enregistré : Le voyage de Ti-Colibri/.test(await p.textContent('[data-test="voix-message"]')) && (await p.evaluate(() => window.__lu[window.__lu.length - 1] || '')).includes('Le voyage de Ti-Colibri'));
+    await p.evaluate(() => window.__dire('nouveau chapitre intitulé La forêt', true)); await attendreMsg(/Chapitre \d+ commencé/);
+    t(T('voix : nouveau chapitre titré'), /Chapitre \d+ commencé : La forêt/.test(await p.textContent('[data-test="voix-message"]')));
+    await p.evaluate(() => window.__dire("où j'en suis", true)); await attendreMsg(/Avancement estimé/);
+    t(T('voix : « où j\'en suis » donne titre, chapitre et avancement réels'), /Le voyage de Ti-Colibri.*chapitre \d+.*Avancement estimé : \d+ %/.test(await p.textContent('[data-test="voix-message"]')));
+    await p.evaluate(() => window.__dire('lance le tutoriel', true)); await p.waitForSelector('[data-test="voix-tuto"]', { timeout: 5000 }).catch(() => {});
+    t(T('voix : tutoriel lancé et lu à voix haute'), await p.isVisible('[data-test="voix-tuto"]') && (await p.evaluate(() => window.__lu[window.__lu.length - 1] || '')).startsWith('Tutoriel.'));
+    await p.evaluate(() => window.__dire('suivant', true)); await p.waitForFunction(() => /Étape 2 sur/.test(document.querySelector('[data-test="voix-tuto"]')?.textContent || ''), null, { timeout: 5000 }).catch(() => {});
+    t(T('voix : « suivant » passe à l\'étape 2 du tutoriel'), /Étape 2 sur/.test(await p.textContent('[data-test="voix-tuto"]')));
+    await capture('05b_tutoriel_vocal');
+    await p.click('[data-test="voix-tuto"] >> text=Passer').catch(() => {});
     await p.click('[data-test="voix-pause"]');
     // Micro refusé
     await p.evaluate(() => { window.__refusMicro = true; }); await p.click('[data-test="voix-parler"]'); await p.waitForTimeout(100);
