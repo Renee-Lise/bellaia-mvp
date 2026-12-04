@@ -14,6 +14,13 @@
 
 **Production :** migrations appliquées depuis 0128 : **0134a seule (02/12/2026, sur accord)**. Les migrations 0129 à 0155 et 0134a sont préparées, non appliquées. Condition préalable : une sauvegarde complète **restaurée** avec le verdict « COMPLET » — **obtenu le 02/12/2026** (dépôt privé `bellaia-sauvegardes`, exécution 46804303025 ; détail `docs/checkpoints/sauvegarde.md`). Restent avant les migrations générales : étape 5 bis et accord de la fondatrice.
 
+## Continuité du 04/12/2026 (matin)
+
+- **bellaia-test** : connexion OK avec le secret actualisé ; base intacte ; **audit par rôle** des 8 comptes fictifs (`docs/deploiement/ENVIRONNEMENT_TEST.md`, § 7) : chaque compte ne voit que ses données, aucune élévation de droits possible.
+- **Clé IA de production** : origine et validité analysées sans requête payante ; aucun appel IA réussi n'a jamais été journalisé ; plan de désactivation sans frais prêt (dépôt privé). Rien n'est modifié en production.
+- **Moteur éditorial commun** (`src/modules/editorial/publishingEngine.ts`) : mêmes capacités pour Bella'Studio Éditions et BSH Secret Éditions, permissions et contenus séparés, offres d'abonnement préparées et **inactives** ; tests 19/19.
+- **Ouvrage BSH prioritaire** : édition de travail consolidée et tableau éditorial épisode par épisode dans le **Drive privé** (aucun texte dans ce dépôt). Arbitrages de la fondatrice attendus avant les corrections.
+
 ## Intervention prioritaire (04/12/2026, nuit)
 
 - **Sécurité** : confinement vérifié adresse par adresse (domaine officiel seul public) ; rapport, plan de renouvellement de la clé IA et mise hors service de l'ancien projet Vercel dans le dépôt privé. Aucun déploiement, aucune migration en production.
