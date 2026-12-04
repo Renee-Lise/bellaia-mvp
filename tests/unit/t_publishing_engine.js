@@ -1,0 +1,28 @@
+// Moteur éditorial commun : parité des deux maisons, séparation stricte des droits et des contenus, abonnements inactifs.
+const path = require('path'); const { charger } = require('./charger_ts');
+const P = charger(path.join(__dirname, '../../src/modules/editorial/publishingEngine.ts'));
+let ok = 0, ko = 0; const t = (n, c) => { if (c) ok++; else { ko++; console.log('ÉCHEC : ' + n); } };
+const e = P.capacitesDe('editions'), b = P.capacitesDe('bsh_edit');
+t('parité : mêmes capacités dans les deux maisons', e.length === b.length && e.every((c, i) => c.code === b[i].code && c.etat === b[i].etat));
+t('parité : au moins 20 capacités (Writing, Voice, Audio, Vidéo, exports, KDP…)', e.length >= 20 && ['writing', 'voix', 'audio', 'video', 'exports', 'catalogue'].every(c => e.some(x => x.code === c)));
+t('permissions distinctes par maison', e.every((c, i) => c.permission.startsWith('editions.') && b[i].permission.startsWith('bsh_edit.')));
+const assistanteJeunesse = { permissions: ['editions.voix', 'editions.writing', 'editions.bibliotheque'] };
+t('assistante jeunesse : accès Éditions', P.peutUtiliser(assistanteJeunesse, 'editions', 'voix'));
+t('assistante jeunesse : AUCUN accès automatique à BSH', ['voix', 'writing', 'bibliotheque', 'exports'].every(c => !P.peutUtiliser(assistanteJeunesse, 'bsh_edit', c)));
+t('collaborateur BSH : aucun accès à Éditions', !P.peutUtiliser({ permissions: ['bsh_edit.*'] }, 'editions', 'voix') && P.peutUtiliser({ permissions: ['bsh_edit.*'] }, 'bsh_edit', 'voix'));
+t('fondatrice : accès aux deux maisons', P.peutUtiliser({ fondatrice: true, permissions: [] }, 'editions', 'audio') && P.peutUtiliser({ fondatrice: true, permissions: [] }, 'bsh_edit', 'audio'));
+t('classement : jeunesse → Éditions ; after_dark → BSH', P.maisonDe('jeunesse') === 'editions' && P.maisonDe('after_dark') === 'bsh_edit' && P.maisonDe('editions', 'Secret Stories') === 'bsh_edit');
+t('classement : espace inconnu → aucune maison (rien n\'est deviné)', P.maisonDe('xyz') === null);
+const elements = [{ titre: 'Ti-Colibri', espace: 'jeunesse' }, { titre: 'Entre deux hommes', espace: 'after_dark' }, { titre: 'Fiche GS', espace: 'pedagogique' }];
+t('recherche/bibliothèque Éditions : aucun contenu adulte', P.filtrer(elements, 'editions', { fondatrice: true, permissions: [] }).every(x => x.espace !== 'after_dark') && P.filtrer(elements, 'editions', { fondatrice: true, permissions: [] }).length === 2);
+t('recherche/bibliothèque BSH : aucun contenu jeunesse', P.filtrer(elements, 'bsh_edit', { fondatrice: true, permissions: [] }).map(x => x.titre).join() === 'Entre deux hommes');
+t('recherche BSH par l\'assistante jeunesse : rien', P.filtrer(elements, 'bsh_edit', assistanteJeunesse).length === 0);
+t('8 espaces BSH Edit prévus', P.ESPACES_BSH_EDIT.length === 8 && P.ESPACES_BSH_EDIT.includes('Secret Cinema'));
+const ad = P.adaptationsObsoletes(4, [{ format: 'ebook', depuisVersion: 4 }, { format: 'audio', depuisVersion: 3 }, { format: 'papier', depuisVersion: 2, publiee: true }]);
+t('adaptations obsolètes repérées, version publiée jamais remplacée automatiquement', ad.length === 2 && ad.find(a => a.format === 'papier').action.includes('version publiée conservée'));
+t('offres BSH : 4,99 / 14,99 / 89,99 €', P.OFFRES_BSH.map(o => o.prix_eur).join() === '4.99,14.99,89.99');
+t('offres BSH : configuration valide', P.controlerOffres(P.OFFRES_BSH).length === 0);
+t('offres : résiliation obligatoire, prix et doublons contrôlés', P.controlerOffres([{ ...P.OFFRES_BSH[0], resiliable: false }, { ...P.OFFRES_BSH[0], prix_eur: 0 }]).length >= 3);
+t('abonnements INACTIFS : aucun accès payant tant que non autorisé', P.ACTIVATION_ABONNEMENTS.active === false && P.accesAbonnement({ majeurVerifie: true, debut: new Date().toISOString(), offre: P.OFFRES_BSH[1] }) === false);
+t('états réels : aucun composant déclaré « déployé »', P.CAPACITES.every(c => c.etat !== 'deploye_verifie'));
+console.log(`t_publishing_engine : ${ok}/${ok + ko}`); if (ko) process.exit(1);
