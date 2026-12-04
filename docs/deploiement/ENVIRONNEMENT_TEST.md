@@ -92,3 +92,22 @@ Les étapes 1 à 10 sont prêtes et s'enchaîneront dès que la connexion passer
 | 0158 Voice Studio | Appliquée deux fois (idempotente) ; scénarios **39/39** sur la structure complète (transaction annulée) |
 | Services réels | Aucun : clés de paiement, d'IA et de notification neutralisées en préversion ; aucun service d'e-mail |
 
+
+## 7. Audit fonctionnel par rôle sur bellaia-test (04/12/2026, 03 h UTC)
+
+Diagnostic avec le secret actualisé : connexion réussie (session et transaction). Base intacte depuis le chargement : 204 tables, 341 politiques, 0158 présente, 8 comptes fictifs, 0 compte réel.
+
+Méthode : données fictives créées dans une transaction **annulée** (vérifié ensuite : 0 ligne restante). Chaque compte est simulé avec sa propre session (`authenticated` + identifiant).
+
+| Contrôle | fondatrice | assistante | cliente ×2, hôte, prestataire, partenaire ×2 |
+|---|---|---|---|
+| Profils visibles (sur 8) | 8 | 1 (le sien) | 1 (le sien) |
+| Missions (2 fictives, non attribuées) | 2 | 0 | 0 |
+| Permissions | toutes | la sienne seulement | 0 |
+| Sessions vocales (0158) | toutes | la sienne | 0 |
+| Actions Core, documents internes, consommation IA | visibles | 0 | 0 |
+| S'octroyer une permission | autorisé (fondatrice) | **refusé** | **refusé** |
+| Se donner le rôle fondatrice | — | **sans effet** (verrou : rôle inchangé) | **sans effet** |
+| Écrire dans la consommation IA | refusé (réservé au serveur) | refusé | refusé |
+
+Note de méthode : un premier passage affichait « accepté » pour le changement de rôle. Le verrou remet l'ancien rôle sans lever d'erreur : la ligne « modifiée » ne change rien. Un second passage, qui relit le rôle après la tentative, confirme le verrou pour les 7 comptes.
