@@ -1,6 +1,15 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { supabase } from "@/lib/supabase";
+
+// Vérification authentifiée : la session est envoyée, le serveur ne répond que pour un paiement de ce compte.
+async function verifierStatut(ref: string) {
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session?.access_token) return { statut: "connexion_requise" } as any;
+  const r = await fetch(`/api/payments/sumup/verify-status?ref=${encodeURIComponent(ref)}`, { headers: { Authorization: `Bearer ${session.access_token}` } });
+  return r.json();
+}
 
 export default function PaiementRetourContent() {
   const params  = useSearchParams();
@@ -22,12 +31,12 @@ export default function PaiementRetourContent() {
   const verifier = async () => {
     if (tentatives >= 4) { setEtat("en_attente"); return; }
     try {
-      const r = await fetch(`/api/payments/sumup/verify-status?ref=${ref}`);
-      const d = await r.json();
+      const d = await verifierStatut(ref);
       if (d.montant) setMontant(d.montant);
       const s = d.statut;
       if (s === "reçu") { setEtat("reçu"); return; }
       if (s === "annulé") { setEtat("annulé"); return; }
+      if (s === "connexion_requise" || s === "introuvable") { setEtat("en_attente"); return; } // jamais « payé » sans confirmation
       setTentatives(t => t + 1);
       setTimeout(verifier, 2500);
     } catch {
