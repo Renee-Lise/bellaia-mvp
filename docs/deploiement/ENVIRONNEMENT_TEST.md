@@ -60,3 +60,22 @@ Le bandeau permanent de la préversion indique « base de test isolée » quand 
 1. Supabase, projet **bellaia-test**, Database, Settings, **Reset database password**. Copier le nouveau mot de passe.
 2. Connect, **Session pooler**. Copier l'adresse en remplaçant `[YOUR-PASSWORD]` par le mot de passe, **sans les crochets**.
 3. Dépôt privé `bellaia-sauvegardes`, Settings, Secrets, `TEST_DB_URL`, Update, coller.
+
+## 5. Nouveau contrôle du 04/12/2026, 00 h UTC (secret mis à jour par la fondatrice)
+
+Le diagnostic est **postérieur** à la dernière mise à jour du secret. Le secret a bien changé : les crochets du gabarit ont disparu.
+
+| Contrôle (aucune valeur affichée) | Résultat |
+|---|---|
+| Format, hôte, port, base, utilisateur `postgres.<projet>` | Valides |
+| Crochets, gabarit, caractères à encoder, séquences `%XX` | Aucun |
+| **Catégorie d'erreur** (mode session et mode transaction) | **Mot de passe refusé par le serveur.** Ce n'est ni le réseau, ni le DNS, ni TLS, ni un blocage du pooler |
+
+**Conclusion** : le mot de passe enregistré n'est pas celui de la base bellaia-test. Causes probables :
+- un autre mot de passe ou une clé a été collé à la place du mot de passe de la **base** ;
+- la réinitialisation a été faite sur un autre projet ;
+- une nouvelle réinitialisation a eu lieu après la copie.
+
+Les étapes 1 à 10 sont prêtes et s'enchaîneront dès que la connexion passera.
+
+**Action fondatrice** : Supabase, projet **bellaia-test**, Database, Settings, **Reset database password**. Coller ce mot de passe aussitôt dans l'adresse « Session pooler », sans crochets. Puis Update du secret `TEST_DB_URL`.

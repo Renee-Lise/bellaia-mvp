@@ -47,8 +47,8 @@ Autorisation de la fondatrice : retirer la cible Preview des variables de produc
 
 | Point | État | Décision nécessaire |
 |---|---|---|
-| `OPENAI_API_KEY` (copie **preview**) | Toujours présente. Vercel refuse de la rattacher à une branche inexistante ou à `main`. Les préversions étant désormais protégées, elle n'est accessible qu'à l'équipe | Autoriser le remplacement de **cette copie** par une valeur neutre. L'enregistrement de production, distinct, n'est pas touché |
-| `OPENAI_API_KEY` (copie **development**) | Sert seulement sur le poste local de la fondatrice (`vercel env pull`) | Garder ou neutraliser, à votre choix |
+| `OPENAI_API_KEY` (copie **preview**) | **Neutralisée le 04/12** (décision de la fondatrice) : valeur factice, type sensible | — (l'enregistrement de production n'est pas touché) |
+| `OPENAI_API_KEY` (copie **development**) | **Neutralisée provisoirement le 04/12** (décision de la fondatrice) | Rétablir sur demande pour le poste local |
 | Anciennes préversions | Conservées, aucune suppression. Leur environnement d'exécution contient toujours les clés de l'époque, mais il n'est plus joignable sans connexion | Rotation : plan ci-dessous, **à valider séparément** |
 | Lien de partage temporaire | L'outil de vérification Vercel crée un lien de partage valable 23 h sur la préversion consultée (`qhvailz6j`, base de test). Il n'est pas publié et expire seul | — |
 

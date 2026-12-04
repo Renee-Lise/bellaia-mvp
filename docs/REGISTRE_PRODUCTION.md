@@ -14,6 +14,13 @@
 
 **Production :** migrations appliquées depuis 0128 : **0134a seule (02/12/2026, sur accord)**. Les migrations 0129 à 0155 et 0134a sont préparées, non appliquées. Condition préalable : une sauvegarde complète **restaurée** avec le verdict « COMPLET » — **obtenu le 02/12/2026** (dépôt privé `bellaia-sauvegardes`, exécution 46804303025 ; détail `docs/checkpoints/sauvegarde.md`). Restent avant les migrations générales : étape 5 bis et accord de la fondatrice.
 
+## Sauvegardes et base de test (04/12/2026, nuit)
+
+- **Alerte indépendante « aucune sauvegarde depuis plus de 26 h »** : tâche planifiée quotidienne, en lecture seule, notification sur téléphone, coût 0 €. Elle ne dépend pas du planificateur GitHub.
+- **Sauvegardes** : toujours **aucune exécution planifiée constatée**. Les 8 dernières exécutions sont manuelles ; la dernière archive date du 03/12, 05 h 06 UTC.
+- **bellaia-test** : le secret mis à jour a bien été testé. Catégorie d'erreur : **mot de passe refusé par le serveur** (format et utilisateur valides). Une nouvelle réinitialisation est nécessaire (`docs/deploiement/ENVIRONNEMENT_TEST.md`, § 5).
+- **Audit de sécurité du 04/12** : fait ; le compte rendu est dans le dépôt privé.
+
 ## Environnement de test et Voice Studio (04/12/2026)
 
 - **bellaia-test : bloqué.** Le secret actualisé a été testé : authentification refusée tel quel et sans crochets. Le jeton du dépôt privé est refusé (403). Une réinitialisation du mot de passe est nécessaire (`docs/deploiement/ENVIRONNEMENT_TEST.md`, § 4).
