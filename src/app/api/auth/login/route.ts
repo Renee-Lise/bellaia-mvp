@@ -1,3 +1,5 @@
+import { baseDe, messageConnexionRefusee } from "@/lib/pwa";
+import { environnementDe } from "@/lib/environnement";
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 
@@ -29,7 +31,8 @@ export async function POST(req: NextRequest) {
       console.error("[login] auth échec:", authError?.message);
       return NextResponse.json({
         step: "auth",
-        error: authError?.message ?? "Authentification échouée",
+        // Message en français ; hors production, rappel que les comptes réels n'existent que sur l'application officielle.
+        error: messageConnexionRefusee(/invalid login credentials/i.test(authError?.message || "") ? "Adresse e-mail ou mot de passe incorrect." : (authError?.message ?? "Authentification échouée"), environnementDe(process.env.VERCEL_ENV || process.env.NEXT_PUBLIC_ENVIRONNEMENT), baseDe(process.env.NEXT_PUBLIC_SUPABASE_URL)),
       }, { status: 401 });
     }
 

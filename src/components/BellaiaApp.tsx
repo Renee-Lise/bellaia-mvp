@@ -2,6 +2,9 @@
 
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import BellaiaLogo from "@/components/BellaiaLogo";
+import DiagnosticBellaia from "@/components/DiagnosticBellaia";
+import { ENVIRONNEMENT } from "@/lib/environnement";
+import { URL_PRODUCTION } from "@/lib/pwa";
 import { pushSupporte, statutPermissionPush, activerNotificationsPush } from "@/modules/push/pushClient";
 import { FOOD_CATEGORIES, SERVICES_EVENEMENT } from "@/modules/food/foodConsts";
 import { getCatalogueFoodPublic, getVariantesFoodPublic, getAllergenesFoodPublic, apercuReduction } from "@/modules/food/catalogueApi";
@@ -8185,6 +8188,13 @@ function EcranConnexion({ onConnecte }) {
             )}
           </button>
 
+          {mode==="login" && <div style={{textAlign:"center",marginTop:12}}>
+            {/* Diagnostic accessible AVANT connexion : version, environnement, base, mises à jour, cache */}
+            <button type="button" data-testid="connexion-diagnostic" onClick={()=>window.dispatchEvent(new Event("bellaia-ouvrir-diagnostic"))} style={{background:"none",border:"none",color:B.muted,fontSize:T.sm,fontFamily:SA,textDecoration:"underline",textUnderlineOffset:2,cursor:"pointer",minHeight:44}}>Diagnostic de Bellaïa</button>
+          </div>}
+          {mode==="login" && ENVIRONNEMENT !== "production" && <div role="note" data-testid="connexion-avertissement-test" style={{marginTop:10,padding:"10px 12px",borderRadius:12,background:"rgba(29,74,122,0.35)",border:"1px solid #3b7bc4",color:"#f4f0e8",fontSize:T.sm,lineHeight:1.5,fontFamily:SA}}>
+            Version de <b>test</b> : vos identifiants habituels n'y fonctionnent pas. Application officielle : <a href={URL_PRODUCTION} style={{color:"#9cc8ff",fontWeight:700}}>{URL_PRODUCTION.replace(/^https:\/\//,"")}</a>
+          </div>}
           {/* Switch mode */}
           <p style={{textAlign:"center",marginTop:18,fontSize:T.sm,color:B.muted,lineHeight:1.5}}>
             {mode==="login" ? (
@@ -13931,7 +13941,7 @@ function StocksF({ user }) {
 // sous-onglets pour les écrans qui ont la même fonction (CRM, factures,
 // stocks, éditions…). Les identifiants de pages ne changent pas.
 const NAV_GROUPES: {id:string; ico:string; l:string; pages:[string,string][]}[] = [
-  {id:"g_accueil",  ico:"◈",  l:"Accueil",      pages:[["dashboard","Tableau de bord"],["actions","📌 Actions requises"],["notifications","Notifications"],["messagerie","Messages"],["recherche","Recherche"]]},
+  {id:"g_accueil",  ico:"◈",  l:"Accueil",      pages:[["dashboard","Tableau de bord"],["actions","📌 Actions requises"],["notifications","Notifications"],["messagerie","Messages"],["recherche","Recherche"],["parametres","⚙️ Paramètres · Diagnostic"]]},
   {id:"g_clients",  ico:"👥", l:"Clients",      pages:[["crm","Clientes"],["crm_central","CRM central"]]},
   {id:"g_gestion",  ico:"🧾", l:"Gestion",      pages:[["administratif","Documents & factures"],["reductions","🎁 Réductions"],["finances","Finances"],["compta","Compta"],["workflow_erp","Suivi factures ERP"],["documents","Fichiers"]]},
   {id:"g_orga",     ico:"📅", l:"Organisation", pages:[["equipe","🤝 Équipe"],["partenaires","✨ Vil'Dor Pâtisse"],["acces","🔐 Accès & permissions"],["repertoire","📇 Répertoire"],["planning","Planning"],["calendrier","Calendrier"],["erp_projets","Projets"],["erp_taches","Tâches"]]},
@@ -14685,6 +14695,7 @@ export default function BellaiaApp() {
 
   // ── Espace Fondatrice
   const views = {
+    parametres: <div style={{maxWidth:640,margin:"0 auto"}}><div style={{fontFamily:"Georgia,serif",fontSize:20,color:"#c9a84c",marginBottom:10}}>Paramètres</div><DiagnosticBellaia/></div>,
     dashboard:   <DashF user={user} goto={setActiveF}/>,
     crm:         <CrmF user={user}/>,
     finances:    <FinancesP1 user={user}/>,

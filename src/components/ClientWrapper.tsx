@@ -1,7 +1,14 @@
 'use client';
 
 import dynamic from "next/dynamic";
+import AlerteVersion from "./AlerteVersion";
+import { signalerEchecModule, ecranMemorise } from "@/lib/versionApp";
 import SurveillanceErreurs from "./SurveillanceErreurs";
+import { ecarterSessionAutreBase } from "@/lib/pwaClient";
+
+// Avant tout rendu de l'application : une session enregistrée pour une autre base Supabase est écartée
+// (ancienne configuration ou icône réinstallée), pour ne jamais envoyer un jeton que la base actuelle refuserait.
+if (typeof window !== "undefined") ecarterSessionAutreBase();
 
 const BellaiaApp = dynamic(
   () => import("./BellaiaApp"),
@@ -31,6 +38,9 @@ const BellaiaApp = dynamic(
 // seules les erreurs du code de Bellaïa affichent un bandeau discret, et l'application reste utilisable.
 // Les erreurs d'affichage React restent gérées par error.tsx et global-error.tsx.
 // ═══════════════════════════════════════════════════════════
+const surVersionObsolete = (r: unknown) => { signalerEchecModule(r); };
+const ecranCourant = () => ecranMemorise("dernier");
+
 export default function ClientWrapper() {
-  return <><BellaiaApp /><SurveillanceErreurs /></>;
+  return <><BellaiaApp /><AlerteVersion /><SurveillanceErreurs surVersionObsolete={surVersionObsolete} ecran={ecranCourant} /></>;
 }
