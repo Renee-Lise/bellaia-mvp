@@ -5,7 +5,8 @@
 // arrière-plan, coupure réseau, fin inattendue du moteur) met en PAUSE et sauvegarde : rien ne repart seul en
 // arrière-plan.
 // ═══════════════════════════════════════════════════════════
-import { DocVoix, docVide, ajouterOriginal, texteDeTravail, nbMots } from "./couches";
+import { DocVoix, docVide, ajouterOriginal, texteDeTravail, nbMots, texteDe } from "./couches";
+import { avancement } from "./editorial";
 import type { Mode } from "./commandes";
 
 export type Etat = "inactif" | "ecoute" | "pause" | "termine";
@@ -141,4 +142,36 @@ export function structurer(s: SessionVoix, texteSource?: string): string {
     ].join("\n");
   }
   return texte;
+}
+
+// ── Espace vocal de l'assistante (04/12/2026) : titre, chapitres, avancement, navigation dans les missions ──
+/** Donne un titre au travail (dicté). Un titre vide ne change rien. */
+export function definirTitre(s: SessionVoix, titre: string | undefined, date = new Date().toISOString()): SessionVoix {
+  const t = (titre || "").replace(/\s+/g, " ").trim().slice(0, 200);
+  return t ? { ...s, titre: t, maj_le: date } : s;
+}
+/** Commence un nouveau chapitre : numéro suivant, titre facultatif, repère ajouté à la transcription (nouvelle version, l'historique est gardé). */
+export function commencerChapitre(s: SessionVoix, titre?: string, date = new Date().toISOString()): SessionVoix {
+  const n = (s.chapitre || 1) + (texteDe(s.doc, "original").trim() || (s.chapitre || 1) > 1 ? 1 : 0);
+  const t = (titre || "").replace(/\s+/g, " ").trim().slice(0, 200);
+  const repere = `Chapitre ${n}${t ? ` : ${t}` : ""}`;
+  const avant = texteDe(s.doc, "original");
+  const texte = avant ? `${avant.replace(/\s+$/, "")}\n\n${repere}\n` : `${repere}\n`;
+  return { ...s, chapitre: n, maj_le: date, doc: { versions: [...s.doc.versions, { couche: "original", texte, auteur: s.auteur, date, origine: "dictee", note: "repère de chapitre (commande vocale)" } as any] } };
+}
+/** Bilan d'avancement lisible à voix haute, calculé sur le travail réel (rien n'est supposé). */
+export function bilanAvancement(s: SessionVoix): { pourcentage: number; phrase: string } {
+  const mots = (t: string) => (t.trim() ? t.trim().split(/\s+/).length : 0);
+  const texte = texteDe(s.doc, "corrige") || texteDe(s.doc, "original");
+  const a = avancement({ texte_mots: mots(texte), corrige: !!texteDe(s.doc, "corrige"), structure: !!texteDe(s.doc, "structure"), illustrations: 0, illustrations_prevues: 0, mise_en_page: false, audio: false, audio_prevu: false, valide: ["valide", "pret_publication", "publie"].includes(s.statut) } as any);
+  const reste = a.detail.filter(d => d.fait !== true).map(d => d.livrable.toLowerCase());
+  const phrase = `« ${s.titre} » : ${mots(texte)} mots, chapitre ${s.chapitre || 1}. Avancement estimé : ${a.pourcentage} %.${reste.length ? ` Il reste : ${reste.join(", ")}.` : " Tout est fait."}${s.transmission && s.transmission.etat !== "envoye" ? " Transmission en attente : pas encore envoyée." : ""}`;
+  return { pourcentage: a.pourcentage, phrase };
+}
+/** Mission voisine dans la liste affichée (suivante ou précédente), sans boucler. */
+export function missionVoisine<T extends { id: string }>(liste: T[], idCourant: string | null | undefined, sens: 1 | -1): T | null {
+  if (!liste.length) return null;
+  const i = liste.findIndex(m => m.id === idCourant);
+  if (i < 0) return sens === 1 ? liste[0] : null;
+  return liste[i + sens] || null;
 }

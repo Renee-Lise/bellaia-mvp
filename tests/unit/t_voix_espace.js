@@ -1,0 +1,50 @@
+// Espace vocal de l'assistante : titre, chapitres, navigation dans les missions, avancement, tutoriel vocal.
+const path = require('path'); const { charger } = require('./charger_ts');
+const D = f => path.join(__dirname, '../../src/modules/voix', f);
+const K = charger(D('commandes.ts')), S = charger(D('session.ts')), C = charger(D('couches.ts'));
+let ok = 0, ko = 0; const t = (n, c) => { if (c) ok++; else { ko++; console.log('ÉCHEC : ' + n); } };
+const cmd = p => { const r = K.interpreter(p, 'commande'); return r.type === 'commande' ? r.intention : null; };
+
+const ti = cmd('Bellaïa, le titre est le voyage de Ti-Colibri');
+t('titre compris, accents et tiret gardés, majuscule', ti && ti.action === 'definir_titre' && ti.nom === 'Le voyage de Ti-Colibri');
+t('titre : « donne le titre »', cmd('Donne le titre Les étoiles de Maripasoula')?.nom === 'Les étoiles de Maripasoula');
+t('chapitre titré', (() => { const i = cmd('Bellaïa, nouveau chapitre intitulé La forêt enchantée'); return i && i.action === 'nouveau_chapitre' && i.nom === 'La forêt enchantée'; })());
+t('chapitre sans titre', (() => { const i = cmd('Crée un nouveau chapitre'); return i && i.action === 'nouveau_chapitre' && !i.nom; })());
+t('mission suivante / précédente', cmd('Bellaïa, mission suivante')?.action === 'mission_suivante' && cmd('Ouvre la mission précédente')?.action === 'mission_precedente');
+t('lire la liste des missions', cmd('Bellaïa, lis mes missions')?.action === 'lister_missions' && cmd('Quelles sont mes missions')?.action === 'lister_missions');
+t('où j\'en suis', cmd("Bellaïa, où j'en suis ?")?.action === 'ou_j_en_suis' && cmd('mon avancement')?.action === 'ou_j_en_suis');
+t('tutoriel vocal', cmd('Bellaïa, lance le tutoriel')?.action === 'tutoriel' && cmd('Comment ça marche')?.action === 'tutoriel');
+t('tutoriel : suivant / précédent', cmd('suivant')?.action === 'tuto_suivant' && cmd('étape précédente')?.action === 'tuto_precedent');
+t('« aide-moi » reste l\'accompagnement pas à pas', cmd('Aide-moi')?.action === 'accompagner');
+t('aucune de ces commandes n\'est sensible (pas de confirmation inutile)', ['definir_titre', 'nouveau_chapitre', 'mission_suivante', 'lister_missions', 'ou_j_en_suis', 'tutoriel'].every(a => !Object.values({ a: cmd('le titre est x') }).some(i => i && i.action === a && i.sensible)));
+// Sécurité : en mode dictée, ces phrases restent du texte
+t('mode dictée : « le titre est … » reste du texte', K.interpreter('le titre est Ti-Colibri', 'dictee').type === 'texte');
+t('mode dictée : « mission suivante » reste du texte', K.interpreter('mission suivante', 'dictee').type === 'texte');
+
+let s = S.nouvelleSession('s1', 'u1', 'histoire');
+s = S.definirTitre(s, '  Le voyage   de Ti-Colibri ');
+t('titre normalisé', s.titre === 'Le voyage de Ti-Colibri');
+t('titre vide : rien ne change', S.definirTitre(s, '   ').titre === 'Le voyage de Ti-Colibri');
+s = S.recevoir(s, 'Il était une fois un ti colibri.', true, 'test');
+const nV = s.doc.versions.length;
+s = S.commencerChapitre(s, 'La forêt');
+t('chapitre 2 commencé après du texte', s.chapitre === 2);
+t('repère ajouté à la transcription, texte précédent intact', C.texteDe(s.doc, 'original').startsWith('Il était une fois un ti colibri.') && /\n\nChapitre 2 : La forêt\n$/.test(C.texteDe(s.doc, 'original')));
+t('nouvelle version (historique gardé)', s.doc.versions.length === nV + 1);
+s = S.recevoir(s, 'Les arbres chantaient.', true, 'test');
+t('la dictée continue après le repère', /Chapitre 2 : La forêt\n?Les arbres chantaient\.$/.test(C.texteDe(s.doc, 'original').replace('\n Les', '\nLes')));
+t('segments rattachés au chapitre 2', s.segments[s.segments.length - 1].chapitre === 2);
+const s0 = S.commencerChapitre(S.nouvelleSession('s2', 'u1', 'livre'), 'Ouverture');
+t('premier chapitre sur un travail vide : chapitre 1', s0.chapitre === 1 && C.texteDe(s0.doc, 'original') === 'Chapitre 1 : Ouverture\n');
+const b = S.bilanAvancement(s);
+t('avancement : chiffres réels (mots, chapitre, pourcentage)', /« Le voyage de Ti-Colibri » : \d+ mots, chapitre 2\. Avancement estimé : \d+ %/.test(b.phrase) && b.pourcentage > 0 && b.pourcentage < 100);
+t('avancement : ce qui reste est nommé', /Il reste : .*correction/.test(b.phrase));
+const st = { ...s, transmission: { etat: 'en_attente_serveur', demandee_le: 'x' } };
+t('avancement : transmission non envoyée signalée honnêtement', /pas encore envoyée/.test(S.bilanAvancement(st).phrase));
+const L = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
+t('mission voisine : suivante', S.missionVoisine(L, 'a', 1).id === 'b');
+t('mission voisine : précédente', S.missionVoisine(L, 'b', -1).id === 'a');
+t('mission voisine : pas de boucle', S.missionVoisine(L, 'c', 1) === null && S.missionVoisine(L, 'a', -1) === null);
+t('mission voisine : aucune ouverte → la première', S.missionVoisine(L, null, 1).id === 'a');
+t('mission voisine : liste vide', S.missionVoisine([], 'a', 1) === null);
+console.log(`t_voix_espace : ${ok}/${ok + ko}`); if (ko) process.exit(1);

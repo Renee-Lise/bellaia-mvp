@@ -140,7 +140,7 @@ const conv = [
 for (const [ph, a] of conv) t(`conversation « ${ph} »`, K.interpreter(ph, 'commande').intention?.action === a);
 t('âge compris : « pour un enfant de cinq ans » → 5', K.interpreter('Bellaïa, crée une histoire pour un enfant de cinq ans', 'commande').intention.age === 5);
 t('matière comprise : « fiche de mathématiques »', K.interpreter('crée une fiche de mathématiques', 'commande').intention.matiere === 'Mathématiques');
-t('aide conversationnelle : 11 exemples', K.AIDE_CONVERSATION.length === 11);
+t('aide conversationnelle : 17 exemples, tous compris comme des commandes', K.AIDE_CONVERSATION.length === 17 && K.AIDE_CONVERSATION.every(x => K.interpreter(x, 'commande').type === 'commande'));
 const G = charger(D('assistantGuide.ts'));
 let g = G.demarrer('histoire', { age: '5 ans' });
 t('guide : l’âge déjà donné n’est pas redemandé', G.questionCourante(g).cle === 'personnages' && G.progression(g).n === 2);
