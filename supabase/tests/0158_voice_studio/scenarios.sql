@@ -17,10 +17,19 @@ exception when others then execute 'reset role'; return -1; end $$;
 
 insert into auth.users (id, email) values (:'F', 'fondatrice@exemple.invalid'), (:'A', 'assistante.a@exemple.invalid'), (:'B', 'assistante.b@exemple.invalid'), (:'X', 'sansdroit@exemple.invalid') on conflict do nothing;
 insert into public.profiles (id, prenom, role, statut) values (:'F', 'Fondatrice', 'fondatrice', 'actif'), (:'A', 'Assistante A', 'assistante', 'actif'), (:'B', 'Assistante B', 'assistante', 'actif'), (:'X', 'Sans droit', 'cliente', 'actif') on conflict do nothing;
+-- Sur la structure complète, un déclencheur crée le profil (rôle « cliente ») et un verrou empêche de changer le rôle :
+-- dans cette transaction de TEST (annulée à la fin), le verrou est suspendu pour donner leur rôle aux comptes fictifs.
+do $$ begin if exists (select 1 from pg_trigger where tgname = 'verrouiller_champs_sensibles_profiles') then execute 'alter table public.profiles disable trigger verrouiller_champs_sensibles_profiles'; end if; end $$;
+update public.profiles set role = v.role, statut = 'actif' from (values (:'F'::uuid, 'fondatrice'), (:'A'::uuid, 'assistante'), (:'B'::uuid, 'assistante'), (:'X'::uuid, 'cliente')) v(id, role) where profiles.id = v.id;
+do $$ begin if exists (select 1 from pg_trigger where tgname = 'verrouiller_champs_sensibles_profiles') then execute 'alter table public.profiles enable trigger verrouiller_champs_sensibles_profiles'; end if; end $$;
 insert into public.bellaia_permissions (user_id, permission, univers) values (:'A', 'editions.voix.dicter', 'EDITIONS'), (:'A', 'editions.brouillons.modifier', 'EDITIONS'), (:'B', 'editions.voix.dicter', 'EDITIONS'), (:'X', 'food.consulter', 'FOOD');
 -- Simulation d'un élargissement FUTUR de l'espace des tomes (production : jeunesse, editions) pour éprouver la liste blanche.
 alter table public.histoires_tomes drop constraint if exists histoires_tomes_espace_check;
-insert into public.histoires_tomes (id, titre, espace) values (:'TJ', 'Tome jeunesse fictif', 'jeunesse'), (:'TA', 'Tome adulte fictif', 'after_dark') on conflict do nothing;
+-- Colonnes obligatoires de la structure réelle (identifiant, numéro, collection) renseignées pour que le script tourne
+-- aussi bien sur la réplique minimale que sur la structure complète (bellaia-test).
+insert into public.histoires_tomes (id, titre, espace, identifiant, numero, collection, collection_titre) values
+  (:'TJ', 'Tome jeunesse fictif', 'jeunesse', 'test-0158-tj', 9901, 'test', 'Collection de test'),
+  (:'TA', 'Tome adulte fictif', 'after_dark', 'test-0158-ta', 9902, 'test', 'Collection de test') on conflict do nothing;
 
 select '01 l''assistante (dictée) crée sa session', pg_temp.essai(:'A', format($q$insert into editorial_sessions_voix (id, titre, type, versions) values (%L, 'Histoire fictive', 'histoire', '[{"couche":"original","texte":"il était une fois"}]')$q$, :'SA')) = 'accepté'
 union all select '02 un compte sans la permission ne crée rien', pg_temp.essai(:'X', $q$insert into editorial_sessions_voix (titre) values ('X')$q$) = 'refusé'
