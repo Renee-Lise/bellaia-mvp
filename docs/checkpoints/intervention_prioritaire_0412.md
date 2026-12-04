@@ -1,14 +1,17 @@
 # Checkpoint : intervention prioritaire du 04/12/2026
 
-## Fait
-- Confinement : bellaia-1.1. en « Standard Protection » (réglé ~00 h 39 UTC). Contrôle anonyme de 501 adresses : seuls les domaines officiels répondent ; anciens déploiements 302, 404 ou 410. Preuves dans le dépôt privé (`securite/preuves/`).
-- bellaia-test : connexion OK. Structure chargée (203 tables, 0 sans RLS, 333 politiques, 94 fonctions, 43 déclencheurs). 8 comptes fictifs avec leur rôle, 8 compartiments, 0 fichier, 0 compte réel.
-- Routes IA : garde commune `src/lib/gardeIA.ts` (plafond réservé avant l'appel, fermé par défaut, taille des entrées), commit `a386fa5`, tests 22/22.
-- Vague 2 lancée sur bellaia-test (commit a386fa5) ; étape « migrations » ajoutée au workflow privé.
+## Fait (vérifié)
+- Confinement : 501 adresses contrôlées sans connexion (preuves privées). Domaine officiel seul public.
+- bellaia-test : connexion, structure, 8 comptes fictifs, compartiments, vague 2, 0158 (39/39). 0 compte réel.
+- Garde IA `a386fa5` (22/22) ; vérification de paiement `dd10fe3` (21/21 + 7 scénarios de propriété) : développés, non déployés.
+- Espace vocal `392af19` + `ab4bdb3` : règles 29/29, voix 113/113, simulateurs 137/137.
+- Rapport privé : `securite/INTERVENTION_2026-12-04.md` (dépôt privé).
 
-## En cours
-- Correctif SumUp verify-status (authentification + propriété).
-- 0158 et scénarios sur bellaia-test.
+## Bloqué (action fondatrice)
+- Console Anthropic (usage depuis juin), création de la nouvelle clé directement dans Vercel ; autoriser le redéploiement de `0b3c20a`.
+- bellaia-mvp : débrancher Git, retirer les variables, mettre en pause (suppression seulement sur accord).
+- GitHub Pages : désactiver (Settings, Pages), puisque la branche main est publiée sur github.io.
+- Sauvegardes : désactiver puis réactiver le workflow « Sauvegarde Bellaïa ».
 
 ## Prochaine action
-Lire le résultat de la vague 2, lancer `etape=migrations liste=0158_voice_studio scenarios=0158_voice_studio`, puis le correctif SumUp.
+Après la nouvelle clé : redéploiement ciblé, vérification, révocation. Puis paquet ciblé (garde IA + paiement) à construire sur `0b3c20a` et à tester.

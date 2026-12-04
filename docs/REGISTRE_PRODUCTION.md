@@ -14,6 +14,14 @@
 
 **Production :** migrations appliquées depuis 0128 : **0134a seule (02/12/2026, sur accord)**. Les migrations 0129 à 0155 et 0134a sont préparées, non appliquées. Condition préalable : une sauvegarde complète **restaurée** avec le verdict « COMPLET » — **obtenu le 02/12/2026** (dépôt privé `bellaia-sauvegardes`, exécution 46804303025 ; détail `docs/checkpoints/sauvegarde.md`). Restent avant les migrations générales : étape 5 bis et accord de la fondatrice.
 
+## Intervention prioritaire (04/12/2026, nuit)
+
+- **Sécurité** : confinement vérifié adresse par adresse (domaine officiel seul public) ; rapport, plan de renouvellement de la clé IA et mise hors service de l'ancien projet Vercel dans le dépôt privé. Aucun déploiement, aucune migration en production.
+- **bellaia-test chargée** (`docs/deploiement/ENVIRONNEMENT_TEST.md`, § 6) : vague 2 OK, 0158 OK, scénarios 39/39 ; 0 compte réel.
+- **Correctifs prêts, non déployés** (branche) : garde de consommation des routes IA (22/22), vérification de paiement sécurisée (21/21 + 7 scénarios sur base isolée).
+- **Espace vocal de l'assistante** : titre, chapitres, missions à la voix, avancement, tutoriel vocal ; règles 29/29, simulateurs 137/137 ; étude des outils gratuits (`docs/editions/ETUDE_TRANSCRIPTION_GRATUITE.md`). Non testé sur téléphone physique.
+- **Sauvegardes** : toujours aucun déclenchement planifié (02 h 17 du 04/12 : rien) ; alerte indépendante vérifiée par une exécution manuelle de contrôle.
+
 ## Sauvegardes et base de test (04/12/2026, nuit)
 
 - **Alerte indépendante « aucune sauvegarde depuis plus de 26 h »** : tâche planifiée quotidienne, en lecture seule, notification sur téléphone, coût 0 €. Elle ne dépend pas du planificateur GitHub.

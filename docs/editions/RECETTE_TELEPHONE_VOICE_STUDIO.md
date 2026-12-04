@@ -4,9 +4,9 @@ Durée : environ 20 minutes. Utiliser **uniquement des textes inventés**, sans 
 
 ## Avant de commencer (prérequis)
 
-1. La base de test **bellaia-test doit être chargée** avec les comptes fictifs.
-   - Aujourd'hui elle est **vide**, faute de mot de passe valide (voir `docs/deploiement/ENVIRONNEMENT_TEST.md`) : la recette ne peut pas encore commencer.
-   - Je vous transmettrai les identifiants du compte « fondatrice fictive » par un canal privé.
+1. La base de test **bellaia-test est chargée** depuis le 04/12 : structure complète, 8 comptes fictifs, vague 2 et 0158 appliquées (base de test uniquement).
+   - Les identifiants des comptes fictifs sont dans l'artefact privé « comptes-bellaia-test » du dépôt privé (conservé 3 jours ; régénérable). Ils ne sont jamais écrits dans une conversation ni dans un journal.
+   - Pour la recette de l'assistante, utilisez le compte « assistante » fictif ; pour la fondatrice, le compte « fondatrice » fictif.
 2. Sur le téléphone, ouvrir la préversion de la branche (lien dans le dernier compte rendu). Vercel demande d'abord de se connecter : c'est la protection des préversions.
 3. Se connecter dans l'application avec le compte fictif, puis ouvrir **Organisation → Bellaïa Voice Studio** (ou l'adresse `/apercu/voix`).
 4. Vérifier le bandeau bleu en haut : « base de test isolée ». S'il est **rouge** (production), arrêter et me prévenir.

@@ -79,3 +79,16 @@ Le diagnostic est **postérieur** à la dernière mise à jour du secret. Le sec
 Les étapes 1 à 10 sont prêtes et s'enchaîneront dès que la connexion passera.
 
 **Action fondatrice** : Supabase, projet **bellaia-test**, Database, Settings, **Reset database password**. Coller ce mot de passe aussitôt dans l'adresse « Session pooler », sans crochets. Puis Update du secret `TEST_DB_URL`.
+
+## 6. Chargement réussi (04/12/2026, nuit)
+
+| Étape | Résultat (base de test uniquement) |
+|---|---|
+| Connexion | Réussie en mode session et transaction (format, encodage et projet cible vérifiés) |
+| Structure | 203 tables, 0 sans RLS, 333 politiques, 20 vues, 94 fonctions, 43 déclencheurs ; aucune donnée |
+| Comptes fictifs | 8 comptes `@bellaia-test.invalid`, un par rôle ; 0 compte réel. Le verrou de rôle des profils a bloqué l'attribution automatique, ce qui prouve qu'il fonctionne : attribution faite dans une transaction de test, puis workflow corrigé |
+| Compartiments | 8 compartiments (configuration seule), 0 fichier |
+| Vague 2 (0134, 0133, 0138) | Appliquée sans erreur |
+| 0158 Voice Studio | Appliquée deux fois (idempotente) ; scénarios **39/39** sur la structure complète (transaction annulée) |
+| Services réels | Aucun : clés de paiement, d'IA et de notification neutralisées en préversion ; aucun service d'e-mail |
+
