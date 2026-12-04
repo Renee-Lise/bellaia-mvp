@@ -18,4 +18,8 @@ Après la nouvelle clé : redéploiement ciblé, vérification, révocation. Pui
 
 ## 04/12, 04 h 30 UTC : connexion PWA de la fondatrice
 - Cause prouvée : l'icône de l'écran d'accueil ouvre la **préversion de la branche** (message français présent seulement sur la branche ; 10 échecs « Invalid login credentials » dans les journaux de **bellaia-test** entre 02 h 28 et 04 h 19 ; 0 échec en production). Le compte de production est intact.
-- En cours : manifeste distinct pour les préversions, message explicite en base de test, rubrique « Diagnostic de Bellaïa ».
+- Fait : manifeste et icône « Bellaïa TEST » pour les préversions, message explicite, session d'une autre base écartée, service worker à activation immédiate, rubrique « Diagnostic de Bellaïa » (fondatrice, clientes, assistante, écran de connexion).
+- Tests : t_pwa 52/52 ; t_pwa_diagnostic sur bellaia-test 38/38 ; t_pwa_production 13/13 ; paquet production 11/13 (écarts prévus) ; TS 0.
+- Paquet de production (garde IA + SumUp + PWA, sur 0b3c20a, sans migration) : `docs/deploiement/paquets/paquet_cible_pwa_garde_ia_sumup_sur_0b3c20a.patch` (branche locale `paquet-cible-pwa`, non poussée). Attente de l'autorisation.
+- Réseau de session : hôte de bellaia-test ajouté à l'environnement (tests serveur avec NODE_USE_ENV_PROXY=1).
+- Prochaine action : désactivation Anthropic sans casse, plan bellaia-mvp, sauvegardes/404, GitHub Pages, D1–D8.

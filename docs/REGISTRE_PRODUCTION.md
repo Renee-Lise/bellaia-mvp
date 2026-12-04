@@ -14,6 +14,14 @@
 
 **Production :** migrations appliquées depuis 0128 : **0134a seule (02/12/2026, sur accord)**. Les migrations 0129 à 0155 et 0134a sont préparées, non appliquées. Condition préalable : une sauvegarde complète **restaurée** avec le verdict « COMPLET » — **obtenu le 02/12/2026** (dépôt privé `bellaia-sauvegardes`, exécution 46804303025 ; détail `docs/checkpoints/sauvegarde.md`). Restent avant les migrations générales : étape 5 bis et accord de la fondatrice.
 
+## Application installée : connexion PWA (04/12/2026, 05 h UTC)
+
+- **Cause prouvée** : l'icône de l'écran d'accueil de la fondatrice ouvre une **préversion** reliée à la base de test isolée (comptes fictifs uniquement). Compte de production intact et **non modifié**. Détail : `docs/deploiement/PWA_APPLICATION_INSTALLEE.md`.
+- **Correctif** (`51410bc` + suivant) : identité « Bellaïa TEST » pour les préversions (manifeste, titre, icône) ; message explicite avec l'adresse officielle ; session d'une autre base écartée ; service worker à activation immédiate, sans cache ; rubrique **« Diagnostic de Bellaïa »** (version, mise à jour, environnement et base, connexion, rechercher une mise à jour, actualiser, réinitialiser le cache avec confirmation et brouillons protégés).
+- **Tests** : unitaires 52/52 ; simulateur iPhone 13 sur la **base de test isolée** 38/38 (vrai refus de connexion d'un compte fictif inexistant) ; production simulée 13/13 ; paquet de production compilé 11/13 (2 écarts prévus : « Mon compte » des clientes est absent de la production actuelle) ; TypeScript 0 (branche) et aucune erreur nouvelle (paquet).
+- **État** : développé, testé (simulateur et base isolée). Préversions : correctif actif à la prochaine préversion de la branche. Production : **paquet ciblé prêt** (garde IA + SumUp + PWA, sans migration, `docs/deploiement/paquets/`), **en attente d'autorisation**.
+- **Action fondatrice** : supprimer l'icône actuelle, puis réinstaller une fois depuis Safari sur https://bellaia-11-azure.vercel.app.
+
 ## Continuité du 04/12/2026 (matin)
 
 - **bellaia-test** : connexion OK avec le secret actualisé ; base intacte ; **audit par rôle** des 8 comptes fictifs (`docs/deploiement/ENVIRONNEMENT_TEST.md`, § 7) : chaque compte ne voit que ses données, aucune élévation de droits possible.

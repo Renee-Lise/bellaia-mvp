@@ -6,7 +6,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
 
-const TYPES = new Set(["module_version_obsolete", "module_erreur", "ecran_erreur", "nouvelle_version_detectee", "mise_a_jour_acceptee", "ecran_restaure"]);
+const TYPES = new Set(["module_version_obsolete", "module_erreur", "ecran_erreur", "nouvelle_version_detectee", "mise_a_jour_acceptee", "ecran_restaure", "session_autre_base_ecartee", "cache_reinitialise", "actualisation_manuelle"]);
 const court = (v: unknown, n = 120) => (typeof v === "string" ? v.replace(/[\r\n\t]+/g, " ").replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, "[courriel]").replace(/eyJ[\w-]+\.[\w-]+\.[\w-]+/g, "[jeton]").slice(0, n) : undefined);
 
 export async function POST(req: NextRequest) {
