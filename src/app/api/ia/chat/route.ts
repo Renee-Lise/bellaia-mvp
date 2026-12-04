@@ -1,6 +1,7 @@
 // src/app/api/ia/chat/route.ts — sécurisée + modèle correct
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { ouvrirGardeIA, texteTropLong } from "@/lib/gardeIA";
 
 const SB_URL = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const SB_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
@@ -53,6 +54,9 @@ export async function POST(req: NextRequest) {
   if (messages.length > 50) {
     return NextResponse.json({ error: "Trop de messages (max 50)" }, { status: 400 });
   }
+  if (texteTropLong([...messages, systemPrompt || ""])) {
+    return NextResponse.json({ error: "Conversation trop longue : commencez-en une nouvelle." }, { status: 413 });
+  }
 
   // 4. Vérifier la clé Anthropic
   const apiKey = process.env.ANTHROPIC_API_KEY;
@@ -62,6 +66,10 @@ export async function POST(req: NextRequest) {
       { status: 500 }
     );
   }
+
+  // 4 bis. Plafond de consommation (quota du jour, budget du mois) réservé AVANT l'appel payant
+  const g = await ouvrirGardeIA({ route: "ia/chat", userId: user.id, entreeMax: 60000 / 3.5, sortieMax: 2048 });
+  if (!g.ok) return NextResponse.json({ error: g.message }, { status: g.statut });
 
   // 5. Appel Anthropic avec le bon modèle et format
   try {
@@ -93,11 +101,13 @@ export async function POST(req: NextRequest) {
       const errData = await response.json().catch(() => ({}));
       const errMsg  = errData.error?.message || `Erreur Anthropic ${response.status}`;
       console.error("[ia/chat] Anthropic error:", errMsg);
+      await g.garde.solder({ entree: 0, sortie: 0, modele: "claude-sonnet-5-5", ok: false });
       return NextResponse.json({ error: errMsg }, { status: response.status });
     }
 
     const data = await response.json();
     const content = data.content?.[0]?.text || "";
+    await g.garde.solder({ entree: data.usage?.input_tokens || 0, sortie: data.usage?.output_tokens || 0, modele: "claude-sonnet-5-5", ok: true });
 
     // Logger dans ia_journal
     try {
@@ -118,6 +128,7 @@ export async function POST(req: NextRequest) {
     });
   } catch (e: any) {
     console.error("[ia/chat] erreur:", e.message);
+    await g.garde.solder({ entree: 0, sortie: 0, modele: "claude-sonnet-5-5", ok: false });
     return NextResponse.json({ error: e.message }, { status: 500 });
   }
 }

@@ -8,6 +8,7 @@
 // menu : raw fetch Anthropic, claude-sonnet-5-5, Bearer+profiles.role.
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { ouvrirGardeIA } from "@/lib/gardeIA";
 import { permisUtilisateur } from "@/lib/permissions";
 
 const SB_URL = process.env.NEXT_PUBLIC_SUPABASE_URL!;
@@ -67,6 +68,10 @@ export async function POST(req: NextRequest) {
 }
 Si une information n'est pas lisible sur la photo, mets null (jamais une valeur inventée). Les quantités d'ingrédients doivent rester des nombres (ex. 0.5 pour une demi-unité), jamais du texte.`;
 
+  // Plafond de consommation (quota du jour, budget du mois) réservé AVANT l'appel payant
+  const g = await ouvrirGardeIA({ route: "ia/importer-recette-photo", userId: user.id, entreeMax: 3000, sortieMax: 2048 });
+  if (!g.ok) return NextResponse.json({ error: g.message }, { status: g.statut });
+
   try {
     const response = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
@@ -92,10 +97,12 @@ Si une information n'est pas lisible sur la photo, mets null (jamais une valeur 
       const errData = await response.json().catch(() => ({}));
       const errMsg = errData.error?.message || `Erreur Anthropic ${response.status}`;
       console.error("[ia/importer-recette-photo] Anthropic error:", errMsg);
+      await g.garde.solder({ entree: 0, sortie: 0, modele: "claude-sonnet-5-5", ok: false });
       return NextResponse.json({ error: errMsg }, { status: response.status });
     }
 
     const data = await response.json();
+    await g.garde.solder({ entree: data.usage?.input_tokens || 0, sortie: data.usage?.output_tokens || 0, modele: "claude-sonnet-5-5", ok: true });
     const texte = data.content?.[0]?.text || "";
 
     let recette: any = null;
@@ -117,6 +124,7 @@ Si une information n'est pas lisible sur la photo, mets null (jamais une valeur 
     return NextResponse.json({ ok: true, recette });
   } catch (e: any) {
     console.error("[ia/importer-recette-photo] erreur:", e.message);
+    await g.garde.solder({ entree: 0, sortie: 0, modele: "claude-sonnet-5-5", ok: false });
     return NextResponse.json({ error: e.message }, { status: 500 });
   }
 }

@@ -13,6 +13,7 @@
 // la distinction reste visible dans la bibliothèque de visuels.
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { ouvrirGardeIA, texteTropLong } from "@/lib/gardeIA";
 import { permisUtilisateur } from "@/lib/permissions";
 
 const SB_URL = process.env.NEXT_PUBLIC_SUPABASE_URL!;
@@ -50,6 +51,12 @@ export async function POST(req: NextRequest) {
   }
 
   const avecReference = typeof imageReferenceBase64 === "string" && imageReferenceBase64.length > 0;
+  if (avecReference && imageReferenceBase64.length > 8_000_000) {
+    return NextResponse.json({ error: "Photo de référence trop volumineuse (8 Mo max)." }, { status: 413 });
+  }
+  if (texteTropLong([titre, occasion || "", theme || "", description || ""], 4_000)) {
+    return NextResponse.json({ error: "Texte trop long (4 000 caractères au maximum)." }, { status: 413 });
+  }
 
   const prompt = [
     avecReference
@@ -87,6 +94,10 @@ export async function POST(req: NextRequest) {
     });
   };
 
+  // Plafond de consommation : une image est facturée à l'unité ; coût ESTIMÉ réservé (à ajuster d'après la facturation réelle)
+  const g = await ouvrirGardeIA({ route: "ia/generer-visuel-decoration", userId: user.id, entreeMax: 0, sortieMax: 0, coutFixeEur: 0.25 });
+  if (!g.ok) return NextResponse.json({ error: g.message }, { status: g.statut });
+
   try {
     // Noms de modèles confirmés le 11/11 depuis le compte OpenAI réel
     // de Renée-Lise (Project Settings → Limits → modèles "Image") —
@@ -105,6 +116,7 @@ export async function POST(req: NextRequest) {
       const modeleIndisponible = genRes.status === 400 && /does not exist|model_not_found|not have access/i.test(errMsg);
       if (!modeleIndisponible) {
         console.error("[ia/generer-visuel-decoration] OpenAI error:", errMsg);
+        await g.garde.solder({ entree: 0, sortie: 0, modele: MODELE_PRINCIPAL, ok: false });
         return NextResponse.json({ error: errMsg }, { status: genRes.status });
       }
       modeleUtilise = MODELE_REPLI;
@@ -113,10 +125,12 @@ export async function POST(req: NextRequest) {
         const errData2 = await genRes.json().catch(() => ({}));
         const errMsg2 = errData2.error?.message || `Erreur OpenAI ${genRes.status}`;
         console.error("[ia/generer-visuel-decoration] OpenAI error (repli):", errMsg2);
+        await g.garde.solder({ entree: 0, sortie: 0, modele: MODELE_REPLI, ok: false });
         return NextResponse.json({ error: errMsg2 }, { status: genRes.status });
       }
     }
     const genData = await genRes.json();
+    await g.garde.solder({ entree: 0, sortie: 0, modele: modeleUtilise, ok: true });
     let b64 = genData.data?.[0]?.b64_json as string | undefined;
     if (!b64 && genData.data?.[0]?.url) {
       const r = await fetch(genData.data[0].url);
@@ -145,6 +159,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true, visuel: row });
   } catch (e: any) {
     console.error("[ia/generer-visuel-decoration] erreur:", e.message);
+    await g.garde.solder({ entree: 0, sortie: 0, modele: "openai-image", ok: false });
     return NextResponse.json({ error: e.message }, { status: 500 });
   }
 }

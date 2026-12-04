@@ -23,6 +23,7 @@
 // ═══════════════════════════════════════════════════════════
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { ouvrirGardeIA, texteTropLong } from "@/lib/gardeIA";
 
 const SB_URL = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const SB_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
@@ -80,6 +81,11 @@ Génère exactement ${n} cartes, toutes différentes les unes des autres.`;
   const userPrompt = consigne && typeof consigne === "string" && consigne.trim()
     ? consigne.trim()
     : `Génère ${n} cartes pour ce jeu.`;
+  if (texteTropLong([userPrompt, systemPrompt || ""], 20_000)) {
+    return NextResponse.json({ error: "Consigne trop longue (20 000 caractères au maximum)." }, { status: 413 });
+  }
+  const g = await ouvrirGardeIA({ route: "bsh/jeux/generer-cartes", userId: user.id, entreeMax: 20000 / 3.5, sortieMax: 4096 });
+  if (!g.ok) return NextResponse.json({ error: g.message }, { status: g.statut });
 
   let anthropicRes: Response;
   try {
@@ -94,10 +100,13 @@ Génère exactement ${n} cartes, toutes différentes les unes des autres.`;
       }),
     });
   } catch (e: any) {
+    await g.garde.solder({ entree: 0, sortie: 0, modele: "claude-sonnet-5-5", ok: false });
     return NextResponse.json({ error: "Réseau inaccessible : " + (e?.message || String(e)) }, { status: 502 });
   }
 
   const raw = await anthropicRes.text();
+  let usage: any = {}; try { usage = JSON.parse(raw)?.usage || {}; } catch {}
+  await g.garde.solder({ entree: usage.input_tokens || 0, sortie: usage.output_tokens || 0, modele: "claude-sonnet-5-5", ok: anthropicRes.ok });
   if (!anthropicRes.ok) {
     let detail = "";
     try { detail = JSON.parse(raw)?.error?.message || ""; } catch {}
