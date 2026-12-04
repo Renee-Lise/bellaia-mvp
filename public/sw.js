@@ -6,7 +6,23 @@
 // système, puis rouvrir/activer l'app au clic. Ne fait aucun cache
 // offline — pas le périmètre demandé, et ça évite de servir une
 // version figée de l'app par erreur.
+//
+// Mises à jour sans réinstallation (04/12/2026) : ce fichier ne met RIEN
+// en cache et n'intercepte aucune requête (pas de gestionnaire « fetch ») ;
+// chaque ouverture charge donc la version en ligne. Une nouvelle version de
+// ce fichier s'active immédiatement, et les caches éventuellement laissés par
+// une ancienne version sont supprimés (compatibilité des installations
+// anciennes). Les brouillons sont dans le stockage local : non concernés.
 // ═══════════════════════════════════════════════════════════
+
+self.addEventListener("install", () => { self.skipWaiting(); });
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil((async () => {
+    try { const noms = await caches.keys(); await Promise.all(noms.map((n) => caches.delete(n))); } catch {}
+    await self.clients.claim();
+  })());
+});
 
 self.addEventListener("push", (event) => {
   let data = {};

@@ -4,6 +4,11 @@ import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import AlerteVersion from "./AlerteVersion";
 import { journaliser, estErreurVersion, signalerEchecModule } from "@/lib/versionApp";
+import { ecarterSessionAutreBase } from "@/lib/pwaClient";
+
+// Avant tout rendu de l'application : une session enregistrée pour une autre base Supabase est écartée
+// (ancienne configuration ou icône réinstallée), pour ne jamais envoyer un jeton que la base actuelle refuserait.
+if (typeof window !== "undefined") ecarterSessionAutreBase();
 
 const BellaiaApp = dynamic(
   () => import("./BellaiaApp"),

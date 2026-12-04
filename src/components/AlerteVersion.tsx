@@ -2,7 +2,9 @@
 // Alerte explicite de changement de version + panneau de diagnostic (anomalie P0 du 24/11/2026).
 // Remplace l'ancien rechargement silencieux qui ramenait la fondatrice à l'accueil.
 import { useEffect, useState } from "react";
-import { EVT_VERSION, VERSION_APP, VERSION_DATE, journal, journaliser, mettreAJour, resumeAppareil, versionServeur, type DetailVersion } from "@/lib/versionApp";
+import { EVT_VERSION, VERSION_APP, journaliser, mettreAJour, versionServeur, type DetailVersion } from "@/lib/versionApp";
+import DiagnosticBellaia from "./DiagnosticBellaia";
+import { mettreAJourServiceWorker } from "@/lib/pwaClient";
 
 export const EVT_DIAGNOSTIC = "bellaia-ouvrir-diagnostic";
 const INTERVALLE_MS = 10 * 60e3;
@@ -12,7 +14,6 @@ const NOMS_MODULES: Record<string, string> = { bshAgenda: "BSH Secret Agenda", F
 export default function AlerteVersion() {
   const [alerte, setAlerte] = useState<DetailVersion | null>(null);
   const [diag, setDiag] = useState(false);
-  const [copie, setCopie] = useState("");
 
   useEffect(() => {
     const surEchec = (e: Event) => setAlerte((e as CustomEvent<DetailVersion>).detail || { cause: "chargement" });
@@ -25,6 +26,7 @@ export default function AlerteVersion() {
       if (v && v !== "locale" && v !== VERSION_APP) {
         setAlerte(a => a || { cause: "nouvelle_version", serveur: v });
         journaliser("nouvelle_version_detectee", { detail: `en ligne : ${v}` });
+        mettreAJourServiceWorker();
       }
     };
     const surVisible = () => { if (document.visibilityState === "visible") verifier(); };
@@ -66,25 +68,8 @@ export default function AlerteVersion() {
       </div>
     )}
     {diag && (
-      <div role="dialog" aria-label="Diagnostic" data-testid="panneau-diagnostic" style={{ ...carte, bottom: "auto", top: "calc(60px + env(safe-area-inset-top,0px))", maxHeight: "70vh", overflowY: "auto" }}>
-        <div style={{ fontWeight: 800, fontSize: 15, color: "#f5c76a", marginBottom: 6 }}>Diagnostic de l'application</div>
-        <div style={{ fontSize: 12, lineHeight: 1.6 }}>
-          Version : <b>{VERSION_APP}</b>{VERSION_DATE ? ` (compilée le ${new Date(VERSION_DATE).toLocaleString("fr-FR")})` : ""}<br />
-          Appareil : {resumeAppareil()}<br />
-          Adresse : {typeof window !== "undefined" ? window.location.host : ""}
-        </div>
-        <div style={{ fontSize: 12, fontWeight: 700, marginTop: 10 }}>Derniers incidents (sur cet appareil)</div>
-        {journal().length === 0 ? <div style={{ fontSize: 12, color: "rgba(244,240,232,0.6)" }}>Aucun incident enregistré.</div> :
-          <ul style={{ fontSize: 11, paddingLeft: 16, margin: "4px 0" }}>{journal().slice(-12).reverse().map((i, k) => <li key={k}>{new Date(i.quand).toLocaleString("fr-FR")} — {i.type}{i.module ? ` (${i.module})` : ""} · v{i.version}{i.detail ? ` — ${i.detail}` : ""}</li>)}</ul>}
-        <div style={{ fontSize: 11, color: "rgba(244,240,232,0.55)", margin: "6px 0" }}>Ce journal ne contient ni nom, ni courriel, ni contenu : uniquement des types d'incident, des écrans et des versions.</div>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          <button style={bouton(true)} onClick={async () => {
-            const texte = [`Version ${VERSION_APP}`, resumeAppareil(), ...journal().map(i => `${i.quand} ${i.type} ${i.module || ""} v${i.version} ${i.detail || ""}`)].join("\n");
-            try { await navigator.clipboard.writeText(texte); setCopie("Copié."); } catch { setCopie("Copie impossible sur cet appareil."); }
-          }}>Copier le diagnostic</button>
-          <button style={bouton(false)} onClick={() => { setDiag(false); setCopie(""); }}>Fermer</button>
-        </div>
-        {copie && <div style={{ fontSize: 12, marginTop: 6 }}>{copie}</div>}
+      <div role="dialog" aria-label="Diagnostic de Bellaïa" data-testid="panneau-diagnostic" style={{ ...carte, bottom: "auto", top: "calc(60px + env(safe-area-inset-top,0px))", maxHeight: "75vh", overflowY: "auto" }}>
+        <DiagnosticBellaia surFermer={() => setDiag(false)} />
       </div>
     )}
   </>;

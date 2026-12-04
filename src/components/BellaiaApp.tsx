@@ -10,6 +10,9 @@ import { getMenuJourPublicAujourdhui, getOffrePublique, appliquerOffre } from "@
 import { REQUETE_ACTIONS, badgeApresLecture, lireBadgeCache, CLE_CACHE_BADGE, type EtatBadge } from "@/lib/actionsRequises";
 import { useRetourNavigateur, installerBalayageRetour } from "@/lib/navigationRetour";
 import { signalerEchecModule, memoriserEcran, ecranMemorise, journaliser, VERSION_APP, useOngletMemorise } from "@/lib/versionApp";
+import { URL_PRODUCTION } from "@/lib/pwa";
+import { ENVIRONNEMENT } from "@/lib/environnement";
+import DiagnosticBellaia from "./DiagnosticBellaia";
 import { sbSelect } from "@/modules/events/eventsAtelierLib";
 import type { MenuJour } from "@/modules/food/foodTypes";
 import CaptchaTurnstile from "@/components/CaptchaTurnstile";
@@ -7850,7 +7853,7 @@ function EspaceClientPremium({ user, produits, evenements, onLogout, onNewComman
     if (k.startsWith("univers:")) { const u = UNIVERS_PREMIUM_VERS_CLIENT[k.slice(8)]; if (u) setOuvert({ univers: u }); return; }
     if (k === "events") { setOuvert({ univers: "bev" }); return; }
     if (k === "univers") return;
-    if (["profil","notifications","confidentialite","aide","agenda","securite"].includes(k)) { setCompte(k); return; }
+    if (["profil","notifications","confidentialite","aide","agenda","securite","diagnostic"].includes(k)) { setCompte(k); return; }
     setOuvert({ univers: null });   // commandes, profil, notifications, confidentialité, aide : espace détaillé existant
   }}/></BandeSecurite>;
 }
@@ -8521,6 +8524,12 @@ function EcranConnexion({ onConnecte }: any) {
 
           {mode==="login" && <div style={{textAlign:"center",marginTop:12}}>
             <button type="button" onClick={()=>setOubli(true)} style={{background:"none",border:"none",color:B.gold,fontSize:T.sm,fontFamily:SA,textDecoration:"underline",textUnderlineOffset:2,cursor:"pointer",minHeight:44}}>Mot de passe oublié ?</button>
+            {" · "}
+            {/* Diagnostic accessible AVANT connexion : version, environnement, base, mises à jour, cache */}
+            <button type="button" data-testid="connexion-diagnostic" onClick={()=>window.dispatchEvent(new Event("bellaia-ouvrir-diagnostic"))} style={{background:"none",border:"none",color:B.muted,fontSize:T.sm,fontFamily:SA,textDecoration:"underline",textUnderlineOffset:2,cursor:"pointer",minHeight:44}}>Diagnostic</button>
+          </div>}
+          {mode==="login" && ENVIRONNEMENT !== "production" && <div role="note" data-testid="connexion-avertissement-test" style={{marginTop:10,padding:"10px 12px",borderRadius:12,background:"rgba(29,74,122,0.35)",border:"1px solid #3b7bc4",color:"#f4f0e8",fontSize:T.sm,lineHeight:1.5,fontFamily:SA}}>
+            Version de <b>test</b> : vos identifiants habituels n'y fonctionnent pas. Application officielle : <a href={URL_PRODUCTION} style={{color:"#9cc8ff",fontWeight:700}}>{URL_PRODUCTION.replace(/^https:\/\//,"")}</a>
           </div>}
           {oubli && OubliComp && <div style={{marginTop:12}}><OubliComp onFermer={()=>setOubli(false)}/></div>}
           {/* Switch mode */}
@@ -14277,7 +14286,7 @@ function StocksF({ user }: any) {
 // sous-onglets pour les écrans qui ont la même fonction (CRM, factures,
 // stocks, éditions…). Les identifiants de pages ne changent pas.
 const NAV_GROUPES: {id:string; ico:string; l:string; pages:[string,string][]}[] = [
-  {id:"g_accueil",  ico:"◈",  l:"Accueil",      pages:[["dashboard","Tableau de bord"],["actions","📌 Actions requises"],["exigences","🧭 Suivi des exigences"],["notifications","Notifications"],["messagerie","Messages"],["recherche","Recherche"]]},
+  {id:"g_accueil",  ico:"◈",  l:"Accueil",      pages:[["dashboard","Tableau de bord"],["actions","📌 Actions requises"],["exigences","🧭 Suivi des exigences"],["notifications","Notifications"],["messagerie","Messages"],["recherche","Recherche"],["parametres","⚙️ Paramètres · Diagnostic"]]},
   {id:"g_clients",  ico:"👥", l:"Clients",      pages:[["crm","Clientes"],["crm_central","CRM central"]]},
   {id:"g_gestion",  ico:"🧾", l:"Gestion",      pages:[["administratif","Documents & factures"],["reductions","🎁 Réductions"],["finances","Finances"],["compta","Compta"],["workflow_erp","Suivi factures ERP"],["documents","Fichiers"]]},
   {id:"g_orga",     ico:"📅", l:"Organisation", pages:[["equipe","🤝 Équipe"],["partenaires","✨ Vil'Dor Pâtisse"],["acces","🔐 Accès & permissions"],["repertoire","📇 Répertoire"],["documents_bib","📚 Bellaïa Documents"],["library","📖 Bellaïa Library"],["voice_studio","🎙️ Bellaïa Voice Studio"],["core_rapports","🧭 Core · Rapports et tâches"],["candidatures","📨 Candidatures"],["consignes","🧠 Consignes IA"],["planning","Planning"],["calendrier","Calendrier"],["erp_projets","Projets"],["erp_taches","Tâches"]]},
@@ -15137,6 +15146,7 @@ export default function BellaiaApp() {
     documents_bib: <ModuleEquipe nom="BellaiaDocuments" props={{}} libelle="de Bellaïa Documents"/>,
     library: <ModuleEquipe nom="BellaiaLibrary" props={{}} libelle="de Bellaïa Library"/>,
     voice_studio: <ModuleEquipe nom="VoiceStudio" props={{ utilisateur: user }} libelle="de Bellaïa Voice Studio"/>,
+    parametres: <div style={{maxWidth:640,margin:"0 auto"}}><div style={{fontFamily:FS,fontSize:20,color:"#c9a84c",marginBottom:10}}>Paramètres</div><DiagnosticBellaia/></div>,
     core_rapports: <ModuleEquipe nom="ValidationRapports" props={{}} libelle="de Bellaïa Core"/>,
     candidatures: <ModuleEquipe nom="Candidatures" props={{}} libelle="des candidatures"/>,
     consignes:   <ModuleEquipe nom="BibliothequeConsignes" props={{}} libelle="de la bibliothèque de consignes"/>,

@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { messageAuth } from "@/lib/captcha";
+import { baseDe, messageConnexionRefusee } from "@/lib/pwa";
+import { environnementDe } from "@/lib/environnement";
 
 export async function POST(req: NextRequest) {
   try {
@@ -32,7 +34,8 @@ export async function POST(req: NextRequest) {
       console.error("[login] auth échec:", authError?.message);
       return NextResponse.json({
         step: "auth",
-        error: messageAuth(authError?.message),
+        // Hors production, un refus d'identifiants rappelle que les comptes réels n'existent que sur l'application officielle.
+        error: messageConnexionRefusee(messageAuth(authError?.message), environnementDe(process.env.VERCEL_ENV || process.env.NEXT_PUBLIC_ENVIRONNEMENT), baseDe(process.env.NEXT_PUBLIC_SUPABASE_URL)),
       }, { status: 401 });
     }
 

@@ -133,6 +133,9 @@ export default function PortailAssistante({ prenom, onOuvrir, onDeconnexion }: {
           <Titre m={m} sur="Historique" niveau={3}>Dernières missions terminées</Titre>
           {st.historique.length ? st.historique.map(ligneMission) : <div style={{ color: m.doux, fontSize: 13.5 }}>Votre historique s'affichera ici.</div>}
         </Surface>
+
+        {/* Paramètres : diagnostic de l'application (version, environnement, mises à jour, cache) */}
+        <button type="button" data-testid="assistante-diagnostic" onClick={() => window.dispatchEvent(new Event("bellaia-ouvrir-diagnostic"))} style={{ minHeight: 48, borderRadius: 12, border: `1px solid ${m.ligne}`, background: "transparent", color: m.texte, fontSize: 14, fontWeight: 650, cursor: "pointer", fontFamily: "inherit" }}>⚙️ Paramètres · Diagnostic de Bellaïa</button>
       </div>
     </div>
   );

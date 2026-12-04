@@ -1,15 +1,23 @@
 import type { Metadata, Viewport } from "next";
 import BandeauEnvironnement from "../components/BandeauEnvironnement";
+import { ENVIRONNEMENT } from "../lib/environnement";
+
+// Identité d'application installée : la production garde l'identité historique (installations existantes
+// conservées) ; toute autre version (préversion, local) a son propre manifeste, son nom « Bellaïa TEST » et
+// une icône marquée TEST, pour ne plus jamais être confondue avec l'application officielle sur l'écran d'accueil.
+const PROD = ENVIRONNEMENT === "production";
+const TITRE_APP = PROD ? "Bellaïa" : "Bellaïa TEST";
+const ICONES = PROD ? "" : "/test";
 
 export const metadata: Metadata = {
   metadataBase: process.env.NEXT_PUBLIC_APP_URL ? new URL(process.env.NEXT_PUBLIC_APP_URL) : undefined,
   title: "Bellaïa — Bella'Studio",
   description: "L'application Bella'Studio — Boutique, réservations, événements",
-  manifest: "/manifest.json",
+  manifest: PROD ? "/manifest.json" : "/manifest-test.json",
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
-    title: "Bellaïa",
+    title: TITRE_APP,
   },
   openGraph: {
     title: "Bellaïa — Bella'Studio",
@@ -28,7 +36,7 @@ export const metadata: Metadata = {
     // Apple PWA
     "apple-mobile-web-app-capable": "yes",
     "apple-mobile-web-app-status-bar-style": "black-translucent",
-    "apple-mobile-web-app-title": "Bellaïa",
+    "apple-mobile-web-app-title": TITRE_APP,
     // Microsoft
     "msapplication-TileColor": "#0d0b12",
     "msapplication-tap-highlight": "no",
@@ -63,10 +71,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="fr">
       <head>
         {/* Apple Touch Icons */}
-        <link rel="apple-touch-icon" href="/apple-touch-icon.png"/>
-        <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png"/>
-        <link rel="apple-touch-icon" sizes="192x192" href="/icon-192.png"/>
-        <link rel="apple-touch-icon" sizes="512x512" href="/icon-512.png"/>
+        <link rel="apple-touch-icon" href={`${ICONES}/apple-touch-icon.png`}/>
+        <link rel="apple-touch-icon" sizes="180x180" href={`${ICONES}/apple-touch-icon.png`}/>
+        <link rel="apple-touch-icon" sizes="192x192" href={`${ICONES}/icon-192.png`}/>
+        <link rel="apple-touch-icon" sizes="512x512" href={`${ICONES}/icon-512.png`}/>
         {/* Favicon */}
         <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png"/>
         <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png"/>
