@@ -15,3 +15,7 @@
 
 ## Prochaine action
 Après la nouvelle clé : redéploiement ciblé, vérification, révocation. Puis paquet ciblé (garde IA + paiement) à construire sur `0b3c20a` et à tester.
+
+## 04/12, 04 h 30 UTC : connexion PWA de la fondatrice
+- Cause prouvée : l'icône de l'écran d'accueil ouvre la **préversion de la branche** (message français présent seulement sur la branche ; 10 échecs « Invalid login credentials » dans les journaux de **bellaia-test** entre 02 h 28 et 04 h 19 ; 0 échec en production). Le compte de production est intact.
+- En cours : manifeste distinct pour les préversions, message explicite en base de test, rubrique « Diagnostic de Bellaïa ».
