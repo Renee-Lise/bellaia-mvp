@@ -35,3 +35,19 @@ GitHub associe une tâche planifiée au **dernier compte qui a modifié la plani
 | **Absence** de sauvegarde | Le job « garde » vérifie qu’une sauvegarde a abouti dans la journée | **Il dépend de la planification elle-même** : si elle ne se déclenche jamais, aucune alerte d’absence ne part |
 
 **Proposition, à valider** : une vérification **indépendante** quotidienne qui contrôle la date de la dernière archive publiée et vous prévient si elle a plus de 26 h. Elle prendrait la forme d’une tâche planifiée Claude, sans coût supplémentaire en euros. Je ne la crée pas sans votre accord.
+
+## Mise à jour du 04/12/2026, 04 h UTC : premier déclenchement automatique réel
+
+| Contrôle | Résultat |
+|---|---|
+| Événement | **`schedule`** (exécution `47257221715`) : le créneau de 02 h 17 est parti à **03 h 10 UTC**, soit 54 minutes de retard côté GitHub, ce qui est courant aux heures chargées. C'est la **première exécution planifiée constatée** depuis la création du workflow |
+| Garde « déjà faite aujourd'hui » | Correcte : dernière réussite le 03/12 à 05 h 03, donc sauvegarde lancée |
+| Archive | `sauvegarde-2026-12-04-0313-quotidienne` : 2 fichiers, 622 Ko |
+| Chiffrement | AES-256-CBC (PBKDF2, 200 000 itérations) ; déchiffrement réussi lors de la vérification |
+| Intégrité | Empreintes : 7 fichiers et compléments, tous conformes |
+| Restauration | Base PostgreSQL jetable : **verdict COMPLET**, « sauvegarde intègre, restaurée et identique à la production » |
+| Conservation | 7 archives gardées, 0 supprimée (toutes ont moins de 14 jours ; règles : 14 quotidiennes, 4 complètes, 1 par mois sur 6 mois) |
+| Quotas | Environ 3,5 minutes d'Actions par exécution, dans l'offre gratuite. Les « releases » ne sont pas plafonnées. Coût : 0 € |
+| Alerte indépendante (> 26 h) | En place (tâche planifiée Claude, chaque jour à 11 h 43 UTC, notification sur téléphone). Une exécution de contrôle le 04/12 à 02 h 30 s'est déroulée de bout en bout |
+
+Le workflow n'a pas été désactivé puis réactivé : la planification s'est déclenchée d'elle-même. Prochain contrôle : les créneaux du 05/12 (02 h 17, 05 h 43, 09 h 19), puis le dimanche 06/12 pour la première sauvegarde **complète** planifiée.
