@@ -14,6 +14,15 @@
 
 **Production :** migrations appliquées depuis 0128 : **0134a seule (02/12/2026, sur accord)**. Les migrations 0129 à 0155 et 0134a sont préparées, non appliquées. Condition préalable : une sauvegarde complète **restaurée** avec le verdict « COMPLET » — **obtenu le 02/12/2026** (dépôt privé `bellaia-sauvegardes`, exécution 46804303025 ; détail `docs/checkpoints/sauvegarde.md`). Restent avant les migrations générales : étape 5 bis et accord de la fondatrice.
 
+## Lancement du 08/12/2026 : état, GO/NO GO
+
+- **Rapport GO/NO GO** : `docs/deploiement/GO_NOGO_LANCEMENT_2026-12-08.md`. GO conditionnel pour la production actuelle après le correctif P0 ; nouveaux modules privés.
+- **P0 « Script error. » au partage (iPhone)** : cause prouvée ; correctif ciblé indépendant ; simulateur 19/19 (branche) et 18/18 (paquet compilé) ; paquet prêt, **non déployé**.
+- **BSH Edit** (17 rubriques) : Bella'Secret Home → « ✒ BSH Edit ». Simulateur 10/10. Ouvrage « Entre deux hommes et un secret » importé **sur la base de test** (0129 appliquée en test uniquement), en attente des décisions D1–D8.
+- **Sauvegardes** : sauvegarde, vérification et restauration d'essai réussies les 06, 07 et 08/12.
+- **Visuels commerciaux BSH** : catalogue + 7 affiches 1080×1920 livrés ; 2 prix à confirmer (pieuvre, stimulateur en V). Fichiers conservés hors du dépôt public.
+- **Bloqué** : PDF Mo Ti-Péyi lots 01–09 introuvable dans le Drive consulté.
+
 ## Application installée : connexion PWA (04/12/2026, 05 h UTC)
 
 - **Cause prouvée** : l'icône de l'écran d'accueil de la fondatrice ouvre une **préversion** reliée à la base de test isolée (comptes fictifs uniquement). Compte de production intact et **non modifié**. Détail : `docs/deploiement/PWA_APPLICATION_INSTALLEE.md`.
