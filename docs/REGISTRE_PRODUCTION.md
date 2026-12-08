@@ -21,6 +21,7 @@
   - Préalables vérifiés : sauvegarde du 08/12 13 h 13 UTC avec restauration contrôlée ; recompilation du commit exact (t_erreurs_partage 18/18, t_erreurs_client 36/36, connexion production 4/4) ; retour arrière préparé (`dpl_EEi4FJNrT2XWvyCKtYkqdHnyCZnH`, commit 0b3c20a, « Promote to Production »).
   - Contrôles après mise en ligne : manifeste servi (portée « / », id « / », sans capture d'écran) ; page d'accueil 200 ; service worker 200 ; 0 erreur d'exécution Vercel sur la dernière heure.
   - **Non vérifié** : iPhone physique (à faire par la fondatrice), Android physique, notifications. Le miroir `bellaia-mvp` et GitHub Pages republient aussi `main`.
+- **Paquet ciblé v2 (PWA + garde IA + SumUp) sur 661ef1f** : commit candidat `2ccdb17`, sans migration ; unitaires 138/138, simulateur 19/19 + 4/4 + 11/13 (écarts connus) ; **soumis, non déployé**. Fiche : `docs/deploiement/PAQUET_CIBLE_V2_SOUMISSION.md`.
 - **BSH Edit** (17 rubriques) : Bella'Secret Home → « ✒ BSH Edit ». Simulateur 10/10. Ouvrage « Entre deux hommes et un secret » importé **sur la base de test** (0129 appliquée en test uniquement), en attente des décisions D1–D8.
 - **Sauvegardes** : sauvegarde, vérification et restauration d'essai réussies les 06, 07 et 08/12.
 - **Visuels commerciaux BSH** : catalogue + 7 affiches 1080×1920 livrés ; 2 prix à confirmer (pieuvre, stimulateur en V). Fichiers conservés hors du dépôt public.

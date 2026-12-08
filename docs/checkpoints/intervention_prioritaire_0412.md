@@ -29,3 +29,4 @@ Après la nouvelle clé : redéploiement ciblé, vérification, révocation. Pui
 - Vérifié : manifeste, accueil, service worker, 0 erreur d'exécution. Non vérifié : appareil physique, notifications, Android.
 - Retour arrière : `dpl_EEi4FJNrT2XWvyCKtYkqdHnyCZnH` (0b3c20a).
 - Prochaine action : reconstruire le paquet PWA + garde IA + SumUp sur 661ef1f et le soumettre (sans déployer).
+- 22 h UTC : paquet v2 reconstruit sur 661ef1f (`2ccdb17`, branche locale `paquet-v2-sur-p0`, patch dans `docs/deploiement/paquets/`). Tests : unitaires 138/138, TS 0 ajoutée, build OK, simulateur 19/19, 4/4, 11/13 (connus). Soumis à validation. Prochaine action : procédure de renouvellement des identifiants fictifs (sans rechargement de structure), décisions D1–D8, Mo Ti-Péyi lot 01.
