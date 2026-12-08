@@ -90,7 +90,9 @@ export default function BshEdit({ onOuvrirAgenda }: { onOuvrirAgenda?: (rubrique
     const md = manuscritMarkdown(o, chapitres[o.id] || []);
     const octets = versDocx(md, { titre: o.titre, entreprise: "BSH Edit — Bella'Secret Home Edition" });
     const url = URL.createObjectURL(new Blob([octets as unknown as BlobPart], { type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" }));
-    const a = document.createElement("a"); a.href = url; a.download = `${o.titre.replace(/[^\p{L}\p{N} _-]+/gu, "").slice(0, 80)}.docx`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 4000);
+    const a = document.createElement("a"); a.href = url; a.download = `${o.titre.replace(/[^\p{L}\p{N} _-]+/gu, "").replace(/\s+/g, " ").trim().slice(0, 80) || "manuscrit"}.docx`;
+    // Lien attaché à la page : nécessaire pour que Safari (iPhone) et Chromium respectent le nom du fichier.
+    a.style.display = "none"; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
   };
 
   // Ouvrage ouvert dans le studio commun (écriture, versions, personnages…)

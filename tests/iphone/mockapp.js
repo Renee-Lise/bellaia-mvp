@@ -123,6 +123,15 @@ http.createServer(async (q, r) => {
   else if (t === 'client_mes_dossiers_events') out = [];
   else if (t.startsWith('ss_') || t === 'rpc') out = [];
   if (q.method === 'POST' && u.pathname.includes('/rpc/') && !['mes_acces', 'client_mes_dossiers_events'].includes(t)) out = Array.isArray(out) ? out : out;
+  // MOCK_SS=1 : studio éditorial présent (0129), avec un ouvrage de DÉMONSTRATION neutre (aucun texte réel d'ouvrage).
+  if (process.env.MOCK_SS && (u.pathname.startsWith('/rest/v1/ss_') || ['ss_studio', 'ss_est_adulte'].includes(t))) {
+    const O = [{ id: 'oeuvre-demo-1', titre: 'Ouvrage de démonstration — Saison 1', type: 'tome_saga', origine: 'manuscrit', statut: 'ecriture', prive: true, avertissements: [], updated_at: new Date().toISOString(),
+      parametres: { maison: 'bsh_edit', tableau_editorial: [{ episode: 1, titre: 'Premier épisode (démo)', 'État rédactionnel': 'Version retenue, à relire', 'Corrections nécessaires': 'Harmoniser les prénoms', 'Décision attendue (fondatrice)': 'Exemple de décision' }] } }];
+    const C = [1, 2, 3].map(n => ({ id: 'chap-demo-' + n, oeuvre_id: 'oeuvre-demo-1', ordre: n, titre: 'Épisode ' + n + ' — Démonstration', texte: 'Texte de démonstration du chapitre ' + n + '. '.repeat(1) + 'Aucun contenu réel.', statut: n === 1 ? 'valide' : 'a_relire', version: 1 }));
+    let o2 = t === 'ss_studio' ? role === 'fondatrice' : t === 'ss_oeuvres' ? (role === 'fondatrice' ? O : []) : t === 'ss_chapitres' ? (role === 'fondatrice' ? C.filter(c => !qs.includes('oeuvre_id=eq.') || qs.includes('oeuvre_id=eq.' + c.oeuvre_id)) : []) : t === 'ss_est_adulte' ? false : [];
+    if ((q.headers.accept || '').includes('pgrst.object')) o2 = Array.isArray(o2) ? (o2[0] || null) : o2;
+    r.writeHead(200, h); return r.end(JSON.stringify(o2));
+  }
   if (u.pathname.startsWith('/rest/v1/ss_') || ['ss_studio', 'ss_est_adulte'].includes(t)) { r.writeHead(404, h); return r.end(JSON.stringify({ message: 'relation does not exist' })); }
   if (t === 'bsh_jeux_cartes' && Array.isArray(out) && /[?&]id=eq\./.test(qs)) out = out.filter(c => qs.includes('id=eq.' + c.id + '&') || qs.endsWith('id=eq.' + c.id));
   if ((q.headers.accept || '').includes('pgrst.object')) out = Array.isArray(out) ? (out[0] || null) : out;
