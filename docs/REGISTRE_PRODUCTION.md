@@ -17,7 +17,10 @@
 ## Lancement du 08/12/2026 : état, GO/NO GO
 
 - **Rapport GO/NO GO** : `docs/deploiement/GO_NOGO_LANCEMENT_2026-12-08.md`. GO conditionnel pour la production actuelle après le correctif P0 ; nouveaux modules privés.
-- **P0 « Script error. » au partage (iPhone)** : cause prouvée ; correctif ciblé indépendant ; simulateur 19/19 (branche) et 18/18 (paquet compilé) ; paquet prêt, **non déployé**.
+- **P0 « Script error. » au partage (iPhone)** : cause prouvée ; correctif ciblé indépendant ; simulateur 19/19 (branche) et 18/18 (paquet compilé). **DÉPLOYÉ le 08/12/2026 à 21 h 40 UTC** sur GO P0 de la fondatrice : `main` 0b3c20a → 661ef1f (avance rapide, 9 fichiers, aucune migration), déploiement Vercel `dpl_HkUnJsqTQBAewHEVvyX8MPwQW7Lp` READY, alias https://bellaia-11-azure.vercel.app.
+  - Préalables vérifiés : sauvegarde du 08/12 13 h 13 UTC avec restauration contrôlée ; recompilation du commit exact (t_erreurs_partage 18/18, t_erreurs_client 36/36, connexion production 4/4) ; retour arrière préparé (`dpl_EEi4FJNrT2XWvyCKtYkqdHnyCZnH`, commit 0b3c20a, « Promote to Production »).
+  - Contrôles après mise en ligne : manifeste servi (portée « / », id « / », sans capture d'écran) ; page d'accueil 200 ; service worker 200 ; 0 erreur d'exécution Vercel sur la dernière heure.
+  - **Non vérifié** : iPhone physique (à faire par la fondatrice), Android physique, notifications. Le miroir `bellaia-mvp` et GitHub Pages republient aussi `main`.
 - **BSH Edit** (17 rubriques) : Bella'Secret Home → « ✒ BSH Edit ». Simulateur 10/10. Ouvrage « Entre deux hommes et un secret » importé **sur la base de test** (0129 appliquée en test uniquement), en attente des décisions D1–D8.
 - **Sauvegardes** : sauvegarde, vérification et restauration d'essai réussies les 06, 07 et 08/12.
 - **Visuels commerciaux BSH** : catalogue + 7 affiches 1080×1920 livrés ; 2 prix à confirmer (pieuvre, stimulateur en V). Fichiers conservés hors du dépôt public.

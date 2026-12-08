@@ -23,3 +23,9 @@ Après la nouvelle clé : redéploiement ciblé, vérification, révocation. Pui
 - Paquet de production (garde IA + SumUp + PWA, sur 0b3c20a, sans migration) : `docs/deploiement/paquets/paquet_cible_pwa_garde_ia_sumup_sur_0b3c20a.patch` (branche locale `paquet-cible-pwa`, non poussée). Attente de l'autorisation.
 - Réseau de session : hôte de bellaia-test ajouté à l'environnement (tests serveur avec NODE_USE_ENV_PROXY=1).
 - Prochaine action : désactivation Anthropic sans casse, plan bellaia-mvp, sauvegardes/404, GitHub Pages, D1–D8.
+
+## 08/12, 21 h 45 UTC : GO P0 exécuté
+- `main` 0b3c20a → 661ef1f (correctif indépendant de l'erreur au partage, sans migration). Vercel `dpl_HkUnJsqTQBAewHEVvyX8MPwQW7Lp` READY.
+- Vérifié : manifeste, accueil, service worker, 0 erreur d'exécution. Non vérifié : appareil physique, notifications, Android.
+- Retour arrière : `dpl_EEi4FJNrT2XWvyCKtYkqdHnyCZnH` (0b3c20a).
+- Prochaine action : reconstruire le paquet PWA + garde IA + SumUp sur 661ef1f et le soumettre (sans déployer).
