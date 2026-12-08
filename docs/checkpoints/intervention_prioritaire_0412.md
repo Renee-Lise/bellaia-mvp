@@ -32,3 +32,9 @@ Après la nouvelle clé : redéploiement ciblé, vérification, révocation. Pui
 - 22 h UTC : paquet v2 reconstruit sur 661ef1f (`2ccdb17`, branche locale `paquet-v2-sur-p0`, patch dans `docs/deploiement/paquets/`). Tests : unitaires 138/138, TS 0 ajoutée, build OK, simulateur 19/19, 4/4, 11/13 (connus). Soumis à validation. Prochaine action : procédure de renouvellement des identifiants fictifs (sans rechargement de structure), décisions D1–D8, Mo Ti-Péyi lot 01.
 - 22 h 15 UTC : workflow privé, étapes `verifier_comptes` et `renouveler_comptes` (1bbcea1), vérification réussie (ouvrage 51 chapitres, 0 session, 0 compte réel). Renouvellement non lancé (attente fondatrice). Fonction d'import absente de bellaia-test. Décisions D1–D8 sur le Drive privé. Mo Ti-Péyi lot 01 : 20 fiches découpées et inventoriées (scratchpad `motipeyi_lot01/`), intégration à la bibliothèque à faire.
 - Prochaine action : intégration Mo Ti-Péyi lot 01 (statuts privés, base de test), analyse des 1 418 erreurs TS comme dette (risques réels), inventaire des jeux.
+
+## 08/12, 23 h 15 UTC : retour de recette P0 (19/20), BSH Edit, accès fictifs
+- Renouvellement exécuté (9 comptes, ouvrage intact), contrôles RLS par profil validés, fiches de recette écrites.
+- BSH Edit : jamais déployé (pas une régression du P0). Candidat `31fa23d` (branche locale `paquet-bsh-edit-sur-v2`, patch dans `docs/deploiement/paquets/`), 10/10 sur la navigation de production.
+- Visuels : prix du V 114,90 € appliqué ; pieuvre en attente (photo originale renvoyée).
+- Prochaine action : GO de la fondatrice (paquet v2 + BSH Edit, puis migration 0129 avec sauvegarde « COMPLET »), finalisation éditoriale (Drive privé), Mo Ti-Péyi lot 01.
