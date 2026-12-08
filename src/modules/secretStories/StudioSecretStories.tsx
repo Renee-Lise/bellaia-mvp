@@ -50,12 +50,14 @@ function Choix({ valeur, options, onChange }: { valeur: string; options: (string
     <button key={v} onClick={() => onChange(v)} style={{ minHeight: 36, padding: "7px 12px", borderRadius: 999, border: `1px solid ${on ? m.accent : m.ligne}`, background: on ? `${m.accent}22` : "transparent", color: on ? m.accent : m.texte, fontSize: 13, fontWeight: 600, fontFamily: m.sans }}>{l}</button>); })}</div>;
 }
 
-export default function StudioSecretStories({ initial }: { initial?: { oeuvres: Oeuvre[]; chapitres: Chapitre[]; personnages?: any[]; chronologie?: any[] } }) {
+// BSH Edit (04/12/2026) réutilise ce studio : `rubrique` ouvre directement un onglet (choix de l'ouvrage si besoin),
+// `oeuvreId` ouvre un ouvrage précis. Sans ces propriétés, comportement inchangé (Secret Stories).
+export default function StudioSecretStories({ initial, rubrique, oeuvreId }: { initial?: { oeuvres: Oeuvre[]; chapitres: Chapitre[]; personnages?: any[]; chronologie?: any[] }; rubrique?: { onglet: string; libelle: string; note?: string }; oeuvreId?: string | null }) {
   const [base, setBase] = useState<boolean | null>(initial ? false : null);
   const [oeuvres, setOeuvres] = useState<Oeuvre[]>(initial?.oeuvres || []);
   const [chapitres, setChapitres] = useState<Chapitre[]>(initial?.chapitres || []);
   const [annexes, setAnnexes] = useState<Record<string, any[]>>({ ss_personnages: initial?.personnages || [], ss_chronologie: initial?.chronologie || [], ss_extraits: [], ss_generations: [], ss_traductions: [], ss_droits: [] });
-  const [vue, setVue] = useState<{ e: "accueil" } | { e: "nouveau" } | { e: "oeuvre"; id: string; onglet: string } | { e: "chapitre"; id: string } | { e: "choix"; onglet: string; libelle: string; note?: string }>({ e: "accueil" });
+  const [vue, setVue] = useState<{ e: "accueil" } | { e: "nouveau" } | { e: "oeuvre"; id: string; onglet: string } | { e: "chapitre"; id: string } | { e: "choix"; onglet: string; libelle: string; note?: string }>(rubrique && !oeuvreId ? { e: "choix", onglet: rubrique.onglet, libelle: rubrique.libelle, note: rubrique.note } : { e: "accueil" });
   const [message, setMessage] = useState("");
   const [autorise, setAutorise] = useState<boolean>(true);
   useEffect(() => { if (initial) return; ssDisponible().then(async ok => { setBase(ok); if (ok) { const a = await studio.autorise(); setAutorise(a); if (a) setOeuvres(await studio.oeuvres().catch(() => [])); } }); }, []);
@@ -67,6 +69,12 @@ export default function StudioSecretStories({ initial }: { initial?: { oeuvres: 
     const q = new URLSearchParams(window.location.search); const id = q.get("oeuvre");
     if (id && oeuvres.some(o => o.id === id)) { lienOuvert.current = true; ouvrir(id, q.get("onglet") || "chapitres"); }
   }, [oeuvres.length]);
+  // Ouverture demandée par BSH Edit (ouvrage précis, onglet donné)
+  const ouvertureBSH = useRef(false);
+  useEffect(() => {
+    if (ouvertureBSH.current || !oeuvreId || !oeuvres.some(o => o.id === oeuvreId)) return;
+    ouvertureBSH.current = true; ouvrir(oeuvreId, rubrique?.onglet || "chapitres");
+  }, [oeuvres.length, oeuvreId]);
   const flash = (t: string) => { setMessage(t); setTimeout(() => setMessage(""), 3200); };
 
   const oeuvre = vue.e === "oeuvre" ? oeuvres.find(o => o.id === vue.id) : vue.e === "chapitre" ? oeuvres.find(o => o.id === chapitres.find(c => c.id === vue.id)?.oeuvre_id) : undefined;

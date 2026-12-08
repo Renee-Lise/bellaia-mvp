@@ -6455,7 +6455,7 @@ function BSHF({produits,setProduits,commandes,setCommandes,clientes,setClientes,
   };
   const ca=commandes.filter(c=>c.statut==="Paiement complet reçu"||c.statut==="Terminée").reduce((s,c)=>s+(parseFloat(c.montant)||0),0);
   const crit=produits.filter(p=>p.stock<=p.min);
-  const SECS=[{id:"dash",l:"🏠",t:"Accueil"},{id:"agenda",l:"🗓",t:"Secret Agenda"},{id:"cmds",l:"🧾",t:"Commandes"},{id:"crm",l:"👥",t:"Clientes"},{id:"stock",l:"📦",t:"Stock"},{id:"evts",l:"📅",t:"Events"},{id:"hotes",l:"👤",t:"Hôtes"},{id:"centre_hotes",l:"✨",t:"Centre hôtes (aperçu)"},{id:"secret_stories",l:"📖",t:"Secret Stories (aperçu)"},{id:"jeux",l:"🎲",t:"Jeux"},{id:"docs",l:"🗂",t:"Documents"},{id:"com",l:"📢",t:"Communication"},{id:"fin",l:"€",t:"Finances"},{id:"experiences",l:"💎",t:"Experiences"},{id:"params",l:"⚙",t:"Réglages"}];
+  const SECS=[{id:"dash",l:"🏠",t:"Accueil"},{id:"bsh_edit",l:"✒",t:"BSH Edit"},{id:"agenda",l:"🗓",t:"Secret Agenda"},{id:"cmds",l:"🧾",t:"Commandes"},{id:"crm",l:"👥",t:"Clientes"},{id:"stock",l:"📦",t:"Stock"},{id:"evts",l:"📅",t:"Events"},{id:"hotes",l:"👤",t:"Hôtes"},{id:"centre_hotes",l:"✨",t:"Centre hôtes (aperçu)"},{id:"secret_stories",l:"📖",t:"Secret Stories (aperçu)"},{id:"jeux",l:"🎲",t:"Jeux"},{id:"docs",l:"🗂",t:"Documents"},{id:"com",l:"📢",t:"Communication"},{id:"fin",l:"€",t:"Finances"},{id:"experiences",l:"💎",t:"Experiences"},{id:"params",l:"⚙",t:"Réglages"}];
 
   // ── Communication BSH (annonces, notifications, publications) ──
   // Phase 1 de la mission "BSH Communications & Automatisations" :
@@ -7068,6 +7068,11 @@ function BSHF({produits,setProduits,commandes,setCommandes,clientes,setClientes,
       </div>
       <div style={{padding:"12px",color:BSH.creme,fontFamily:SA}}>
         {sec==="dash"&&<div style={{display:"flex",flexDirection:"column",gap:10}}>
+          <button type="button" data-testid="bsh-accueil-edit" onClick={()=>setSec("bsh_edit")} style={{all:"unset",boxSizing:"border-box",cursor:"pointer",display:"flex",alignItems:"center",gap:12,padding:"16px 16px",borderRadius:16,border:"1px solid rgba(198,161,91,0.45)",background:"linear-gradient(150deg,#3a0f1c,#0b0709 75%)",minHeight:64}}>
+            <span style={{fontSize:26}}>✒</span>
+            <span style={{flex:1}}><span style={{display:"block",fontFamily:"Georgia,serif",fontSize:19,color:"#c6a15b"}}>BSH Edit</span><span style={{fontSize:12.5,color:"rgba(246,236,230,0.7)"}}>Bella'Secret Home Edition — création, production, édition, commercialisation</span></span>
+            <span style={{color:"#d39aa8",fontWeight:700}}>Ouvrir ›</span>
+          </button>
           <div style={{display:"flex",gap:7,flexWrap:"wrap"}}>
             {[{ico:"€",v:(ca)+"€",l:"CA",c:BSH.or},{ico:"📦",v:commandes.length,l:"Commandes",c:BSH.rose},{ico:"👥",v:clientes.length,l:"Clientes",c:BSH.vert},{ico:"⚠",v:crit.length,l:"Critique",c:crit.length>0?BSH.rouge:BSH.vert}].map(s=>(
               <div key={s.l} style={{flex:1,minWidth:70,background:BSH.verre,border:"1px solid "+(BSH.line),borderRadius:11,padding:"10px 8px",textAlign:"center",borderTop:"3px solid "+(s.c)}}>
@@ -7329,6 +7334,7 @@ function BSHF({produits,setProduits,commandes,setCommandes,clientes,setClientes,
           })()}
         </div>}
         {sec==="agenda"&&<BshAgendaWrapper/>}
+        {sec==="bsh_edit"&&<BshEditWrapper onOuvrirAgenda={(r:string)=>{ try { localStorage.setItem("bsh-agenda-rubrique", r); } catch {} setSec("agenda"); }}/>}
         {sec==="centre_hotes"&&<CentreHotesWrapper/>}
         {sec==="secret_stories"&&<SecretStoriesWrapper/>}
         {sec==="experiences"&&<div style={{display:"flex",flexDirection:"column",gap:8}}>
@@ -8001,6 +8007,14 @@ function DiagnosticConcordeLazy() {
   const [Comp, setComp] = React.useState<any>(null);
   React.useEffect(() => { import("../modules/concorde/DiagnosticConcorde").then(m => setComp(()=>m.default)).catch(e => rechargerSiVersionObsolete(e, "DiagnosticConcorde")); }, []);
   return Comp ? <Comp/> : null;
+}
+
+// BSH Edit — Bella'Secret Home Edition : espace éditorial professionnel (≠ Secret Stories, plateforme de lecture).
+function BshEditWrapper({ onOuvrirAgenda }: { onOuvrirAgenda: (r: string) => void }) {
+  const [Comp, setComp] = React.useState<any>(null);
+  React.useEffect(() => { import("../modules/bshEdit/BshEdit").then(m => setComp(()=>m.default)).catch(e => rechargerSiVersionObsolete(e, "BshEdit")); }, []);
+  if (!Comp) return <div style={{textAlign:"center",color:"rgba(255,255,255,0.4)",padding:40}}>Chargement de BSH Edit…</div>;
+  return <div style={{margin:"0 -16px"}}><Comp onOuvrirAgenda={onOuvrirAgenda}/></div>;
 }
 
 function SecretStoriesWrapper() {
