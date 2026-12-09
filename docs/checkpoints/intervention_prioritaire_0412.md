@@ -46,3 +46,11 @@ Après la nouvelle clé : redéploiement ciblé, vérification, révocation. Pui
 - Sauvegarde COMPLÈTE du 09/12 vérifiée et restaurée. Renouvellement des comptes fictifs avec empreintes : identique.
 - Maquettes : https://claude.ai/artifact/8GKTtfzjKWaHrw7tNZnbLV
 - Prochaine action : déploiement sur confirmation ; finalisation éditoriale ; Mo Ti-Péyi lot 01 ; dette TypeScript ; inventaire des jeux.
+
+## 09/12, 12 h UTC : atelier de production pédagogique (Bella'Studio Éditions), en cours
+- Fait :
+  - règles pures `src/modules/editions/atelier/regles.ts` (16 niveaux, 11 matières, 9 supports, circuit en 10 statuts, classement par métadonnées avec confiance, doublons sha256, collections incomplètes, packs, quota 1 Go, droits des sources, contrôle des archives) ; tests 40/40 ;
+  - migration `0159_atelier_pedagogique.sql` et son retour arrière ; **appliquée sur bellaia-test uniquement** (succès) ;
+  - bibliothèques gratuites ajoutées : pdf-lib 1.17.1, fflate 0.8.2, pdfjs-dist 4.10.38 ; worker dans `public/pdfjs/`.
+- En attente : scénarios d'accès par profil sur bellaia-test. Le serveur Supabase a demandé une confirmation, restée sans réponse ; le script est prêt (transaction annulée, aucune donnée conservée).
+- Reste : écrans (boîte à idées, bibliothèque, import fractionné, production), raccordement à Voice Studio et aux missions, tests simulateur, retour arrière 0159 rejoué sur base jetable.

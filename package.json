@@ -10,7 +10,10 @@
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.50.0",
+    "fflate": "^0.8.2",
     "next": "15.5.18",
+    "pdf-lib": "^1.17.1",
+    "pdfjs-dist": "^4.10.38",
     "react": "19.2.1",
     "react-dom": "19.2.1",
     "stripe": "^14.25.0",
