@@ -7869,7 +7869,7 @@ function EspaceClientPremium({ user, produits, evenements, onLogout, onNewComman
 // Aucune page de l'espace fondatrice n'est atteignable (ni par défaut, ni par navigation).
 const OUTILS_ASSISTANTE_VERS_VUE: Record<string,string> = {
   missions:"equipe", equipe_gerer:"equipe", messagerie:"messagerie", notifications:"notifications", agenda:"agenda",
-  food_catalogue:"food_equipe", food_commande:"food_equipe", food_recette:"food_equipe", bibliotheque:"food_equipe", revente:"food_equipe", voice_studio:"voice_studio",
+  food_catalogue:"food_equipe", food_commande:"food_equipe", food_recette:"food_equipe", bibliotheque:"food_equipe", revente:"food_equipe", voice_studio:"voice_studio", atelier_pedago:"atelier_pedago",
 };
 // ═══ Une identité, plusieurs espaces ═══
 // L'accueil client « Ma maison Bellaïa » reste l'accueil de chacun. Le sélecteur « Mes espaces » n'affiche que les
@@ -7961,7 +7961,8 @@ function EspaceAssistanteApp({ user, onLogout }: any) {
       : vue === "messagerie" ? <MessagerieWrapper user={user}/>
       : vue === "notifications" ? <NotificationsF user={user}/>
       : vue === "agenda" ? <AgendaAssistante user={user}/>
-      : vue === "voice_studio" ? <ModuleEquipe nom="VoiceStudio" props={{ utilisateur: user }} libelle="de Bellaïa Voice Studio"/> : null;
+      : vue === "voice_studio" ? <ModuleEquipe nom="VoiceStudio" props={{ utilisateur: user }} libelle="de Bellaïa Voice Studio"/>
+      : vue === "atelier_pedago" ? <ModuleEquipe nom="AtelierPedagogique" props={{ user, onVoiceStudio: () => setVue("voice_studio") }} libelle="de l'atelier pédagogique"/> : null;
     return <div style={{minHeight:"100vh",background:COQUE_PREMIUM.fond,color:COQUE_PREMIUM.texte,fontFamily:SA}}>
       <div style={{position:"sticky",top:0,zIndex:50,display:"flex",alignItems:"center",gap:10,padding:"calc(env(safe-area-inset-top,0px) + 10px) 14px 10px",background:COQUE_PREMIUM.barre,borderBottom:"1px solid "+COQUE_PREMIUM.ligne}}>
         <button onClick={()=>setVue(null)} style={{background:"none",border:"none",color:COQUE_PREMIUM.or,fontSize:14,fontWeight:700,minHeight:40,fontFamily:SA}}>‹ Mon espace</button>
@@ -14318,7 +14319,7 @@ const NAV_GROUPES: {id:string; ico:string; l:string; pages:[string,string][]}[] 
   {id:"g_food",     ico:"🍃", l:"Food",         pages:[["food","Bella'Food"]]},
   {id:"g_bsh",      ico:"✦",  l:"BSH",          pages:[["bsh","Bella'Secret Home"],["bsh_members","Membres"]]},
   {id:"g_odyssee",  ico:"💅", l:"Odyssée",      pages:[["odyssee","Bella'Odyssée"]]},
-  {id:"g_editions", ico:"📚", l:"Éditions",     pages:[["editions","Éditions & ebooks"],["motipy","Mo Ti-Péyi"],["editorial","Éditorial"],["biblio","Bibliothèque"]]},
+  {id:"g_editions", ico:"📚", l:"Éditions",     pages:[["editions","Éditions & ebooks"],["atelier_pedago","Atelier pédagogique"],["motipy","Mo Ti-Péyi"],["editorial","Éditorial"],["biblio","Bibliothèque"]]},
   {id:"g_stocks",   ico:"📦", l:"Stocks",       pages:[["stocks","Stocks"],["stock_central","Stock ERP"],["catalogue_admin","Catalogue"]]},
   {id:"g_studio",   ico:"🎨", l:"Studio",       pages:[["studio","Studio IA"],["ia","IA"],["identite","Identité"],["apercu_ux","Aperçu"]]},
   {id:"g_vilo",     ico:"🤝", l:"Vilo",         pages:[["vilo","Vilo'Assistance"],["struct","Structure"]]},
@@ -14727,7 +14728,7 @@ function MessagerieWrapper({ user }: any) {
 function ModuleEquipe({ nom, props, libelle }: { nom: string; props: any; libelle: string }) {
   const [Comp, setComp] = React.useState<any>(null);
   React.useEffect(() => {
-    const charge = nom === "EspaceVildor" ? import("../modules/equipe/EspaceVildor") : nom === "BellaiaDocuments" ? import("../modules/documents/BellaiaDocuments") : nom === "BellaiaLibrary" ? import("../modules/bibliotheque/BellaiaLibrary") : nom === "ValidationRapports" ? import("../modules/core/ValidationRapports") : nom === "ReductionsF" ? import("../modules/admin/ReductionsF") : nom === "Candidatures" ? import("../modules/equipe/Candidatures") : nom === "BibliothequeConsignes" ? import("../modules/equipe/BibliothequeConsignes") : nom === "Repertoire" ? import("../modules/repertoire/Repertoire") : nom === "VoiceStudio" ? import("../modules/voix/VoiceStudio") : import("../modules/equipe/AccesPermissions");
+    const charge = nom === "EspaceVildor" ? import("../modules/equipe/EspaceVildor") : nom === "BellaiaDocuments" ? import("../modules/documents/BellaiaDocuments") : nom === "BellaiaLibrary" ? import("../modules/bibliotheque/BellaiaLibrary") : nom === "ValidationRapports" ? import("../modules/core/ValidationRapports") : nom === "ReductionsF" ? import("../modules/admin/ReductionsF") : nom === "Candidatures" ? import("../modules/equipe/Candidatures") : nom === "BibliothequeConsignes" ? import("../modules/equipe/BibliothequeConsignes") : nom === "Repertoire" ? import("../modules/repertoire/Repertoire") : nom === "VoiceStudio" ? import("../modules/voix/VoiceStudio") : nom === "AtelierPedagogique" ? import("../modules/editions/atelier/AtelierPedagogique") : import("../modules/equipe/AccesPermissions");
     charge.then(m => setComp(()=>m.default)).catch(rechargerSiVersionObsolete);
   }, [nom]);
   if (!Comp) return <div style={{textAlign:"center",color:"rgba(255,255,255,0.4)",padding:40}}>Chargement {libelle}…</div>;
@@ -15211,6 +15212,7 @@ export default function BellaiaApp() {
     vilo:            <ViloWrapper user={user}/>,
     editions:        <EditionsWrapper user={user}/>,
     motipy:          <MoTiPeyiWrapper user={user}/>,
+    atelier_pedago:  <ModuleEquipe nom="AtelierPedagogique" props={{ user, onVoiceStudio: () => allerA("voice_studio"), onAtelierGS: () => allerA("motipy") }} libelle="de l'atelier pédagogique"/>,
   };
 
   // Coque fondatrice : identité premium (nuit, or champagne) en prévisualisation ; inchangée en production.

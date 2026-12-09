@@ -62,4 +62,15 @@ t('archive : remontée de dossier refusée', !R.entreeArchiveAcceptee('../../etc
 t('archive : exécutable refusé', !R.entreeArchiveAcceptee('outil.exe') && !R.entreeArchiveAcceptee('script.js'));
 t('archive : fichiers système macOS ignorés', !R.entreeArchiveAcceptee('__MACOSX/._fiche.pdf') && !R.entreeArchiveAcceptee('lot/.DS_Store'));
 
+// Conformité Mo Ti-Péyi, rappels, productions à réaliser
+t('conformité : écriture = 7 règles', R.reglesApplicables('graphisme_ecriture').length === 7);
+t('conformité : maths sans cursive ni lignage', R.reglesApplicables('mathematiques').length === 5 && !R.reglesApplicables('mathematiques').includes('cursive'));
+t('conformité : manquantes listées', R.conformiteManquante('mathematiques', { capitales: true }).length === 4);
+t('conformité : complète', R.conformiteManquante('mathematiques', { capitales: true, consigne: true, laicite: true, impression: true, droits: true }).length === 0);
+const rap = R.rappels([{ echeance: '2026-12-08', statut: 'en_cours' }, { echeance: '2026-12-09', statut: 'a_produire' }, { echeance: '2026-12-12', statut: 'idee' }, { echeance: '2026-12-30', statut: 'idee' }, { echeance: '2026-12-01', statut: 'publie' }], '2026-12-09');
+t('rappels : 3 retenus, triés', rap.length === 3 && rap.map(x => x.etat).join() === 'en_retard,aujourdhui,bientot');
+const pr = R.productionsARealiser([{ titre: 'B', statut: 'en_cours', priorite: 'normale', echeance: '2026-12-20' }, { titre: 'A', statut: 'a_corriger', priorite: 'urgente' }, { titre: 'C', statut: 'idee', priorite: 'urgente' }, { titre: 'D', statut_production: 'a_produire', priorite: 'normale', echeance: '2026-12-10' }]);
+t('productions : filtre et tri', pr.map(x => x.titre).join() === 'A,D,B');
+t('productions : texte', /1\. A — À corriger/.test(R.texteListeProductions(pr)) && /échéance 10\/12\/2026/.test(R.texteListeProductions(pr)));
+
 console.log(`RÉSULTAT : ${ok}/${n}`); process.exit(ok === n ? 0 : 1);

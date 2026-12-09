@@ -91,11 +91,11 @@ export function classer(meta: { nom: string; chemin?: string; texte?: string }):
     const clair: [RegExp, Niveau][] = [[/toute petite section/, "TPS"], [/petite section/, "PS"], [/moyenne section/, "MS"], [/grande section/, "GS"], [/\bcours preparatoire\b/, "CP"], [/\b6e\b|sixieme/, "6E"], [/\b5e\b|cinquieme/, "5E"], [/\b4e\b|quatrieme/, "4E"], [/\b3e\b|troisieme/, "3E"], [/seconde\b|\b2de\b/, "2DE"], [/terminale/, "TLE"]];
     for (const [re, n] of clair) if (re.test(s)) { niveau = n; cn = "probable"; raisons.push(`niveau « ${n} » déduit d'une mention`); break; }
   }
-  let matiere: Matiere | null = null, cm: Confiance = "absent";
+  let matiere: Matiere | null = null, cm = "absent" as Confiance;
   const touches = MOTS_MATIERE.filter(([, re]) => re.test(s)).map(([m]) => m);
   if (touches.length === 1) { matiere = touches[0]; cm = "probable"; raisons.push(`matière « ${libelleMatiere(matiere)} » d'après les mots-clés`); }
   else if (touches.length > 1) { matiere = touches[0]; cm = "probable"; raisons.push(`plusieurs matières possibles (${touches.map(libelleMatiere).join(", ")}) : à confirmer`); }
-  let support: Support | null = null, cs: Confiance = "absent";
+  let support: Support | null = null, cs = "absent" as Confiance;
   for (const [sp, re] of MOTS_SUPPORT) if (re.test(s)) { support = sp; cs = "probable"; raisons.push(`support « ${libelleSupport(sp)} » d'après le nom`); break; }
   const aValider = cn !== "certain" || cm !== "certain" || cs !== "certain" || touches.length > 1;
   return { niveau, matiere, support, confiance: { niveau: cn, matiere: cm, support: cs }, aValider, raisons };
@@ -163,4 +163,43 @@ export function nomPage(base: string, page: number): string {
 export function entreeArchiveAcceptee(chemin: string): boolean {
   if (/(^|\/)\.\.(\/|$)|^\/|\\|^__MACOSX\/|(^|\/)\./.test(chemin)) return false;
   return /\.(pdf|png|jpe?g|webp|docx?)$/i.test(chemin);
+}
+
+// ── Règles graphiques et pédagogiques Mo Ti-Péyi (déjà validées) : contrôle avant validation ──
+export const REGLES_MTP = [
+  ["cursive", "Écriture cursive scolaire française véritable (lettres liées, modèle scolaire), jamais une police fantaisie"],
+  ["lignage", "Lignage adapté au niveau (interlignes et réglure lisibles, sens du tracé respecté)"],
+  ["capitales", "Capitales d'imprimerie pour les consignes destinées aux plus jeunes"],
+  ["consigne", "Consigne courte, une seule tâche par exercice, pictogramme si non-lecteur"],
+  ["laicite", "Laïcité : aucun contenu religieux ou partisan"],
+  ["impression", "Format imprimable A4, marges sûres, noir et blanc lisible"],
+  ["droits", "Visuels et textes originaux ou sous licence vérifiée (aucune reprise d'une source externe)"],
+] as const;
+export type CleRegle = typeof REGLES_MTP[number][0];
+/** Règles concernées selon la matière : la cursive et le lignage ne s'imposent qu'aux supports d'écriture. */
+export function reglesApplicables(matiere?: string | null): CleRegle[] {
+  const toutes = REGLES_MTP.map(r => r[0]) as CleRegle[];
+  return matiere === "graphisme_ecriture" || matiere === "etude_langue" ? toutes : toutes.filter(k => k !== "cursive" && k !== "lignage");
+}
+/** Conformité : liste des règles encore non cochées (validation impossible tant qu'elle n'est pas vide). */
+export function conformiteManquante(matiere: string | null | undefined, cochees: Record<string, boolean> | null | undefined): CleRegle[] {
+  return reglesApplicables(matiere).filter(k => !cochees?.[k]);
+}
+
+/** Rappels d'échéance : en retard, aujourd'hui, sous 7 jours (hors validé, publié, archivé). */
+export function rappels<T extends { echeance?: string | null; statut?: string | null; statut_production?: string | null }>(liste: T[], aujourdhui = new Date().toISOString().slice(0, 10)): { element: T; etat: "en_retard" | "aujourdhui" | "bientot"; jours: number }[] {
+  const j0 = Date.parse(aujourdhui + "T12:00:00Z");
+  return liste.filter(x => x.echeance && !["valide", "pret_publier", "publie", "archive"].includes(String(x.statut ?? x.statut_production)))
+    .map(x => { const jours = Math.round((Date.parse(String(x.echeance).slice(0, 10) + "T12:00:00Z") - j0) / 864e5); return { element: x, jours, etat: (jours < 0 ? "en_retard" : jours === 0 ? "aujourdhui" : "bientot") as "en_retard" | "aujourdhui" | "bientot" }; })
+    .filter(x => x.jours <= 7).sort((a, b) => a.jours - b.jours);
+}
+
+/** Liste des productions à réaliser : à produire, en cours, à corriger ; tri par priorité puis échéance. */
+const RANG_PRIO: Record<string, number> = { urgente: 0, haute: 1, normale: 2, basse: 3 };
+export function productionsARealiser<T extends { titre?: string | null; statut?: string | null; statut_production?: string | null; priorite?: string | number | null; echeance?: string | null }>(liste: T[]): T[] {
+  return liste.filter(x => ["a_produire", "en_cours", "a_corriger"].includes(String(x.statut ?? x.statut_production)))
+    .sort((a, b) => (RANG_PRIO[String(a.priorite)] ?? 2) - (RANG_PRIO[String(b.priorite)] ?? 2) || String(a.echeance || "9999").localeCompare(String(b.echeance || "9999")));
+}
+export function texteListeProductions(liste: { titre?: string | null; statut?: string | null; statut_production?: string | null; echeance?: string | null; niveau?: string | null }[]): string {
+  return ["Productions à réaliser — Bella'Studio Éditions", ...liste.map((x, i) => `${i + 1}. ${x.titre || "Sans titre"} — ${libelleStatut(x.statut ?? x.statut_production)}${x.niveau ? ` — ${libelleNiveau(x.niveau)}` : ""}${x.echeance ? ` — échéance ${new Date(String(x.echeance).slice(0, 10) + "T12:00").toLocaleDateString("fr-FR")}` : ""}`)].join("\n");
 }
