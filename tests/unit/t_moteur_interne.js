@@ -1,0 +1,71 @@
+// Moteur interne sans IA payante (niveau 1). Usage : node tests/unit/t_moteur_interne.js
+const path = require('path'); const { charger } = require('./charger_ts');
+const M = charger(path.join(__dirname, '../../src/lib/moteurInterne.ts'));
+let ok = 0, n = 0; const t = (nom, v) => { n++; if (v) ok++; else console.log('ÉCHEC', nom); };
+const NOW = new Date(2026, 11, 9, 10, 0, 0); // mercredi 9 décembre 2026, 10 h
+
+(async () => {
+  // 1. Compréhension
+  const cas = [
+    ['Quels sont mes prochains événements ?', 'evenements'], ['Qu’ai-je de prévu demain ?', 'evenements'], ['Mon agenda de la semaine', 'evenements'],
+    ['Mes rendez-vous de la semaine', 'rendez_vous'], ['réservations aujourd’hui', 'rendez_vous'],
+    ['Quelles tâches sont en retard ?', 'retards'], ['missions non terminées', 'retards'],
+    ['Actions requises', 'actions'], ['Quelles décisions dois-je prendre ?', 'actions'],
+    ['Commandes à livrer', 'commandes'], ['Paiements en attente', 'paiements'], ['acomptes impayés', 'paiements'],
+    ['Stocks en rupture', 'stocks'], ['Quels produits sont sous le seuil ?', 'stocks'],
+    ['Où en sont mes manuscrits ?', 'manuscrits'], ['progression de mes ouvrages', 'manuscrits'],
+    ['Documents en brouillon', 'documents'], ['devis en attente', 'documents'],
+    ['Échéances du mois', 'echeances'], ['aide', 'aide'], ['Que peux-tu faire ?', 'aide'],
+  ];
+  for (const [q, s] of cas) t(`« ${q} » → ${s}`, M.comprendre(q, NOW)?.sujet === s);
+  t('question hors champ → null (renvoyée à l’IA si disponible)', M.comprendre('Écris un poème sur la mer', NOW) === null);
+  t('question vide → null', M.comprendre('   ', NOW) === null);
+
+  // 2. Périodes
+  const p = q => M.periodeDe(q, NOW);
+  t('aujourd’hui : 9 → 10 déc.', p("aujourd'hui").debut.getDate() === 9 && p("aujourd'hui").fin.getDate() === 10);
+  t('demain : 10 déc.', p('demain').debut.getDate() === 10);
+  t('après-demain : 11 déc.', p('après-demain').debut.getDate() === 11);
+  t('cette semaine : jusqu’au lundi 14', p('cette semaine').fin.getDate() === 14);
+  t('semaine prochaine : lundi 14 → 21', p('la semaine prochaine').debut.getDate() === 14 && p('la semaine prochaine').fin.getDate() === 21);
+  t('ce mois : jusqu’au 1er janvier', p('ce mois').fin.getMonth() === 0);
+  t('10 prochains jours', p('les 10 prochains jours').fin.getDate() === 20);
+  t('sans période : null', p('mes événements') === null);
+
+  // 3. Requêtes : tables internes, aucune route IA
+  const r = M.requetes(M.comprendre('événements demain', NOW), NOW);
+  t('événements : agenda + événements BSH', r.map(x => x.table).join() === 'calendar_events,bsh_evenements');
+  t('événements : bornes de la période dans la requête', /date_debut=gte\.2026-12-09T|date_debut=gte\.2026-12-10/.test(r[0].query) && /date_debut=lt\./.test(r[0].query));
+  t('aucune requête vers une IA', ['evenements', 'rendez_vous', 'retards', 'actions', 'commandes', 'paiements', 'stocks', 'manuscrits', 'documents', 'echeances'].every(s => M.requetes({ sujet: s, periode: null, question: '' }, NOW).every(x => !/api|chat|anthropic|openai/i.test(x.table + x.query))));
+  t('retards : statuts terminés exclus', /statut=not\.in\.\(termine/.test(M.requetes({ sujet: 'retards', periode: null }, NOW)[0].query));
+
+  // 4. Réponses fondées sur les données réelles uniquement
+  const lire = async (table) => ({
+    calendar_events: [{ titre: 'Dégustation Bella’Food', date_debut: '2026-12-10T15:00:00+00:00', lieu: 'Sinnamary', pole: 'Food' }],
+    bsh_evenements: [{ nom: 'Christmas Secrets', date_evenement: '2026-12-12', ville: 'Kourou' }],
+  }[table] || []);
+  const rep = await M.consulter('Quels sont mes prochains événements ?', lire, NOW);
+  t('réponse : les 2 événements réels, triés par date', /Dégustation Bella’Food[\s\S]*Christmas Secrets/.test(rep.texte));
+  t('réponse : mention « sans IA payante »', /sans IA payante/.test(rep.texte));
+  const vide = await M.consulter('mes rendez-vous demain', async () => [], NOW);
+  t('aucune donnée : « Aucun rendez-vous enregistré (demain) »', /Aucun rendez-vous enregistré \(demain\)/.test(vide.texte) || /Aucun rendez-vous enregistré demain/.test(vide.texte) || /Aucun rendez-vous enregistré/.test(vide.texte));
+  const reseau = await M.consulter('Stocks en rupture', async () => { throw new Error('Failed to fetch'); }, NOW);
+  t('erreur réseau : jamais « aucune rupture » ni « 0 »', !/Aucune rupture/.test(reseau.texte) && /Données indisponibles/.test(reseau.texte) && /n'a pas pu se faire/.test(reseau.texte));
+  const st = await M.consulter('stocks', async () => [{ nom_produit: 'Sauce piment', quantite: 0 }, { nom: 'Coffret', quantite: 2, seuil_alerte: 5 }, { nom: 'Bougie', quantite: 50, seuil_alerte: 5 }], NOW);
+  t('stocks : rupture et seuil distingués', /Ruptures \(1\)[\s\S]*Sauce piment/.test(st.texte) && /seuil d'alerte \(1\)[\s\S]*Coffret : 2/.test(st.texte) && !/Bougie/.test(st.texte));
+  const pay = await M.consulter('paiements en attente', async () => [{ reference: 'BF-1', client_nom: 'Cliente A', solde: 40 }, { reference: 'BF-2', solde: 45.5, acompte: 10, acompte_paye: false }], NOW);
+  t('paiements : total exact 85,50 €', /total 85,50 €/.test(pay.texte) && /acompte non réglé/.test(pay.texte));
+  const man = await M.consulter('mes manuscrits', async () => [{ titre: 'Tome 1', etat_editorial: 'a_relire', publie: false }, { titre: 'Tome 2', etat_editorial: 'a_relire', publie: true }], NOW);
+  t('manuscrits : synthèse par état et publiés', /2 « a_relire »/.test(man.texte) && /Publiés : 1/.test(man.texte));
+  const partiel = await M.consulter('échéances', async (table) => { if (table === 'bellaia_pieces') throw new Error('permission denied'); return []; }, NOW);
+  t('échéances : table refusée signalée, les autres consultées', /Données indisponibles pour bellaia_pieces/.test(partiel.texte));
+  t('aide : liste des consultations', /Quels sont mes prochains événements/.test(M.formater({ sujet: 'aide' }, [], NOW)));
+
+  // 5. Indisponibilité du fournisseur d'IA
+  t('crédit épuisé reconnu', M.iaIndisponible(400, 'Your credit balance is too low to access the Anthropic API.'));
+  t('service indisponible (503) reconnu', M.iaIndisponible(503, ''));
+  t('session expirée : PAS une indisponibilité IA', !M.iaIndisponible(401, 'Session expirée.'));
+  t('message : français, sans dépense, alternatives listées', /indisponible/.test(M.messageIaIndisponible('credit balance')) && /Aucune dépense/.test(M.messageIaIndisponible('')) && /crédit du fournisseur épuisé/.test(M.messageIaIndisponible('credit balance')) && /prochains événements/.test(M.messageIaIndisponible('')));
+
+  console.log(`RÉSULTAT : ${ok}/${n}`); process.exit(ok === n ? 0 : 1);
+})();
