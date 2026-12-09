@@ -7,7 +7,8 @@
 //   conversion d'un document en un autre (devis → facture → BL…).
 // • Modifier, dupliquer, convertir ; facture validée = verrouillée.
 // • PDF à texte réel : télécharger / imprimer, ou partage direct
-//   (feuille de partage : WhatsApp, Mail…) ; liens WhatsApp et mail.
+//   (feuille de partage : WhatsApp, Mail…) avec le VRAI fichier PDF ; message d'accompagnement copié
+//   séparément ; jamais de statut « envoyé » automatique (P0 du 09/12/2026, lib/partageDocument).
 // Table : bellaia_pieces, bellaia_emetteurs (migration 0108).
 // ═══════════════════════════════════════════════════════════
 import React, { useEffect, useMemo, useRef, useState } from "react";
@@ -15,6 +16,7 @@ import StudioPacks from "./StudioPacks";
 import { sbSelect, sbInsert, sbUpdate, sbDelete, sbRpc, SB_URL, SB_KEY, jeton, partagerFichier, telecharger, slug, uploadStorage, compresserImage } from "../events/eventsAtelierLib";
 import { PIECES, defPiece, STATUTS, UNITES, calculerTotaux, totalLigne, euros, dateFr, normaliserLignes, MENTION_TVA_DEFAUT, PENALITES_DEFAUT, type Ligne, type TypePiece } from "./piecesTypes";
 import { miseEnPage, pdfPiece, dessinerPage, type MiseEnPage } from "./pdfPiece";
+import { fichierPdf as fichierPdfPartage, nomFichierPdf, partagerPdf, libelleResultat, messageAccompagnement, lienEmail, copierTexte } from "@/lib/partageDocument";
 
 const SA = "system-ui, -apple-system, sans-serif";
 const C = { card: "rgba(255,255,255,0.05)", ligne: "rgba(255,255,255,0.12)", texte: "#f1ece0", doux: "rgba(241,236,224,0.6)", or: "#c9a96e", ok: "#4ade80", rouge: "#f87171", bleu: "#60a5fa" };
@@ -241,22 +243,43 @@ function Editeur({ piece, emetteurs, toutes, onFermer, onOuvrir }: any) {
     } catch (e: any) { setMsg("⚠️ " + messageErreur(e)); }
   };
 
+  const [partageFait, setPartageFait] = useState(false);
   const fichierPdf = async () => { const r = modifie ? await enregistrer() : p; if (!r) return null; return { blob: await pdfPiece(r, em), nom: `${slug((r.numero || d.libelle + "-brouillon") + "-" + (r.destinataire?.nom || ""))}.pdf`, r }; };
+  const infosMsg = () => ({ type: p.type, libelle: d.libelle, numero: p.numero, destinataire: p.destinataire?.nom, montant: d.prix ? t.ttc : null, entreprise: em.nom_commercial || "", objet: p.objet });
   const action = async (quoi: "telecharger" | "partager" | "imprimer") => {
     const fen = quoi === "imprimer" ? window.open("", "_blank") : null; // ouvert tout de suite (sinon bloqué sur iPhone)
     setOccupe("Préparation du PDF…");
     try {
       const f = await fichierPdf(); if (!f) { fen?.close(); setOccupe(""); return; }
-      if (quoi === "telecharger") { telecharger(f.blob, f.nom); setMsg("✅ PDF téléchargé : tu peux l'envoyer toi-même (mail, WhatsApp…)"); }
-      else if (quoi === "partager") { const res = await partagerFichier(f.blob, f.nom, `${d.libelle} ${f.r.numero || ""}`); setMsg(res === "partage" ? "✅ Partagé" : res === "telecharge" ? "✅ Partage direct indisponible ici : PDF téléchargé" : ""); }
+      if (quoi === "telecharger") { const nom = nomFichierPdf(f.nom); telecharger(f.blob, nom); setMsg(`✅ PDF téléchargé (${nom}) : joignez-le depuis WhatsApp (trombone) ou Mail.`); }
+      else if (quoi === "partager") {
+        // Partage du FICHIER lui-même (objet File, type application/pdf) ; aucun texte joint (WhatsApp l'ignorerait).
+        const fichier = fichierPdfPartage(f.blob, f.nom);
+        const res = await partagerPdf(typeof navigator !== "undefined" ? (navigator as any) : null, fichier, `${d.libelle} ${f.r.numero || ""}`.trim());
+        if (res === "fichiers_non_pris_en_charge") telecharger(f.blob, fichier.name);
+        setMsg((res === "partage_termine" ? "✅ " : res === "annule" ? "" : "⚠️ ") + libelleResultat(res));
+        if (res === "partage_termine") {
+          setPartageFait(true);
+          // Historique seulement : le menu de partage ne prouve pas l'envoi ; le statut ne change que sur confirmation.
+          if (f.r.id && f.r.statut === "brouillon" && !COMPTABLES.includes(f.r.type)) { const [v] = await sbUpdate("bellaia_pieces", f.r.id, { historique: [...(f.r.historique || []), { le: new Date().toISOString(), action: "Partagé par le menu de partage (envoi non confirmé)" }] }); setP(v); }
+        }
+      }
       else { const u = URL.createObjectURL(f.blob); if (fen) fen.location.href = u; else window.open(u, "_blank"); setMsg("🖨 PDF ouvert : utilise Imprimer (ou Partager → Imprimer sur iPhone)"); }
-      if (f.r.id && f.r.statut === "brouillon" && quoi === "partager" && !COMPTABLES.includes(f.r.type)) { const [v] = await sbUpdate("bellaia_pieces", f.r.id, { statut: "envoye", historique: [...(f.r.historique || []), { le: new Date().toISOString(), action: "Partagé" }] }); setP(v); }
     } catch (e: any) { fen?.close(); setMsg("⚠️ " + messageErreur(e)); }
     setOccupe("");
   };
-  const texteMessage = () => `Bonjour${p.destinataire?.nom ? " " + p.destinataire.nom : ""}, voici ${d.libelle === "Facture" ? "votre facture" : "votre " + d.libelle.toLowerCase()}${p.numero ? " n° " + p.numero : ""}${d.prix ? " d'un montant de " + euros(t.ttc) : ""}. ${em.nom_commercial || ""}`.trim();
-  const whatsapp = () => { const tel = String(p.destinataire?.telephone || "").replace(/\D/g, "").replace(/^0(6|5)/, "594$1"); window.open(`https://wa.me/${tel}?text=${encodeURIComponent(texteMessage() + "\n(PDF en pièce jointe)")}`, "_blank"); };
-  const mail = () => { location.href = `mailto:${p.destinataire?.email || ""}?subject=${encodeURIComponent(`${d.libelle} ${p.numero || ""} — ${em.nom_commercial || ""}`)}&body=${encodeURIComponent(texteMessage() + "\n\nLe document est joint à ce message.")}`; };
+  const confirmerEnvoi = async () => {
+    if (!p.id || p.statut !== "brouillon" || COMPTABLES.includes(p.type)) return;
+    if (!confirm("Confirmez-vous que le document a bien été envoyé (PDF visible dans la conversation ou le mail) ?")) return;
+    try { const [v] = await sbUpdate("bellaia_pieces", p.id, { statut: "envoye", historique: [...(p.historique || []), { le: new Date().toISOString(), action: "Envoi confirmé par la fondatrice" }] }); setP(v); setMsg("✅ Marqué comme envoyé (confirmé par vous)."); }
+    catch (e: any) { setMsg("⚠️ " + messageErreur(e)); }
+  };
+  const texteMessage = () => messageAccompagnement(infosMsg());
+  const copierMessage = async () => setMsg(await copierTexte(typeof navigator !== "undefined" ? (navigator as any) : null, texteMessage()) ? "✅ Message copié : collez-le dans WhatsApp ou Mail après le PDF." : "⚠️ Copie impossible ici : sélectionnez le message affiché ci-dessous.");
+  const telWa = String(p.destinataire?.telephone || "").replace(/\D/g, "").replace(/^0(6|5)/, "594$1");
+  // Lien wa.me = TEXTE SEUL (WhatsApp n'accepte aucun fichier par lien) : libellé explicite, jamais « PDF joint ».
+  const whatsappTexteSeul = () => { window.open(`https://wa.me/${telWa}?text=${encodeURIComponent(texteMessage())}`, "_blank"); };
+  const mail = () => { location.href = lienEmail(p.destinataire?.email, infosMsg()); };
 
   const dupliquer = () => { const { id, numero, valide_le, created_at, updated_at, ...reste } = p; onOuvrir({ ...reste, statut: "brouillon", date_document: aujourdhui(), parent_id: null, source_table: null, source_id: null, historique: [{ le: new Date().toISOString(), action: `Copie de ${p.numero || "brouillon"}` }] }); };
   const convertir = (cible: TypePiece) => {
@@ -293,16 +316,19 @@ function Editeur({ piece, emetteurs, toutes, onFermer, onOuvrir }: any) {
         {!verrou && <button style={btn(true)} onClick={() => enregistrer()} disabled={!!occupe}>💾 Enregistrer</button>}
         {COMPTABLES.includes(p.type) && !piece.numero && <button style={btn(true, C.ok)} onClick={valider} disabled={!!occupe}>✅ Valider et numéroter</button>}
         <button style={btn()} onClick={voir}>👁 Aperçu</button>
-        <button style={btn()} onClick={() => action("telecharger")}>⬇️ Télécharger PDF</button>
-        <button style={btn(true, C.bleu)} onClick={() => action("partager")}>📤 Partager directement</button>
+        <button style={btn(true, C.bleu)} data-testid="doc-partager" onClick={() => action("partager")}>📤 Partager le document (PDF)</button>
+        <button style={btn()} data-testid="doc-copier" onClick={copierMessage}>📋 Copier le message</button>
+        <button style={btn()} data-testid="doc-telecharger" onClick={() => action("telecharger")}>⬇️ Télécharger le PDF</button>
         <button style={btn()} onClick={() => action("imprimer")}>🖨 Imprimer</button>
-        <button style={btn()} onClick={whatsapp}>💬 WhatsApp</button>
-        <button style={btn()} onClick={mail}>✉️ Mail</button>
+        <button style={btn()} data-testid="doc-mail" onClick={mail}>✉️ Préparer un e-mail (PDF à joindre)</button>
+        {telWa && <button style={btn()} data-testid="doc-wa-texte" onClick={whatsappTexteSeul}>💬 WhatsApp : message seul (sans fichier)</button>}
+        {partageFait && p.id && p.statut === "brouillon" && !COMPTABLES.includes(p.type) && <button style={btn(true, C.ok)} data-testid="doc-confirmer-envoi" onClick={confirmerEnvoi}>✔ Marquer comme envoyé</button>}
         <button style={btn()} onClick={dupliquer}>⧉ Dupliquer</button>
         {(p.id || piece.id) && d.conversions.length > 0 && <select style={{ ...champ, width: "auto" }} value="" onChange={e => e.target.value && convertir(e.target.value as TypePiece)}><option value="">↪ Créer à partir de ce document…</option>{d.conversions.map(c => <option key={c} value={c}>{defPiece(c).ico} {defPiece(c).libelle}</option>)}</select>}
         {(!verrou) && <button style={btn(false)} onClick={supprimer}>🗑</button>}
       </div>
-      <div style={{ fontSize: 12, color: C.doux }}>« Télécharger » : tu envoies toi-même le PDF. « Partager directement » : la feuille de partage s'ouvre (WhatsApp, Mail, Messages…) avec le PDF joint.</div>
+      <div data-testid="doc-aide-partage" style={{ fontSize: 12, color: C.doux, lineHeight: 1.5 }}>Envoyer le PDF par WhatsApp : « Partager le document » → WhatsApp → destinataire, puis « Copier le message » et collez-le sous le PDF. Par mail : « Partager le document » → Mail joint le PDF automatiquement. Sur ordinateur : « Télécharger le PDF », puis joignez-le. Le statut « envoyé » ne change que lorsque vous le confirmez.</div>
+      <div data-testid="doc-message" style={{ fontSize: 12, color: C.texte, background: C.card, border: `1px solid ${C.ligne}`, borderRadius: 8, padding: "8px 10px", whiteSpace: "pre-wrap", userSelect: "text", WebkitUserSelect: "text" }}>{texteMessage()}</div>
       {(parent || enfants.length > 0) && <div style={{ fontSize: 12, color: C.doux }}>Lié : {parent && <span>issu de {defPiece(parent.type).libelle} {parent.numero} · </span>}{enfants.map((x: any) => `${defPiece(x.type).libelle} ${x.numero || "brouillon"}`).join(" · ")}</div>}
 
       {verrou && <div style={{ fontSize: 13, color: C.or, background: `${C.or}14`, borderRadius: 10, padding: 10 }}>🔒 Document validé : seuls le statut et les notes internes se modifient. Pour corriger : « ↪ Créer à partir de ce document » → Avoir.</div>}

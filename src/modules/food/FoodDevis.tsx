@@ -196,7 +196,8 @@ export default function FoodDevis() {
     ].join("\n");
     const tel=(d.tel||"").replace(/\D/g,"");
     window.open(`https://wa.me/${tel||""}?text=${encodeURIComponent(msg)}`,"_blank");
-    changerStatut(d.id,"envoye");
+    // Le lien wa.me ne prouve pas l'envoi : le statut « envoyé » ne change que sur confirmation (P0 du 09/12/2026).
+    if (confirm("Le récapitulatif a-t-il bien été envoyé dans WhatsApp ? Le devis ne passe « envoyé » que si vous confirmez.")) changerStatut(d.id,"envoye");
   };
 
   if (detail && modal!=="creer") return (
