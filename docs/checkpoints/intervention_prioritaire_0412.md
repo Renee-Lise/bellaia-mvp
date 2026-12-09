@@ -38,3 +38,11 @@ Après la nouvelle clé : redéploiement ciblé, vérification, révocation. Pui
 - BSH Edit : jamais déployé (pas une régression du P0). Candidat `31fa23d` (branche locale `paquet-bsh-edit-sur-v2`, patch dans `docs/deploiement/paquets/`), 10/10 sur la navigation de production.
 - Visuels : prix du V 114,90 € appliqué ; pieuvre en attente (photo originale renvoyée).
 - Prochaine action : GO de la fondatrice (paquet v2 + BSH Edit, puis migration 0129 avec sauvegarde « COMPLET »), finalisation éditoriale (Drive privé), Mo Ti-Péyi lot 01.
+
+## 09/12, 02 h 45 UTC : partage des documents, sans IA, maquettes, lot v3
+- Partage des documents (`3dd8c91`), moteur interne sans IA (`fc99d57`) : branche, tests verts.
+- Lot v3 `2b4ee8c` (worktree `scratchpad/paquet`, branche locale `paquet-v3-partage-bsh-edit`) : tout est vert. Patch dans `docs/deploiement/paquets/`.
+- v2 : poussée vers `main` refusée par la couche de sécurité (confirmation directe de la fondatrice nécessaire).
+- Sauvegarde COMPLÈTE du 09/12 vérifiée et restaurée. Renouvellement des comptes fictifs avec empreintes : identique.
+- Maquettes : https://claude.ai/artifact/8GKTtfzjKWaHrw7tNZnbLV
+- Prochaine action : déploiement sur confirmation ; finalisation éditoriale ; Mo Ti-Péyi lot 01 ; dette TypeScript ; inventaire des jeux.

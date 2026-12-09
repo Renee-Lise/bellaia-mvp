@@ -12,7 +12,9 @@ const jwt = sub => { const b = o => Buffer.from(JSON.stringify(o)).toString('bas
   const p = await c.newPage(); let appelsIA = 0;
   await p.route('**/api/chat', r => { appelsIA++; r.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ content: [{ type: 'text', text: '⚠️ Your credit balance is too low to access the Anthropic API.' }] }) }); });
   await p.goto(BASE + '/');
-  const champ = p.getByPlaceholder('Message à Bellaïa…'); await champ.waitFor({ timeout: 120000 });
+  const champ = p.getByPlaceholder('Message à Bellaïa…');
+  // Branche : écran mémorisé « ia » ; production : barre du bas Studio → IA
+  if (!(await champ.waitFor({ timeout: 25000 }).then(() => true).catch(() => false))) { await p.getByText('Studio', { exact: true }).last().tap(); await p.getByText('IA', { exact: true }).first().tap(); await champ.waitFor({ timeout: 60000 }); }
   await champ.fill('Quels sont mes prochains événements ?'); await champ.press('Enter'); await p.waitForTimeout(3000);
   let texte = await p.locator('body').innerText();
   t('agenda interne consulté : événement réel de la base affiché', /Rendez-vous de démonstration/.test(texte) && /Prochains événements/.test(texte));

@@ -26,6 +26,19 @@
 - **Recette P0 sur iPhone (fondatrice, 08/12)** : 19/20 validés. Point non validé : « données habituelles ». Contrôle en lecture du même soir : production intacte (35 ouvrages, 394 produits et stocks, 6 commandes, 14 comptes) ; le P0 n'a supprimé aucun fichier (9 fichiers modifiés). Précision demandée à la fondatrice sur les données attendues.
 - **BSH Edit absent de la production** : il n'a jamais été déployé (développé le 08/12 à 20 h 25 UTC sur la branche ; production sans code BSH Edit ni tables `ss_*`). Aucune perte. Candidat prêt `31fa23d` (sur le paquet v2), avec accès permanent Fondatrice → BSH → BSH Edit ; test production 10/10 ; P0 sans régression 19/19 ; **non déployé**. Fiche : `docs/deploiement/BSH_EDIT_DIAGNOSTIC_ET_MISE_EN_PRODUCTION.md`.
 - **bellaia-test, renouvellement exécuté (GO fondatrice)** : 9 comptes, dont le nouveau profil Assistante éditoriale (9 permissions standard du pôle EDITIONS) ; contenus identiques avant et après ; rôles inchangés ; 0 session. Contrôles d'autorisation côté serveur (RLS) sous l'identité de chaque profil : validés. Fiches : `docs/recette/FICHES_RECETTE_PROFILS_BELLAIA_TEST.md`.
+- **Recette sur iPhone PHYSIQUE (fondatrice, 08/12)** :
+  - VALIDÉ : ouverture Safari ; Partager sans erreur ; installation sur l'écran d'accueil ; connexion depuis l'icône ; fermeture et réouverture ; connexion conservée ; partage d'un document ; brouillon conservé ; accès aux pôles.
+  - NON VALIDÉ : BSH Edit, jamais déployé.
+  - Ces résultats sont distincts des tests sur simulateur.
+- **P0 partage des documents (09/12)** :
+  - cause : le bouton WhatsApp ouvrait un lien wa.me (texte seul, « PDF en pièce jointe ») ; le mailto prétendait joindre le document ; le statut « envoyé » était automatique ;
+  - correctif `3dd8c91` (branche) : unitaires 57/57, simulateur 21/21 ; intégré au lot v3, non déployé.
+- **Bellaïa sans crédits IA (09/12)** : moteur interne de niveau 1 `fc99d57` ; unitaires 48/48, simulateur 8/8 ; intégré au lot v3, non déployé.
+- **Lot v3** `2b4ee8c` (v2 + partage + BSH Edit + moteur interne) : tout est vert ; **non déployé**. Fiche : `docs/deploiement/LOT_V3_PARTAGE_BSH_EDIT_SANS_IA.md`.
+- **Paquet v2** : conditions du GO remplies le 09/12 (sauvegarde COMPLÈTE vérifiée et restaurée, exécution 48208697390) ; poussée vers `main` refusée par la couche de sécurité de la session ; elle attend la confirmation directe de la fondatrice.
+- **Refonte graphique** : 12 maquettes en mode clair et sombre publiées en artefact privé, à valider avant généralisation.
+- **bellaia-test, renouvellement du 09/12** : 9 comptes ; contenus identiques avec **empreintes md5** de chaque table (ouvrage : 51 chapitres, 51 versions, 22 repères, 3 œuvres, 6 personnages) ; 0 session.
+- **Clé Anthropic** : la réponse « solde insuffisant » observée sur l'iPhone prouve que la clé de production est **valide** et rattachée à une organisation sans crédit, autre que celle consultée (aucune clé visible). Aucune dépense possible en l'état. Neutralisation préparée : retrait de la variable et redéploiement (autorisation requise) ; pause du miroir bellaia-mvp.
 - **BSH, décisions D1–D8** : enregistrées sur le Drive privé (document « DÉCISIONS D1-D8 », 08/12). D4 vérifiée mot pour mot. D7 : aucun prénom ni âge dans les manuscrits ; 3 options proposées, non intégrées.
 - **BSH Edit** (17 rubriques) : Bella'Secret Home → « ✒ BSH Edit ». Simulateur 10/10. Ouvrage « Entre deux hommes et un secret » importé **sur la base de test** (0129 appliquée en test uniquement), en attente des décisions D1–D8.
 - **Sauvegardes** : sauvegarde, vérification et restauration d'essai réussies les 06, 07 et 08/12.
