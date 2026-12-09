@@ -1,6 +1,7 @@
 // src/modules/assistant/BellaiaAssistant.tsx
 // IA Bellaïa — Interface conversationnelle + actions validées fondatrice
 "use client";
+import { consulter as consulterInterne, lecteurSupabase, iaIndisponible, messageIaIndisponible } from "@/lib/moteurInterne";
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import type { IASession, IAMessage, IABrouillon, IAAction } from "./assistantTypes";
 import { CONTEXTES } from "./assistantTypes";
@@ -169,45 +170,55 @@ export default function BellaiaAssistant({ user, contexteInitial, onClose }: Pro
         }),
       });
 
-      // Construire l'historique pour l'IA
-      const historique = messages.slice(-10).map(m => ({
-        role:    m.role === 'user' ? 'user' : 'assistant',
-        content: m.contenu,
-      }));
+      // Niveau 1 : consultations internes sans IA payante (agenda, actions, commandes, stocks, manuscrits…),
+      // avec les droits de la personne connectée ; l'IA générative n'est appelée que pour le reste.
+      const interne = await consulterInterne(question, lecteurSupabase()).catch(() => null);
+      let reponse = ''; let data: any = { model: 'moteur-interne' };
+      if (interne) reponse = interne.texte;
+      else {
+        // Construire l'historique pour l'IA
+        const historique = messages.slice(-10).map(m => ({
+          role:    m.role === 'user' ? 'user' : 'assistant',
+          content: m.contenu,
+        }));
 
-      // Prompt système contextuel
-      const systemPrompt = `Tu es Bellaïa, assistante intelligente de Bella'Studio (Sinnamary, Guyane française).
-Tu assistes ${nomFondatrice}, fondatrice de Bella'Studio.
-Contexte actuel : ${CONTEXTES.find(c=>c.value===contexte)?.label || contexte}.
-Principe fondamental : tu proposes, tu analyses, tu rédiges. Tu ne modifies jamais de données sans validation explicite de la fondatrice.
-Tu réponds toujours en français. Tu es précise, professionnelle, bienveillante et créative.
-Si tu génères un document (devis, contrat, email, analyse), indique-le clairement en commençant par "📄 DOCUMENT :" pour que la fondatrice puisse le valider.`;
+        // Prompt système contextuel
+        const systemPrompt = `Tu es Bellaïa, assistante intelligente de Bella'Studio (Sinnamary, Guyane française).
+  Tu assistes ${nomFondatrice}, fondatrice de Bella'Studio.
+  Contexte actuel : ${CONTEXTES.find(c=>c.value===contexte)?.label || contexte}.
+  Principe fondamental : tu proposes, tu analyses, tu rédiges. Tu ne modifies jamais de données sans validation explicite de la fondatrice.
+  Tu réponds toujours en français. Tu es précise, professionnelle, bienveillante et créative.
+  Si tu génères un document (devis, contrat, email, analyse), indique-le clairement en commençant par "📄 DOCUMENT :" pour que la fondatrice puisse le valider.`;
 
-      // Appel à l'API Claude
-      const tok = typeof window !== "undefined" ? localStorage.getItem("bellaia_token") || "" : "";
-      const response = await fetch('/api/ia/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${tok}` },
-        body: JSON.stringify({
-          systemPrompt,
-          messages: [...historique, { role:'user', content:question }],
-          sessionId: currentSession!.id,
-          userId:    user.id,
-          contexte,
-        }),
-      });
+        // Appel à l'API Claude
+        const tok = typeof window !== "undefined" ? localStorage.getItem("bellaia_token") || "" : "";
+        const response = await fetch('/api/ia/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${tok}` },
+          body: JSON.stringify({
+            systemPrompt,
+            messages: [...historique, { role:'user', content:question }],
+            sessionId: currentSession!.id,
+            userId:    user.id,
+            contexte,
+          }),
+        });
 
-      if (!response.ok) {
-        // Fallback si la route IA n'existe pas encore
-        const errData = await response.json().catch(() => ({}));
-        if (response.status === 401) {
-          throw new Error('Votre session a expiré. Déconnectez-vous puis reconnectez-vous, et réessayez.');
+        if (!response.ok) {
+          const errData = await response.json().catch(() => ({}));
+          if (response.status === 401) {
+            throw new Error('Votre session a expiré. Déconnectez-vous puis reconnectez-vous, et réessayez.');
+          }
+          const texteErr = errData.error || errData.content?.[0]?.text || '';
+          // Niveau 3 indisponible (crédit épuisé, clé, service) : explication claire + consultations internes.
+          if (iaIndisponible(response.status, texteErr)) { reponse = messageIaIndisponible(texteErr); data = { model: 'indisponible' }; }
+          else throw new Error(texteErr || `Erreur IA ${response.status}`);
+        } else {
+          data = await response.json();
+          reponse = data.content || data.response || '...';
         }
-        throw new Error(errData.error || `Erreur IA ${response.status}`);
       }
 
-      const data = await response.json();
-      const reponse = data.content || data.response || '...';
 
       // Sauvegarder la réponse IA
       await sbFetch('ia_messages', {

@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import BellaiaLogo from "@/components/BellaiaLogo";
+import { consulter as consulterInterne, lecteurSupabase, iaIndisponible, messageIaIndisponible } from "@/lib/moteurInterne";
 import { PREMIUM_ACTIF, COQUE_PREMIUM } from "@/design/premium";
 import { pushSupporte, statutPermissionPush, activerNotificationsPush } from "@/modules/push/pushClient";
 import { FOOD_CATEGORIES, SERVICES_EVENEMENT } from "@/modules/food/foodConsts";
@@ -8112,6 +8113,13 @@ function IAF({ user, bshCmds, bshProduits }: any) {
     const premierUser = nouvellesMsgs.findIndex(m => m.role === "user");
     const msgsPourApi = premierUser >= 0 ? nouvellesMsgs.slice(premierUser) : nouvellesMsgs;
 
+    // Niveau 1 : consultations internes sans IA payante (agenda, rendez-vous, retards, actions, commandes,
+    // paiements, stocks, manuscrits, documents, échéances), avec les droits de la personne connectée.
+    try {
+      const interne = await consulterInterne(msg, lecteurSupabase());
+      if (interne) { setMsgs(m => [...m, { role: "assistant", content: interne.texte }]); setLoading(false); return; }
+    } catch { /* question non interne : on tente l'IA générative ci-dessous */ }
+
     try {
       const r = await fetch("/api/chat", {
         method: "POST",
@@ -8122,11 +8130,13 @@ function IAF({ user, bshCmds, bshProduits }: any) {
           max_tokens: 1000,
         }),
       });
-      const d = await r.json();
-      const rep = d.content?.[0]?.text || "Désolée, je n'ai pas pu répondre.";
+      const d = await r.json().catch(() => ({}));
+      const texte = d.content?.[0]?.text || "";
+      // Niveau 3 indisponible (crédit, clé, service) : explication claire + consultations internes proposées.
+      const rep = !r.ok && iaIndisponible(r.status, texte) ? messageIaIndisponible(texte) : (texte || "Désolée, je n'ai pas pu répondre.");
       setMsgs(m => [...m, { role: "assistant", content: rep }]);
     } catch {
-      setMsgs(m => [...m, { role: "assistant", content: "Connexion IA indisponible. Vérifiez ANTHROPIC_API_KEY dans Vercel." }]);
+      setMsgs(m => [...m, { role: "assistant", content: "Réseau indisponible : l'assistant génératif n'a pas pu être joint.\n\n" + messageIaIndisponible() }]);
     }
     setLoading(false);
   };

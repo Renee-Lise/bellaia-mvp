@@ -38,7 +38,7 @@ const D = {
   bellaia_actions: [["Décider de l'application de la migration 0129", "BSH", 2], ["Secret Stories : choisir le prestataire de paiement", "BSH", 2], ["Valider les portails assistante et cliente", "STUDIO", 2]].map(([titre, univers, priorite], i) => ({ id: 'a' + i, titre, univers, priorite })),
   business_units: units,
 };
-const MEM = { bsh_parties: [], bsh_parties_participants: [], bsh_parties_tirages: [], bellaia_pieces: [], bellaia_emetteurs: [{ id: 'em-demo', bu: 'GENERAL', nom_commercial: 'Entreprise de démonstration', raison_sociale: 'Démo', adresse: 'Adresse de démonstration', telephone: '', email: '' }] };
+const MEM = { bsh_parties: [], bsh_parties_participants: [], bsh_parties_tirages: [], calendar_events: [{ id: 'ev-demo', titre: 'Rendez-vous de démonstration', date_debut: new Date(Date.now() + 86400e3).toISOString(), lieu: 'Lieu de démonstration', pole: 'Démo' }], bellaia_pieces: [], bellaia_emetteurs: [{ id: 'em-demo', bu: 'GENERAL', nom_commercial: 'Entreprise de démonstration', raison_sociale: 'Démo', adresse: 'Adresse de démonstration', telephone: '', email: '' }] };
 // Offre du jour Bella'Food (24/11) : journée publiée d'aujourd'hui (heure de Guyane) cochant les produits de test.
 // MOCK_OFFRE_FOOD=0 : aucune offre publiée (catalogue client vide, commandes refusées).
 const JOUR_GUYANE = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);

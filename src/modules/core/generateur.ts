@@ -1,3 +1,4 @@
+import { iaIndisponible } from "@/lib/moteurInterne";
 // ═══════════════════════════════════════════════════════════
 // MOTEUR CENTRAL DE GÉNÉRATION — Réutilisable par tous les pôles
 // Génère : fiches produits, catalogues, flyers, devis, factures,
@@ -104,7 +105,12 @@ export async function generer(demande: DemandeGeneration): Promise<ResultatGener
     }),
   });
 
-  if (!r.ok) throw new Error(`Génération échouée : ${r.status}`);
+  if (!r.ok) {
+    const e = await r.json().catch(() => ({} as any)); const texte = e?.content?.[0]?.text || "";
+    // Fournisseur d'IA indisponible (crédit épuisé, clé, service) : message clair, aucune dépense, alternatives internes.
+    if (iaIndisponible(r.status, texte)) throw new Error("Studio IA : génération indisponible (fournisseur d'IA externe" + (/credit|crédit/i.test(texte) ? ", crédit épuisé" : "") + "). Aucune dépense n'est engagée. Les modèles et documents de Bellaïa (Gestion → Documents & factures) restent utilisables sans IA.");
+    throw new Error(`Génération échouée : ${texte.replace(/^⚠️\s*/, "") || "erreur " + r.status}`);
+  }
   const d = await r.json();
   const contenu = d.content?.[0]?.text || "Contenu non généré.";
 
