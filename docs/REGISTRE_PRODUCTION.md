@@ -14,6 +14,20 @@
 
 **Production :** migrations appliquées depuis 0128 : **0134a seule (02/12/2026, sur accord)**. Les migrations 0129 à 0155 et 0134a sont préparées, non appliquées. Condition préalable : une sauvegarde complète **restaurée** avec le verdict « COMPLET » — **obtenu le 02/12/2026** (dépôt privé `bellaia-sauvegardes`, exécution 46804303025 ; détail `docs/checkpoints/sauvegarde.md`). Restent avant les migrations générales : étape 5 bis et accord de la fondatrice.
 
+## Ordre de mission du 09/12/2026 (soir) : stabilisation et mise en service
+- **P0** :
+  - Dossier de GO du lot v3 `2b4ee8c` : `docs/deploiement/DEMANDE_GO_LOT_V3.md`.
+  - Contrôles : production inchangée (`661ef1f`), sauvegarde « COMPLET » du 09/12, dépendances présentes, aucune migration, retour arrière prêt.
+  - **En attente du GO de la fondatrice.**
+- **P1 aperçu** (`cc52092`) :
+  - l'aperçu d'une assistante montre son vrai portail, avec son prénom, ses missions et ses outils, sans jamais les droits de la fondatrice ;
+  - le bouton flottant redondant est supprimé ;
+  - une erreur réseau ne s'affiche plus comme « 0 ».
+  - Tests : simulateur 14/14 ; non-régression 59/59, 17/17 ; boutons 82, 30 et 50, 0 à corriger.
+- **0159** : base jetable 23/23, retour arrière identique (structure et données). Fichier : `supabase/tests/0159_atelier/resultats_2026-12-09.txt`.
+- **Lot 01 réel** : simulateur 16/16, avec coupure et reprise. L'import réel sur bellaia-test sera fait par la fondatrice depuis l'iPhone.
+- **Tableau de pilotage** : `docs/PILOTAGE_GLOBAL.md`.
+
 ## Atelier de production pédagogique (09/12/2026)
 - **État** : développé et testé ; **non déployé**. La migration 0159 est appliquée sur **bellaia-test uniquement**.
 - **Accès** :
