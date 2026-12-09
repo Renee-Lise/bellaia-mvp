@@ -78,9 +78,11 @@ export async function decouperPdf(octets: Uint8Array, nom: string): Promise<{ pa
   if (total > MAX_PAGES) return { pages: [], total, erreur: `PDF de ${total} pages : découpage limité à ${MAX_PAGES} pages, l'original est conservé` };
   const pages: Element[] = [];
   for (let i = 0; i < total; i++) {
-    const d = await PDFDocument.create();
+    // Sortie DÉTERMINISTE (aucune date ni métadonnée variable) : la même page donne toujours la même empreinte,
+    // condition de la reprise après interruption et de la détection des doublons.
+    const d = await PDFDocument.create({ updateMetadata: false });
     const [p] = await d.copyPages(src, [i]); d.addPage(p);
-    const o = await d.save({ useObjectStreams: true });
+    const o = await d.save({ useObjectStreams: true, updateFieldAppearances: false });
     const n = nomPage(nom, i + 1);
     pages.push({ nom: n, chemin: n, octets: o, type: "application/pdf", role: "page", parent: nom, page: i + 1 });
   }

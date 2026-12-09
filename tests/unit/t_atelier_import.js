@@ -50,6 +50,8 @@ async function pdf(pages, texte = 'Fiche') {
   const relu = await PDFDocument.load(d.pages[1].octets);
   t('page extraite = 1 page', relu.getPageCount() === 1);
   t('rôle et numéro', d.pages[2].role === 'page' && d.pages[2].page === 3 && d.pages[2].parent === 'MTP-L01-GS-01.pdf');
+  const d2 = await L.decouperPdf(p3, 'MTP-L01-GS-01.pdf');
+  t('découpage déterministe : même page = même empreinte (reprise)', (await L.empreinte(d.pages[1].octets)) === (await L.empreinte(d2.pages[1].octets)));
   t('pdf d\'une page non découpé', (await L.decouperPdf(p1, 'x.pdf')).pages.length === 0);
   t('pdf illisible : original conservé', /original est conservé/.test((await L.decouperPdf(new Uint8Array([0x25, 0x50, 0x44, 0x46, 1, 2]), 'x.pdf')).erreur || ''));
 

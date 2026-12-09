@@ -56,6 +56,15 @@ function lireAVoixHaute(texte: string) {
   window.speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(texte); u.lang = "fr-FR"; u.rate = 0.95; window.speechSynthesis.speak(u); return true;
 }
 
+/** Ouvre un fichier privé : l'onglet est ouvert pendant le geste (Safari bloque window.open après une attente), puis reçoit le lien signé. */
+async function ouvrirPrive(chemin: string | null | undefined, echec: (t: string) => void) {
+  const w = typeof window !== "undefined" ? window.open("", "_blank") : null;
+  const u = await lien(chemin);
+  if (u && w) { try { w.opener = null; } catch {} w.location.href = u; return; }
+  if (w) w.close();
+  if (u) window.location.assign(u); else echec("Fichier indisponible (droits ou fichier manquant).");
+}
+
 export default function AtelierPedagogique({ user, onVoiceStudio, onAtelierGS }: { user?: any; onVoiceStudio?: () => void; onAtelierGS?: () => void }) {
   const [acces, setAcces] = useState<Acces | null>(null);
   const [onglet, setOnglet] = useState<Onglet>("accueil");
@@ -215,7 +224,7 @@ function Idees({ idees, f, uid, peutCreer, recharger, flash }: any) {
       <div style={{ fontSize: 13, color: T.doux, marginTop: 4 }}>{({ dictee: "Dictée", photo: "Photo", lien: "Lien", fichier: "Fichier", exemple: "Exemple d'exercice", demande: "Demande", texte: "Écrite" } as any)[x.source]} · priorité {x.priorite}{x.echeance ? ` · échéance ${dateFr(x.echeance)}` : ""}{x.niveau ? ` · ${libelleNiveau(x.niveau)}` : ""}{x.matiere ? ` · ${libelleMatiere(x.matiere)}` : ""}</div>
       {x.contenu && <div style={{ fontSize: 14.5, marginTop: 6, whiteSpace: "pre-wrap" }}>{x.contenu}</div>}
       {(x.liens || []).map((l: string) => <div key={l} style={{ fontSize: 13.5, marginTop: 4 }}><a href={l} target="_blank" rel="noopener noreferrer" style={{ color: T.bleu, wordBreak: "break-all" }}>{l}</a><div style={{ color: droitsSource(l).categorie === "inspiration" ? T.rouge : T.doux, fontSize: 12.5 }}>{droitsSource(l).message}</div></div>)}
-      {(x.fichiers || []).length > 0 && <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 6 }}>{x.fichiers.map((p: any) => <button key={p.chemin} style={{ ...bouton(false), minHeight: 38, fontSize: 13.5 }} onClick={async () => { const u = await lien(p.chemin); if (u) window.open(u, "_blank", "noopener"); else flash("Fichier indisponible (droits ou fichier manquant)."); }}>📎 {p.nom}</button>)}</div>}
+      {(x.fichiers || []).length > 0 && <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 6 }}>{x.fichiers.map((p: any) => <button key={p.chemin} style={{ ...bouton(false), minHeight: 38, fontSize: 13.5 }} onClick={() => ouvrirPrive(p.chemin, flash)}>📎 {p.nom}</button>)}</div>}
       {x.mission_id && <div style={{ fontSize: 13, color: T.vert, marginTop: 6 }}>Transformée en mission éditoriale.</div>}
       <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 10 }}>
         {suivantsPermis(x.statut, f).map((v: Statut) => <button key={v} style={{ ...bouton(false), minHeight: 40, fontSize: 13.5 }} onClick={() => changer(x, v)} data-testid={`idee-vers-${v}`}>→ {libelleStatut(v)}</button>)}
@@ -310,7 +319,8 @@ function Fiche({ r, tous, f, uid, peutModifier, peutCreer, fermer, recharger, fl
   const modifiable = f || (peutModifier && r.depose_par === uid);
   const [m, setM] = useState<any>({ titre: r.titre || "", niveau: r.niveau || "", matiere: r.matiere || "", competence: r.competence || "", thematique: r.thematique || "", type_support: r.type_support || "", source_url: r.source_url || "", provenance: r.provenance || "" });
   const [correction, setCorrection] = useState(""); const [envoi, setEnvoi] = useState(false);
-  const conf = r.classement?.conformite || {};
+  const [conf, setConf] = useState<Record<string, boolean>>(r.classement?.conformite || {});
+  useEffect(() => { setConf(r.classement?.conformite || {}); }, [r.id]);
   const manquantes = conformiteManquante(r.matiere, conf);
   const enfants = tous.filter((x: any) => x.original_id === r.id).sort((a: any, b: any) => (a.page || 0) - (b.page || 0));
   const parent = r.original_id ? tous.find((x: any) => x.id === r.original_id) : null;
@@ -319,7 +329,10 @@ function Fiche({ r, tous, f, uid, peutModifier, peutCreer, fermer, recharger, fl
   const faire = async (patch: any, ok: string) => { setEnvoi(true); try { await majRessource(r.id, patch); flash(ok); await recharger(); } catch (e: any) { flash(`Refusé : ${String(e?.message || e).slice(0, 140)}`); } setEnvoi(false); };
   const enregistrer = () => faire({ ...Object.fromEntries(Object.entries(m).map(([k, v]) => [k, (v as string).trim() || null])), cycle: cycleDe(m.niveau) }, "Fiche enregistrée.");
   const confirmerClassement = () => faire({ classement: { ...(r.classement || {}), a_valider: false, confirme_le: new Date().toISOString() }, niveau: m.niveau || null, matiere: m.matiere || null, type_support: m.type_support || null, cycle: cycleDe(m.niveau) }, "Classement confirmé.");
-  const cocher = (k: string, v: boolean) => faire({ classement: { ...(r.classement || {}), conformite: { ...conf, [k]: v } } }, v ? "Règle cochée." : "Règle décochée.");
+  const cocher = async (k: string, v: boolean) => {
+    const avant = conf; const apres = { ...conf, [k]: v }; setConf(apres);
+    try { await majRessource(r.id, { classement: { ...(r.classement || {}), conformite: apres } }); await recharger(); } catch (e: any) { setConf(avant); flash(`Refusé : ${String(e?.message || e).slice(0, 140)}`); }
+  };
   const changer = (v: Statut) => {
     if (v === "valide" && manquantes.length) { flash(`Validation impossible : ${manquantes.length} règle(s) Mo Ti-Péyi non vérifiée(s).`); return; }
     if (v === "a_corriger") { if (!correction.trim()) { flash("Écrivez la correction demandée avant de renvoyer la fiche."); return; } return faire({ statut_production: v, note: `Correction demandée le ${new Date().toLocaleDateString("fr-FR")} : ${correction.trim()}` }, "Correction transmise à l'assistante."); }
@@ -337,7 +350,7 @@ function Fiche({ r, tous, f, uid, peutModifier, peutCreer, fermer, recharger, fl
     } catch (e: any) { flash(`Copie refusée : ${String(e?.message || e).slice(0, 140)}`); }
     setEnvoi(false);
   };
-  const apercu = async () => { const u = await lien(r.stockage_chemin); if (u) window.open(u, "_blank", "noopener"); else flash("Aperçu indisponible (droits ou fichier manquant)."); };
+  const apercu = () => ouvrirPrive(r.stockage_chemin, flash);
   const sel = (k: string, opts: [string, string][]) => <select disabled={!modifiable} style={champ} value={m[k]} onChange={e => setM({ ...m, [k]: e.target.value })} data-testid={`fiche-${k}`}><option value="">—</option>{opts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>;
   const suivants = suivantsPermis(r.statut_production, f);
   return <div data-testid="fiche-ressource">
@@ -375,7 +388,7 @@ function Fiche({ r, tous, f, uid, peutModifier, peutCreer, fermer, recharger, fl
       <div style={{ fontWeight: 750 }}>Règles Mo Ti-Péyi ({reglesApplicables(r.matiere).length - manquantes.length}/{reglesApplicables(r.matiere).length})</div>
       <div style={{ fontSize: 12.5, color: T.doux, marginBottom: 4 }}>La validation reste impossible tant qu'une règle applicable n'est pas vérifiée.</div>
       {REGLES_MTP.filter(([k]) => reglesApplicables(r.matiere).includes(k)).map(([k, l]) => <label key={k} style={{ display: "flex", gap: 10, alignItems: "flex-start", fontSize: 14, padding: "6px 0", borderTop: `1px solid ${T.ligne}` }}>
-        <input type="checkbox" disabled={!modifiable || envoi} checked={!!conf[k]} onChange={e => cocher(k, e.target.checked)} style={{ width: 22, height: 22, flexShrink: 0 }} data-testid={`regle-${k}`} />{l}</label>)}
+        <input type="checkbox" disabled={!modifiable} checked={!!conf[k]} onChange={e => cocher(k, e.target.checked)} style={{ width: 22, height: 22, flexShrink: 0 }} data-testid={`regle-${k}`} />{l}</label>)}
     </div>
     <div style={carte} data-testid="circuit-fiche">
       <div style={{ fontWeight: 750, marginBottom: 6 }}>Circuit de production</div>

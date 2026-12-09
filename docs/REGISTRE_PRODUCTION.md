@@ -14,6 +14,21 @@
 
 **Production :** migrations appliquées depuis 0128 : **0134a seule (02/12/2026, sur accord)**. Les migrations 0129 à 0155 et 0134a sont préparées, non appliquées. Condition préalable : une sauvegarde complète **restaurée** avec le verdict « COMPLET » — **obtenu le 02/12/2026** (dépôt privé `bellaia-sauvegardes`, exécution 46804303025 ; détail `docs/checkpoints/sauvegarde.md`). Restent avant les migrations générales : étape 5 bis et accord de la fondatrice.
 
+## Atelier de production pédagogique (09/12/2026)
+- **État** : développé et testé ; **non déployé**. La migration 0159 est appliquée sur **bellaia-test uniquement**.
+- **Accès** :
+  - Fondatrice : Éditions › Atelier pédagogique.
+  - Assistante éditoriale : Mon espace › Atelier pédagogique (permission `editions.fiches.creer`).
+- **Fonctions** : boîte à idées (écrite, dictée, photos, liens, fichiers), idée → mission, bibliothèque filtrée avec miniatures et aperçu privé, circuit en 10 statuts (validation et publication réservées), import PDF/ZIP/Word/images (extraction sûre, découpage, empreintes, versions, quota, reprise), automatisations sans IA, séparation BSH.
+- **Tests** :
+  - unitaires 47/47 et 41/41 ;
+  - simulateur iPhone 13 : 59/59 ;
+  - bellaia-test : 22/22 (écritures annulées) ;
+  - TypeScript : 0 erreur.
+- **Incomplet** : atelier de création hors GS, à 45 % (générateurs des autres matières non faits).
+- **Non testé** : iPhone physique ; dépôt réel de fichiers sur bellaia-test.
+- **Fiche** : `docs/editions/atelier_pedagogique/ATELIER_PEDAGOGIQUE.md`.
+
 ## Lancement du 08/12/2026 : état, GO/NO GO
 
 - **Rapport GO/NO GO** : `docs/deploiement/GO_NOGO_LANCEMENT_2026-12-08.md`. GO conditionnel pour la production actuelle après le correctif P0 ; nouveaux modules privés.
