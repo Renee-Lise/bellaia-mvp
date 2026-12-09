@@ -653,10 +653,10 @@ export function ModalGenerationDevis({ demande, onClose, onValide }: ModalProps)
   // Étape "envoye"
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:16, alignItems:"center", textAlign:"center", padding:"20px 0" }}>
-      <div style={{ fontSize:40 }}>✅</div>
-      <div style={{ fontFamily:FS, fontSize:18, color:C.or }}>Devis envoyé !</div>
+      <div style={{ fontSize:40 }}>💬</div>
+      <div style={{ fontFamily:FS, fontSize:18, color:C.or }}>Message préparé dans WhatsApp</div>
       <div style={{ fontSize:12, color:C.creamD }}>
-        Le client a reçu le lien WhatsApp avec les détails du devis {numDevis}.
+        Le récapitulatif du devis {numDevis} (texte, sans fichier) a été préparé dans WhatsApp. Bellaïa ne peut pas confirmer son envoi : vérifiez dans WhatsApp qu'il est bien parti.
       </div>
       <button onClick={onClose}
         style={{ background:C.or, border:"none", borderRadius:10, padding:"12px 24px",
