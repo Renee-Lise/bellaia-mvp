@@ -1,0 +1,36 @@
+— application de 0159 (deux fois)
+  OK (idempotente)
+  objets ajoutés ou modifiés : 69
+— scénarios de droits
+OK   assistante : déposer une idée dictée : autorisé
+OK   assistante : idée créée « Validé » : refusé
+OK   assistante : Idée → À étudier : autorisé
+OK   assistante : À étudier → À produire : refusé
+OK   assistante : dépôt demandé « publié » : brouillon
+OK   assistante : En cours → À valider : autorisé
+OK   assistante : À valider → Validé : refusé
+OK   assistante : publier : refusé
+OK   assistante : déposer en collection BSH : refusé
+OK   assistante : ressources BSH visibles : 0
+OK   assistante : fichier dans son dossier : autorisé
+OK   assistante : fichier dans le dossier d'une autre : refusé
+OK   fondatrice : voit l'idée de l'assistante : 1
+OK   fondatrice : circuit jusqu'à Publié : autorisé
+OK   fondatrice : saut hors circuit : refusé
+OK   historique de l'idée : 2
+OK   fondatrice : idée reliée à une mission : autorisé
+OK   sans permission : idées visibles : 0
+OK   sans permission : créer une idée : refusé
+OK   sans permission : ressources visibles : 0
+OK   cliente : idées visibles : 0
+OK   cliente : créer une idée : refusé
+OK   cliente : ressources visibles : 0
+BILAN 23/23
+— retour arrière
+  structure identique à l'état initial : OUI
+  ressources existantes conservées à l'identique : OUI (06025270e280ea18ac5588eed0b4df9d)
+— réapplication
+  structure identique à la première application : OUI
+— retour arrière avec un fichier présent dans le compartiment (le compartiment et le fichier doivent rester)
+  compartiment conservé : 1 ; fichier conservé : 1
+TERMINÉ

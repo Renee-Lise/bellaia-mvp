@@ -41,21 +41,28 @@ const STATUTS: Record<string, [string, "neutre" | "ok" | "alerte" | "accent"]> =
 const dateFr = (d?: string | null) => d ? new Date(d.length <= 10 ? d + "T12:00:00" : d).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" }) : "Sans échéance";
 const duree = (min: number) => min >= 60 ? `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, "0")}` : `${min} min`;
 
-export default function PortailAssistante({ prenom, onOuvrir, onDeconnexion }: { prenom?: string; onOuvrir?: (cle: string) => void; onDeconnexion?: () => void }) {
+/** Aperçu par la fondatrice : la personne CHOISIE (identifiant, prénom, permissions actives) — jamais celles de la personne connectée. */
+export type ApercuPersonne = { id: string; prenom?: string | null; permissions: string[] };
+export default function PortailAssistante({ prenom, onOuvrir, onDeconnexion, apercu }: { prenom?: string; onOuvrir?: (cle: string) => void; onDeconnexion?: () => void; apercu?: ApercuPersonne | null }) {
   const m = MARQUES.STUDIO;
   const [acces, setAcces] = useState<Acces | null>(null);
   const [missions, setMissions] = useState<any[] | null>(null);
   const [nom, setNom] = useState(prenom || "");
+  const [erreurMissions, setErreurMissions] = useState(false);
+  const [essai, setEssai] = useState(0);
   useEffect(() => { (async () => {
-    const [a, id] = await Promise.all([mesAcces(), monIdentifiant()]);
-    setAcces(a);
+    setMissions(null);
+    // Aperçu : outils calculés sur les permissions de la personne choisie (jamais « fondatrice »), missions de cette personne
+    const [a, id] = apercu ? [{ fondatrice: false, roles: [], permissions: apercu.permissions, hote_bsh: false } as Acces, apercu.id] : await Promise.all([mesAcces(), monIdentifiant()]);
+    setAcces(a); if (apercu) setNom(apercu.prenom || "");
     if (!id) { setMissions([]); return; }
     const [l, p] = await Promise.all([
-      sbSelect<any>("bellaia_missions", `assigne_a=eq.${id}&select=id,titre,pole,univers,type,statut,priorite,echeance,date_prevue,heure,temps_passe_min,updated_at&order=updated_at.desc&limit=200`).catch(() => []),
-      prenom ? Promise.resolve([]) : sbSelect<any>("profiles", `id=eq.${id}&select=prenom`).catch(() => []),
+      // Erreur réseau ≠ « 0 mission » : signalée comme telle (règle Bellaïa)
+      sbSelect<any>("bellaia_missions", `assigne_a=eq.${id}&select=id,titre,pole,univers,type,statut,priorite,echeance,date_prevue,heure,temps_passe_min,updated_at&order=updated_at.desc&limit=200`).then(x => { setErreurMissions(false); return x; }).catch(() => { setErreurMissions(true); return []; }),
+      prenom || apercu ? Promise.resolve([]) : sbSelect<any>("profiles", `id=eq.${id}&select=prenom`).catch(() => []),
     ]);
-    setMissions(l); if (!prenom && p[0]?.prenom) setNom(p[0].prenom);
-  })(); }, []);
+    setMissions(l); if (!prenom && !apercu && p[0]?.prenom) setNom(p[0].prenom);
+  })(); }, [apercu?.id, apercu?.permissions.join("|"), essai]);
 
   const outils = useMemo(() => OUTILS.filter(([, , , p, u]) => !p || aPerm(acces, p, u)), [acces]);
   const st = useMemo(() => {
@@ -100,11 +107,14 @@ export default function PortailAssistante({ prenom, onOuvrir, onDeconnexion }: {
       </div>
 
       <div style={{ padding: "16px", display: "flex", flexDirection: "column", gap: 14 }}>
+        {erreurMissions && <div role="alert" data-testid="missions-indisponibles" style={{ border: "1px solid #b4523f", borderRadius: 14, padding: 12, color: "#b4523f", fontSize: 14, lineHeight: 1.45, display: "flex", gap: 10, alignItems: "center", justifyContent: "space-between" }}>
+          <span>Vos missions n'ont pas pu être chargées (connexion). Les compteurs ci-dessous ne sont pas à jour.</span>
+          <button onClick={() => setEssai(x => x + 1)} style={{ minHeight: 40, padding: "6px 12px", borderRadius: 12, border: "1px solid #b4523f", background: "transparent", color: "#b4523f", fontWeight: 700, fontFamily: "inherit" }}>Réessayer</button></div>}
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-          <Indicateur m={m} libelle="À traiter" valeur={String(st.ouvertes.length)} detail={st.urgentes ? `${st.urgentes} urgente(s)` : "Aucune urgence"} tendance={st.urgentes ? "bas" : null} onClick={() => onOuvrir?.("missions")} />
-          <Indicateur m={m} libelle="À valider" valeur={String(st.aValider.length)} detail="Par la fondatrice" />
-          <Indicateur m={m} libelle="Validées ce mois" valeur={String(st.faitesMois.length)} />
-          <Indicateur m={m} libelle="Temps déclaré ce mois" valeur={duree(st.tempsMois)} />
+          <Indicateur m={m} libelle="À traiter" valeur={erreurMissions ? "—" : String(st.ouvertes.length)} detail={st.urgentes ? `${st.urgentes} urgente(s)` : "Aucune urgence"} tendance={st.urgentes ? "bas" : null} onClick={() => onOuvrir?.("missions")} />
+          <Indicateur m={m} libelle="À valider" valeur={erreurMissions ? "—" : String(st.aValider.length)} detail="Par la fondatrice" />
+          <Indicateur m={m} libelle="Validées ce mois" valeur={erreurMissions ? "—" : String(st.faitesMois.length)} />
+          <Indicateur m={m} libelle="Temps déclaré ce mois" valeur={erreurMissions ? "—" : duree(st.tempsMois)} />
         </div>
 
         <Surface m={m}>

@@ -42,6 +42,10 @@ async function gerer(t, q, u, sub, corps) {
   const p = u.pathname;
   if (t === 'mes_acces') return { status: 200, body: { fondatrice: estF(sub), roles: [], permissions: estAE(sub) ? PERMS_ED : [], hote_bsh: false } };
   if (t === '__atelier') return { status: 200, body: { ressources: RESS.length, idees: IDEES, missions: MISSIONS, fichiers: Object.keys(FICHIERS), ress: RESS.map(({ id, collection, identifiant, statut_production, publication, depose_par, original_id, page, apercu_chemin, version, niveau, classement, note }) => ({ id, collection, identifiant, statut_production, publication, depose_par, original_id, page, apercu_chemin, version, niveau, classement, note })) } };
+  // Équipe vue par la fondatrice (aperçu « Voir comme ») : permissions actives ET une permission expirée (missions.gerer)
+  if (t === 'fondatrice_equipe') return { status: 200, body: estF(sub) ? [{ id: UID.assistante, nom: 'Assistante Test', email: 'assistante@exemple.invalid', role_profil: 'assistante', roles: [{ role: 'assistante', statut: 'actif' }],
+    permissions: [{ permission: 'editions.fiches.creer', univers: 'EDITIONS' }, { permission: 'food.consulter', univers: 'FOOD' }, { permission: 'missions.gerer', univers: '*', expire_le: '2026-01-01T00:00:00Z' }] }] : [] };
+  if (p === '/rest/v1/bellaia_missions' && q.method === 'GET' && estF(sub) && (u.search || '').includes('assigne_a=eq.' + UID.assistante)) return null;   // traité par la base générique (missions de démonstration)
   if (p === '/rest/v1/profiles' && (u.search || '').includes('role=in.')) return { status: 200, body: estF(sub) ? [{ id: UID.assistante, prenom: 'Assistante', nom: '(test)' }] : [] };
   // ── Idées
   if (p === '/rest/v1/editions_idees') {

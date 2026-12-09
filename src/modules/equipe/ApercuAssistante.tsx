@@ -12,6 +12,7 @@ import React, { useEffect, useState } from "react";
 import { sbRpc } from "../events/eventsAtelierLib";
 import { C, SA, btn, champ, lbl, carte } from "./equipeLib";
 import EspaceEquipe from "./EspaceEquipe";
+import PortailAssistante, { type ApercuPersonne } from "../portails/PortailAssistante";
 
 const NON_VISIBLE = [
   "Finances, encaissements, paiements, factures et devis",
@@ -25,18 +26,23 @@ const NON_VISIBLE = [
 export default function ApercuAssistante({ user }: { user: any }) {
   const [onglet, setOnglet] = useState<"missions" | "messages" | "notifications" | "food">("missions");
   const [membres, setMembres] = useState<any[]>([]);
+  const [info, setInfo] = useState("");
   const [voirComme, setVoirComme] = useState<string>("");
 
   useEffect(() => {
     sbRpc<any[]>("fondatrice_equipe", {}).then(eq => {
-      const l = (eq || []).map((m: any) => ({ id: m.id, nom: m.nom || m.email || "Sans nom", roles: (m.roles || []).filter((r: any) => r.statut === "actif").map((r: any) => r.role) }));
+      // Permissions ACTIVES de chaque personne, au format de mes_acces (« permission:univers ») : l'aperçu n'utilise jamais celles de la fondatrice
+      const actives = (m: any) => (m.permissions || []).filter((p: any) => !p.expire_le || new Date(p.expire_le) > new Date()).map((p: any) => `${p.permission}:${p.univers || "*"}`);
+      const l = (eq || []).map((m: any) => ({ id: m.id, nom: m.nom || m.email || "Sans nom", prenom: String(m.nom || "").split(" ")[0] || null, permissions: actives(m), roles: (m.roles || []).filter((r: any) => r.statut === "actif").map((r: any) => r.role) }));
       setMembres(l);
       const assistante = l.find(m => m.roles.includes("assistante"));
       if (assistante) setVoirComme(assistante.id);
     }).catch(() => setMembres([]));
   }, []);
 
-  const nomVu = membres.find(m => m.id === voirComme)?.nom;
+  const vu = membres.find(m => m.id === voirComme);
+  const nomVu = vu?.nom;
+  const personne: ApercuPersonne | null = vu ? { id: vu.id, prenom: vu.prenom, permissions: vu.permissions } : null;
   const ONGLETS: [typeof onglet, string][] = [["missions", "🤝 Mes missions"], ["messages", "💬 Messages"], ["notifications", "🔔 Notifications"], ["food", "🍽 Bella'Food"]];
 
   return (
@@ -56,7 +62,14 @@ export default function ApercuAssistante({ user }: { user: any }) {
         </div>
       </div>
 
-      {/* Menu de l'assistante (identique à son application) */}
+      {/* Portail réel de la personne choisie : son prénom, SES missions, SES outils (permissions actives), en lecture seule */}
+      {personne ? <div data-testid="apercu-portail" style={{ borderRadius: 18, overflow: "hidden", border: `1px solid ${C.ligne}` }}>
+        <PortailAssistante apercu={personne} onOuvrir={(k) => { if (k === "missions") { setOnglet("missions"); document.getElementById("apercu-detail")?.scrollIntoView({ behavior: "smooth" }); } else { setInfo("Aperçu en lecture seule : les outils ne s'ouvrent pas depuis l'aperçu."); setTimeout(() => setInfo(""), 3000); } }} />
+      </div> : <div style={{ ...carte, fontSize: 13, color: C.doux }}>Choisissez une personne pour voir exactement son espace.</div>}
+      {info && <div role="status" style={{ ...carte, fontSize: 13, color: C.orange }}>{info}</div>}
+
+      {/* Détail des missions (identique à son application) */}
+      <div id="apercu-detail" />
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
         {ONGLETS.map(([k, l]) => <button key={k} onClick={() => setOnglet(k)} style={btn(onglet === k)}>{l}</button>)}
       </div>
