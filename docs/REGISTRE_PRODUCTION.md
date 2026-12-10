@@ -1,4 +1,4 @@
-# Registre central de production Bellaïa : état au 03/12/2026
+# Registre central de production Bellaïa : état au 10/12/2026
 
 **Légende des statuts :**
 - Présent : existe et fonctionne dans le code ;
@@ -13,6 +13,19 @@
 **Règle :** un bouton, une maquette ou un écran de démonstration ne fait pas un module terminé. Rien n'est indiqué « validé sur appareil réel » sans test fait par la fondatrice sur son appareil.
 
 **Production :** migrations appliquées depuis 0128 : **0134a (02/12/2026, sur accord)** et **0129 (10/12/2026, sur GO de la fondatrice)**. Les migrations 0130 à 0159 sont préparées, non appliquées. Condition préalable : une sauvegarde complète **restaurée** avec le verdict « COMPLET » — **obtenu le 02/12/2026** (dépôt privé `bellaia-sauvegardes`, exécution 46804303025 ; détail `docs/checkpoints/sauvegarde.md`). Restent avant les migrations générales : étape 5 bis et accord de la fondatrice.
+
+## 10/12/2026 (après-midi) : correctif v3.2 en production, Bellaïa Play
+- **v3.2 (GO de la fondatrice, limité à ce correctif).** `main` = **aa16854**, déploiement `dpl_Akk5Dekdjqp77tN2Gc6GWvVNPufd` READY.
+  - Sauvegarde restaurée : 48544124905.
+  - `/api/version` = aa16854 ; 0 erreur d'exécution.
+  - Retour arrière : `dpl_2fxbq18mroKWVqtv1vZvPqKriMZp`.
+  - Les aperçus ne lisent plus avec les droits de la fondatrice.
+  - Recette iPhone à faire.
+  - Fiche : `docs/deploiement/MISE_EN_PRODUCTION_CORRECTIF_V3_2_2026-12-10.md`.
+- **Mo Ti-Péyi : les zéros sont exacts.** Aucune carte n'a jamais été créée dans `bellaia_documents`. « 960 » est un objectif (8 familles × 120). Aucune perte. Détail : `docs/jeux/INVENTAIRE_JEUX_ET_AUDIT_MOTIPY.md`.
+- **Ti-Code Péyi : première scène jouable** (branche, `/jeux/ti-code-peyi`).
+  - Développé · testé (unitaire 17/17, simulateur iPhone 13 7/7) · aucune migration · **non déployé** (lot A2) · appareil réel : à faire.
+- **L'Odyssée Guyanaise et Moovii : n'existent pas en code** (noms de marque seulement).
 
 ## 10/12/2026 (matin) : correctif v3.1 en production
 - **GO de la fondatrice.** `main` = **0e1835f**, déploiement `dpl_2fxbq18mroKWVqtv1vZvPqKriMZp` (READY).
