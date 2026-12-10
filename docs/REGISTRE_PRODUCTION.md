@@ -14,6 +14,20 @@
 
 **Production :** migrations appliquées depuis 0128 : **0134a (02/12/2026, sur accord)** et **0129 (10/12/2026, sur GO de la fondatrice)**. Les migrations 0130 à 0159 sont préparées, non appliquées. Condition préalable : une sauvegarde complète **restaurée** avec le verdict « COMPLET » — **obtenu le 02/12/2026** (dépôt privé `bellaia-sauvegardes`, exécution 46804303025 ; détail `docs/checkpoints/sauvegarde.md`). Restent avant les migrations générales : étape 5 bis et accord de la fondatrice.
 
+## 11/12/2026 : G1 validé ; branche prête pour la mise en service progressive
+- **G1 validé** par la fondatrice. Les contrôles d'intégrité, le classement des erreurs, les alertes et le rétablissement sont maintenus.
+- **Fusion de `main` dans la branche** (44b8f1c) : les 15 correctifs v3.1 et v3.2 étaient déjà présents dans la branche. La production est désormais ancêtre de la branche.
+- **A2-0** : interrupteur Signature réservé à la fondatrice (`NEXT_PUBLIC_SIGNATURE_FONDATRICE`). Recette simulateur en configuration production, avec et sans interrupteur. Statut : **testé (simulateur)**, non déployé.
+- **Guardian.**
+  - 8 nouvelles questions vocales, solutions préparées et missions de résolution (« détectée, non corrigée »).
+  - Jeton limité au droit « Contents », expiration surveillée. Guide iPhone G2.
+  - Tests unitaires 53/53.
+- **bellaia-test** : 0130, 0131, 0132, 0150, 0152, 0155, 0157 et 0161 appliquées (chacune rejouée deux fois sans erreur).
+  - Scénarios 0155 : 59/59 après correction du jeu de test.
+  - Scénarios 0150 : 16/19 (jeu de test à compléter).
+- **Atelier pédagogique** : reste lisible sans la migration 0159 (absence signalée).
+- Dossier A2 détaillé par sous-lot : `docs/deploiement/DOSSIER_LOT_A2.md`.
+
 ## 10/12/2026 (nuit, suite) : Bellaïa Guardian, audit des erreurs de restauration, tâche planifiée 403
 - **Audit des 21 erreurs** de l'exécution 48544124905 : chaque erreur est désormais classée « attendue », avec une preuve vérifiée à chaque exécution, ou « INATTENDUE », ce qui produit un ÉCART et une alerte.
   - Le premier passage réel (48609410407) a mis au jour **29 défauts du contrôle** : 27 « multiple primary keys » et 2 erreurs de métadonnées du stockage non rechargées. Résultat : ÉCARTS, sauvegarde NON validée, ticket n° 2 ouvert.

@@ -79,8 +79,10 @@ export default function AtelierPedagogique({ user, onVoiceStudio, onAtelierGS }:
   const peut = (p: string) => aPerm(acces, p, "EDITIONS");
   const charger = async () => {
     try {
-      const [r, i, m] = await Promise.all([lireRessources(), lireIdees(), lireMissions(uid, f)]);
-      setRessources(r.filter(x => !collectionInterdite(x.collection))); setIdees(i); setMissions(m); setErreur(""); setMajLe(new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }));
+      // Boîte à idées (migration 0159) absente de la base : la bibliothèque et les missions restent lisibles, l'absence est dite.
+      let ideesAbsentes = false;
+      const [r, i, m] = await Promise.all([lireRessources(), lireIdees().catch(() => { ideesAbsentes = true; return [] as any[]; }), lireMissions(uid, f)]);
+      setRessources(r.filter(x => !collectionInterdite(x.collection))); setIdees(i); setMissions(m); setErreur(ideesAbsentes ? "Boîte à idées indisponible sur cette base (migration 0159 non installée) : les idées ne sont pas enregistrées." : ""); setMajLe(new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }));
     } catch (e: any) { setErreur(`Lecture impossible (${String(e?.message || e).slice(0, 80)}). ${majLe ? `Dernières données affichées : ${majLe}.` : ""}`); setRessources(x => x || []); setIdees(x => x || []); }
   };
   useEffect(() => { mesAcces().then(setAcces); }, []);

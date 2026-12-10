@@ -1,83 +1,139 @@
-# Lot A2 : dossier de mise en production par sous-lots (10/12/2026)
+# Lot A2 : mise en production progressive par sous-lots (11/12/2026)
 
-**Statut : préparé et non appliqué en production.** Aucune migration du lot A2 ne sera appliquée sans le GO explicite de la fondatrice, sous-lot par sous-lot.
+**Statut.** Les sous-lots sont préparés et testés. **Aucun n'est appliqué en production.** Chaque sous-lot demande un GO séparé.
 
-## Préalable
+**Préalable G1 :** le dispositif de sauvegarde et de restauration a été validé par la fondatrice le 10/12. La preuve est l'exécution 48622913279 : COMPLET, 0 erreur inattendue.
 
-Le dispositif de sauvegarde et de restauration est **validé techniquement** le 10/12. L'exécution 48622913279 donne :
-- verdict COMPLET ;
-- 0 erreur inattendue ;
-- 223/223 tables et 26/26 tables d'authentification ;
-- 109 fonctions, 48 déclencheurs et 357 politiques identiques à la production ;
-- 9/9 compartiments et 733/733 fichiers ;
-- 44/44 règles du stockage.
+## Base commune
 
-Le détail est dans `docs/guardian/BELLAIA_GUARDIAN.md`. **Il reste votre validation de ce dispositif**, préalable que vous avez fixé.
+- **Code.** Branche `claude/session-sdcuy0`, au commit `a60287c` ou plus récent.
+  - `main` (aa16854, production actuelle) est désormais **ancêtre** de la branche : fusion 44b8f1c, sans changer le contenu de la branche.
+  - La mise en production du code est donc une simple **avance de `main`**, sans réécriture et sans conflit.
+- **Production lue le 10/12, en lecture seule :**
+  - migrations 0129 et 0134a seules ;
+  - aucune table A2.
+- **bellaia-test, au 11/12 :**
+  - 0130, 0131, 0132, 0150, 0152, 0155, 0157, 0158, 0159, 0161, 0162 et 0163 sont **toutes appliquées** ;
+  - chacune a été rejouée deux fois sans erreur (exécutions 48672141754, 48674321484 et 48674575379).
 
-## État réel, lu le 10/12/2026
+### Procédure commune pour chaque GO
 
-| | Production (`juewoennvtumkgbrbhme`) | bellaia-test (`ypxqpecnrxxpqqmnngkz`) |
-|---|---|---|
-| Migrations appliquées parmi 0129–0163 | 0129 et 0134a seulement | 0158, 0159, 0162, 0163 |
-| Tables 0130, 0131, 0150, 0152, 0155, 0161 | absentes | absentes |
-
-## Migrations du lot (liste exacte)
-
-Chaque migration a son fichier de retour arrière dans `supabase/migrations/rollback/`.
-
-| N° | Objet | Dépend de | Commit | Test | Écrans concernés |
-|---|---|---|---|---|---|
-| 0130 | Éditions pédagogiques (fiches, versions de scènes) | socle production | df05fd3 | `supabase/tests/0130_editions_pedagogiques` | Éditions, éditeur Ti-Colibri |
-| 0131 | Agenda : disponibilités et indisponibilités | socle | df45ca9 | `0131_agenda_disponibilites` | Créneaux disponibles |
-| 0132 | Documents des hôtes (fonction de dépôt) | socle | bab1e7f | `0132_hotes_documents` | BSH, espace hôte |
-| 0150 | Centre de missions complet, rapports analysés par Core | socle | c41e0ec | `0150_missions` (réversibilité incluse) | Centre des actions |
-| 0152 | Arbitrages éditoriaux, univers adulte (studio seul) | **0129** (en production) | 11adbc1 | `0152_arbitrages` | Writing Studio (18+, jamais jeunesse) |
-| 0155 | Documents : verrou après signature, journal, partage limité | socle | 4836f66 | `0155_documents` | Bellaïa Documents |
-| 0157 | Documents financiers : retrait de l'accès de l'assistante sans « finances.voir » | socle | 4ca4c25 | chaîne complète | Documents (sécurité) |
-| 0158 | Voice Studio : sessions vocales, audio privé | socle | 28f7606 | `0158_voice_studio` ; appliquée sur bellaia-test | Voice Studio |
-| 0159 | Atelier pédagogique : idées, circuit en 10 statuts | socle | be742dc | `0159_atelier` ; appliquée sur bellaia-test | Atelier pédagogique |
-| 0161 | Bellaïa Loyalty : programmes, cartes, consentements | socle | e473b2a | `0161_loyalty` (24/24) | Loyalty (non certifié, sans contrat) |
-| 0162 | Mémoire de Bellaïa Personal Intelligence (propriétaire seule) | socle | d34e342 | `0162_0163` (14/14) ; appliquée sur bellaia-test | Assistante vocale, mémoire |
-| 0163 | Jeux intégrés, hébergés en privé (lecture fondatrice) | socle | d34e342 | `0162_0163` ; appliquée et chargée sur bellaia-test | Bellaïa Play (Ti-Code V3, Odyssée V7) |
-
-**Hors lot A2 :** les fonctionnalités suivantes n'ont aucune migration et ne demandent qu'un déploiement du code :
-- Signature (navigation) ;
-- Import Studio (écran) ;
-- Bellaïa Play (catalogue) ;
-- Bellaïa Guardian.
-
-## Sous-lots indépendants proposés
-
-Les migrations sont **additives**. Aucune ne dépend d'une autre migration du lot, et 0152 ne dépend que de 0129, déjà en production. On peut donc les déployer séparément, dans cet ordre conseillé : du risque le plus faible au plus sensible.
-
-| Sous-lot | Contenu | Risque | Effet si non déployé |
-|---|---|---|---|
-| **A2-0, code seul** | Signature, Import Studio, Bellaïa Play (sans les jeux intégrés), Guardian | Faible : aucune donnée modifiée | Ces écrans restent invisibles |
-| **A2-1, assistante** | 0162 et 0163 | Faible : 2 tables nouvelles, propriétaire seule ou lecture fondatrice | Mémoire conservée sur l'appareil seulement ; jeux intégrés indisponibles |
-| **A2-2, sécurité documents** | 0157 et 0155 | Moyen : 0157 **retire** un accès à l'assistante | Les documents financiers restent lisibles par l'assistante |
-| **A2-3, édition** | 0130, 0158, 0159, 0152 | Moyen : 0152 concerne l'univers adulte, isolé | Atelier et Voice Studio sans enregistrement serveur |
-| **A2-4, organisation** | 0150, 0131, 0132 | Moyen : 0150 modifie `bellaia_actions` (colonnes nullables, retour arrière testé) | Centre des actions simplifié ; pas de créneaux |
-| **A2-5, Loyalty** | 0161 | Moyen : recette bellaia-test non faite | Pas de cartes de fidélité |
-
-## Procédure pour chaque sous-lot (après GO)
-
-1. Lancer une sauvegarde manuelle. Le verdict doit être **COMPLET avec 0 erreur inattendue** ; Guardian l'affiche.
+1. Lancer une sauvegarde manuelle. Le verdict doit être COMPLET avec 0 erreur inattendue ; Guardian l'affiche.
 2. Relever les permissions avant, en lecture seule.
-3. Appliquer les migrations du sous-lot (outil de migration, **jamais `supabase db push`**).
-4. Vérifier les tables, les règles d'accès (RLS) et les accès anonymes refusés.
-5. Déployer le code du sous-lot.
-6. Faire le contrôle fonctionnel.
+3. Appliquer les migrations du sous-lot avec l'outil de migration. **Jamais `supabase db push`.**
+4. Contrôler : tables, règles d'accès, accès anonyme refusé.
+5. Déployer le code.
+6. Faire les contrôles depuis l'iPhone.
 7. Lancer une nouvelle sauvegarde et vérifier le verdict COMPLET.
 
-**Retour arrière :** exécuter `rollback/<n°>_*_rollback.sql` dans l'ordre inverse. Pour le code, faire un *Instant Rollback* Vercel vers le déploiement précédent.
+### Retour arrière commun
 
-## Anomalies résiduelles
+- **Code :** *Instant Rollback* Vercel vers le déploiement précédent. Le déploiement de secours actuel est `dpl_2fxbq18mroKWVqtv1vZvPqKriMZp`.
+- **Base :** exécuter `supabase/migrations/rollback/<n°>_*_rollback.sql` dans l'ordre inverse.
+- **Restauration complète** en dernier recours : `docs/guardian/BELLAIA_GUARDIAN.md` §4.
 
-- **TypeScript.** Environ 1 400 erreurs dans `main` (production), 0 sur la branche. L'écart doit être résorbé par le déploiement de la branche.
-- **Configuration Auth** non exportable (403). À reporter à la main en cas de reconstruction.
-- **Écran Guardian** : lecture en direct inactive tant que le jeton de lecture n'est pas configuré. C'est votre seule action, gratuite ; voir `docs/guardian/BELLAIA_GUARDIAN.md` §8.
-- **Recette sur téléphone réel** : non faite pour les écrans A2. Seuls des tests sur simulateur ont été faits.
+**Coût de chaque sous-lot : 0 €.** Ils restent dans les offres gratuites de Supabase, GitHub et Vercel ; aucune IA payante n'est utilisée.
 
-## Coûts
+---
 
-**0 €.** Le lot reste dans l'offre gratuite de Supabase, de GitHub Actions (environ 250 minutes sur les 2 000 du mois) et de Vercel. Aucun service payant n'est ajouté, aucune IA payante n'est utilisée.
+## A2-0 : Bellaïa Signature pour la fondatrice (code seul, sans migration)
+
+**Déployable immédiatement et indépendamment des autres sous-lots.**
+
+| Rubrique | Contenu |
+|---|---|
+| Fonctionnalités | **Fondatrice seule** : navigation Signature (Accueil, Pôles, Bellaïa, Fichiers, Compte), écrans d'espaces de travail, Bellaïa vocale plein écran (`/voix`, 3 modes, commandes reliées aux écrans), **Guardian** (tableau de sécurité et 14 questions vocales), Import Studio (dépôt et classement sur l'appareil), catalogue Bellaïa Play, Voice Studio et Atelier pédagogique (écrans), centre des actions, Documents, Library, bouton Diagnostic. **Clientes, assistante, hôtes et collaborateurs : interface actuelle inchangée.** |
+| Commits | Branche jusqu'à `a60287c` : 237 commits au-dessus de la production. Repères : Signature 784ad7a, 29fe158 ; Import Studio et jeux d34e342, 0f4594c ; Bellaïa vocale 29fe158 ; Guardian f18d5db, e0d50b9, e16b976 ; fusion de `main` 44b8f1c |
+| Migrations | Aucune |
+| Activation | Variable Vercel **Production** `NEXT_PUBLIC_SIGNATURE_FONDATRICE=1`, puis avance de `main` (redéploiement). Sans la variable, la production reste visuellement identique à aujourd'hui |
+| Dépendances | Aucune. Facultatif : jeton G2 pour Guardian en direct |
+| Risques | **Moyen.** 237 commits de code et passage de TypeScript strict à 0 erreur (contre ~1 400 erreurs ignorées en production). Les modules dont la table manque l'indiquent clairement, jamais « 0 ». Les autres rôles reçoivent le code récent, mais avec leur interface actuelle |
+| Tests | Unitaires : Guardian 53/53, intentions 31/31, moteur interne 67/67, aperçus 21/21, atelier 47/47. TypeScript 0. Simulateur iPhone 13 en configuration **production** : **avec** l'interrupteur, Signature 23/23, voix 21/21, Guardian 13/13 ; **sans**, BSH Edit production 10/10. Aperçu assistante 14/14, missions 13/13, portails mobiles 4 rôles 12/12. Écart connu, identique à la production actuelle : une cliente connectée n'a pas de lien « Diagnostic » dans son portail |
+| Sauvegarde et restauration | Procédure commune ; aucune donnée modifiée |
+| Retour arrière | Supprimer la variable, ou *Instant Rollback* Vercel : 1 minute, sans perte |
+| Chemins | iPhone, fondatrice : barre du bas (Accueil, Pôles, Bellaïa, Fichiers, Compte) ; Accueil › Automatisations › Bellaïa Guardian ; bouton micro, puis Bellaïa vocale ; Fichiers › Import Studio ; Accueil › Bellaïa Play |
+| Reste indisponible | Mémoire de Bellaïa sur le serveur (conservée sur l'iPhone seulement), jeux intégrés (« migration 0163 non installée »), boîte à idées de l'atelier, enregistrement des sessions vocales, cartes de fidélité, créneaux d'agenda : sous-lots suivants |
+
+## A2-1 : Assistante (mémoire et jeux intégrés)
+
+**Déployable avec ou après A2-0, indépendamment des autres sous-lots.**
+
+| Rubrique | Contenu |
+|---|---|
+| Fonctionnalités | Mémoire de Bellaïa sur le serveur : propriétaire seule, natures distinctes, consultable, corrigible, supprimable. **Ti-Code Guyane V3** et **L'Odyssée guyanaise V7** jouables dans Bellaïa, avec empreinte vérifiée et sauvegarde des parties |
+| Commits | d34e342 (migrations, lecteur, tests) |
+| Migrations | **0162** `bellaia_memoire` ; **0163** `jeux_ressources` (lecture fondatrice seule ; anonyme refusé) |
+| Dépendances | Code A2-0. Chargement des 2 jeux depuis le dépôt privé (job `jeux`, rôle de service, empreintes vérifiées) |
+| Risques | **Faible** : 2 tables nouvelles, aucune table existante modifiée |
+| Tests | Base jetable 14/14. bellaia-test : appliquées, jeux chargés avec empreintes identiques, lecture anonyme refusée, 0 table sans règle d'accès. Simulateur : voix 21/21, dont les 2 jeux ouverts dans Bellaïa |
+| Retour arrière | `0163_…_rollback.sql`, puis `0162_…_rollback.sql` (la mémoire serveur est alors perdue ; la copie sur l'iPhone reste) |
+| Chemins | Bellaïa vocale › Mémoire ; Accueil › Bellaïa Play › Ti-Code Guyane ou L'Odyssée guyanaise |
+| Reste indisponible | Rien pour ce périmètre |
+
+## A2-2 : Sécurité des documents
+
+**Déployable indépendamment.**
+
+| Rubrique | Contenu |
+|---|---|
+| Fonctionnalités | Document verrouillé après signature, journal de signature, partage limité, isolation par entreprise (0155). L'assistante ne lit plus les documents financiers sans la permission « finances.voir » (0157) |
+| Commits | 4836f66 (0155), 4ca4c25 (0157), 1973130 et 6ea5bda (écrans Documents) |
+| Migrations | **0155**, **0157** |
+| Dépendances | Socle de production. Code A2-0 recommandé pour les écrans de signature |
+| Risques | **Moyen** : 0157 **retire** un accès (voulu) ; 0155 ajoute des règles d'isolation |
+| Tests | 0155 : **59/59 sur bellaia-test (structure réelle)**. Le 10/12, 3 écarts venaient du jeu de test (profil créé « cliente » par le déclencheur d'inscription), corrigé dans a60287c. 0157 : chaîne complète de la base jetable |
+| Retour arrière | Rollbacks 0157 puis 0155 |
+| Chemins | Accueil › Documents |
+| Reste indisponible | Signature électronique qualifiée : non certifiée, présentée comme telle |
+
+## A2-3 : Édition (Voice Studio, atelier, éditions pédagogiques, arbitrages)
+
+| Rubrique | Contenu |
+|---|---|
+| Fonctionnalités | Enregistrement des sessions vocales éditoriales (audio **privé**) ; boîte à idées et circuit de production de l'atelier ; versions des scènes Ti-Colibri ; arbitrages éditoriaux de l'univers adulte (**studio seul, jamais la jeunesse**) |
+| Commits | 28f7606 et b6fd21c (0158) ; be742dc, 6480b95 et 4de77f9 (0159) ; df05fd3 (0130) ; 11adbc1 (0152) |
+| Migrations | **0158**, **0159**, **0130**, **0152** |
+| Dépendances | 0152 dépend de 0129 (en production). Code A2-0 |
+| Risques | **Moyen** : 0152 concerne les contenus 18+, isolés et réservés au studio |
+| Tests | 0158 et 0159 : appliquées sur bellaia-test depuis le 10/12. 0130 et 0152 : appliquées sur bellaia-test le 11/12. Scénarios validés sur base jetable (chaîne complète). Le scénario 0152 ne s'exécute pas encore sur bellaia-test : il demande l'environnement du banc, à adapter |
+| Retour arrière | Rollbacks 0152, 0130, 0159, 0158 |
+| Chemins | Pôles › Bella'Studio Éditions › Voice Studio ou Atelier pédagogique |
+| Reste indisponible | Commentaires vocaux de la fondatrice dans Voice Studio (phase 4) |
+
+## A2-4 : Organisation (centre des actions complet, agenda, documents des hôtes)
+
+| Rubrique | Contenu |
+|---|---|
+| Fonctionnalités | Centre des actions complet : identifiant, pôle, projet, responsable, étape de livraison, preuves, récurrence, archivage ; rapports analysés par Core. Créneaux de disponibilité. Dépôt de documents par les hôtes BSH |
+| Commits | c41e0ec et f3d1a65 (0150) ; df45ca9 (0131) ; bab1e7f (0132) |
+| Migrations | **0150** (colonnes ajoutées à `bellaia_actions`, nullables), **0131**, **0132** |
+| Dépendances | Socle de production |
+| Risques | **Moyen** : 0150 modifie une table existante en production ; la réversibilité a été testée |
+| Tests | Appliquées sur bellaia-test le 11/12. Scénarios 0150 sur bellaia-test : **16/19**. Le jeu de test a été corrigé (champ `decision` obligatoire en production) ; les 3 restants demandent les profils fictifs du banc, et ne relèvent pas de la migration. Réversibilité testée sur base jetable |
+| Retour arrière | Rollbacks 0132, 0131, 0150 |
+| Chemins | Accueil › Actions requises ; Accueil › Agenda ; BSH › Espace hôte |
+| Reste indisponible | — |
+
+## A2-5 : Bellaïa Loyalty
+
+| Rubrique | Contenu |
+|---|---|
+| Fonctionnalités | Programmes, cartes et mouvements de fidélité, consentements. **Non certifié, sans contrat.** |
+| Commits | e473b2a |
+| Migrations | **0161** |
+| Dépendances | Socle de production |
+| Risques | **Moyen** : données de clientes (consentement exigé) |
+| Tests | Base jetable 24/24. Appliquée sur bellaia-test le 11/12. Scénarios à adapter à la structure réelle (comptes fictifs) avant recette |
+| Retour arrière | Rollback 0161 |
+| Chemins | Pôles › Bella'Food › Fidélité |
+| Reste indisponible | **Recette sur bellaia-test non faite** : ce sous-lot n'est pas soumis maintenant |
+
+---
+
+## Sous-lots soumis maintenant
+
+**A2-0** et **A2-1**. Les deux sont prêts, indépendants des autres et réversibles en quelques minutes.
+
+**A2-2** est prêt techniquement (0155 : 59/59 sur bellaia-test). Il peut être joint si vous le souhaitez.
+
+**A2-3, A2-4 et A2-5** sont en recette sur bellaia-test et seront soumis dès que leurs scénarios passeront sur la structure réelle.

@@ -128,22 +128,10 @@ Le déploiement de secours actuel est `dpl_2fxbq18mroKWVqtv1vZvPqKriMZp`. Aucune
 
 Aucun contrôle redondant n'a été ajouté : le job `etat` publie seulement le résultat déjà calculé.
 
-## 8. Action de la fondatrice (une fois, gratuite) : activer la lecture en direct dans l'écran Guardian
+## 8. Connexion GitHub de Guardian (G2, validée dans son principe le 10/12)
 
-Sans cette action, l'écran affiche « Intervention requise : jeton de lecture non configuré ». La tâche planifiée et les tickets fonctionnent déjà sans elle.
-
-**1. Créer le jeton sur iPhone (Safari).**
-1. Ouvrir github.com, puis **aA** et « Demander le site pour ordinateur ».
-2. Photo de profil › **Settings** › **Developer settings** › **Personal access tokens** › **Fine-grained tokens** › **Generate new token**.
-3. Nom : `bellaia-guardian-lecture`. Expiration : 1 an.
-4. Repository access : **Only select repositories** › `bellaia-sauvegardes`.
-5. Repository permissions, **toutes en lecture seule (Read-only)** : **Actions**, **Contents**, **Issues**. « Metadata » est ajouté automatiquement. Aucun droit d'écriture.
-6. **Generate token**, puis copier le jeton. Ne le coller nulle part ailleurs qu'à l'étape suivante, et jamais dans une conversation.
-
-**2. Enregistrer le jeton dans Vercel (Safari).**
-1. Ouvrir vercel.com, projet **bellaia-11**, puis **Settings** › **Environment Variables**.
-2. Key : `GUARDIAN_GITHUB_TOKEN`. Coller le jeton dans Value.
-3. Cocher **Sensitive**. Environnements : **Preview**, et **Production** seulement le jour où Guardian y sera déployé.
-4. **Save**.
-
-**3. Révocation** à tout moment : même chemin GitHub, puis « Delete ».
+- Guide iPhone détaillé, avec les liens directs et l'étude d'une solution sans jeton personnel permanent : `docs/guardian/GUIDE_JETON_GUARDIAN_IPHONE.md`.
+- **Permissions minimales** : droit **« Contents » en lecture seule**, sur le seul dépôt `bellaia-sauvegardes`, avec une expiration de 90 jours.
+- Les exécutions et les alertes sont publiées par le workflow lui-même dans `etat/guardian.json`. Les droits « Actions » et « Issues » ne sont donc plus demandés.
+- Guardian lit la **date d'expiration** du jeton (en-tête public de GitHub) et passe en « Intervention requise » 14 jours avant. Le jeton n'est jamais affiché ni renvoyé.
+- **Non bloquant** : sans jeton, l'écran affiche « Intervention requise ». La sauvegarde, les alertes et la tâche planifiée fonctionnent sans lui.
