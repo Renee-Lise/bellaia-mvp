@@ -8,6 +8,8 @@ import { consulter } from "../../lib/moteurInterne";
 import { COMMANDES, type Intention, type Cible } from "./intentions";
 import { nouveau, confirmationAjout, correspondants, resumer, type Souvenir } from "./memoire";
 
+import { repondreGuardian, dateFr } from "../../lib/guardian/evaluation";
+import type { Lecture } from "../../lib/guardian/client";
 export type Etape = "attente" | "ecoute" | "transcription" | "analyse" | "action" | "reponse" | "erreur" | "confirmation";
 export const LIBELLE_ETAPE: Record<Etape, string> = {
   attente: "En attente", ecoute: "À l'écoute", transcription: "Transcription", analyse: "Analyse", action: "Préparation d'une action",
@@ -19,7 +21,7 @@ export type Reponse = {
   texte: string; ouvrir?: Cible; propositions?: Proposition[]; confirmer?: { question: string; proposition: Proposition };
   memoire?: { ajout?: Souvenir; oubli?: string[] }; controle?: "stop" | "silence" | "parole" | "plus_lent" | "plus_vite" | "fermer"; importer?: boolean; etat?: Etape;
 };
-export type Contexte = { lire: (table: string, query: string) => Promise<any[]>; souvenirs: Souvenir[]; pagesConnues: string[]; maintenant?: Date };
+export type Contexte = { lire: (table: string, query: string) => Promise<any[]>; souvenirs: Souvenir[]; pagesConnues: string[]; maintenant?: Date; guardian?: () => Promise<Lecture> };
 
 const p = (c: Cible): Proposition => ({ libelle: `Ouvrir ${c.libelle}`, page: c.page, bshSection: c.bshSection });
 const connue = (c: Proposition | Cible | undefined, pages: string[]) => !!c && pages.includes(c.page);
@@ -44,6 +46,13 @@ export async function repondre(i: Intention, ctx: Contexte): Promise<Reponse> {
       if (!i.questions.length) return { texte: `${i.titre} : j'ouvre l'écran correspondant.`, ouvrir: connue(i.ouvrir, ctx.pagesConnues) ? i.ouvrir : undefined };
       const textes = await consulterTout(i.questions, ctx);
       return { texte: textes.length ? textes.join("\n\n") : `${i.titre} : aucune donnée lisible pour le moment (réseau ou droits). Rien n'est inventé.`, propositions: i.ouvrir && connue(i.ouvrir, ctx.pagesConnues) ? [p(i.ouvrir)] : [] };
+    }
+    case "guardian": {
+      const ouvrir: Proposition[] = connue({ libelle: "", page: "guardian" }, ctx.pagesConnues) ? [{ libelle: "Ouvrir Bellaïa Guardian", page: "guardian" }] : [];
+      const l = ctx.guardian ? await ctx.guardian().catch(() => null) : null;
+      if (!l || !l.rapport) return { texte: `Je ne peux pas lire l'état des sauvegardes en ce moment${l?.erreur ? ` (${l.erreur})` : ""} : contrôle impossible. Cela ne veut pas dire qu'il n'y a pas de sauvegarde.`, propositions: ouvrir, etat: "erreur" };
+      const avert = l.source === "dernier_connu" ? `Attention : lecture en direct impossible (${l.erreur || "réseau"}). Voici le dernier état connu, du ${dateFr(l.rapport.date)}.\n` : "";
+      return { texte: avert + repondreGuardian(i.question, l.rapport), propositions: ouvrir };
     }
     case "brief": {
       const textes = await consulterTout(["Quelles actions requises ?", "Qu'est-ce qui est en retard ?", "Quels rendez-vous aujourd'hui ?", "Quelles échéances cette semaine ?", "Quels stocks en rupture ?"], ctx);

@@ -9,6 +9,9 @@ export type Disponibilite = "production" | "preversion" | "preparation";
 export type Fonctionnalite = { id: string; libelle: string; chemin: string; page: string | null; disponibilite: Disponibilite; motsCles: RegExp; detail: string };
 
 export const REGISTRE: Fonctionnalite[] = [
+  { id: "guardian", libelle: "Sauvegardes et sécurité (Bellaïa Guardian)", chemin: "Accueil › Automatisations › Bellaïa Guardian", page: "guardian", disponibilite: "preversion",
+    motsCles: /sauvegardes?|restauration|guardian|securite (de|des) (mes )?donnees|mes donnees sont(-| )elles protegees/,
+    detail: "État réel et daté des sauvegardes (quotidienne, complète), de la dernière restauration vérifiée, des automatisations, des accès et des services. Lecture seule ; aucun secret affiché. Préversion : demande le jeton de lecture GUARDIAN_GITHUB_TOKEN côté serveur." },
   { id: "importer_classer", libelle: "Importer et classer (Import Studio)", chemin: "Accueil › Import Studio (ou Fichiers › Import Studio)", page: "import_studio", disponibilite: "preversion",
     motsCles: /ou (mettre|deposer|ranger|classer|envoyer|stocker|importer)|deposer (mes|des|un|une)|importer (mes|des|un|une) (fichiers?|documents?)|ranger (mes|des) (fichiers?|documents?)/,
     detail: "Dépôt unique : fichiers, photos, vidéos, audio, liens et idées dictées, reconnus et orientés vers leur pôle ; les cas incertains restent « À classer ». Disponible en préversion ; les dépôts par pôle ci-dessous restent valables." },

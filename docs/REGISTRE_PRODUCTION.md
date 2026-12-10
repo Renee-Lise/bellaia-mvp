@@ -14,6 +14,20 @@
 
 **Production :** migrations appliquées depuis 0128 : **0134a (02/12/2026, sur accord)** et **0129 (10/12/2026, sur GO de la fondatrice)**. Les migrations 0130 à 0159 sont préparées, non appliquées. Condition préalable : une sauvegarde complète **restaurée** avec le verdict « COMPLET » — **obtenu le 02/12/2026** (dépôt privé `bellaia-sauvegardes`, exécution 46804303025 ; détail `docs/checkpoints/sauvegarde.md`). Restent avant les migrations générales : étape 5 bis et accord de la fondatrice.
 
+## 10/12/2026 (nuit, suite) : Bellaïa Guardian, audit des erreurs de restauration, tâche planifiée 403
+- **Audit des 21 erreurs** de l'exécution 48544124905 : chaque erreur est désormais classée « attendue », avec une preuve vérifiée à chaque exécution, ou « INATTENDUE », ce qui produit un ÉCART et une alerte.
+  - Le premier passage réel (48609410407) a mis au jour **29 défauts du contrôle** : 27 « multiple primary keys » et 2 erreurs de métadonnées du stockage non rechargées. Résultat : ÉCARTS, sauvegarde NON validée, ticket n° 2 ouvert.
+  - Après correction (commit b85616a), l'exécution **48622913279** donne **COMPLET** :
+    - 0 erreur inattendue ;
+    - 223/223 tables et 26/26 tables d'authentification ;
+    - 109 fonctions, 48 déclencheurs, 357 politiques et 20 vues identiques à la production ;
+    - 9/9 compartiments, 733/733 fichiers, 44/44 règles du stockage ;
+    - ticket n° 2 **refermé automatiquement**.
+  - Statut : **testé** (base jetable PostgreSQL 17 et exécutions réelles).
+- **Tâche planifiée (erreur 403)** : corrigée. Nouvel environnement « Bellaïa Guardian », qui contient le dépôt privé ; nouvelle tâche en lecture seule chaque jour à 11:43 UTC ; l'ancienne tâche est désactivée.
+- **Bellaïa Guardian** (écran, route `/api/guardian`, 6 questions vocales) : **préversion** sur la branche, tests unitaires 33/33. Lecture en direct inactive tant que `GUARDIAN_GITHUB_TOKEN` n'est pas configuré (action de la fondatrice). Documentation : `docs/guardian/BELLAIA_GUARDIAN.md`.
+- **Dossier du lot A2** par sous-lots : `docs/deploiement/DOSSIER_LOT_A2.md`. Aucune migration A2 n'est en production : vérifié en lecture seule le 10/12.
+
 ## 10/12/2026 (nuit) : Bellaïa Personal Intelligence, jeux intégrés
 - **Assistante vocale plein écran**, route `/voix`, commandes reliées aux fonctions réelles, mémoire structurée.
   - Développé · testé (unitaire 31/31 et 14/14, simulateur 21/21) · préversion · non déployé (lot A2).

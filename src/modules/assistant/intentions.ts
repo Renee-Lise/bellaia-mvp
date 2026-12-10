@@ -7,6 +7,7 @@
 // déclaration, signature, production) ne sont JAMAIS exécutées par la voix : Bellaïa le dit et demande de passer par l'écran.
 // La reconnaissance de la voix n'est pas une authentification : seuls les droits de la session connectée comptent.
 // ═══════════════════════════════════════════════════════════
+import { questionGuardian, type QuestionGuardian } from "../../lib/guardian/evaluation";
 
 export const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[’']/g, " ").replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
 /** « Bellaïa » tel que la reconnaissance le transcrit souvent (même liste que Voice Studio). */
@@ -17,6 +18,7 @@ export type Intention =
   | { type: "ouvrir"; cible: Cible }
   | { type: "consulter"; questions: string[]; titre: string; ouvrir?: Cible }
   | { type: "brief" }
+  | { type: "guardian"; question: QuestionGuardian }
   | { type: "mission"; texte: string }
   | { type: "idee"; texte: string; pole: string }
   | { type: "importer"; intention: string }
@@ -31,6 +33,7 @@ export type NatureMemoire = "fait" | "preference" | "consigne" | "decision" | "p
 
 /** Écrans ouvrables par la voix (identifiants existants de l'application). L'ordre compte : le plus précis d'abord. */
 export const ECRANS: [RegExp, Cible][] = [
+  [/guardian|securite|tableau de bord de (la )?securite|mes sauvegardes/, { page: "guardian", libelle: "Bellaïa Guardian" }],
   [/bsh edit|entre deux hommes/, { page: "bsh", libelle: "BSH Edit", bshSection: "bsh_edit" }],
   [/secret stories/, { page: "bsh", libelle: "Secret Stories", bshSection: "secret_stories" }],
   [/secret games|jeux bsh/, { page: "bsh", libelle: "BSH Secret Games", bshSection: "jeux" }],
@@ -119,6 +122,8 @@ export function comprendre(phrase: string): Intention {
   const m = memoire(s); if (m) return { type: "memoire_ajout", ...m };
   // Actions sensibles : jamais exécutées à la voix
   for (const [re, motif, ouvrir] of SENSIBLE) if (re.test(s) && !/\b(prepare|brouillon|montre|combien|liste)\b/.test(s)) return { type: "sensible", motif, ouvrir };
+  // Bellaïa Guardian : sauvegardes, restauration, anomalies, interventions (lecture seule, données datées)
+  if (!/^(ouvre|ouvrir|affiche|va (a|dans|sur)|emmene moi|lance|accede a)\b/.test(s)) { const q = questionGuardian(s); if (q) return { type: "guardian", question: q }; }
   // Brief et compte rendu
   if (/\b(brief|compte rendu|point du jour|resume de (la|ma) journee|quoi de neuf|fais (moi )?le point|ma journee)\b/.test(s)) return { type: "brief" };
   // Brouillons dans les écrans existants
@@ -149,6 +154,7 @@ export const COMMANDES: { groupe: string; exemples: string[]; etat: "disponible"
   { groupe: "Préparer", exemples: ["Prépare une mission pour mon assistante : relire le tome 3", "Ajoute cette idée à Mo Ti-Péyi : un loto des fruits"], etat: "disponible", detail: "Le brouillon s'ouvre dans l'écran existant ; rien n'est enregistré sans votre validation." },
   { groupe: "Fichiers", exemples: ["Classe cette recette dans Bella'Food", "Organise mes fichiers"], etat: "partiel", detail: "Joignez le fichier dans la conversation : il est analysé par Import Studio. Enregistrement des originaux : migration 0160." },
   { groupe: "Mémoire", exemples: ["Retiens que je préfère les réunions le matin", "Qu'as-tu retenu ?", "Oublie que…"], etat: "disponible", detail: "Faits, préférences, consignes, décisions, propositions et hypothèses restent distincts ; consultables, corrigibles et supprimables." },
+  { groupe: "Sécurité et sauvegardes (Guardian)", exemples: ["Est-ce que mes données sont sauvegardées ?", "Quand a eu lieu la dernière sauvegarde ?", "Est-ce que la restauration fonctionne ?", "Y a-t-il des anomalies techniques ?", "Est-ce que mes entreprises sont correctement protégées ?", "Quelles opérations nécessitent mon intervention ?"], etat: "disponible", detail: "Réponses tirées de l'état réel et daté des sauvegardes (dépôt privé, lecture seule) ; un contrôle impossible est dit comme tel, jamais « 0 sauvegarde »." },
   { groupe: "Conversation", exemples: ["Stop", "Mode silencieux", "Parle plus lentement"], etat: "disponible", detail: "Interrompre, couper la voix, régler la vitesse." },
   { groupe: "Devis, factures, créneaux, publications", exemples: ["Prépare un devis", "Montre-moi les créneaux disponibles", "Prépare mes publications"], etat: "a_venir", detail: "Pas encore possibles par la voix : Bellaïa le dit et ouvre l'écran correspondant." },
   { groupe: "Actions sensibles", exemples: ["Paie la facture", "Publie le post", "Supprime…"], etat: "a_venir", detail: "Jamais exécutées par la voix : paiement, remboursement, publication, envoi externe, permissions, suppression, signature, déclaration, production." },

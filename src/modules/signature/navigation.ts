@@ -49,7 +49,7 @@ export const HUBS: Record<string, Hub> = {
     { titre: "Studio", liens: [L("studio", "Studio de création", "Visuels et déclinaisons", "creation"), L("voice_studio", "Voice Studio", "Dictée, lecture, voix", "micro"), L("identite", "Identité visuelle", "Logos et chartes", "etoile")] },
   ] },
   sig_automatisations: { id: "sig_automatisations", titre: "Automatisations", sur: "Espace de travail", section: "accueil", intro: "Ce que Bellaïa surveille et prépare pour vous.", note: "Brief quotidien, relances et détection automatique des tâches terminées : en développement. Rien n'est envoyé ni publié sans votre accord.", groupes: [
-    { titre: "Surveillance", liens: [L("core_rapports", "Bellaïa Core", "Rapports, preuves, tâches", "automatisations"), L("notifications", "Alertes", "Ruptures, échéances, commandes", "cloche"), L("parametres", "Diagnostic", "État de l'application", "pilotage")] },
+    { titre: "Surveillance", liens: [L("guardian", "Bellaïa Guardian", "Sauvegardes, restauration, sécurité", "verrou"), L("core_rapports", "Bellaïa Core", "Rapports, preuves, tâches", "automatisations"), L("notifications", "Alertes", "Ruptures, échéances, commandes", "cloche"), L("parametres", "Diagnostic", "État de l'application", "pilotage")] },
     { titre: "Assistante", liens: [L("consignes", "Consignes de l'assistante", "Bibliothèque versionnée", "bellaia"), L("ia", "Conversation écrite", "Échanges écrits avec Bellaïa", "message")] },
   ] },
   sig_poles: { id: "sig_poles", titre: "Pôles", sur: "La maison Bellaïa", section: "poles", intro: "Chaque pôle garde son identité, ses données et ses accès.", groupes: [] },
@@ -75,7 +75,7 @@ export const POLES: { code: string; nom: string; accroche: string; adulte?: bool
 ];
 
 /** Pages propres à Signature (hubs, Import Studio, Bellaïa Play). */
-export const PAGES_SIGNATURE = ["sig_poles", "sig_fichiers", "sig_compte", "sig_pilotage", "sig_organisation", "sig_creation", "sig_automatisations", "import_studio", "jeux", "voix"];
+export const PAGES_SIGNATURE = ["sig_poles", "sig_fichiers", "sig_compte", "sig_pilotage", "sig_organisation", "sig_creation", "sig_automatisations", "import_studio", "jeux", "voix", "guardian"];
 
 /** Toutes les pages joignables depuis la navigation Signature. */
 export function pagesJoignables(): Set<string> {
