@@ -1,0 +1,34 @@
+// Ti-Code Péyi — partie réelle sur SIMULATEUR Chromium iPhone 13 (pas un iPhone réel). Usage : node tests/iphone/t_ticode.js [dossier_captures]
+const { chromium, devices } = require('playwright');
+const BASE = process.env.BASE || 'http://localhost:3160'; const D = process.argv[2] || null;
+let ok = 0, n = 0; const t = (nom, v) => { n++; if (v) ok++; console.log(v ? '✅' : '❌', nom); };
+const attendre = ms => new Promise(r => setTimeout(r, ms));
+(async () => {
+  const b = await chromium.launch();
+  const c = await b.newContext({ ...devices['iPhone 13'] }); const p = await c.newPage(); const err = []; p.on('pageerror', e => err.push(String(e)));
+  const cap = async nom => { if (D) await p.screenshot({ path: `${D}/${nom}.png` }); };
+  await p.goto(BASE + '/jeux/ti-code-peyi'); await p.waitForSelector('[data-testid="niveau-foret-1"]', { timeout: 60000 }); await attendre(800);
+  await cap('ticode_1_accueil');
+  t('accueil : titre et 5 niveaux', /Ti-Code Péyi/.test(await p.locator('body').innerText()) && (await p.locator('[data-testid^="niveau-"]').count()) === 5);
+  t('seul le niveau 1 est ouvert', await p.locator('[data-testid="niveau-foret-1"]').isEnabled() && !(await p.locator('[data-testid="niveau-foret-2"]').isEnabled()));
+  await p.click('[data-testid="niveau-foret-1"]'); await attendre(500);
+  for (let i = 0; i < 3; i++) await p.click('[data-testid="fleche-droite"]');
+  await cap('ticode_2_programme');
+  await p.click('[data-testid="lancer"]'); await attendre(2600);
+  await cap('ticode_3_reussite');
+  t('niveau 1 joué : Ti-Colibri arrive au nid, 3 étoiles', /Bravo/.test(await p.locator('[data-testid="message"]').innerText()));
+  await p.click('[data-testid="suivant"]'); await attendre(500);
+  await p.click('[data-testid="fleche-droite"]'); await p.click('[data-testid="fleche-droite"]');
+  await p.click('[data-testid="lancer"]'); await attendre(1900);
+  await cap('ticode_4_erreur');
+  t('niveau 2 : l\'arbre bloque, message pour enfant', /arbre/.test(await p.locator('[data-testid="message"]').innerText()));
+  await p.getByText('Recommencer').click();
+  for (const d of ['droite', 'bas', 'droite', 'bas']) await p.click(`[data-testid="fleche-${d}"]`);
+  await p.click('[data-testid="lancer"]'); await attendre(3000);
+  t('niveau 2 réussi en contournant l\'arbre', /Bravo/.test(await p.locator('[data-testid="message"]').innerText()));
+  await p.reload(); await p.waitForSelector('[data-testid="niveau-foret-1"]'); await attendre(600);
+  t('progression sauvegardée après rechargement (niveau 3 ouvert)', await p.locator('[data-testid="niveau-fleuve-1"]').isEnabled() && !(await p.locator('[data-testid="niveau-foret-3"]').isEnabled()));
+  await cap('ticode_5_progression');
+  t('aucune erreur JavaScript', err.length === 0);
+  await b.close(); console.log(`RÉSULTAT : ${ok}/${n}`); process.exit(ok === n ? 0 : 1);
+})();
