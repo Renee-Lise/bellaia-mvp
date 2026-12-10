@@ -122,7 +122,7 @@ export default function EspaceEquipe({ user, role, apercu, voirComme }: { user?:
   return (
     <div style={{ fontFamily: SA, color: C.texte, display: "flex", flexDirection: "column", gap: 12, maxWidth: 760, margin: "0 auto" }}>
       <div>
-        <div style={{ fontSize: 20, fontWeight: 900 }}>🤝 {gere ? "Missions de l'équipe" : `Mes missions${user?.prenom ? " — " + user.prenom : ""}`}</div>
+        <div style={{ fontSize: 20, fontWeight: 900 }}>🤝 {gere ? "Missions de l'équipe" : `Mes missions${apercu ? (voirComme ? " — " + (membres.find(m => m.id === voirComme)?.nom || "personne choisie") : " — non attribuées") : user?.prenom ? " — " + user.prenom : ""}`}</div>
         <div style={{ fontSize: 13, color: C.doux, marginTop: 4, lineHeight: 1.5 }}>
           {gere ? "Pâtisserie, créations Canva, accueil BSH et missions de tous les univers. Vous validez ou demandez une correction." : "Renseignez l'avancement, déposez vos livrables, puis passez la mission « À valider »."}
         </div>
