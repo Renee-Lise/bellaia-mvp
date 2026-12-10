@@ -26,7 +26,8 @@ async function session(b, role, uid, opts = {}) {
   return { c, p, err, ecranErreur };
 }
 async function ouvrirMissions(p, role) {
-  if (role === 'fondatrice') { await p.getByText('Organisation', { exact: true }).last().click(); await attendre(1000); await p.getByText(/Équipe/).first().click(); }
+  if (role === 'fondatrice') { if (await p.locator('[data-test="coque-signature"]').count()) { await p.locator('[data-test="sig-espace-organisation"]').click(); await attendre(800); await p.locator('[data-test="sig-lien-equipe"]').click(); }   // navigation Bellaïa Signature
+    else { await p.getByText('Organisation', { exact: true }).last().click(); await attendre(1000); await p.getByText(/Équipe/).first().click(); } }
   else await p.getByText('Mes missions', { exact: true }).last().click();   // portail assistante : la tuile « Mes missions » (le titre de section porte le même texte)
   await attendre(3500);
 }

@@ -14,13 +14,23 @@ export function relaisStockage(id: string, sauvegarde: Record<string, string>): 
   return `<script>(function(){var ID=${jsonSur(id)},m=${jsonSur(sauvegarde)}||{};function e(k,v){try{parent.postMessage({bellaiaJeu:ID,cle:String(k),valeur:v},"*")}catch(x){}}
 var s={getItem:function(k){k=String(k);return Object.prototype.hasOwnProperty.call(m,k)?m[k]:null},setItem:function(k,v){k=String(k);m[k]=String(v);e(k,m[k])},removeItem:function(k){k=String(k);delete m[k];e(k,null)},clear:function(){Object.keys(m).forEach(function(k){s.removeItem(k)})},key:function(i){return Object.keys(m)[i]||null}};
 Object.defineProperty(s,"length",{get:function(){return Object.keys(m).length}});
-try{Object.defineProperty(window,"localStorage",{value:s,configurable:true})}catch(x){}
-try{Object.defineProperty(window,"sessionStorage",{value:{getItem:function(){return null},setItem:function(){},removeItem:function(){},clear:function(){},key:function(){return null},length:0},configurable:true})}catch(x){}})();</script>`;
+window.__bellaiaStockage=s;
+window.addEventListener("click",function(ev){if(ev.defaultPrevented)return;var a=ev.target&&ev.target.closest?ev.target.closest("a[href^='#']"):null;if(!a)return;ev.preventDefault();var h=a.getAttribute("href");if(h&&h!=="#")location.hash=h;});window.__bellaiaSession={getItem:function(){return null},setItem:function(){},removeItem:function(){},clear:function(){},key:function(){return null},length:0};})();</script>`;
+}
+
+/** Les appels au stockage du navigateur (interdit dans un cadre isolé) sont dirigés vers le relais de Bellaïa.
+ *  La transformation a lieu à l'ouverture : l'original enregistré n'est jamais modifié. */
+export function redirigerStockage(html: string): string {
+  return html.replace(/\blocalStorage\b/g, "__bellaiaStockage").replace(/\bsessionStorage\b/g, "__bellaiaSession");
 }
 
 /** Injecte le relais juste après la première balise <head> (le document reste en mode standard). */
-export function preparerJeu(html: string, id: string, sauvegarde: Record<string, string> = {}): string {
-  const relais = relaisStockage(id, sauvegarde);
+/** Éléments du jeu masqués dans Bellaïa (fonctions qui ne marchent que dans claude.ai, comme le jeu en ligne de l'Odyssée). */
+export const MASQUES: Record<string, string[]> = { odyssee_guyanaise: ["#b-ligne"] };
+
+export function preparerJeu(brut: string, id: string, sauvegarde: Record<string, string> = {}): string {
+  const css = (MASQUES[id] || []).length ? `<style>${MASQUES[id].join(",")}{display:none!important}</style>` : "";
+  const relais = relaisStockage(id, sauvegarde) + css; const html = redirigerStockage(brut);
   const m = /<head[^>]*>/i.exec(html);
   if (m) return html.slice(0, m.index + m[0].length) + relais + html.slice(m.index + m[0].length);
   const d = /<!doctype[^>]*>/i.exec(html);

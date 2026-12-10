@@ -28,7 +28,7 @@ const lire = <T,>(k: string, d: T): T => { try { const v = JSON.parse(localStora
 const ecrire = (k: string, v: any) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* stockage indisponible */ } };
 
 // ── Sphère : dessin Canvas piloté par l'état et le niveau mesuré ─────────────
-function Sphere({ etape, niveau, onToucher }: { etape: Etape; niveau: React.MutableRefObject<number>; onToucher: () => void }) {
+function Sphere({ etape, niveau, onToucher, compacte }: { etape: Etape; niveau: React.MutableRefObject<number>; onToucher: () => void; compacte?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null); const etapeRef = useRef(etape); etapeRef.current = etape;
   useEffect(() => {
     const c = ref.current; if (!c) return; const ctx = c.getContext("2d"); if (!ctx) return;
@@ -71,7 +71,7 @@ function Sphere({ etape, niveau, onToucher }: { etape: Etape; niveau: React.Muta
     };
     raf = requestAnimationFrame(dessiner); return () => cancelAnimationFrame(raf);
   }, [niveau]);
-  return <canvas ref={ref} data-test="voix-sphere" onClick={onToucher} aria-label={`Bellaïa : ${LIBELLE_ETAPE[etape]}`} role="img" style={{ width: 300, height: 300, maxWidth: "78vw", maxHeight: "78vw", cursor: "pointer", touchAction: "manipulation" }} />;
+  return <canvas ref={ref} data-test="voix-sphere" onClick={onToucher} aria-label={`Bellaïa : ${LIBELLE_ETAPE[etape]}`} role="img" style={{ width: compacte ? 170 : 300, height: compacte ? 170 : 300, maxWidth: "78vw", maxHeight: "78vw", cursor: "pointer", touchAction: "manipulation", transition: "width .4s ease, height .4s ease" }} />;
 }
 
 export default function BellaiaVoix({ onFermer, onPage, pagesConnues, prenom }: { onFermer: () => void; onPage: (p: Proposition) => void; pagesConnues: string[]; prenom?: string }) {
@@ -249,7 +249,7 @@ export default function BellaiaVoix({ onFermer, onPage, pagesConnues, prenom }: 
 
       {/* Sphère et état */}
       <div style={{ display: "flex", flexDirection: "column", alignItems: "center", flex: messages.length ? "0 0 auto" : 1, justifyContent: "center", minHeight: 0 }}>
-        <Sphere etape={etape} niveau={niveau} onToucher={toucherSphere} />
+        <Sphere etape={etape} niveau={niveau} onToucher={toucherSphere} compacte={messages.length > 0} />
         <div data-test="voix-etat" style={{ marginTop: -6, fontSize: 12, letterSpacing: 2.4, textTransform: "uppercase", color: etape === "erreur" ? SIG.rose : SIG.or, fontWeight: 700 }}>{parle ? "Réponse" : LIBELLE_ETAPE[etape]}</div>
         {!messages.length && !provisoire && <div style={{ marginTop: 10, fontFamily: SIG.serif, fontSize: 24, textAlign: "center", padding: "0 24px" }}>{salut}{prenom ? `, ${prenom}` : ""}. Je vous écoute.</div>}
         {provisoire && <div data-test="voix-provisoire" style={{ margin: "8px 20px 0", fontSize: 17, textAlign: "center", color: SIG.ivoire, opacity: 0.85, maxWidth: 560 }}>{provisoire}</div>}
