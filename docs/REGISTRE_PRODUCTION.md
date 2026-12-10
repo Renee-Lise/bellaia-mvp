@@ -12,7 +12,27 @@
 
 **Règle :** un bouton, une maquette ou un écran de démonstration ne fait pas un module terminé. Rien n'est indiqué « validé sur appareil réel » sans test fait par la fondatrice sur son appareil.
 
-**Production :** migrations appliquées depuis 0128 : **0134a seule (02/12/2026, sur accord)**. Les migrations 0129 à 0155 et 0134a sont préparées, non appliquées. Condition préalable : une sauvegarde complète **restaurée** avec le verdict « COMPLET » — **obtenu le 02/12/2026** (dépôt privé `bellaia-sauvegardes`, exécution 46804303025 ; détail `docs/checkpoints/sauvegarde.md`). Restent avant les migrations générales : étape 5 bis et accord de la fondatrice.
+**Production :** migrations appliquées depuis 0128 : **0134a (02/12/2026, sur accord)** et **0129 (10/12/2026, sur GO de la fondatrice)**. Les migrations 0130 à 0159 sont préparées, non appliquées. Condition préalable : une sauvegarde complète **restaurée** avec le verdict « COMPLET » — **obtenu le 02/12/2026** (dépôt privé `bellaia-sauvegardes`, exécution 46804303025 ; détail `docs/checkpoints/sauvegarde.md`). Restent avant les migrations générales : étape 5 bis et accord de la fondatrice.
+
+## 10/12/2026 : BSH Edit en production (0129 et ouvrage privé)
+- **Sauvegarde complète avec restauration vérifiée** : exécution 48453915726.
+- **0129 appliquée.** Hors objets 0129, aucun changement :
+  - politiques 373 → 373 ;
+  - fonctions 94 → 94 ;
+  - droits anon et authenticated 3 045 → 3 045 ;
+  - tables 203 → 203 ;
+  - tables sans RLS : 0.
+- **Ouvrage importé de façon privée** (exécution 48457630313) : 1 collection, 3 ouvrages, 51 chapitres, 51 versions, 6 personnages, 22 événements. **Empreintes identiques** à l'état validé.
+- **Aucune publication** : 0 ouvrage publié, 3 privés, garde de publication actif.
+- **Aucun compte de test transféré**, 0 permission accordée.
+- **Accès** : la fondatrice seule (14 comptes testés un par un) ; le visiteur anonyme est refusé.
+- **Corrigé avant toute écriture** dans le workflow de copie :
+  - colonne générée `nb_mots` ;
+  - garde de publication qui aurait changé les dates ;
+  - connexion à la production (l'ancienne vérification confondait un échec de connexion avec une table absente).
+- **Chemin** : Bella'Secret Home → BSH Edit. Aucun déploiement nécessaire.
+- **Statut** : déployé · accessible · **recette iPhone à faire par la fondatrice**.
+- **Fiche** : `docs/deploiement/MISE_EN_PRODUCTION_BSH_EDIT_0129_2026-12-10.md`.
 
 ## Recette physique du 09/12 (soir) : correctif v3.1 prêt
 - **Validé par la fondatrice** : accès à BSH Edit depuis l'espace fondatrice ; agenda sans crédits IA.

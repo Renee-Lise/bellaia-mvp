@@ -8,7 +8,7 @@
 |---|---|---|---|
 | 0127 | Modèles Structure sans fichier masqués | **Appliquée** (effet constaté) | 0 modèle concerné encore visible |
 | 0128 | Espace hôtes BSH | **Appliquée** | colonne `bsh_hotes.pseudo_scene` présente |
-| 0129 | BSH Secret Stories | Non | table `ss_collections` absente |
+| 0129 | BSH Secret Stories | **Appliquée le 10/12/2026** (GO fondatrice ; ouvrage privé importé, empreintes identiques) | 20 tables `ss_*` présentes ; `docs/deploiement/MISE_EN_PRODUCTION_BSH_EDIT_0129_2026-12-10.md` |
 | 0130 | Éditions pédagogiques | Non | colonne `histoires_scenes.texte_creole` absente |
 | 0131 | Agenda : disponibilités | Non | table `agenda_disponibilites` absente |
 | 0132 | Documents des hôtes | Non | fonction `bsh_hote_document_depose` absente |
