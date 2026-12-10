@@ -31,8 +31,8 @@ Cette étape n'est **pas bloquante** :
 
 ## Étape 2 : l'enregistrer dans Vercel (Safari)
 
-1. Ouvrir **https://vercel.com/bella-studio-s-projects**.
-2. Ouvrir le projet de l'application Bellaïa (domaine `bellaia-11-azure.vercel.app`), puis **Settings** › **Environment Variables**.
+1. Ouvrir directement **https://vercel.com/bella-studio-s-projects/bellaia-1.1./settings/environment-variables**.
+2. Sinon : https://vercel.com/bella-studio-s-projects, projet **bellaia-1.1.** (domaine `bellaia-11-azure.vercel.app`), puis **Settings** › **Environment Variables**.
 3. Remplir :
    - **Key** : `GUARDIAN_GITHUB_TOKEN` ;
    - **Value** : coller le jeton ;
