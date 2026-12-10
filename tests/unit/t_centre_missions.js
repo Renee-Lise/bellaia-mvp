@@ -17,9 +17,10 @@ const L = [
 const v = A.vuesMissions(L, new Date('2026-11-30T12:00:00Z'));
 // Réconciliation du 03/12 : chaque action a un responsable ; le badge ne compte que les interventions personnelles.
 t('mes décisions : RGPD (non classée → décision par prudence)', v.mesDecisions.map(a => a.cle).join() === 'rgpd');
-t('mes validations : aperçu + GO', v.mesValidations.map(a => a.cle).join() === 'apercu_boutiques,go_p1');
+// Révisé le 10/12/2026 (délégation de la fondatrice) : les aperçus sont remplacés par l'intégration Signature → Claude.
+t('mes validations : GO seul (aperçu confié à Claude depuis le 10/12)', v.mesValidations.map(a => a.cle).join() === 'go_p1');
 t('prestataire externe : régime fiscal (comptable)', v.prestataires.map(a => a.cle).join() === 'regime_fiscal');
-t('tâches de Claude : manuscrits (retrouvés au Drive) et travail en cours', v.claude.map(a => a.cle).join() === 'ticolibri_manuscrits,hotes_docs');
+t('tâches de Claude : aperçu (Signature), manuscrits (retrouvés au Drive) et travail en cours', ['apercu_boutiques', 'ticolibri_manuscrits', 'hotes_docs'].every(c => v.claude.some(a => a.cle === c)));
 t('récurrente : coûts réels', v.recurrentes.map(a => a.cle).join() === 'food_couts');
 t('migrations 0130-0132 planifiées = bloquées (pas terminées)', v.bloquees.map(a => a.cle).includes('migrations_0130_0131') && v.aCloturer.length === 0);
 t('ligne technique exclue de toutes les vues', !Object.values(v).flat().some(a => a.cle === 'suivi_exigences'));
@@ -30,13 +31,13 @@ t('aucune action ouverte perdue : le total reste 8', A.compterActions(L).ouverte
 const ap = [1, 2, 3, 4].map(i => ({ statut: 'a_faire', cle: ['apercu_bsh_hotes', 'apercu_boutiques', 'apercu_secret_stories', 'apercu_portails_assistante_cliente'][i - 1] }));
 t('4 aperçus : 0 tant que le lot A-bis n\'est pas déployé (pas immédiatement réalisables)', A.compterActions(ap).personnelles === 0);
 const acc = [{ statut: 'a_faire', cle: 'go_visuels_premium_production' }, { statut: 'a_faire', cle: 'premium_phase1' }];
-t('2 validations du même groupe = 1 intervention', A.compterActions(acc).personnelles === 1);
+t('direction graphique validée le 10/12 : plus aucune intervention pour les visuels premium', A.compterActions(acc).personnelles === 0);
 t('chaque action classée porte responsable, dépendances, prochaine étape et preuve', Object.values(A.CLASSEMENT).every(k => k.responsable && Array.isArray(k.dependances) && k.suite && k.preuve));
 t('61 actions classées en 11 catégories possibles', Object.keys(A.CLASSEMENT).length === 61 && Object.keys(A.LIBELLES_TYPE).length === 13);
-t('décision prise (en cours) : plus une décision à prendre, hors badge', A.classer({ cle: 'rgpd_incident_1811', statut: 'en_cours' }).type === 'execution' && A.compterActions([{ cle: 'rgpd_incident_1811', statut: 'en_cours' }]).personnelles === 0);
+t('décision prise (en cours) : hors badge, sauf la transmission CNIL qui reste personnelle (révisé le 10/12)', A.classer({ cle: 'allergenes_recettes', statut: 'en_cours' }).type === 'execution' && A.compterActions([{ cle: 'allergenes_recettes', statut: 'en_cours' }]).personnelles === 0 && A.compterActions([{ cle: 'rgpd_incident_1811', statut: 'en_cours' }]).personnelles === 1);
 t('reporté : décision prise, hors badge', A.compterActions([{ cle: 'test_import_reel', statut: 'reporte' }]).personnelles === 0);
 t('masqué ou planifié n\'est pas terminé (BSH, 0130-0132)', A.CLASSEMENT.bsh_prix_provisoires_publics.type !== 'a_cloturer' && A.CLASSEMENT.migrations_0130_0131.type !== 'a_cloturer');
-t('les 5 actions vérifiées gardent une preuve datée ; seule la correction déployée (rôle assistante) est terminée', ['bsh_prix_provisoires_publics', 'assistante_compte', 'migrations_0130_0131', 'assistante_espace_fondatrice', 'typescript_lots'].every(k => /\d/.test(A.CLASSEMENT[k].preuve)) && Object.entries(A.CLASSEMENT).filter(([, k]) => k.type === 'a_cloturer').map(([c]) => c).join() === 'assistante_espace_fondatrice');
+t('les 5 actions vérifiées gardent une preuve datée ; seule la correction déployée (rôle assistante) est terminée', ['bsh_prix_provisoires_publics', 'assistante_compte', 'migrations_0130_0131', 'assistante_espace_fondatrice', 'typescript_lots'].every(k => /\d/.test(A.CLASSEMENT[k].preuve)) && Object.entries(A.CLASSEMENT).filter(([, k]) => k.type === 'a_cloturer').map(([c]) => c).sort().join() === 'assistante_espace_fondatrice,migration_0129_secret_stories');   // 0129 appliquée le 10/12
 // Badge
 let b = A.lireBadgeCache(null); t('sans cache : valeur inconnue (pas 0)', b.valeur === null && b.synchro === 'inconnu');
 b = A.badgeApresLecture(b, { ok: false }); t('erreur réseau sans historique : inconnu, jamais 0', b.valeur === null && b.synchro === 'inconnu');

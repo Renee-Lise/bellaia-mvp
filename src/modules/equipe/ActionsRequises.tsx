@@ -9,10 +9,11 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { sbSelect, sbUpdate, sbInsert } from "../events/eventsAtelierLib";
 import { deposerPrive, ouvrirPrive, nomFichierSur } from "./equipeLib";
-import { compterActions, estOuverte, vuesMissions, classer, LIBELLES_TYPE } from "../../lib/actionsRequises";
+import { compterActions, estOuverte, vuesMissions, vuesCentre, classer, LIBELLES_TYPE, LIBELLES_CENTRE } from "../../lib/actionsRequises";
 
 const CLE_CACHE_LISTE = "bellaia_actions_liste";
-const VUES: [string, string][] = [["mesDecisions", "Mes décisions"], ["mesValidations", "Mes validations"], ["aFournir", "À fournir"], ["execution", "Décidé · en cours"], ["validationTechnique", "Validation technique"], ["claude", "Tâches de Claude"], ["core", "Bellaïa Core"], ["collaborateurs", "Collaborateurs"], ["partenaires", "Partenaires"], ["prestataires", "Prestataires"], ["bloquees", "Bloquées"], ["recurrentes", "Récurrentes"], ["aCloturer", "Terminées (preuve)"], ["echues", "Échues"], ["terminees", "Terminées"], ["toutes", "Toutes"]];
+// Cinq catégories (demande du 10/12/2026) ; le détail (décision, validation, information à fournir, dépendance…) reste affiché sur chaque ligne.
+const VUES: [string, string][] = [["mes_decisions", LIBELLES_CENTRE.mes_decisions], ["bellaia", LIBELLES_CENTRE.bellaia], ["claude", LIBELLES_CENTRE.claude], ["tiers", LIBELLES_CENTRE.tiers], ["terminees", LIBELLES_CENTRE.terminees], ["toutes", "Toutes"]];
 
 const SA = "system-ui, -apple-system, sans-serif";
 const C = { card: "rgba(255,255,255,0.05)", ligne: "rgba(255,255,255,0.12)", texte: "#f1ece0", doux: "rgba(241,236,224,0.62)", or: "#c9a96e", ok: "#4ade80", rouge: "#f87171", orange: "#fb923c", bleu: "#60a5fa" };
@@ -39,7 +40,7 @@ export default function ActionsRequises() {
   const [brouillon, setBrouillon] = useState<Record<string, string>>({});
   const [msg, setMsg] = useState("");
   const [horsLigne, setHorsLigne] = useState<string | null>(null);
-  const [vue, setVue] = useState("mesDecisions");
+  const [vue, setVue] = useState("mes_decisions");
 
   const charger = async () => {
     setCharge(true); setErreur("");
@@ -59,7 +60,7 @@ export default function ActionsRequises() {
   useEffect(() => { charger(); }, []);
 
   const listeUnivers = useMemo(() => Array.from(new Set(actions.map(a => a.univers))).sort(), [actions]);
-  const vues = useMemo(() => vuesMissions(actions) as Record<string, any[]>, [actions]);
+  const vues = useMemo(() => ({ ...vuesMissions(actions), ...vuesCentre(actions) }) as Record<string, any[]>, [actions]);
   const visibles = (vue === "toutes" ? actions : (vues[vue] || [])).filter(a =>
     (filtre === "toutes" || (filtre === "faites" ? !estOuverte(a) : estOuverte(a))) && (!univers || a.univers === univers) && (!prio || a.priorite === prio) && (!etatFiltre || etatDe(a) === etatFiltre));
   const titreDe = (cle: string) => actions.find(x => x.cle === cle)?.titre || cle;
@@ -142,7 +143,7 @@ export default function ActionsRequises() {
       {msg && <div style={{ fontSize: 13, color: msg.startsWith("❌") ? C.rouge : C.ok }}>{msg}</div>}
       {charge && <div style={{ color: C.doux }}>Chargement…</div>}
       {erreur && <div style={{ color: C.rouge }}>{erreur}</div>}
-      {vue === "mesValidations" && groupesValidation.map(([g, l]) => (
+      {vue === "mes_decisions" && groupesValidation.map(([g, l]) => (
         <div key={g} data-test={`groupe-${g}`} style={{ border: `1px solid ${C.or}55`, borderRadius: 14, padding: 12, display: "flex", justifyContent: "space-between", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
           <div style={{ fontSize: 13, lineHeight: 1.45 }}><b>Groupe : {l.length} validations liées</b><br /><span style={{ color: C.doux }}>{l.map(x => x.titre).join(" · ")}</span></div>
           <button style={btn(true, C.ok)} onClick={() => validerGroupe(l)}>✓ Valider le groupe</button>
