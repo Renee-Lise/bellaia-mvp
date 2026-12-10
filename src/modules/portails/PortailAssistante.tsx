@@ -10,6 +10,7 @@
 //   sans la permission correspondante (contrôlé aussi côté serveur).
 // Lecture seule : les actions ouvrent les outils existants (onOuvrir).
 // ═══════════════════════════════════════════════════════════
+import { definirPersonneApercu } from "@/lib/apercuDroits";
 import React, { useEffect, useMemo, useState } from "react";
 import { sbSelect } from "../events/eventsAtelierLib";
 import { mesAcces, aPerm, type Acces } from "../equipe/equipeLib";
@@ -56,6 +57,7 @@ export default function PortailAssistante({ prenom, onOuvrir, onDeconnexion, ape
     const [a, id] = apercu ? [{ fondatrice: false, roles: [], permissions: apercu.permissions, hote_bsh: false } as Acces, apercu.id] : await Promise.all([mesAcces(), monIdentifiant()]);
     setAcces(a); if (apercu) setNom(apercu.prenom || "");
     if (!id) { setMissions([]); return; }
+    if (apercu) definirPersonneApercu(id); // missions de la personne vue : seule lecture faite avec le jeton de la fondatrice
     const [l, p] = await Promise.all([
       // Erreur réseau ≠ « 0 mission » : signalée comme telle (règle Bellaïa)
       sbSelect<any>("bellaia_missions", `assigne_a=eq.${id}&select=id,titre,pole,univers,type,statut,priorite,echeance,date_prevue,heure,temps_passe_min,updated_at&order=updated_at.desc&limit=200`).then(x => { setErreurMissions(false); return x; }).catch(() => { setErreurMissions(true); return []; }),

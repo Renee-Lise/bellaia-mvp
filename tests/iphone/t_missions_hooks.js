@@ -27,7 +27,7 @@ async function session(b, role, uid, opts = {}) {
 }
 async function ouvrirMissions(p, role) {
   if (role === 'fondatrice') { await p.getByText('Organisation', { exact: true }).last().click(); await attendre(1000); await p.getByText(/Équipe/).first().click(); }
-  else await p.getByText('Mes missions').first().click();
+  else await p.getByText('Mes missions', { exact: true }).last().click();   // portail assistante : la tuile « Mes missions » (le titre de section porte le même texte)
   await attendre(3500);
 }
 (async () => {
@@ -38,8 +38,8 @@ async function ouvrirMissions(p, role) {
     for (const onglet of ['À valider', 'Planning', 'Terminées', 'En cours']) { await s.p.locator('button', { hasText: new RegExp('^' + onglet + '$') }).last().click().catch(() => {}); await attendre(400); }   // .last() : l'onglet, et non la page « Planning » du menu du haut
     t(`${role} : 4 onglets parcourus sans erreur`, !(await s.ecranErreur()) && s.err.length === 0);
     for (let k = 0; k < 3; k++) {   // ouvrir puis fermer une mission, trois fois (changement du nombre de Hooks avant correction)
-      await s.p.locator('button', { hasText: 'Mission de démonstration A' }).first().click(); await attendre(900);
-      await s.p.getByText(/‹|Retour/).first().click().catch(() => {}); await attendre(900);
+      await s.p.getByText(/Mission de démonstration [AB]/).first().click();   // onglet « En cours » : A (« À faire ») ou B selon le filtre await attendre(900);
+      await s.p.getByRole('button', { name: '← Retour' }).first().click().catch(() => {});   // bouton de l'éditeur (et non « ‹ Ma maison Bellaïa ») await attendre(900);
     }
     t(`${role} : ouvrir / fermer une mission ×3 sans erreur #300`, !(await s.ecranErreur()) && s.err.length === 0);
     if (role === 'fondatrice') { await s.p.getByText('＋ Mission').first().click(); await attendre(1200); t('fondatrice : « ＋ Mission » sans erreur #300', !(await s.ecranErreur()) && s.err.length === 0); }

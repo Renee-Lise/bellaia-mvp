@@ -11,6 +11,7 @@
 //   la fonction concernée → SIMULATION (contrôle en base).
 // Tables : bellaia_missions, bellaia_missions_fil (migrations 0111-0112).
 // ═══════════════════════════════════════════════════════════
+import { definirPersonneApercu } from "@/lib/apercuDroits";
 import React, { useEffect, useMemo, useState } from "react";
 import { sbSelect, sbInsert, sbUpdate, sbRpc } from "../events/eventsAtelierLib";
 import { C, SA, btn, champ, lbl, carte, heure, nomFichierSur, deposerPrive, ouvrirPrive, mesAcces, aPerm, type Acces } from "./equipeLib";
@@ -54,6 +55,18 @@ export default function EspaceEquipe({ user, role, apercu, voirComme }: { user?:
   const charger = async () => {
     setCharge(true); setErreur("");
     try {
+      // Aperçu « voir comme » : jamais les droits de la fondatrice. Accès d'une assistante sans gestion, et SEULES les
+      // missions attribuées à la personne vue sont demandées au serveur (filtre côté base, pas sur le téléphone).
+      if (apercu) {
+        setAcces({ fondatrice: false, roles: ["assistante"], permissions: [], hote_bsh: false } as any);
+        await chargerPoles().catch(() => {});
+        definirPersonneApercu(voirComme || null); // avant la requête (les effets enfants passent avant ceux du parent)
+        setMissions(voirComme ? await sbSelect("bellaia_missions", `assigne_a=eq.${voirComme}&select=*&order=date_prevue.asc.nullslast,created_at.desc`) : []);
+        // Nom de la personne vue seulement (titre « Mes missions — … ») : aucune autre information de l'équipe n'est conservée
+        const eq = voirComme ? await sbRpc<any[]>("fondatrice_equipe", {}).catch(() => []) : [];
+        setMembres((eq || []).filter((m: any) => m.id === voirComme).map((m: any) => ({ id: m.id, nom: m.nom || "Sans nom", roles: "" })));
+        setCharge(false); return;
+      }
       const a = await mesAcces(); setAcces(a);
       await chargerPoles();
       setMissions(await sbSelect("bellaia_missions", "select=*&order=date_prevue.asc.nullslast,created_at.desc"));
@@ -64,7 +77,7 @@ export default function EspaceEquipe({ user, role, apercu, voirComme }: { user?:
     } catch (e: any) { setErreur(String(e?.message || e)); }
     setCharge(false);
   };
-  useEffect(() => { charger(); /* eslint-disable-next-line */ }, []);
+  useEffect(() => { charger(); /* eslint-disable-next-line */ }, [apercu ? voirComme : null]); // aperçu : rechargé (côté serveur) à chaque changement de personne
 
   const nomMembre = (id?: string) => !id ? "Non attribuée" : (id === user?.id || (apercu && id === voirComme)) ? "Moi" : membres.find(m => m.id === id)?.nom || "Équipe";
   const missionsVues = useMemo(() => apercu ? missions.filter(m => voirComme ? m.assigne_a === voirComme : !m.assigne_a) : missions, [missions, apercu, voirComme]);

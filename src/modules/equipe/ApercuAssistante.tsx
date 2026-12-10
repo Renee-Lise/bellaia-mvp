@@ -13,6 +13,7 @@ import { sbRpc } from "../events/eventsAtelierLib";
 import { C, SA, btn, champ, lbl, carte } from "./equipeLib";
 import EspaceEquipe from "./EspaceEquipe";
 import PortailAssistante, { type ApercuPersonne } from "../portails/PortailAssistante";
+import { definirPersonneApercu } from "@/lib/apercuDroits";
 
 const NON_VISIBLE = [
   "Finances, encaissements, paiements, factures et devis",
@@ -39,6 +40,9 @@ export default function ApercuAssistante({ user }: { user: any }) {
       if (assistante) setVoirComme(assistante.id);
     }).catch(() => setMembres([]));
   }, []);
+
+  // Seules les missions de la personne vue sont lues avec le jeton de la fondatrice (apercuDroits.ts) ; tout le reste : droits visiteur
+  useEffect(() => { definirPersonneApercu(voirComme || null); return () => definirPersonneApercu(null); }, [voirComme]);
 
   const vu = membres.find(m => m.id === voirComme);
   const nomVu = vu?.nom;

@@ -14,6 +14,19 @@
 
 **Production :** migrations appliquées depuis 0128 : **0134a (02/12/2026, sur accord)** et **0129 (10/12/2026, sur GO de la fondatrice)**. Les migrations 0130 à 0159 sont préparées, non appliquées. Condition préalable : une sauvegarde complète **restaurée** avec le verdict « COMPLET » — **obtenu le 02/12/2026** (dépôt privé `bellaia-sauvegardes`, exécution 46804303025 ; détail `docs/checkpoints/sauvegarde.md`). Restent avant les migrations générales : étape 5 bis et accord de la fondatrice.
 
+## 10/12/2026 (matin) : correctif v3.1 en production
+- **GO de la fondatrice.** `main` = **0e1835f**, déploiement `dpl_2fxbq18mroKWVqtv1vZvPqKriMZp` (READY).
+- **Sauvegarde restaurée** avant le dépôt : exécution 48482819129.
+- **Après déploiement** : `/api/version` = 0e1835f ; manifeste 200 ; 0 erreur d'exécution.
+- **En production** :
+  - Missions : erreur React #300 corrigée à la cause ;
+  - orientation « où déposer » ;
+  - aperçu assistante au nom de la personne, avec un seul bouton de retour.
+- **Recette sur iPhone** : à faire.
+- **Retour arrière** : `dpl_DZc2AqfwFe1zbJH789HcMC9mVhtA` (2b4ee8c), READY et vérifié.
+- **Fiche** : `docs/deploiement/MISE_EN_PRODUCTION_CORRECTIF_V3_1_2026-12-10.md`.
+- **Voice Studio : PAS en production.** Il n'existe que sur la branche de travail ; sa migration 0158 n'est appliquée qu'en base de test. Il en va de même pour l'atelier pédagogique et Bellaïa Documents. Les rapports qui le disaient « en production » sont corrigés ici.
+
 ## 10/12/2026 : BSH Edit en production (0129 et ouvrage privé)
 - **Sauvegarde complète avec restauration vérifiée** : exécution 48453915726.
 - **0129 appliquée.** Hors objets 0129, aucun changement :

@@ -9,7 +9,7 @@
 // Testé : tests/unit/t_moteur_interne.js
 // ═══════════════════════════════════════════════════════════
 
-import { estOrientation, orienter, texteOrientation, type Fonctionnalite } from "./registreFonctionnalites";
+import { estOrientation, orienter, texteOrientation, estAccessible, type Fonctionnalite } from "./registreFonctionnalites";
 export type Sujet = "orientation" | "evenements" | "rendez_vous" | "retards" | "actions" | "commandes" | "paiements" | "stocks" | "manuscrits" | "documents" | "echeances" | "aide";
 export type Periode = { debut: Date; fin: Date; libelle: string };
 export type Intention = { sujet: Sujet; periode: Periode | null; question: string };
@@ -154,11 +154,11 @@ export function formater(i: Intention, res: ResultatTable[], maintenant: Date = 
 
 /** Exécute les requêtes avec la fonction de lecture fournie (jeton de la personne connectée). */
 export type ActionInterne = { libelle: string; page: string };
-export async function consulter(question: string, lire: (table: string, query: string) => Promise<any[]>, maintenant: Date = new Date()): Promise<{ intention: Intention; texte: string; actions?: ActionInterne[] } | null> {
+export async function consulter(question: string, lire: (table: string, query: string) => Promise<any[]>, maintenant: Date = new Date(), pagesConnues?: string[]): Promise<{ intention: Intention; texte: string; actions?: ActionInterne[] } | null> {
   const i = comprendre(question, maintenant); if (!i) return null;
   if (i.sujet === "orientation") {
     const f: Fonctionnalite[] = orienter(question);
-    return { intention: i, texte: texteOrientation(f), actions: f.filter(x => x.page && x.disponibilite !== "preparation").map(x => ({ libelle: `Ouvrir : ${x.libelle}`, page: x.page as string })) };
+    return { intention: i, texte: texteOrientation(f, pagesConnues), actions: f.filter(x => estAccessible(x, pagesConnues)).map(x => ({ libelle: `Ouvrir : ${x.libelle}`, page: x.page as string })) };
   }
   const res: ResultatTable[] = await Promise.all(requetes(i, maintenant).map(async r => {
     try { return { table: r.table, lignes: await lire(r.table, r.query) }; }

@@ -30,7 +30,7 @@ export const REGISTRE: Fonctionnalite[] = [
   { id: "creer_mission", libelle: "Créer une mission", chemin: "Organisation › Équipe › ＋ Mission", page: "equipe", disponibilite: "production",
     motsCles: /(creer|attribuer|confier|ajouter|donner) (une |des )?missions?|nouvelle mission|mission (a|pour) (mon|mes|l')?assistante?/,
     detail: "Consignes, échéance, priorité, personne assignée ; suivi « À valider » puis validation." },
-  { id: "dicter", libelle: "Dicter ou écrire à voix haute", chemin: "Organisation › Bellaïa Voice Studio", page: "voice_studio", disponibilite: "production",
+  { id: "dicter", libelle: "Dicter ou écrire à voix haute", chemin: "Organisation › Bellaïa Voice Studio", page: "voice_studio", disponibilite: "preversion",
     motsCles: /dicter|dictee|voice studio|a voix haute|outils? vocaux|vocal/,
     detail: "Dictée sur l'appareil, couches de texte, lecture à voix haute (sans IA payante)." },
   { id: "jeux", libelle: "Centre des jeux", chemin: "Centre des jeux (en préparation)", page: null, disponibilite: "preparation",
@@ -55,8 +55,16 @@ export function orienter(question: string): Fonctionnalite[] {
   return trouvees.sort((a, b) => (a.id === "importer_classer" ? 1 : 0) - (b.id === "importer_classer" ? 1 : 0));
 }
 
-export function texteOrientation(f: Fonctionnalite[]): string {
+/** Une rubrique n'est présentée comme accessible que si sa page existe dans la version installée (pagesConnues). */
+export function estAccessible(x: Fonctionnalite, pagesConnues?: string[]): boolean {
+  if (!x.page || x.disponibilite === "preparation") return false;
+  return !pagesConnues || pagesConnues.includes(x.page);
+}
+
+export function texteOrientation(f: Fonctionnalite[], pagesConnues?: string[]): string {
   if (!f.length) return "Je ne connais pas encore cette rubrique. Dites par exemple : « Où déposer une facture ? », « Importer mes recettes », « Créer une mission ».";
   const etat: Record<Disponibilite, string> = { production: "", preversion: " (préversion)", preparation: " (en préparation)" };
-  return "Voici où aller (sans IA payante) :\n" + f.map(x => `• ${x.libelle}${etat[x.disponibilite]} — ${x.chemin}\n  ${x.detail}`).join("\n");
+  const mention = (x: Fonctionnalite) => x.disponibilite !== "preparation" && x.page && pagesConnues && !pagesConnues.includes(x.page)
+    ? " (pas encore dans cette version de l'application)" : etat[x.disponibilite];
+  return "Voici où aller (sans IA payante) :\n" + f.map(x => `• ${x.libelle}${mention(x)} — ${x.chemin}\n  ${x.detail}`).join("\n");
 }
