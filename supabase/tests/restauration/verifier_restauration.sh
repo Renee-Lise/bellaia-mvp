@@ -9,6 +9,11 @@
 # Trois contrôles : (1) intégrité des fichiers (SHA-256) ; (2) restauration : lignes restaurées = lignes présentes
 # dans l'export, et = référence de production ; (3) stockage et comptes : manifeste = référence.
 # Conclusion : COMPLET ou ÉCARTS (sauvegarde non validée).
+# Erreurs SQL de restauration (audit du 10/12/2026) : chacune est CLASSÉE, jamais masquée.
+#   « attendue » = limite connue de la base jetable, avec sa preuve vérifiée ici (ex. table interne vide dans l'export) ;
+#   « INATTENDUE » = défaut réel → ÉCART, sauvegarde non validée.
+# Fidélité de la structure : fonctions, déclencheurs, politiques, vues, déclencheur d'inscription et tables en temps réel
+# comparés au relevé de production (structure.csv, publication.txt, placés à côté de reference_tables.csv).
 set -e
 T="$1"; S="$2"; REF="$3"; REFS="$4"; COMPTES="${5:-}"; REFAUTH="${6:-}"; B=${PGBIN:-/usr/lib/postgresql/16/bin}; R=$(cd "$(dirname "$0")/../../.." && pwd)
 ecarts=0
@@ -28,6 +33,24 @@ $P -d restauration -c "do \$\$ begin begin create role service_role nologin; exc
 # L'environnement minimal (tests 0129) crée des versions simplifiées de tables publiques : on repart d'un schéma
 # public vide pour que la structure sauvegardée soit restaurée telle quelle.
 $P -d restauration -c "drop schema if exists public cascade; create schema public;" >/dev/null 2>&1 || true
+# Comme dans tout projet Supabase : la publication temps réel existe (vide) avant la restauration.
+$P -d restauration -c "do \$\$ begin if not exists (select 1 from pg_publication where pubname = 'supabase_realtime') then create publication supabase_realtime; end if; end \$\$;" >/dev/null 2>&1 || true
+REFDIR=$(dirname "$REF")
+# Lignes d'un bloc COPY « schéma.table » dans l'export de données (0 si absent)
+lignes_copy() { awk -v t="$1" 'BEGIN{n=0} { x=$0; gsub(/"/,"",x) } x ~ "^COPY "t" " {c=1; next} c && /^\\\.$/ {c=0} c {n++} END{print n}' "$S/donnees.sql"; }
+# Classement des erreurs d'un journal : « attendue » (preuve vérifiée) ou « INATTENDUE » (défaut → ÉCART)
+inattendues=0
+classer() { # classer <journal> <étape>
+  grep -o 'ERROR: .*' "$1" 2>/dev/null | while IFS= read -r e; do
+    raison=""
+    case "$e" in
+      *'function public.handle_new_user() does not exist'*) [ "$2" = auth_structure ] && raison="ordre de chargement : déclencheur d'inscription recréé en seconde passe (contrôlé plus bas)";;
+      *'extension "supabase_vault" is not available'*) n=$(lignes_copy vault.secrets); [ "$n" = 0 ] && raison="extension gérée par Supabase, absente de PostgreSQL standard ; 0 secret dans l'export";;
+      *'relation "storage.'*'" does not exist'*) t=$(echo "$e" | sed -E 's/.*relation "(storage\.[a-z0-9_]+)".*/\1/'); n=$(lignes_copy "$t"); [ "$n" = 0 ] && raison="table interne du service de stockage (créée par Supabase), vide dans l'export : $t";;
+    esac
+    if [ -n "$raison" ]; then echo "          attendue   : $raison"; else echo "          INATTENDUE : $(echo "$e" | sed -E 's/\([^)]*\)/(…)/g' | cut -c1-160)"; echo x >> "$T/inattendues"; fi
+  done
+}
 # Nature des erreurs : noms d'objets conservés (relation, rôle, colonne…), toute autre valeur retirée.
 resume() { grep -o 'ERROR: .*' "$1" | sed -E '/ERROR:  (relation|role|publication|extension|column|schema|function|type|constraint|index|trigger|sequence|policy|duplicate key value violates unique constraint) /!{s/"[^"]*"/"…"/g; s/\([^)]*\)/(…)/g}' | sort | uniq -c | sort -rn | head -12 | sed 's/^/    /'; }
 charger() { # charger <fichier> [replica]
@@ -35,7 +58,7 @@ charger() { # charger <fichier> [replica]
   # Données : contrôles de dépendance suspendus pendant le chargement (méthode standard « données seules »).
   if [ "${2:-}" = replica ]; then PGOPTIONS='-c session_replication_role=replica' $P -d restauration -f "$S/$f.sql" > "$T/$f.log" 2>&1 || true
   else $P -d restauration -f "$S/$f.sql" > "$T/$f.log" 2>&1 || true; fi
-  echo "$f : $(grep -c ERROR "$T/$f.log" || true) erreur(s) signalée(s)"; resume "$T/$f.log"
+  echo "$f : $(grep -c ERROR "$T/$f.log" || true) erreur(s) signalée(s)"; resume "$T/$f.log"; classer "$T/$f.log" "$f"
 }
 charger roles
 # Comptes : structure réelle du schéma auth (si exportée) avant la structure publique, pour que les liens vers auth.users soient réels.
@@ -44,9 +67,23 @@ $P -d restauration -c "create table if not exists auth.users (id uuid primary ke
 charger structure
 # Seconde passe de la structure auth : les déclencheurs sur auth.users (inscription → profil) appellent des fonctions
 # publiques créées par la structure publique ; ils ne peuvent être recréés qu'après elle.
-if [ -f "$S/auth_structure.sql" ]; then $P -d restauration -f "$S/auth_structure.sql" > "$T/auth_structure_2.log" 2>&1 || true; fi
+if [ -f "$S/auth_structure.sql" ]; then $P -d restauration -f "$S/auth_structure.sql" > "$T/auth_structure_2.log" 2>&1 || true
+  # seule la recréation des déclencheurs est attendue ici : « existe déjà » pour le reste
+  grep 'ERROR' "$T/auth_structure_2.log" | grep -v 'already exists' > "$T/auth2.err" || true
+  echo "auth_structure (seconde passe) : $(wc -l < "$T/auth2.err" | tr -d ' ') erreur(s) hors « existe déjà »"; classer "$T/auth2.err" auth_structure_2
+fi
 [ -n "$REFAUTH" ] && [ -f "$S/auth_donnees.sql" ] && charger auth_donnees replica
-charger donnees replica
+# Les comptes (schéma auth) figurent aussi dans donnees.sql : chargés une seule fois (depuis auth_donnees.sql),
+# après contrôle que les deux exports sont identiques (sinon : ÉCART).
+if [ -n "$REFAUTH" ] && [ -f "$S/auth_donnees.sql" ] && grep -qE '^COPY "?auth"?\.' "$S/donnees.sql"; then
+  ext() { awk '{ x=$0; gsub(/"/,"",x) } x ~ /^COPY auth\./ {c=1} c {print} c && /^\\\.$/ {c=0}' "$1"; }
+  if [ "$(ext "$S/donnees.sql" | sha256sum)" = "$(ext "$S/auth_donnees.sql" | sha256sum)" ]; then echo "comptes : présents dans les deux exports, identiques (chargés une fois)"
+  else echo "ÉCART  comptes : les deux exports du schéma auth diffèrent"; ecarts=$((ecarts+1)); fi
+  awk '{ x=$0; gsub(/"/,"",x) } x ~ /^COPY auth\./ {c=1; next} c && /^\\\.$/ {c=0; next} !c {print}' "$S/donnees.sql" > "$T/donnees_sans_auth.sql"
+  mv "$S/donnees.sql" "$T/donnees_complet.sql"; cp "$T/donnees_sans_auth.sql" "$S/donnees.sql"
+  charger donnees replica
+  mv "$T/donnees_complet.sql" "$S/donnees.sql"
+else charger donnees replica; fi
 # Lignes présentes dans l'export (format COPY ou INSERT), par table du schéma public
 awk '
   /^COPY "?public"?\."?[A-Za-z0-9_]+"? /{ t=$2; gsub(/"/,"",t); sub(/^public\./,"",t); c=1; next }
@@ -101,5 +138,22 @@ if [ -n "$REFAUTH" ] && [ -f "$REFAUTH" ]; then
   mdp=$($P -d restauration -A -t -c "select count(*) filter (where encrypted_password like '\$2%') || '/' || count(*) filter (where coalesce(encrypted_password,'')<>'') from auth.users" 2>/dev/null || echo "?")
   echo "mots de passe : $mdp empreintes bcrypt intactes (connexion possible sans réinitialisation)"
 fi
+echo "— 5. Fidélité de la structure restaurée"
+if [ -f "$REFDIR/structure.csv" ]; then
+  obt=$($P -d restauration -A -t -F';' -c "select 'fonctions', count(*) from pg_proc where pronamespace = 'public'::regnamespace
+    union all select 'declencheurs', count(*) from pg_trigger t join pg_class c on c.oid = t.tgrelid where c.relnamespace = 'public'::regnamespace and not t.tgisinternal
+    union all select 'politiques', count(*) from pg_policies where schemaname = 'public'
+    union all select 'vues', count(*) from pg_views where schemaname = 'public'
+    union all select 'declencheurs_auth_users', count(*) from pg_trigger where tgrelid = 'auth.users'::regclass and not tgisinternal" 2>/dev/null)
+  while IFS=';' read -r k v; do o=$(echo "$obt" | grep "^$k;" | cut -d';' -f2)
+    [ "$o" = "$v" ] && echo "$k : $o / $v" || { echo "ÉCART  $k : restauré ${o:-?}, production $v"; ecarts=$((ecarts+1)); }
+  done < "$REFDIR/structure.csv"
+else echo "structure : relevé de production absent (non vérifié)"; fi
+if [ -f "$REFDIR/publication.txt" ]; then
+  pub=$($P -d restauration -A -t -c "select schemaname || '.' || tablename from pg_publication_tables where pubname = 'supabase_realtime' order by 1" 2>/dev/null)
+  [ "$pub" = "$(cat "$REFDIR/publication.txt")" ] && echo "temps réel : $(echo "$pub" | grep -c . ) table(s) publiée(s), identiques à la production" || { echo "ÉCART  temps réel : restauré [$(echo $pub)], production [$(cat "$REFDIR/publication.txt" | paste -sd' ')]"; ecarts=$((ecarts+1)); }
+fi
+n_in=$( [ -f "$T/inattendues" ] && wc -l < "$T/inattendues" | tr -d ' ' || echo 0 ); rm -f "$T/inattendues"
+[ "$n_in" -eq 0 ] && echo "erreurs de restauration : toutes attendues et justifiées (aucune inattendue)" || { echo "ÉCART  $n_in erreur(s) de restauration inattendue(s)"; ecarts=$((ecarts+n_in)); }
 $B/pg_ctl -D "$T/pg" stop >/dev/null
 [ "$ecarts" -eq 0 ] && echo "COMPLET : sauvegarde intègre, restaurée et identique à la production" || echo "ÉCARTS : $ecarts — sauvegarde NON validée"

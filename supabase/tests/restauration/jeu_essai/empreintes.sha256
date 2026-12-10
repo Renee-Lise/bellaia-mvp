@@ -1,0 +1,5 @@
+a841ab43dff7ed7933b1d3d310bddac5d630e6d76839778c69a1d0497fee803c  ./roles.sql
+5e7a35bf1d9cf6b626d54af1dceebf235f00a2af2547a242a81e89cedeecbe17  ./structure.sql
+b7bf78ffbaaef42230e0969ec49145e8272a845478724b8acf56b92bd9f469b0  ./donnees.sql
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  ./manifeste_stockage.tsv
+4b6f60532b6306f6ed6f49103150453ef36cdac8a3e322ee937560552accbbdb  ./manifeste_comptes.tsv

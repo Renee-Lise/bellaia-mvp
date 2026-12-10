@@ -19,4 +19,12 @@ compter public > "$R/tables.csv"
 compter auth > "$R/auth.csv"
 psql "$U" -At -F"$(printf '\t')" -c "select bucket_id, count(*), sum((metadata->>'size')::bigint), md5(string_agg(name||'|'||coalesce(metadata->>'size','0'), E'\n' order by name collate \"C\")) from storage.objects group by 1 order by 1" > "$R/stockage.tsv"
 psql "$U" -At -c 'select count(*) from auth.users' > "$R/comptes.txt"
-echo "références : $(($(wc -l < "$R/tables.csv")-1)) tables publiques, $(($(wc -l < "$R/auth.csv")-1)) tables auth, $(wc -l < "$R/stockage.tsv") compartiment(s) non vide(s), $(cat "$R/comptes.txt") comptes"
+# Structure attendue (contrôle de fidélité de la restauration) : fonctions, déclencheurs, politiques, vues du schéma public,
+# déclencheurs sur auth.users, tables publiées en temps réel. Aucune donnée personnelle.
+psql "$U" -At -F';' -c "select 'fonctions', count(*) from pg_proc where pronamespace = 'public'::regnamespace
+  union all select 'declencheurs', count(*) from pg_trigger t join pg_class c on c.oid = t.tgrelid where c.relnamespace = 'public'::regnamespace and not t.tgisinternal
+  union all select 'politiques', count(*) from pg_policies where schemaname = 'public'
+  union all select 'vues', count(*) from pg_views where schemaname = 'public'
+  union all select 'declencheurs_auth_users', count(*) from pg_trigger where tgrelid = 'auth.users'::regclass and not tgisinternal" > "$R/structure.csv"
+psql "$U" -At -c "select schemaname || '.' || tablename from pg_publication_tables where pubname = 'supabase_realtime' order by 1" > "$R/publication.txt"
+echo "références : $(wc -l < "$R/publication.txt") table(s) en temps réel, $(($(wc -l < "$R/tables.csv")-1)) tables publiques, $(($(wc -l < "$R/auth.csv")-1)) tables auth, $(wc -l < "$R/stockage.tsv") compartiment(s) non vide(s), $(cat "$R/comptes.txt") comptes"

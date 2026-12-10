@@ -1,0 +1,11 @@
+CREATE EXTENSION IF NOT EXISTS "supabase_vault" WITH SCHEMA "vault";
+CREATE TABLE public.profiles (id uuid PRIMARY KEY, prenom text, role text);
+CREATE TABLE public.bsh_salons (id int PRIMARY KEY);
+CREATE TABLE public.bsh_salon_participants (id int PRIMARY KEY);
+CREATE TABLE public.bellaia_permissions (id uuid PRIMARY KEY, user_id uuid);
+CREATE FUNCTION public.handle_new_user() RETURNS trigger LANGUAGE plpgsql AS $$ begin return new; end $$;
+ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
+CREATE POLICY lire ON public.profiles FOR SELECT USING (true);
+ALTER PUBLICATION supabase_realtime OWNER TO postgres;
+ALTER PUBLICATION supabase_realtime ADD TABLE ONLY public.bsh_salon_participants;
+ALTER PUBLICATION supabase_realtime ADD TABLE ONLY public.bsh_salons;
