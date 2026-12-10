@@ -83,6 +83,14 @@ export default function EspaceEquipe({ user, role, apercu, voirComme }: { user?:
     } catch (e: any) { setMsg("❌ " + String(e?.message || e)); }
   };
 
+  // Tous les Hooks AVANT tout retour anticipé : ouvrir une mission (retour de l'éditeur) ne doit jamais changer
+  // le nombre de Hooks appelés (erreur React #300 constatée en production le 09/12 à 22 h 19).
+  const parJour = useMemo(() => {
+    const g: Record<string, any[]> = {};
+    filtrees.forEach(m => { const d = m.date_prevue || m.echeance || ""; (g[d] = g[d] || []).push(m); });
+    return Object.entries(g).sort(([a], [b]) => (a || "9999").localeCompare(b || "9999"));
+  }, [filtrees]);
+
   if (edit) return <Editeur m={edit} gere={gere} fondatrice={fondatrice} user={user} membres={membres} onRetour={() => setEdit(null)} onSauve={async (t: string) => { setEdit(null); setMsg(t); await charger(); }} />;
 
   const T = (k: string) => TYPES.find(t => t[0] === k) || TYPES[3];
@@ -110,11 +118,6 @@ export default function EspaceEquipe({ user, role, apercu, voirComme }: { user?:
       </div>
     </div>); };
 
-  const parJour = useMemo(() => {
-    const g: Record<string, any[]> = {};
-    filtrees.forEach(m => { const d = m.date_prevue || m.echeance || ""; (g[d] = g[d] || []).push(m); });
-    return Object.entries(g).sort(([a], [b]) => (a || "9999").localeCompare(b || "9999"));
-  }, [filtrees]);
 
   return (
     <div style={{ fontFamily: SA, color: C.texte, display: "flex", flexDirection: "column", gap: 12, maxWidth: 760, margin: "0 auto" }}>
