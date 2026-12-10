@@ -1,0 +1,17 @@
+# Dossier unique d'autorisations (mis à jour le 10/12/2026)
+
+Ce dossier regroupe **tout** ce qui demande votre accord : mise en production, migration, dépense, engagement, signature, déclaration, permission sensible. Le reste avance sans vous solliciter, selon votre délégation du 10/12.
+
+| # | Objet | Recommandation | Conséquence d'un refus | Comment valider |
+|---|---|---|---|---|
+| A1 | **Correctif v3.2** (aperçus sans vos droits, rubriques absentes signalées) | **OUI.** Corrige une exposition réelle de données dans les aperçus | Les aperçus continuent de lire avec vos droits | Répondre « GO v3.2 ». Fiche : `DEMANDE_GO_CORRECTIF_V3_2.md` |
+| A2 | **Lot « branche de travail »** : Voice Studio, atelier pédagogique, Bellaïa Documents, centre des actions en 5 catégories, Import Studio (moteur) | **OUI, en deux temps** : je prépare un paquet sur la production, avec la liste de ses migrations (0158, 0159, 0150…), les tests et le retour arrière ; puis vous donnez le GO de chaque vague | Ces modules restent invisibles en production | Je vous présente le paquet et sa fiche ; vous répondez GO par vague |
+| A3 | **Migrations 0130, 0131, 0132** (éditeur Ti-Colibri, disponibilités d'agenda, documents des hôtes) | OUI, dans la vague du lot A2 | Fonctions concernées bloquées | GO de vague |
+| A4 | **Migration POS** (caisse, à préparer) | À présenter après les tests sur bellaia-test | Pas de caisse en production | GO après la recette en test |
+| A5 | **Paiements fractionnés** (Alma, Klarna, Scalapay) | Plus tard : contrats et commissions, donc dépense et engagement | Aucun impact avant le 15/12 | Décision commerciale |
+| A6 | **Test réel SumUp** (paiement réel de faible montant) | Après 0149 (vague paiements) | SumUp non vérifié | Un paiement de test par vous, puis remboursement |
+| A7 | **Transmission de la notification CNIL** (incident du 18/11) | **OUI, maintenant** (délai dépassé ; le motif du retard figure au dossier) | Risque réglementaire accru | Dossier v4 sur le Drive privé → notifications.cnil.fr |
+| A8 | **Questions au comptable** (régime fiscal, mention de facture, obligation de logiciel de caisse, facturation électronique, ventilation du CA, cotisations de revente) | **OUI** : un seul envoi | Mentions fiscales et POS en attente | Transmettre `docs/administratif/FISCALITE_GUYANE.md` § 4 |
+| A9 | **Permissions sensibles** (accès Bella'Food de l'assistante, comptes des hôtes) | Accès minimal recommandé : consultation et commandes | Assistante sans accès Food | Organisation → Accès & permissions |
+
+**Déjà refusé, à ne pas redemander** : Supabase Pro (décision du 03/12), réactivation de PayPal (décision du 03/12), crédits d'IA payante.
