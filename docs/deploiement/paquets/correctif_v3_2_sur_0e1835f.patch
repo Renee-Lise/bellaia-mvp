@@ -1,0 +1,365 @@
+diff --git a/src/components/BellaiaApp.tsx b/src/components/BellaiaApp.tsx
+index 2e60807..8b67749 100644
+--- a/src/components/BellaiaApp.tsx
++++ b/src/components/BellaiaApp.tsx
+@@ -5,6 +5,7 @@ import BellaiaLogo from "@/components/BellaiaLogo";
+ import DiagnosticBellaia from "@/components/DiagnosticBellaia";
+ import { ENVIRONNEMENT } from "@/lib/environnement";
+ import { URL_PRODUCTION } from "@/lib/pwa";
++import { droitsRequeteApercu } from "@/lib/apercuDroits";
+ import { consulter as consulterInterne, lecteurSupabase, iaIndisponible, messageIaIndisponible } from "@/lib/moteurInterne";
+ import { pushSupporte, statutPermissionPush, activerNotificationsPush } from "@/modules/push/pushClient";
+ import { FOOD_CATEGORIES, SERVICES_EVENEMENT } from "@/modules/food/foodConsts";
+@@ -3654,6 +3655,7 @@ const SB_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
+ // l'aperçu déconnecterait la fondatrice) et le chat Bellaïa
+ // (/api/chat), qui ne doit jamais casser.
+ let apercuEcrituresBloquees = false;
++const SB_URL_APERCU = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
+ let fetchAvantApercu: typeof fetch | null = null;
+ const APERCU_API_EXCEPTIONS = ["/api/auth/login", "/api/auth/logout", "/api/auth/signup", "/api/chat"];
+ 
+@@ -3708,6 +3710,14 @@ function setApercuActif(actif: boolean) {
+           headers: { "Content-Type": "application/json" },
+         }));
+       }
++      // Lectures : jamais avec les droits de la fondatrice (sauf exceptions de apercuDroits.ts) — clé publique à la place
++      const droits = droitsRequeteApercu(url, methode, SB_URL_APERCU, window.location.origin);
++      if (droits === "visiteur") {
++        const entetes = new Headers(init?.headers || (input instanceof Request ? input.headers : undefined));
++        entetes.set("Authorization", "Bearer " + SB_KEY);
++        if (SB_URL_APERCU && url.startsWith(SB_URL_APERCU)) entetes.set("apikey", SB_KEY);
++        return input instanceof Request ? fetchAvantApercu!(new Request(input, { headers: entetes })) : fetchAvantApercu!(input, { ...(init || {}), headers: entetes });
++      }
+       return fetchAvantApercu!(input, init);
+     };
+   } else if (!actif && fetchAvantApercu) {
+@@ -4193,8 +4203,12 @@ async function creerEvenementPlanning(params, { force = false, user } = {}) {
+ function useBSHSupabase(table, localKey, init, mapRow = r => r, filtre = "") {
+   const [data, setData] = useState(init);
+   const [loaded, setLoaded] = useState(false);
++  const tablePrecedente = useRef(table + "|" + filtre);
+ 
+   useEffect(() => {
++    // Changement de table (ex. stocks de la fondatrice → catalogue public pendant un aperçu client) : les lignes
++    // précédentes ne restent jamais affichées en attendant la nouvelle lecture.
++    if (tablePrecedente.current !== table + "|" + filtre) { tablePrecedente.current = table + "|" + filtre; setLoaded(false); setData(init); }
+     // `table` peut changer (catalogue public → table complète quand la
+     // fondatrice se connecte) : une lecture devenue périmée est ignorée.
+     let actif = true;
+@@ -7793,7 +7807,7 @@ function IAF({ user, bshCmds, bshProduits, aller, pagesConnues }: any) {
+     // Niveau 1 : consultations internes sans IA payante (agenda, rendez-vous, retards, actions, commandes,
+     // paiements, stocks, manuscrits, documents, échéances), avec les droits de la personne connectée.
+     try {
+-      const interne = await consulterInterne(msg, lecteurSupabase());
++      const interne = await consulterInterne(msg, lecteurSupabase(), new Date(), pagesConnues);
+       if (interne) { setMsgs(m => [...m, { role: "assistant", content: interne.texte, actions: (interne.actions || []).filter((a: any) => !pagesConnues || pagesConnues.includes(a.page)) } as any]); setLoading(false); return; }
+     } catch { /* question non interne : on tente l'IA générative ci-dessous */ }
+ 
+@@ -14572,15 +14586,18 @@ export default function BellaiaApp() {
+ 
+   // Bloque les écritures Supabase (REST + Storage) tant que l'aperçu
+   // utilisateur est actif — jamais l'auth (voir setApercuActif).
+-  useEffect(() => {
+-    setApercuActif(!!preview);
+-    return () => setApercuActif(false);
+-  }, [preview]);
++  // Interception activée DÈS le rendu de l'aperçu (et non dans un effet) : les écrans d'aperçu lancent leurs lectures dans
++  // leurs propres effets, exécutés avant ceux de ce composant ; aucune ne doit partir avec les droits de la fondatrice.
++  if (preview && typeof window !== "undefined") setApercuActif(true);
++  // Désactivation seulement quand l'aperçu se termine réellement (ou au démontage) : l'ancien nettoyage
++  // `return () => setApercuActif(false)` s'exécutait à l'OUVERTURE d'un aperçu, entre l'activation et les lectures.
++  useEffect(() => { setApercuActif(!!preview); }, [preview]);
++  useEffect(() => () => setApercuActif(false), []);
+ 
+   // BSH — Supabase avec fallback localStorage
+   // Clientes et visiteurs : vue catalogue publique (SANS prix d'achat).
+   // Fondatrice : table complète (prix d'achat nécessaire aux marges).
+-  const [bshProd, setBshProd] = useBSHSupabase((user as any)?.role === "fondatrice" ? "stocks" : "v_catalogue_public", (user as any)?.role === "fondatrice" ? "b5:bsh:prod" : "b5:bsh:prod:public", PRODS_BSH_INIT,
++  const [bshProd, setBshProd] = useBSHSupabase((user as any)?.role === "fondatrice" && !preview ? "stocks" : "v_catalogue_public", (user as any)?.role === "fondatrice" && !preview ? "b5:bsh:prod" : "b5:bsh:prod:public", PRODS_BSH_INIT,
+     r => ({
+       id: r.id, name: r.nom, cat: r.categorie || "Lingerie",
+       ico: "✨", image: r.image_url || null, prix: parseFloat(r.prix_vente) || 0,
+@@ -14609,7 +14626,9 @@ export default function BellaiaApp() {
+       id: r.id, nom: r.nom, ico: r.ico||"✨", date: r.date_evenement||"",
+       lieu: r.lieu||"", cap: r.capacite||20, dispo: r.places_restantes??20,
+       prix: parseFloat(r.prix)||0, statut: r.statut||"actif",
+-    })
++    }),
++    // Aperçu : relecture (droits visiteur, filtrés par la base) — jamais les événements vus avec les droits de la fondatrice
++    preview ? "select=*" : ""
+   );
+ 
+   useEffect(() => {
+diff --git a/src/lib/apercuDroits.ts b/src/lib/apercuDroits.ts
+new file mode 100644
+index 0000000..a469b3f
+--- /dev/null
++++ b/src/lib/apercuDroits.ts
+@@ -0,0 +1,44 @@
++// ═══════════════════════════════════════════════════════════
++// Aperçus « voir comme » : droits utilisés pour chaque requête.
++// Règle (demande de la fondatrice du 10/12/2026) : un aperçu ne doit JAMAIS utiliser les droits de la
++// fondatrice pour présenter des données que la personne n'aurait pas. Pendant un aperçu, toute lecture
++// part donc avec la clé publique (droits d'un visiteur, contrôlés par la base) ; un aperçu peut ainsi
++// montrer MOINS que la personne réelle, jamais plus.
++// Seules exceptions (jeton de la fondatrice), limitées et justifiées :
++//   • « fondatrice_equipe » : liste qui sert à CHOISIR la personne (interface fondatrice, pas l'espace vu) ;
++//   • les missions attribuées EXACTEMENT à la personne vue (`bellaia_missions?assigne_a=eq.<son id>`),
++//     lignes que cette personne voit elle-même (missions qui lui sont attribuées).
++// L'authentification (/auth/v1/…) n'est jamais modifiée (sinon l'aperçu déconnecterait la fondatrice).
++// ═══════════════════════════════════════════════════════════
++
++export type DroitsApercu = "fondatrice" | "visiteur" | "inchange";
++
++let personneVue: string | null = null;
++export function definirPersonneApercu(id: string | null) { personneVue = id && /^[0-9a-f-]{36}$/i.test(id) ? id.toLowerCase() : null; }
++export function personneApercu() { return personneVue; }
++
++const API_EXCEPTIONS = ["/api/auth/login", "/api/auth/logout", "/api/auth/signup"];
++
++/** Droits à utiliser pour une requête émise pendant un aperçu. Fonction pure (testée). */
++export function droitsRequeteApercu(url: string, methode: string, sbUrl: string, origine: string, personne: string | null = personneVue): DroitsApercu {
++  let u: URL;
++  try { u = new URL(url, origine); } catch { return "visiteur"; }
++  const m = (methode || "GET").toUpperCase();
++  const supabase = !!sbUrl && url.startsWith(sbUrl);
++  if (supabase) {
++    if (u.pathname.startsWith("/auth/v1/")) return "inchange";
++    if (!u.pathname.startsWith("/rest/v1/") && !u.pathname.startsWith("/storage/v1/")) return "visiteur";
++    if (u.pathname === "/rest/v1/rpc/fondatrice_equipe") return "fondatrice";
++    if (u.pathname === "/rest/v1/bellaia_missions" && (m === "GET" || m === "HEAD") && personne) {
++      const filtres = u.searchParams.getAll("assigne_a");
++      // Un seul filtre, exactement « eq.<id de la personne vue> », sans clause « or » qui l'élargirait
++      if (filtres.length === 1 && filtres[0].toLowerCase() === `eq.${personne}` && !u.searchParams.has("or") && !u.searchParams.has("and")) return "fondatrice";
++    }
++    return "visiteur";
++  }
++  if (u.origin === origine && u.pathname.startsWith("/api/")) {
++    if (u.pathname.startsWith("/api/auth/") || API_EXCEPTIONS.includes(u.pathname)) return "inchange";
++    return "visiteur";
++  }
++  return "inchange"; // autre site (polices, CDN) : aucun jeton Bellaïa n'y est envoyé
++}
+diff --git a/src/lib/moteurInterne.ts b/src/lib/moteurInterne.ts
+index 37bb26b..db1a894 100644
+--- a/src/lib/moteurInterne.ts
++++ b/src/lib/moteurInterne.ts
+@@ -9,7 +9,7 @@
+ // Testé : tests/unit/t_moteur_interne.js
+ // ═══════════════════════════════════════════════════════════
+ 
+-import { estOrientation, orienter, texteOrientation, type Fonctionnalite } from "./registreFonctionnalites";
++import { estOrientation, orienter, texteOrientation, estAccessible, type Fonctionnalite } from "./registreFonctionnalites";
+ export type Sujet = "orientation" | "evenements" | "rendez_vous" | "retards" | "actions" | "commandes" | "paiements" | "stocks" | "manuscrits" | "documents" | "echeances" | "aide";
+ export type Periode = { debut: Date; fin: Date; libelle: string };
+ export type Intention = { sujet: Sujet; periode: Periode | null; question: string };
+@@ -154,11 +154,11 @@ export function formater(i: Intention, res: ResultatTable[], maintenant: Date =
+ 
+ /** Exécute les requêtes avec la fonction de lecture fournie (jeton de la personne connectée). */
+ export type ActionInterne = { libelle: string; page: string };
+-export async function consulter(question: string, lire: (table: string, query: string) => Promise<any[]>, maintenant: Date = new Date()): Promise<{ intention: Intention; texte: string; actions?: ActionInterne[] } | null> {
++export async function consulter(question: string, lire: (table: string, query: string) => Promise<any[]>, maintenant: Date = new Date(), pagesConnues?: string[]): Promise<{ intention: Intention; texte: string; actions?: ActionInterne[] } | null> {
+   const i = comprendre(question, maintenant); if (!i) return null;
+   if (i.sujet === "orientation") {
+     const f: Fonctionnalite[] = orienter(question);
+-    return { intention: i, texte: texteOrientation(f), actions: f.filter(x => x.page && x.disponibilite !== "preparation").map(x => ({ libelle: `Ouvrir : ${x.libelle}`, page: x.page as string })) };
++    return { intention: i, texte: texteOrientation(f, pagesConnues), actions: f.filter(x => estAccessible(x, pagesConnues)).map(x => ({ libelle: `Ouvrir : ${x.libelle}`, page: x.page as string })) };
+   }
+   const res: ResultatTable[] = await Promise.all(requetes(i, maintenant).map(async r => {
+     try { return { table: r.table, lignes: await lire(r.table, r.query) }; }
+diff --git a/src/lib/registreFonctionnalites.ts b/src/lib/registreFonctionnalites.ts
+index ba74c35..bdb602e 100644
+--- a/src/lib/registreFonctionnalites.ts
++++ b/src/lib/registreFonctionnalites.ts
+@@ -30,7 +30,7 @@ export const REGISTRE: Fonctionnalite[] = [
+   { id: "creer_mission", libelle: "Créer une mission", chemin: "Organisation › Équipe › ＋ Mission", page: "equipe", disponibilite: "production",
+     motsCles: /(creer|attribuer|confier|ajouter|donner) (une |des )?missions?|nouvelle mission|mission (a|pour) (mon|mes|l')?assistante?/,
+     detail: "Consignes, échéance, priorité, personne assignée ; suivi « À valider » puis validation." },
+-  { id: "dicter", libelle: "Dicter ou écrire à voix haute", chemin: "Organisation › Bellaïa Voice Studio", page: "voice_studio", disponibilite: "production",
++  { id: "dicter", libelle: "Dicter ou écrire à voix haute", chemin: "Organisation › Bellaïa Voice Studio", page: "voice_studio", disponibilite: "preversion",
+     motsCles: /dicter|dictee|voice studio|a voix haute|outils? vocaux|vocal/,
+     detail: "Dictée sur l'appareil, couches de texte, lecture à voix haute (sans IA payante)." },
+   { id: "jeux", libelle: "Centre des jeux", chemin: "Centre des jeux (en préparation)", page: null, disponibilite: "preparation",
+@@ -55,8 +55,16 @@ export function orienter(question: string): Fonctionnalite[] {
+   return trouvees.sort((a, b) => (a.id === "importer_classer" ? 1 : 0) - (b.id === "importer_classer" ? 1 : 0));
+ }
+ 
+-export function texteOrientation(f: Fonctionnalite[]): string {
++/** Une rubrique n'est présentée comme accessible que si sa page existe dans la version installée (pagesConnues). */
++export function estAccessible(x: Fonctionnalite, pagesConnues?: string[]): boolean {
++  if (!x.page || x.disponibilite === "preparation") return false;
++  return !pagesConnues || pagesConnues.includes(x.page);
++}
++
++export function texteOrientation(f: Fonctionnalite[], pagesConnues?: string[]): string {
+   if (!f.length) return "Je ne connais pas encore cette rubrique. Dites par exemple : « Où déposer une facture ? », « Importer mes recettes », « Créer une mission ».";
+   const etat: Record<Disponibilite, string> = { production: "", preversion: " (préversion)", preparation: " (en préparation)" };
+-  return "Voici où aller (sans IA payante) :\n" + f.map(x => `• ${x.libelle}${etat[x.disponibilite]} — ${x.chemin}\n  ${x.detail}`).join("\n");
++  const mention = (x: Fonctionnalite) => x.disponibilite !== "preparation" && x.page && pagesConnues && !pagesConnues.includes(x.page)
++    ? " (pas encore dans cette version de l'application)" : etat[x.disponibilite];
++  return "Voici où aller (sans IA payante) :\n" + f.map(x => `• ${x.libelle}${mention(x)} — ${x.chemin}\n  ${x.detail}`).join("\n");
+ }
+diff --git a/src/modules/equipe/ApercuAssistante.tsx b/src/modules/equipe/ApercuAssistante.tsx
+index a8aea85..7859748 100644
+--- a/src/modules/equipe/ApercuAssistante.tsx
++++ b/src/modules/equipe/ApercuAssistante.tsx
+@@ -12,6 +12,7 @@ import React, { useEffect, useState } from "react";
+ import { sbRpc } from "../events/eventsAtelierLib";
+ import { C, SA, btn, champ, lbl, carte } from "./equipeLib";
+ import EspaceEquipe from "./EspaceEquipe";
++import { definirPersonneApercu } from "@/lib/apercuDroits";
+ 
+ const NON_VISIBLE = [
+   "Finances, encaissements, paiements, factures et devis",
+@@ -36,6 +37,8 @@ export default function ApercuAssistante({ user }: { user: any }) {
+     }).catch(() => setMembres([]));
+   }, []);
+ 
++  // Seules les missions de la personne vue sont lues avec le jeton de la fondatrice (apercuDroits.ts) ; tout le reste : droits visiteur
++  useEffect(() => { definirPersonneApercu(voirComme || null); return () => definirPersonneApercu(null); }, [voirComme]);
+   const nomVu = membres.find(m => m.id === voirComme)?.nom;
+   const ONGLETS: [typeof onglet, string][] = [["missions", "🤝 Mes missions"], ["messages", "💬 Messages"], ["notifications", "🔔 Notifications"], ["food", "🍽 Bella'Food"]];
+ 
+diff --git a/src/modules/equipe/EspaceEquipe.tsx b/src/modules/equipe/EspaceEquipe.tsx
+index 06c0f2f..64590bf 100644
+--- a/src/modules/equipe/EspaceEquipe.tsx
++++ b/src/modules/equipe/EspaceEquipe.tsx
+@@ -11,6 +11,7 @@
+ //   la fonction concernée → SIMULATION (contrôle en base).
+ // Tables : bellaia_missions, bellaia_missions_fil (migrations 0111-0112).
+ // ═══════════════════════════════════════════════════════════
++import { definirPersonneApercu } from "@/lib/apercuDroits";
+ import React, { useEffect, useMemo, useState } from "react";
+ import { sbSelect, sbInsert, sbUpdate, sbRpc } from "../events/eventsAtelierLib";
+ import { C, SA, btn, champ, lbl, carte, heure, nomFichierSur, deposerPrive, ouvrirPrive, mesAcces, aPerm, type Acces } from "./equipeLib";
+@@ -54,6 +55,18 @@ export default function EspaceEquipe({ user, role, apercu, voirComme }: { user?:
+   const charger = async () => {
+     setCharge(true); setErreur("");
+     try {
++      // Aperçu « voir comme » : jamais les droits de la fondatrice. Accès d'une assistante sans gestion, et SEULES les
++      // missions attribuées à la personne vue sont demandées au serveur (filtre côté base, pas sur le téléphone).
++      if (apercu) {
++        setAcces({ fondatrice: false, roles: ["assistante"], permissions: [], hote_bsh: false } as any);
++        await chargerPoles().catch(() => {});
++        definirPersonneApercu(voirComme || null); // avant la requête (les effets enfants passent avant ceux du parent)
++        setMissions(voirComme ? await sbSelect("bellaia_missions", `assigne_a=eq.${voirComme}&select=*&order=date_prevue.asc.nullslast,created_at.desc`) : []);
++        // Nom de la personne vue seulement (titre « Mes missions — … ») : aucune autre information de l'équipe n'est conservée
++        const eq = voirComme ? await sbRpc<any[]>("fondatrice_equipe", {}).catch(() => []) : [];
++        setMembres((eq || []).filter((m: any) => m.id === voirComme).map((m: any) => ({ id: m.id, nom: m.nom || "Sans nom", roles: "" })));
++        setCharge(false); return;
++      }
+       const a = await mesAcces(); setAcces(a);
+       await chargerPoles();
+       setMissions(await sbSelect("bellaia_missions", "select=*&order=date_prevue.asc.nullslast,created_at.desc"));
+@@ -64,7 +77,7 @@ export default function EspaceEquipe({ user, role, apercu, voirComme }: { user?:
+     } catch (e: any) { setErreur(String(e?.message || e)); }
+     setCharge(false);
+   };
+-  useEffect(() => { charger(); /* eslint-disable-next-line */ }, []);
++  useEffect(() => { charger(); /* eslint-disable-next-line */ }, [apercu ? voirComme : null]); // aperçu : rechargé (côté serveur) à chaque changement de personne
+ 
+   const nomMembre = (id?: string) => !id ? "Non attribuée" : (id === user?.id || (apercu && id === voirComme)) ? "Moi" : membres.find(m => m.id === id)?.nom || "Équipe";
+   const missionsVues = useMemo(() => apercu ? missions.filter(m => voirComme ? m.assigne_a === voirComme : !m.assigne_a) : missions, [missions, apercu, voirComme]);
+diff --git a/tests/iphone/t_apercu_droits.js b/tests/iphone/t_apercu_droits.js
+new file mode 100644
+index 0000000..dd9a536
+--- /dev/null
++++ b/tests/iphone/t_apercu_droits.js
+@@ -0,0 +1,39 @@
++// Aperçus « voir comme » (client, assistante, hôte BSH) : aucune lecture avec les droits de la fondatrice — SIMULATEUR Chromium
++// iPhone 13 (pas un iPhone réel), base simulée MOCK_ATELIER=1. Chaque requête émise pendant l'aperçu est enregistrée : seules les deux
++// exceptions de src/lib/apercuDroits.ts (liste de l'équipe pour choisir la personne, missions de la personne vue) partent avec le jeton
++// de la fondatrice ; tout le reste part avec la clé publique (droits d'un visiteur, contrôlés par la base).
++const { chromium, devices } = require('playwright');
++const BASE = process.env.BASE || 'http://localhost:3160'; const MOCK = 'http://localhost:54337';
++let ok = 0, n = 0; const t = (nom, v) => { n++; if (v) ok++; console.log(v ? '✅' : '❌', nom); };
++const F = '00000000-0000-0000-0000-0000000000f0';
++const jwt = sub => { const b = o => Buffer.from(JSON.stringify(o)).toString('base64url'); return `${b({ alg: 'HS256' })}.${b({ role: 'authenticated', sub, iss: MOCK + '/auth/v1', exp: Math.floor(Date.now() / 1000) + 7200 })}.x`; };
++const attendre = ms => new Promise(r => setTimeout(r, ms));
++const EXCEPTION = u => /\/rest\/v1\/rpc\/fondatrice_equipe$/.test(u.split('?')[0]) || (/\/rest\/v1\/bellaia_missions\?/.test(u) && /assigne_a=eq\.[0-9a-f-]{36}/.test(u));
++
++async function apercu(b, titre) {
++  const c = await b.newContext({ ...devices['iPhone 13'] });
++  await c.addInitScript(([u, tk]) => { localStorage.setItem('bellaia_user', JSON.stringify(u)); localStorage.setItem('bellaia_token', tk); localStorage.setItem('bellaia_expiry', String(Math.floor(Date.now() / 1000) + 7000)); }, [{ id: F, role: 'fondatrice', prenom: 'Fondatrice' }, jwt(F)]);
++  const p = await c.newPage(); const err = []; p.on('pageerror', e => err.push(String(e)));
++  await p.goto(BASE + '/'); await p.waitForSelector(`button[title="${titre}"]`, { timeout: 90000 });
++  const jetonF = jwt(F).split('.')[1];
++  const requetes = [];
++  p.on('request', r => { const u = r.url(); if (!u.startsWith(MOCK) || u.includes('/auth/v1/')) return; const a = r.headers()['authorization'] || ''; requetes.push({ u, fondatrice: a.includes(jetonF) }); });
++  await p.locator(`button[title="${titre}"]`).click(); await attendre(5000);
++  const texte = await p.locator('body').innerText();
++  return { c, p, err, requetes, texte };
++}
++
++(async () => {
++  const b = await chromium.launch();
++  for (const [nom, titre] of [['client', 'Prévisualiser espace client'], ['assistante', 'Prévisualiser le profil assistante'], ['hôte BSH', 'Prévisualiser espace hôte BSH']]) {
++    const { c, err, requetes, texte } = await apercu(b, titre);
++    const fautives = requetes.filter(r => r.fondatrice && !EXCEPTION(r.u));
++    t(`${nom} : ${requetes.length} lecture(s) pendant l'aperçu, aucune avec les droits de la fondatrice hors exceptions`, requetes.length > 0 && fautives.length === 0);
++    if (fautives.length) console.log('   requêtes fautives :', JSON.stringify(fautives.slice(0, 5).map(r => r.u.replace(MOCK, ''))));
++    t(`${nom} : jamais la table complète des stocks (prix d'achat) lue avec les droits de la fondatrice`, !requetes.some(r => r.fondatrice && /\/rest\/v1\/stocks\b/.test(r.u)));
++    t(`${nom} : bandeau « Mode aperçu · lecture seule » affiché, aucune erreur JavaScript`, /Mode aperçu · lecture seule/.test(texte) && err.length === 0);
++    await c.close();
++  }
++  await b.close();
++  console.log(`\nRÉSULTAT : ${ok}/${n}`); process.exit(ok === n ? 0 : 1);
++})();
+diff --git a/tests/unit/t_apercu_droits.js b/tests/unit/t_apercu_droits.js
+new file mode 100644
+index 0000000..75acfed
+--- /dev/null
++++ b/tests/unit/t_apercu_droits.js
+@@ -0,0 +1,29 @@
++// Aperçus « voir comme » : aucune lecture avec les droits de la fondatrice, sauf les deux exceptions justifiées.
++const path = require('path'); const { charger } = require('./charger_ts');
++const A = charger(path.join(__dirname, '../../src/lib/apercuDroits.ts'));
++let n = 0, ok = 0; const t = (l, c) => { n++; if (c) ok++; console.log(`${c ? '✓' : '✗'} ${l}`); };
++const SB = 'https://projet.supabase.co', O = 'https://bellaia.app';
++const P = '11111111-2222-3333-4444-555555555555', AUTRE = '99999999-2222-3333-4444-555555555555';
++const d = (url, m = 'GET', p = P) => A.droitsRequeteApercu(url, m, SB, O, p);
++t('lecture de stocks (prix d\'achat) : visiteur', d(`${SB}/rest/v1/stocks?select=*`) === 'visiteur');
++t('catalogue public : visiteur', d(`${SB}/rest/v1/v_catalogue_public?select=*`) === 'visiteur');
++t('mes_acces : visiteur (jamais « fondatrice »)', d(`${SB}/rest/v1/rpc/mes_acces`, 'POST') === 'visiteur');
++t('partenaire_mes_produits : visiteur', d(`${SB}/rest/v1/rpc/partenaire_mes_produits`, 'POST') === 'visiteur');
++t('liste de l\'équipe pour choisir la personne : fondatrice', d(`${SB}/rest/v1/rpc/fondatrice_equipe`, 'POST') === 'fondatrice');
++t('missions de la personne vue : fondatrice', d(`${SB}/rest/v1/bellaia_missions?assigne_a=eq.${P}&select=*`) === 'fondatrice');
++t('missions d\'une AUTRE personne : visiteur', d(`${SB}/rest/v1/bellaia_missions?assigne_a=eq.${AUTRE}&select=*`) === 'visiteur');
++t('toutes les missions (sans filtre) : visiteur', d(`${SB}/rest/v1/bellaia_missions?select=*`) === 'visiteur');
++t('filtre élargi par « or » : visiteur', d(`${SB}/rest/v1/bellaia_missions?assigne_a=eq.${P}&or=(assigne_a.is.null)`) === 'visiteur');
++t('filtre en double : visiteur', d(`${SB}/rest/v1/bellaia_missions?assigne_a=eq.${P}&assigne_a=neq.x`) === 'visiteur');
++t('aucune personne choisie : visiteur', d(`${SB}/rest/v1/bellaia_missions?assigne_a=eq.${P}`, 'GET', null) === 'visiteur');
++t('écriture sur les missions : jamais fondatrice', d(`${SB}/rest/v1/bellaia_missions?assigne_a=eq.${P}`, 'PATCH') === 'visiteur');
++t('fichiers privés (storage) : visiteur', d(`${SB}/storage/v1/object/sign/equipe-prive/x.pdf`, 'POST') === 'visiteur');
++t('session (auth/v1) inchangée', d(`${SB}/auth/v1/token?grant_type=refresh_token`, 'POST') === 'inchange');
++t('API interne (IA, paiements) : visiteur', d(`${O}/api/chat`, 'POST') === 'visiteur' && d(`/api/documents/liste`) === 'visiteur');
++t('connexion /api/auth inchangée', d(`/api/auth/login`, 'POST') === 'inchange');
++t('autre site : inchangé', d('https://fonts.example.com/a.css') === 'inchange');
++A.definirPersonneApercu('pas-un-uuid'); t('identifiant invalide refusé', A.personneApercu() === null);
++A.definirPersonneApercu(P.toUpperCase()); t('identifiant normalisé', A.personneApercu() === P);
++t('personne enregistrée utilisée par défaut', A.droitsRequeteApercu(`${SB}/rest/v1/bellaia_missions?assigne_a=eq.${P}`, 'GET', SB, O) === 'fondatrice');
++A.definirPersonneApercu(null); t('fin d\'aperçu : plus d\'exception', A.droitsRequeteApercu(`${SB}/rest/v1/bellaia_missions?assigne_a=eq.${P}`, 'GET', SB, O) === 'visiteur');
++console.log(`RÉSULTAT : ${ok}/${n}`); process.exit(ok === n ? 0 : 1);
+diff --git a/tests/unit/t_moteur_interne.js b/tests/unit/t_moteur_interne.js
+index 1b2c5b4..645680b 100644
+--- a/tests/unit/t_moteur_interne.js
++++ b/tests/unit/t_moteur_interne.js
+@@ -91,5 +91,18 @@ const NOW = new Date(2026, 11, 9, 10, 0, 0); // mercredi 9 décembre 2026, 10 h
+   t('où déposer une facture → Gestion › Fichiers', ro.actions[0]?.page === 'documents');
+   t('« Quels sont mes prochains événements ? » inchangé', oriente('Quels sont mes prochains événements ?') === 'evenements');
+ 
++  // Version installée sans certaines rubriques (cas de la production 0e1835f : ni atelier pédagogique, ni Bellaïa Documents, ni Voice Studio)
++  const pagesProd = ['food', 'documents', 'equipe', 'ia'];
++  ro = await M.consulter('Comment importer mes fiches pédagogiques ?', lire0, NOW, pagesProd);
++  t('version sans atelier : « pas encore dans cette version », aucun bouton', /pas encore dans cette version/.test(ro.texte) && !ro.actions.some(a => a.page === 'atelier_pedago'));
++  ro = await M.consulter('Où retrouver un document ?', lire0, NOW, pagesProd);
++  t('version sans Bellaïa Documents : signalé, aucun bouton', /pas encore dans cette version/.test(ro.texte) && ro.actions.length === 0);
++  ro = await M.consulter('Où est le Voice Studio ?', lire0, NOW, pagesProd);
++  t('Voice Studio absent : jamais présenté comme disponible', /pas encore dans cette version/.test(ro.texte) && ro.actions.length === 0);
++  ro = await M.consulter('Importer mes recettes', lire0, NOW, pagesProd);
++  t('rubrique présente : bouton conservé, sans mention', ro.actions[0]?.page === 'food' && !/pas encore/.test(ro.texte));
++  ro = await M.consulter('Comment dicter mes textes ?', lire0, NOW, ['voice_studio']);
++  t('Voice Studio présent : préversion signalée + bouton', /préversion/.test(ro.texte) && ro.actions[0]?.page === 'voice_studio');
++
+   console.log(`RÉSULTAT : ${ok}/${n}`); process.exit(ok === n ? 0 : 1);
+ })();
