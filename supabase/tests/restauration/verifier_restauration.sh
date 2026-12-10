@@ -67,11 +67,21 @@ $P -d restauration -c "create table if not exists auth.users (id uuid primary ke
 charger structure
 # Seconde passe de la structure auth : les déclencheurs sur auth.users (inscription → profil) appellent des fonctions
 # publiques créées par la structure publique ; ils ne peuvent être recréés qu'après elle.
-if [ -f "$S/auth_structure.sql" ]; then $P -d restauration -f "$S/auth_structure.sql" > "$T/auth_structure_2.log" 2>&1 || true
-  # seule la recréation des déclencheurs est attendue ici : « existe déjà » pour le reste
+# Seules les instructions CREATE TRIGGER sont rejouées (rejouer tout le fichier produirait des erreurs artificielles :
+# « multiple primary keys », « already exists »…). Toute erreur de cette seconde passe est donc réelle.
+if [ -f "$S/auth_structure.sql" ]; then
+  awk '/^CREATE (OR REPLACE )?(CONSTRAINT )?TRIGGER / {c=1} c {print} c && /;[[:space:]]*$/ {c=0}' "$S/auth_structure.sql" > "$T/auth_declencheurs.sql"
+  $P -d restauration -f "$T/auth_declencheurs.sql" > "$T/auth_structure_2.log" 2>&1 || true
   grep 'ERROR' "$T/auth_structure_2.log" | grep -v 'already exists' > "$T/auth2.err" || true
-  echo "auth_structure (seconde passe) : $(wc -l < "$T/auth2.err" | tr -d ' ') erreur(s) hors « existe déjà »"; classer "$T/auth2.err" auth_structure_2
+  echo "auth_structure (seconde passe, $(grep -ciE '^CREATE (OR REPLACE )?(CONSTRAINT )?TRIGGER ' "$T/auth_declencheurs.sql") déclencheur(s) rejoué(s)) : $(wc -l < "$T/auth2.err" | tr -d ' ') erreur(s)"; classer "$T/auth2.err" auth_structure_2
 fi
+# Métadonnées du stockage (storage.buckets, storage.objects) : leur structure appartient au service de stockage de
+# Supabase et n'est pas dans l'export. La base jetable n'en a qu'une version simplifiée : on y ajoute les colonnes
+# présentes dans l'en-tête COPY de l'export (type texte), pour charger et compter les lignes réellement sauvegardées.
+for t in buckets objects; do
+  cols=$(awk -v t="$t" '{ x=$0; gsub(/"/,"",x) } x ~ "^COPY storage\\."t" \\(" { sub(/^[^(]*\(/,"",x); sub(/\).*$/,"",x); gsub(/ /,"",x); print x; exit }' "$S/donnees.sql")
+  for c in $(echo "$cols" | tr ',' ' '); do $P -d restauration -c "alter table storage.$t add column if not exists \"$c\" text" >/dev/null 2>&1 || true; done
+done
 [ -n "$REFAUTH" ] && [ -f "$S/auth_donnees.sql" ] && charger auth_donnees replica
 # Les comptes (schéma auth) figurent aussi dans donnees.sql : chargés une seule fois (depuis auth_donnees.sql),
 # après contrôle que les deux exports sont identiques (sinon : ÉCART).
@@ -102,6 +112,11 @@ for ligne in $(grep -v '^#' "$REF" | tail -n +2); do
 done
 [ "$ecl" -eq 0 ] && echo "tables : $total sur $total identiques (production = export = restauré$( [ "$mv" -gt 0 ] && echo " ; $mv modifiée(s) pendant l'export : export = restauré"))" || ecarts=$((ecarts+ecl))
 
+# Métadonnées du stockage : lignes exportées = lignes restaurées (compartiments et références des fichiers).
+for t in buckets objects; do
+  e=$(lignes_copy "storage.$t"); o=$($P -d restauration -A -t -c "select count(*) from storage.$t" 2>/dev/null || echo "absente")
+  [ "$o" = "$e" ] && echo "stockage (métadonnées) storage.$t : $o / $e ligne(s) restaurée(s)" || { echo "ÉCART  stockage (métadonnées) storage.$t : export $e, restauré $o"; ecarts=$((ecarts+1)); }
+done
 echo "— 3. Fichiers du stockage et comptes"
 grep -v '^#' "$REFS" | while IFS="$(printf '\t')" read -r b n o e; do
   m=$(grep "^$b	" "$S/manifeste_stockage.tsv" || true)
