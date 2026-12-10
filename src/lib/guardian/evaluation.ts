@@ -17,11 +17,13 @@ export type EtatSauvegarde = {
   tables?: string | null; auth?: string | null; erreurs_attendues?: number | null; erreurs_inattendues?: number | null; ecarts?: number | null;
   execution?: string; derniere_reussite?: { date: string; archive?: string | null; execution?: string } | null;
   derniere_complete?: { date: string; archive?: string | null; execution?: string } | null;
+  /** Publiés par le workflow lui-même (droit de lecture de Guardian réduit au seul contenu du dépôt). */
+  executions?: Execution[]; alertes_ouvertes?: number | null;
 };
 export type Execution = { evenement: string; date: string; conclusion: string | null; url?: string };
 export type Mesures = {
   maintenant: string;
-  github: { etat: "ok" | "jeton_absent" | "refuse" | "erreur"; code?: number; guardian?: EtatSauvegarde | null; executions?: Execution[]; alertesOuvertes?: number | null; depot?: string };
+  github: { etat: "ok" | "jeton_absent" | "refuse" | "erreur"; code?: number; guardian?: EtatSauvegarde | null; executions?: Execution[]; alertesOuvertes?: number | null; depot?: string; jetonExpire?: string | null };
   supabase: { etat: "ok" | "erreur" | "non_configure"; code?: number; latenceMs?: number };
   version: { version?: string | null; date?: string | null; commit?: string | null; environnement?: string | null };
   vercel: { etat: "ok" | "non_configure" | "erreur"; deploiements?: { date: string; etat: string; commit?: string | null; url?: string }[] };
@@ -56,7 +58,8 @@ const fraction = (s?: string | null) => { const m = (s || "").match(/^(\d+) sur 
 
 export function evaluer(m: Mesures): Rapport {
   const I: Indicateur[] = [];
-  const g = m.github, e = g.guardian || null;
+  const g0 = m.github, e = g0.guardian || null;
+  const g = { ...g0, executions: g0.executions?.length ? g0.executions : e?.executions || [], alertesOuvertes: g0.alertesOuvertes ?? e?.alertes_ouvertes ?? null };
   const depot = g.depot || DEPOT_DEFAUT;
   // Accès au dépôt privé : sans lui, aucun indicateur de sauvegarde ne peut être affirmé.
   const accesKo: Statut | null = g.etat === "ok" ? null : g.etat === "jeton_absent" ? "intervention_requise" : "controle_impossible";
@@ -131,9 +134,12 @@ export function evaluer(m: Mesures): Rapport {
     }
   }
   // 8. Permissions du contrôleur (lecture seule)
-  I.push({ cle: "permissions", libelle: "Permissions du contrôle", statut: accesKo || "conforme", preuve: depot,
-    valeur: g.etat === "ok" ? "Lecture seule du dépôt privé : accès accordé" : `Lecture du dépôt privé : ${motifAcces}`,
-    detail: "Jeton à granularité fine, dépôt bellaia-sauvegardes uniquement, droits « Contents », « Actions » et « Issues » en lecture seule." });
+  const exp = g.jetonExpire ? new Date(g.jetonExpire.replace(" UTC", "Z").replace(" ", "T")) : null;
+  const joursExp = exp && !isNaN(+exp) ? (+exp - +new Date(m.maintenant)) / (24 * H) : null;
+  I.push({ cle: "permissions", libelle: "Permissions du contrôle", statut: accesKo || (joursExp != null && joursExp <= 14 ? "intervention_requise" : "conforme"), preuve: depot,
+    valeur: g.etat !== "ok" ? `Lecture du dépôt privé : ${motifAcces}`
+      : `Lecture seule du dépôt privé : accès accordé${joursExp != null ? (joursExp <= 14 ? ` ; le jeton expire le ${dateFr(exp!.toISOString())} : à renouveler` : ` ; jeton valable jusqu'au ${dateFr(exp!.toISOString())}`) : ""}`,
+    detail: "Jeton à granularité fine, dépôt bellaia-sauvegardes uniquement, droit « Contents » en lecture seule (rien d'autre)." });
   // 9. Alertes ouvertes (tickets du workflow)
   if (!accesKo) {
     const n = g.alertesOuvertes;
@@ -163,11 +169,47 @@ export function evaluer(m: Mesures): Rapport {
   return { date: m.maintenant, statut, indicateurs: I, interventions, resume };
 }
 
-// ─── Réponses vocales (6 questions de la fondatrice) ──────────────────────────────────────────────────────────
-export type QuestionGuardian = "sauvegardees" | "derniere" | "restauration" | "anomalies" | "entreprises" | "interventions";
+// ─── Solutions et missions de résolution (préparées, JAMAIS présentées comme appliquées) ─────────────────────
+export type Solution = { cle: string; libelle: string; statut: Statut; constat: string; solution: string; qui: "automatique" | "bellaia" | "fondatrice"; mission: { titre: string; details: string } };
+const LIEN_ACTIONS = "https://github.com/Renee-Lise/bellaia-sauvegardes/actions/workflows/sauvegarde.yml";
+const CATALOGUE: Record<string, { solution: string; qui: Solution["qui"] }> = {
+  derniere_sauvegarde: { solution: `Relancer une sauvegarde manuelle (${LIEN_ACTIONS} › Run workflow), puis lire le motif du ticket « sauvegarde » si elle échoue encore.`, qui: "bellaia" },
+  derniere_complete: { solution: `Lancer une sauvegarde complète manuelle (Run workflow, case « Sauvegarde complète » cochée) ; la prochaine complète automatique a lieu dimanche.`, qui: "bellaia" },
+  restauration: { solution: "Lire le journal de l'exécution, classer chaque erreur (attendue ou défaut), corriger le contrôle ou la sauvegarde, relancer ; aucune migration en production tant que le verdict n'est pas COMPLET.", qui: "bellaia" },
+  tables: { solution: "Comparer les tables en écart (journal de l'exécution), relancer la sauvegarde ; si l'écart persiste, analyser la table concernée.", qui: "bellaia" },
+  integrite: { solution: "Relancer la sauvegarde ; si les empreintes restent en écart, ne pas utiliser l'archive et analyser le journal.", qui: "bellaia" },
+  erreurs: { solution: "Analyser chaque erreur inattendue du journal ; corriger la cause (jamais en la masquant), puis relancer jusqu'au verdict COMPLET.", qui: "bellaia" },
+  automatisations: { solution: "Vérifier les exécutions planifiées : GitHub retarde parfois les tâches ; le contrôle « garde » relance une sauvegarde si aucune n'a réussi depuis 26 h.", qui: "automatique" },
+  alertes: { solution: "Lire le motif du ticket ouvert ; il se referme automatiquement à la prochaine sauvegarde COMPLET.", qui: "automatique" },
+  permissions: { solution: "Créer ou renouveler le jeton de lecture (guide iPhone : docs/guardian/GUIDE_JETON_GUARDIAN_IPHONE.md).", qui: "fondatrice" },
+  github: { solution: "Vérifier l'accès au dépôt privé (jeton de lecture) et l'état de GitHub (githubstatus.com).", qui: "fondatrice" },
+  supabase: { solution: "Vérifier l'état de Supabase (status.supabase.com) et que le projet n'est pas en pause (offre gratuite) ; aucune action sur la base sans votre accord.", qui: "bellaia" },
+  vercel: { solution: "Historique consultable dans le tableau de bord Vercel ; lecture automatique possible plus tard avec un jeton Vercel en lecture (non demandé).", qui: "fondatrice" },
+  version: { solution: "Vérifier /api/version sur l'application officielle.", qui: "bellaia" },
+};
+export function solutions(r: Rapport): Solution[] {
+  return r.indicateurs.filter(i => i.statut !== "conforme" && !(i.cle === "vercel" && i.statut === "non_verifie")).map(i => {
+    const c = CATALOGUE[i.cle] || { solution: "Analyser le point et proposer une correction.", qui: "bellaia" as const };
+    return { cle: i.cle, libelle: i.libelle, statut: i.statut, constat: i.valeur, solution: c.solution, qui: c.qui,
+      mission: { titre: `Résoudre : ${i.libelle} (${LIBELLE_STATUT[i.statut]})`.slice(0, 120),
+        details: `Constat (Guardian, ${dateFr(r.date)}) : ${i.valeur}\nSolution proposée : ${c.solution}\nPreuve : ${i.preuve || "—"}\nStatut : anomalie DÉTECTÉE, non corrigée. À clôturer seulement après une nouvelle vérification conforme.` } };
+  });
+}
+const QUI = { automatique: "se rétablit automatiquement", bellaia: "Bellaïa peut le traiter", fondatrice: "votre intervention est nécessaire" };
+
+// ─── Réponses vocales (questions de la fondatrice) ──────────────────────────────────────────────────────────
+export type QuestionGuardian = "sauvegardees" | "derniere" | "restauration" | "anomalies" | "entreprises" | "interventions" | "global" | "solutions" | "rapport" | "indisponibles";
+export type Indisponible = { libelle: string; chemin: string; disponibilite: string };
 
 export function questionGuardian(n: string): QuestionGuardian | null {
   // n : phrase normalisée (minuscules, sans accents)
+  if (/\b(rapport|bilan|point) (de |sur la )?securite\b/.test(n)) return "rapport";
+  if (/\bprepare (les |des |une )?solutions?\b|\bsolutions? possibles?\b|\bcomment (corriger|resoudre)\b/.test(n)) return "solutions";
+  if (/\bfonctionnalites?\b.*\b(indisponibles?|pas (encore )?disponibles?|manquantes?|inaccessibles?)\b|\bqu est ce qui (n est pas disponible|ne marche pas|ne fonctionne pas)\b/.test(n)) return "indisponibles";
+  if (/\b(est ce que )?tout (fonctionne|marche|va bien)\b|\best ce que bellaia (fonctionne|marche)\b/.test(n)) return "global";
+  if (/\bverifie (mes |les )?sauvegardes?\b/.test(n)) return "sauvegardees";
+  if (/\b(verifie|controle) la securite de (mes|nos) entreprises\b/.test(n)) return "entreprises";
+  if (/\b(identifie|detecte|liste) (les |des )?anomalies\b/.test(n)) return "anomalies";
   if (/\b(intervention|que dois je faire|quelles? operations?|action de ma part|necessite(nt)? (mon|ma))\b/.test(n) && /\b(intervention|operation|faire|action)\b/.test(n)) return "interventions";
   if (/\bentreprises?\b.*\bproteg|\bproteg.*\bentreprises?\b/.test(n)) return "entreprises";
   if (/\brestauration\b|\brestaurer\b/.test(n)) return "restauration";
@@ -180,7 +222,7 @@ export function questionGuardian(n: string): QuestionGuardian | null {
 const ind = (r: Rapport, cle: string) => r.indicateurs.find(i => i.cle === cle);
 const phrase = (i?: Indicateur) => i ? `${i.libelle} : ${i.valeur}.` : "";
 
-export function repondreGuardian(q: QuestionGuardian, r: Rapport): string {
+export function repondreGuardian(q: QuestionGuardian, r: Rapport, extra: { indisponibles?: Indisponible[] } = {}): string {
   const acces = ind(r, "permissions");
   const sansAcces = acces && acces.statut !== "conforme"
     ? `Je ne peux pas vérifier vos sauvegardes en ce moment : ${acces.valeur.replace(/^Lecture du dépôt privé : /, "")}. Cela ne veut pas dire qu'il n'y a pas de sauvegarde.` : null;
@@ -210,6 +252,27 @@ export function repondreGuardian(q: QuestionGuardian, r: Rapport): string {
         ? `Les données de toutes vos entreprises sont dans la même base : elles sont couvertes par la dernière sauvegarde validée (${ds.valeur}).`
         : `La protection n'est pas garantie au dernier contrôle : ${rs?.valeur || ds?.valeur || "aucun état lu"}.`;
       return `${base} ${tb ? tb.valeur + "." : ""} Les droits d'accès propres à chaque entreprise ne sont pas encore contrôlés automatiquement par Guardian : non vérifié. ${etatAu}`.replace(/\s+/g, " ").trim();
+    }
+    case "global": {
+      const p = r.indicateurs.filter(i => i.statut !== "conforme");
+      const graves = p.filter(i => ["echec", "intervention_requise", "controle_impossible", "anomalie"].includes(i.statut));
+      if (!graves.length) return `Oui. Sauvegardes, restauration et services contrôlés : conformes.${p.length ? ` Non vérifié : ${p.map(i => i.libelle.toLowerCase()).join(", ")}.` : ""} ${etatAu}`;
+      return `Non, pas entièrement : ${graves.map(i => `${i.libelle} (${LIBELLE_STATUT[i.statut]})`).join(", ")}. ${r.resume} Dites « prépare les solutions possibles » pour la suite. ${etatAu}`;
+    }
+    case "solutions": {
+      const sol = solutions(r);
+      if (!sol.length) return `Aucune anomalie à résoudre : rien à préparer. ${etatAu}`;
+      return `${sol.length} solution(s) préparée(s), rien n'est encore corrigé :\n${sol.map(x => `• ${x.libelle} — ${x.solution} (${QUI[x.qui]})`).join("\n")}\nJe peux préparer une mission de résolution pour chacune. ${etatAu}`;
+    }
+    case "rapport": {
+      const lignes = r.indicateurs.map(i => `• ${i.libelle} — ${LIBELLE_STATUT[i.statut]} : ${i.valeur}`);
+      const sol = solutions(r);
+      return `Rapport de sécurité — état global : ${LIBELLE_STATUT[r.statut]}. ${r.resume}\n${lignes.join("\n")}${sol.length ? `\nSolutions préparées (non appliquées) :\n${sol.map(x => `• ${x.libelle} : ${x.solution}`).join("\n")}` : ""}\n${etatAu}`;
+    }
+    case "indisponibles": {
+      const l = extra.indisponibles || [];
+      if (!l.length) return "Le registre des fonctionnalités de cette version ne signale aucune fonctionnalité indisponible.";
+      return `${l.length} fonctionnalité(s) pas encore en service dans cette version (registre des fonctionnalités) :\n${l.map(x => `• ${x.libelle} — ${x.disponibilite === "preversion" ? "préversion" : "en préparation"} (${x.chemin})`).join("\n")}`;
     }
     case "interventions": {
       if (!r.interventions.length) return `Aucune opération ne nécessite votre intervention. ${r.resume} ${etatAu}`;

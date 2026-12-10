@@ -1,6 +1,6 @@
 // Bellaïa Guardian — état des sauvegardes et des services, réservé à la fondatrice (lecture seule).
 // Sources : dépôt PRIVÉ bellaia-sauvegardes (etat/guardian.json, exécutions, alertes) via un jeton GitHub à granularité
-// fine en LECTURE SEULE (GUARDIAN_GITHUB_TOKEN, variable serveur, jamais renvoyée) ; santé de Supabase ; version servie.
+// fine, droit « Contents » en LECTURE SEULE (GUARDIAN_GITHUB_TOKEN, variable serveur, jamais renvoyée) ; santé de Supabase ; version servie.
 // Aucun secret, aucune donnée personnelle, aucune archive n'est lue ni renvoyée : seulement des indicateurs et des liens.
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
@@ -12,28 +12,28 @@ const SB_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
 const DEPOT = "Renee-Lise/bellaia-sauvegardes";
 const API = `https://api.github.com/repos/${DEPOT}`;
 
-async function lireJson(url: string, jeton: string): Promise<{ code: number; json?: any }> {
+async function lireJson(url: string, jeton: string): Promise<{ code: number; json?: any; expire?: string | null }> {
   const ctrl = new AbortController(); const minuterie = setTimeout(() => ctrl.abort(), 8000);
   try {
     const r = await fetch(url, { headers: { Authorization: `Bearer ${jeton}`, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "bellaia-guardian" }, cache: "no-store", signal: ctrl.signal });
-    return { code: r.status, json: r.ok ? await r.json() : undefined };
+    // Date d'expiration du jeton (en-tête public de GitHub) : Guardian prévient 14 jours avant ; le jeton lui-même n'est jamais renvoyé.
+    return { code: r.status, json: r.ok ? await r.json() : undefined, expire: r.headers.get("github-authentication-token-expiration") };
   } catch { return { code: 0 }; } finally { clearTimeout(minuterie); }
 }
 
+// Droit minimal : lecture du CONTENU du dépôt privé (un seul fichier, etat/guardian.json). Les exécutions et les alertes
+// y sont publiées par le workflow lui-même : ni « Actions » ni « Issues » ne sont demandés au jeton.
 async function mesurerGithub(): Promise<Mesures["github"]> {
   const jeton = process.env.GUARDIAN_GITHUB_TOKEN;
-  if (!jeton) return { etat: "jeton_absent", depot: `https://github.com/${DEPOT}` };
-  const [etat, runs, issues] = await Promise.all([
-    lireJson(`${API}/contents/etat/guardian.json?ref=main`, jeton),
-    lireJson(`${API}/actions/workflows/sauvegarde.yml/runs?per_page=8`, jeton),
-    lireJson(`${API}/issues?labels=sauvegarde&state=open&per_page=20`, jeton),
-  ]);
-  if (runs.code === 401 || runs.code === 403 || runs.code === 404) return { etat: "refuse", code: runs.code, depot: `https://github.com/${DEPOT}` };
-  if (!runs.json) return { etat: "erreur", code: runs.code || undefined, depot: `https://github.com/${DEPOT}` };
+  const depot = `https://github.com/${DEPOT}`;
+  if (!jeton) return { etat: "jeton_absent", depot };
+  const etat = await lireJson(`${API}/contents/etat/guardian.json?ref=main`, jeton);
+  if (etat.code === 401 || etat.code === 403) return { etat: "refuse", code: etat.code, depot };
+  if (etat.code === 404) return { etat: "ok", guardian: null, depot, jetonExpire: etat.expire || null };
+  if (!etat.json?.content) return { etat: "erreur", code: etat.code || undefined, depot };
   let guardian: EtatSauvegarde | null = null;
-  if (etat.json?.content) { try { guardian = JSON.parse(Buffer.from(etat.json.content, "base64").toString("utf8")); } catch { guardian = null; } }
-  const executions = (runs.json.workflow_runs || []).map((r: any) => ({ evenement: r.event, date: r.created_at, conclusion: r.conclusion, url: r.html_url }));
-  return { etat: "ok", guardian, executions, alertesOuvertes: Array.isArray(issues.json) ? issues.json.filter((i: any) => !i.pull_request).length : null, depot: `https://github.com/${DEPOT}` };
+  try { guardian = JSON.parse(Buffer.from(etat.json.content, "base64").toString("utf8")); } catch { return { etat: "erreur", depot }; }
+  return { etat: "ok", guardian, depot, jetonExpire: etat.expire || null };
 }
 
 async function mesurerSupabase(): Promise<Mesures["supabase"]> {

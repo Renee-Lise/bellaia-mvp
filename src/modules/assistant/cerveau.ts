@@ -8,7 +8,8 @@ import { consulter } from "../../lib/moteurInterne";
 import { COMMANDES, type Intention, type Cible } from "./intentions";
 import { nouveau, confirmationAjout, correspondants, resumer, type Souvenir } from "./memoire";
 
-import { repondreGuardian, dateFr } from "../../lib/guardian/evaluation";
+import { repondreGuardian, dateFr, solutions } from "../../lib/guardian/evaluation";
+import { REGISTRE } from "../../lib/registreFonctionnalites";
 import type { Lecture } from "../../lib/guardian/client";
 export type Etape = "attente" | "ecoute" | "transcription" | "analyse" | "action" | "reponse" | "erreur" | "confirmation";
 export const LIBELLE_ETAPE: Record<Etape, string> = {
@@ -52,7 +53,16 @@ export async function repondre(i: Intention, ctx: Contexte): Promise<Reponse> {
       const l = ctx.guardian ? await ctx.guardian().catch(() => null) : null;
       if (!l || !l.rapport) return { texte: `Je ne peux pas lire l'état des sauvegardes en ce moment${l?.erreur ? ` (${l.erreur})` : ""} : contrôle impossible. Cela ne veut pas dire qu'il n'y a pas de sauvegarde.`, propositions: ouvrir, etat: "erreur" };
       const avert = l.source === "dernier_connu" ? `Attention : lecture en direct impossible (${l.erreur || "réseau"}). Voici le dernier état connu, du ${dateFr(l.rapport.date)}.\n` : "";
-      return { texte: avert + repondreGuardian(i.question, l.rapport), propositions: ouvrir };
+      const indisponibles = REGISTRE.filter(f => f.disponibilite !== "production").map(f => ({ libelle: f.libelle, chemin: f.chemin, disponibilite: f.disponibilite }));
+      let texte = avert + repondreGuardian(i.question, l.rapport, { indisponibles });
+      if (i.question === "interventions") { const a = await consulterTout(["Quelles actions requises ?"], ctx); if (a.length) texte += "\n\nActions requises dans Bellaïa :\n" + a.join("\n"); }
+      if (i.question === "solutions" || i.question === "rapport") {
+        const missions: Proposition[] = solutions(l.rapport).filter(x => x.qui !== "automatique").slice(0, 3)
+          .map(x => ({ libelle: `Préparer la mission : ${x.libelle}`, page: "equipe", brouillon: { cle: "bellaia_brouillon_mission", valeur: { titre: x.mission.titre, details: x.mission.details, origine: "Bellaïa Guardian" } } }))
+          .filter(x => connue(x, ctx.pagesConnues));
+        return { texte, propositions: [...missions, ...ouvrir] };
+      }
+      return { texte, propositions: ouvrir };
     }
     case "brief": {
       const textes = await consulterTout(["Quelles actions requises ?", "Qu'est-ce qui est en retard ?", "Quels rendez-vous aujourd'hui ?", "Quelles échéances cette semaine ?", "Quels stocks en rupture ?"], ctx);

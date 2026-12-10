@@ -4,7 +4,7 @@ import React, { useState, useEffect, useCallback, useRef } from "react";
 import BellaiaLogo from "@/components/BellaiaLogo";
 import { droitsRequeteApercu } from "@/lib/apercuDroits";
 import { consulter as consulterInterne, lecteurSupabase, iaIndisponible, messageIaIndisponible } from "@/lib/moteurInterne";
-import { PREMIUM_ACTIF, COQUE_PREMIUM } from "@/design/premium";
+import { PREMIUM_ACTIF, SIGNATURE_FONDATRICE_PRODUCTION, COQUE_PREMIUM } from "@/design/premium";
 import { PAGES_SIGNATURE, HUBS as HUBS_SIGNATURE, parentDe as parentSignature, type Section as SectionSignature } from "@/modules/signature/navigation";
 import { BarreSignature, EnTeteSignature } from "@/modules/signature/CoqueSignature";
 import { HubSignature, EspacesAccueil } from "@/modules/signature/HubSignature";
@@ -14913,9 +14913,11 @@ export default function BellaiaApp() {
   useEffect(() => { if (invitation && user && !InvitComp) import("../modules/portails/InvitationAccepter").then(m => setInvitComp(() => m.default)).catch(e => rechargerSiVersionObsolete(e, "InvitationAccepter")); }, [invitation, user, InvitComp]);
   const [activeF, setActiveF] = useState("dashboard");
   const roleNav = (user as any)?.role;
+  // Visuels premium : préversions ; en production, fondatrice seule si le sous-lot A2-0 est activé (jamais les autres rôles).
+  const premiumF = PREMIUM_ACTIF || (SIGNATURE_FONDATRICE_PRODUCTION && roleNav === "fondatrice");
   const groupes = roleNav === "assistante" ? NAV_GROUPES_ASSISTANTE : NAV_GROUPES;
   // Bellaïa Signature (navigation en 5 entrées) : fondatrice, en prévisualisation tant que le GO de production n'est pas donné.
-  const signature = PREMIUM_ACTIF && roleNav === "fondatrice";
+  const signature = premiumF && roleNav === "fondatrice";
   const pageAutorisee = (id: string) => groupes.some(g => g.pages.some(([x]) => x === id)) || (signature && PAGES_SIGNATURE.includes(id));
   // Rubrique mémorisée PAR RÔLE et restaurée seulement si elle figure dans la navigation autorisée
   // de ce rôle (une assistante ne peut jamais rouvrir une page de la fondatrice).
@@ -14928,7 +14930,7 @@ export default function BellaiaApp() {
     restaureF.current = roleNav;
     // Route /voix (raccourci iOS « Dis Bellaïa ») : ouverture directe de l'assistante vocale
     let ouvrirVoix = false; try { const u = new URL(window.location.href); ouvrirVoix = u.searchParams.get("ouvrir") === "voix"; if (ouvrirVoix) { u.searchParams.delete("ouvrir"); window.history.replaceState(window.history.state, "", u.pathname + u.search + u.hash); } } catch {}
-    setActiveF(ouvrirVoix && PREMIUM_ACTIF && roleNav === "fondatrice" ? "voix" : permis ? m! : accueil);
+    setActiveF(ouvrirVoix && premiumF && roleNav === "fondatrice" ? "voix" : permis ? m! : accueil);
     if (permis && m !== accueil) journaliser("ecran_restaure", { module: m! });
   }, [roleNav]);
   useEffect(() => { if (roleNav && restaureF.current === roleNav) { memoriserEcran("f:" + roleNav, activeF); memoriserEcran("dernier", activeF === "bsh" ? "bsh/" + (ecranMemorise("bsh-sec") || "dash") : activeF); } }, [activeF, roleNav]);
@@ -15188,7 +15190,7 @@ export default function BellaiaApp() {
 
   // ── Espace Fondatrice
   const views = {
-    dashboard:   PREMIUM_ACTIF ? (signature ? <><EspacesAccueil onOuvrir={allerA} nbActions={badgeActions.valeur}/><PortailFondatriceWrapper user={user} goto={allerA}/></> : <PortailFondatriceWrapper user={user} goto={allerA}/>) : <DashF user={user} goto={setActiveF}/>,
+    dashboard:   premiumF ? (signature ? <><EspacesAccueil onOuvrir={allerA} nbActions={badgeActions.valeur}/><PortailFondatriceWrapper user={user} goto={allerA}/></> : <PortailFondatriceWrapper user={user} goto={allerA}/>) : <DashF user={user} goto={setActiveF}/>,
     // Bellaïa Signature : espaces de travail, pôles, fichiers, compte, Import Studio, Bellaïa Play (prévisualisation)
     ...(signature ? Object.fromEntries(Object.keys(HUBS_SIGNATURE).map(h => [h, <HubSignature key={h} id={h} onOuvrir={allerA} onApercu={(t: any) => { setPreview(t); setActiveUnivers(t === "hote" ? "bsh" : null); }} onDeconnexion={deconnexion}/>])) : {}),
     ...(signature ? { import_studio: <ModuleEquipe nom="ImportStudio" props={{ onPage: allerA }} libelle="d'Import Studio"/>, jeux: <ModuleEquipe nom="CentreJeux" props={{ onPage: allerA }} libelle="de Bellaïa Play"/>,
@@ -15215,7 +15217,7 @@ export default function BellaiaApp() {
     core_rapports: <ModuleEquipe nom="ValidationRapports" props={{}} libelle="de Bellaïa Core"/>,
     candidatures: <ModuleEquipe nom="Candidatures" props={{}} libelle="des candidatures"/>,
     consignes:   <ModuleEquipe nom="BibliothequeConsignes" props={{}} libelle="de la bibliothèque de consignes"/>,
-    calendrier:  PREMIUM_ACTIF ? <CalendrierFondatriceWrapper user={user}/> : <CalendrierP1 user={user}/>,
+    calendrier:  premiumF ? <CalendrierFondatriceWrapper user={user}/> : <CalendrierP1 user={user}/>,
     biblio:      <BibliothequeF user={user}/>,
     bsh:         <BSHF produits={bshProd} setProduits={setBshProd} commandes={bshCmds} setCommandes={setBshCmds} clientes={bshCli} setClientes={setBshCli} evenements={bshEvts} setEvenements={setBshEvts}/>,
     bsh_members: <BSHMembersAdmin user={user}/>,
@@ -15256,7 +15258,7 @@ export default function BellaiaApp() {
   };
 
   // Coque fondatrice : identité premium (nuit, or champagne) en prévisualisation ; inchangée en production.
-  const K: any = PREMIUM_ACTIF ? { ...B, night: COQUE_PREMIUM.fond, deep: COQUE_PREMIUM.barre, border: COQUE_PREMIUM.ligne, gold: COQUE_PREMIUM.or, muted: COQUE_PREMIUM.doux, mutedL: COQUE_PREMIUM.doux, cream: COQUE_PREMIUM.texte } : B;
+  const K: any = premiumF ? { ...B, night: COQUE_PREMIUM.fond, deep: COQUE_PREMIUM.barre, border: COQUE_PREMIUM.ligne, gold: COQUE_PREMIUM.or, muted: COQUE_PREMIUM.doux, mutedL: COQUE_PREMIUM.doux, cream: COQUE_PREMIUM.texte } : B;
   // ── Bellaïa Signature : coque fondatrice (5 entrées, espaces de travail, Bellaïa toujours accessible).
   // Tous les écrans existants restent joignables ; seule la présentation de la navigation change.
   if (signature) {
@@ -15337,7 +15339,7 @@ export default function BellaiaApp() {
           ))}
         </div>
       )}
-      <div style={{flex:1,overflowY:"auto",padding:activeF==="bsh"||(PREMIUM_ACTIF&&activeF==="dashboard")?"0 0 70px":"14px 12px 84px"}}>
+      <div style={{flex:1,overflowY:"auto",padding:activeF==="bsh"||(premiumF&&activeF==="dashboard")?"0 0 70px":"14px 12px 84px"}}>
         <GardeModule key={activeF} nom={activeF}>{views[activeF] ?? <PlaceholderModule ico="🔧" nom={activeF} desc="Module en construction"/>}</GardeModule>
         <div style={{textAlign:"center",fontSize:10,color:K.muted,padding:"18px 0 6px"}}>
           Bellaïa · version {VERSION_APP} · <button onClick={()=>window.dispatchEvent(new Event("bellaia-ouvrir-diagnostic"))} style={{background:"none",border:"none",color:K.muted,textDecoration:"underline",fontSize:10,padding:"6px 2px",cursor:"pointer"}}>Diagnostic</button>

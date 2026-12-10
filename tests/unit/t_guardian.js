@@ -64,4 +64,32 @@ t('Q6', q('Quelles opérations nécessitent mon intervention ?') === 'interventi
 t('ouvrir Guardian', (() => { const i = I.comprendre('ouvre Guardian'); return i.type === 'ouvrir' && i.cible.page === 'guardian'; })());
 t('non-régression : brief', I.comprendre('fais le point').type === 'brief');
 t('non-régression : diagnostic', I.comprendre('lance un diagnostic').type === 'consulter');
+
+// 6. Nouvelles questions (11/12) : global, solutions, rapport, indisponibles
+t('Q « tout fonctionne »', q('Bellaïa, est-ce que tout fonctionne correctement ?') === 'global');
+t('Q « vérifie mes sauvegardes »', q('Vérifie mes sauvegardes') === 'sauvegardees');
+t('Q « sécurité de mes entreprises »', q('Vérifie la sécurité de mes entreprises') === 'entreprises');
+t('Q « identifie les anomalies »', q('Identifie les anomalies') === 'anomalies');
+t('Q « fonctionnalités indisponibles »', q('Quelles fonctionnalités sont indisponibles ?') === 'indisponibles');
+t('Q « tâches nécessitent mon intervention »', q('Quelles tâches nécessitent mon intervention ?') === 'interventions');
+t('Q « prépare les solutions »', q('Prépare les solutions possibles') === 'solutions');
+t('Q « rapport de sécurité »', q('Fais-moi un rapport de sécurité') === 'rapport');
+t('non-régression : « recherche les anomalies de Bellaïa » → diagnostic', I.comprendre('Recherche les anomalies de Bellaïa').type === 'consulter');
+const rok = G.evaluer(base());
+t('global conforme : « Oui », non vérifié nommé', /^Oui\./.test(G.repondreGuardian('global', rok)) && /Non vérifié : vercel/.test(G.repondreGuardian('global', rok)));
+t('solutions : rien à préparer si conforme (Vercel non vérifié exclu)', G.solutions(rok).length === 0 && /Aucune anomalie à résoudre/.test(G.repondreGuardian('solutions', rok)));
+const rko = G.evaluer(base({ github: { etat: 'ok', guardian: ko, executions: [{ evenement: 'workflow_dispatch', date: '2026-12-10T17:52:00Z', conclusion: 'failure' }], alertesOuvertes: 1 } }));
+const sol = G.solutions(rko);
+t('solutions préparées pour chaque anomalie', sol.length >= 4 && sol.some(x => x.cle === 'restauration'));
+t('mission : « détectée, non corrigée », jamais « corrigée »', sol.every(x => /DÉTECTÉE, non corrigée/.test(x.mission.details)) && !sol.some(x => /a été corrigée|est corrigée/.test(x.mission.details)));
+t('global en échec : « Non, pas entièrement »', /^Non, pas entièrement/.test(G.repondreGuardian('global', rko)));
+t('rapport : statut global + solutions non appliquées', /Rapport de sécurité — état global : Échec/.test(G.repondreGuardian('rapport', rko)) && /non appliquées/.test(G.repondreGuardian('rapport', rko)));
+t('indisponibles : depuis le registre fourni', /2 fonctionnalité/.test(G.repondreGuardian('indisponibles', rok, { indisponibles: [{ libelle: 'A', chemin: 'x', disponibilite: 'preversion' }, { libelle: 'B', chemin: 'y', disponibilite: 'preparation' }] })));
+// 7. Droit minimal : exécutions et alertes lues dans guardian.json ; expiration du jeton
+const viaJson = G.evaluer(base({ github: { etat: 'ok', guardian: { ...reussi, executions: execs, alertes_ouvertes: 0 } } }));
+t('exécutions et alertes lues dans guardian.json (droit « Contents » seul)', val(viaJson, 'automatisations').statut === 'conforme' && val(viaJson, 'alertes').statut === 'conforme');
+const bientot = G.evaluer(base({ github: { etat: 'ok', guardian: reussi, executions: execs, alertesOuvertes: 0, jetonExpire: '2026-12-20 10:00:00 UTC' } }));
+t('jeton expirant sous 14 jours : intervention requise', val(bientot, 'permissions').statut === 'intervention_requise' && /expire le 20\/12\/2026/.test(val(bientot, 'permissions').valeur));
+const loin = G.evaluer(base({ github: { etat: 'ok', guardian: reussi, executions: execs, alertesOuvertes: 0, jetonExpire: '2027-03-10 10:00:00 UTC' } }));
+t('jeton valable : conforme avec date', val(loin, 'permissions').statut === 'conforme' && /valable jusqu'au 10\/03\/2027/.test(val(loin, 'permissions').valeur));
 console.log(`${ok}/${n} réussis`); process.exit(ok === n ? 0 : 1);

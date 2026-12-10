@@ -3,7 +3,7 @@
 // Données réelles et datées (route /api/guardian) ; en cas d'erreur réseau : dernier état connu, daté, jamais « 0 ».
 import React, { useCallback, useEffect, useState } from "react";
 import { IconeSignature, SIG } from "../signature/IconeSignature";
-import { LIBELLE_STATUT, dateFr, type Statut, type Indicateur } from "../../lib/guardian/evaluation";
+import { LIBELLE_STATUT, dateFr, solutions, type Statut, type Indicateur } from "../../lib/guardian/evaluation";
 import { lireRapportGuardian, type Lecture } from "../../lib/guardian/client";
 
 const COULEUR: Record<Statut, string> = {
@@ -73,6 +73,18 @@ export default function TableauGuardian({ onPage }: { onPage?: (p: string) => vo
         {r.interventions.length ? r.interventions.map(i => <Ligne key={i.cle} i={i} />)
           : <div style={{ padding: "0 16px 14px", fontFamily: SIG.sans, fontSize: 13.5, color: SIG.doux }}>Aucune : Bellaïa surveille et vous préviendra si votre action devient indispensable.</div>}
       </div>
+
+      {(() => { const sol = solutions(r); return sol.length ? <div data-test="guardian-solutions" style={{ marginTop: 16, borderRadius: 18, background: SIG.nuit2, border: `1px solid ${SIG.ligne}` }}>
+        <div style={{ padding: "14px 16px 4px", fontFamily: SIG.serif, fontSize: 19 }}>Solutions préparées</div>
+        <div style={{ padding: "0 16px 8px", fontFamily: SIG.sans, fontSize: 12, color: SIG.tresDoux }}>Détectées et préparées : rien n'est corrigé tant qu'une nouvelle vérification n'est pas conforme.</div>
+        {sol.map(x => <div key={x.cle} data-test={`guardian-solution-${x.cle}`} style={{ padding: "12px 16px", borderTop: `1px solid ${SIG.ligne}` }}>
+          <div style={{ display: "flex", justifyContent: "space-between", gap: 10 }}><div style={{ fontFamily: SIG.sans, fontSize: 14, fontWeight: 600 }}>{x.libelle}</div><Puce s={x.statut} /></div>
+          <div style={{ fontFamily: SIG.sans, fontSize: 13, color: SIG.doux, marginTop: 6, lineHeight: 1.45 }}>{x.solution}</div>
+          <div style={{ fontFamily: SIG.sans, fontSize: 12, color: SIG.tresDoux, marginTop: 4 }}>{x.qui === "fondatrice" ? "Votre intervention est nécessaire." : x.qui === "automatique" ? "Se rétablit automatiquement." : "Bellaïa peut le traiter."}</div>
+          {onPage && x.qui !== "automatique" && <button data-test={`guardian-mission-${x.cle}`} onClick={() => { try { sessionStorage.setItem("bellaia_brouillon_mission", JSON.stringify({ titre: x.mission.titre, details: x.mission.details, origine: "Bellaïa Guardian" })); } catch { /* rien */ } onPage("equipe"); }}
+            style={{ marginTop: 10, minHeight: 40, padding: "0 14px", borderRadius: 12, border: `1px solid ${SIG.ligneForte}`, background: "transparent", color: SIG.or, fontFamily: SIG.sans, fontSize: 13 }}>Préparer une mission de résolution</button>}
+        </div>)}
+      </div> : null; })()}
 
       {groupes.map(([titre, cles]) => {
         const lignes = cles.map(c => r.indicateurs.find(i => i.cle === c)).filter(Boolean) as Indicateur[];
