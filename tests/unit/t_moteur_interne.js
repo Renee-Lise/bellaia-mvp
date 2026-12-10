@@ -67,5 +67,29 @@ const NOW = new Date(2026, 11, 9, 10, 0, 0); // mercredi 9 décembre 2026, 10 h
   t('session expirée : PAS une indisponibilité IA', !M.iaIndisponible(401, 'Session expirée.'));
   t('message : français, sans dépense, alternatives listées', /indisponible/.test(M.messageIaIndisponible('credit balance')) && /Aucune dépense/.test(M.messageIaIndisponible('')) && /crédit du fournisseur épuisé/.test(M.messageIaIndisponible('credit balance')) && /prochains événements/.test(M.messageIaIndisponible('')));
 
+  // Orientation (retour de recette du 09/12) : où déposer ≠ où retrouver ≠ brouillons ≠ importer ≠ idée ≠ mission
+  const oriente = q => M.comprendre(q, NOW)?.sujet;
+  t('« Où mettre mes fichiers et documents ? » = orientation (pas les brouillons)', oriente('Où mettre mes fichiers et documents ?') === 'orientation');
+  t('« Quels documents sont en brouillon ? » reste une consultation', oriente('Quels documents sont en brouillon ?') === 'documents');
+  t('« Mes factures en brouillon » reste une consultation', oriente('Mes factures en brouillon') === 'documents');
+  const lire0 = async () => [];
+  let ro = await M.consulter('Où mettre mes fichiers et documents ?', lire0, NOW);
+  t('où déposer : Import Studio annoncé « en préparation » + dépôts par pôle', /Import Studio\) \(en préparation\)/.test(ro.texte) && /Importer des recettes/.test(ro.texte) && /Déposer une facture/.test(ro.texte));
+  t('où déposer : aucun bouton vers une rubrique inexistante', ro.actions.every(a => a.page) && !ro.actions.some(a => /Import Studio/.test(a.libelle)));
+  t('où déposer : boutons Food et Fichiers proposés', ro.actions.some(a => a.page === 'food') && ro.actions.some(a => a.page === 'documents'));
+  ro = await M.consulter('Importer mes recettes', lire0, NOW);
+  t('importer mes recettes → Bella\'Food (bouton)', ro.actions[0]?.page === 'food' && /Food › Bella'Food › Importer/.test(ro.texte));
+  ro = await M.consulter('Comment importer mes fiches pédagogiques ?', lire0, NOW);
+  t('importer mes fiches → atelier pédagogique (préversion signalée)', ro.actions.some(a => a.page === 'atelier_pedago') && /préversion/.test(ro.texte));
+  ro = await M.consulter('Où retrouver un document ?', lire0, NOW);
+  t('où retrouver → Bellaïa Documents', ro.actions.some(a => a.page === 'documents_bib'));
+  ro = await M.consulter('Ajouter une idée de production', lire0, NOW);
+  t('ajouter une idée → boîte à idées', ro.actions.some(a => a.page === 'atelier_pedago') && /Idées/.test(ro.texte));
+  ro = await M.consulter('Créer une mission pour mon assistante', lire0, NOW);
+  t('créer une mission → Équipe › ＋ Mission', ro.actions[0]?.page === 'equipe' && /＋ Mission/.test(ro.texte));
+  ro = await M.consulter('Où déposer une facture ?', lire0, NOW);
+  t('où déposer une facture → Gestion › Fichiers', ro.actions[0]?.page === 'documents');
+  t('« Quels sont mes prochains événements ? » inchangé', oriente('Quels sont mes prochains événements ?') === 'evenements');
+
   console.log(`RÉSULTAT : ${ok}/${n}`); process.exit(ok === n ? 0 : 1);
 })();
