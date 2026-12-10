@@ -1,0 +1,58 @@
+-- Scénarios 0161 sur base jetable (données FICTIVES). Chaque scénario affiche OK ou ÉCHEC.
+\set ON_ERROR_STOP 0
+create or replace function pg_temp.en(sub text) returns void language plpgsql as $$ begin
+  perform set_config('request.jwt.claims', json_build_object('sub', sub, 'role', 'authenticated')::text, false); end $$;
+create or replace function pg_temp.ok(nom text, cond boolean) returns void language plpgsql as $$ begin raise notice '% %', case when cond then 'OK   ' else 'ÉCHEC' end, nom; end $$;
+create or replace function pg_temp.refus(nom text, sql text) returns void language plpgsql as $$ begin
+  begin execute sql; raise notice 'ÉCHEC %', nom; exception when others then raise notice 'OK    %', nom; end; end $$;
+reset role;
+insert into public.profiles (id, prenom, role) values ('00000000-0000-0000-0000-0000000000f0', 'F', 'fondatrice'), ('00000000-0000-0000-0000-0000000000a1', 'Assist', 'cliente'), ('00000000-0000-0000-0000-0000000000c1', 'Cli1', 'cliente'), ('00000000-0000-0000-0000-0000000000c2', 'Cli2', 'cliente') on conflict do nothing;
+insert into public.bellaia_permissions (user_id, permission, univers) values ('00000000-0000-0000-0000-0000000000a1', 'fidelite.gerer', 'FOOD');
+grant usage on schema public to authenticated, anon;
+grant select, insert, update, delete on all tables in schema public to authenticated;
+set role authenticated;
+select pg_temp.en('00000000-0000-0000-0000-0000000000a1');
+insert into public.fidelite_programmes (id, entreprise, pole, nom, type, regles) values ('11111111-0000-0000-0000-000000000001', 'Bella''Studio', 'FOOD', 'Gourmet Club', 'points', '{"pointsParEuro":1}');
+select pg_temp.ok('collaboratrice autorisée (FOOD) : crée un programme, en brouillon', (select statut from public.fidelite_programmes where id = '11111111-0000-0000-0000-000000000001') = 'brouillon');
+select pg_temp.refus('collaboratrice : activation refusée (fondatrice seule)', $q$update public.fidelite_programmes set statut = 'actif' where id = '11111111-0000-0000-0000-000000000001'$q$);
+select pg_temp.refus('collaboratrice : programme d''un autre pôle (BSH) refusé', $q$insert into public.fidelite_programmes (entreprise, pole, nom, type) values ('Bella''Studio', 'BSH', 'x', 'points')$q$);
+select pg_temp.en('00000000-0000-0000-0000-0000000000f0');
+update public.fidelite_programmes set statut = 'actif' where id = '11111111-0000-0000-0000-000000000001';
+select pg_temp.ok('fondatrice : activation horodatée', (select valide_le is not null and statut = 'actif' from public.fidelite_programmes where id = '11111111-0000-0000-0000-000000000001'));
+insert into public.fidelite_programmes (id, entreprise, pole, nom, type) values ('11111111-0000-0000-0000-000000000002', 'Vil''Dor Pâtisse', 'VILDOR', 'Vil''Dor', 'tampons');
+insert into public.fidelite_cartes (id, programme_id, client_id, jeton_empreinte, inscrite_par) values ('22222222-0000-0000-0000-000000000001', '11111111-0000-0000-0000-000000000001', '00000000-0000-0000-0000-0000000000c1', repeat('a', 64), 'qr');
+select pg_temp.refus('pas de doublon : 2e carte active pour la même cliente et le même programme', $q$insert into public.fidelite_cartes (programme_id, client_id, jeton_empreinte) values ('11111111-0000-0000-0000-000000000001', '00000000-0000-0000-0000-0000000000c1', repeat('b', 64))$q$);
+select pg_temp.refus('QR : un jeton en clair (pas une empreinte) est refusé', $q$insert into public.fidelite_cartes (programme_id, client_id, jeton_empreinte) values ('11111111-0000-0000-0000-000000000001', '00000000-0000-0000-0000-0000000000c2', 'BLY1.ABCDEF')$q$);
+select pg_temp.en('00000000-0000-0000-0000-0000000000a1');
+insert into public.fidelite_mouvements (carte_id, programme_id, type, valeur, reference, source) values ('22222222-0000-0000-0000-000000000001', '11111111-0000-0000-0000-000000000001', 'gain', 50, 'PAY-42', 'caisse');
+select pg_temp.refus('même paiement confirmé par webhook : second gain refusé (idempotence)', $q$insert into public.fidelite_mouvements (carte_id, programme_id, type, valeur, reference, source) values ('22222222-0000-0000-0000-000000000001', '11111111-0000-0000-0000-000000000001', 'gain', 50, 'PAY-42', 'webhook')$q$);
+select pg_temp.refus('gain négatif refusé', $q$insert into public.fidelite_mouvements (carte_id, programme_id, type, valeur, reference) values ('22222222-0000-0000-0000-000000000001', '11111111-0000-0000-0000-000000000001', 'gain', -5, 'X1')$q$);
+select pg_temp.refus('ajustement par la collaboratrice (sans permission fidelite.ajuster) refusé', $q$insert into public.fidelite_mouvements (carte_id, programme_id, type, valeur, reference, motif) values ('22222222-0000-0000-0000-000000000001', '11111111-0000-0000-0000-000000000001', 'ajustement', 5, 'ADJ1', 'Geste commercial')$q$);
+update public.fidelite_mouvements set valeur = 500 where reference = 'PAY-42';
+delete from public.fidelite_mouvements where reference = 'PAY-42';
+select pg_temp.ok('journal : modification et suppression sans effet pour la collaboratrice (aucune règle ne les autorise)', (select valeur from public.fidelite_mouvements where reference = 'PAY-42') = 50);
+select pg_temp.ok('scanner (collaboratrice FOOD) : carte retrouvée par empreinte, solde 50', (select solde from public.fidelite_carte_par_jeton(repeat('a', 64))) = 50);
+select pg_temp.en('00000000-0000-0000-0000-0000000000f0');
+delete from public.fidelite_mouvements where reference = 'PAY-42';
+select pg_temp.ok('fondatrice : suppression du journal sans effet (corriger par un mouvement)', (select count(*) from public.fidelite_mouvements where reference = 'PAY-42') = 1);
+reset role;
+select pg_temp.refus('rôle qui contourne les règles (service) : modification bloquée par le déclencheur', $q$update public.fidelite_mouvements set valeur = 500 where reference = 'PAY-42'$q$);
+select pg_temp.refus('rôle qui contourne les règles (service) : suppression bloquée par le déclencheur', $q$delete from public.fidelite_mouvements where reference = 'PAY-42'$q$);
+set role authenticated; select pg_temp.en('00000000-0000-0000-0000-0000000000f0');
+select pg_temp.refus('ajustement sans justification refusé', $q$insert into public.fidelite_mouvements (carte_id, programme_id, type, valeur, reference) values ('22222222-0000-0000-0000-000000000001', '11111111-0000-0000-0000-000000000001', 'ajustement', 5, 'ADJ2')$q$);
+insert into public.fidelite_mouvements (carte_id, programme_id, type, valeur, reference, motif) values ('22222222-0000-0000-0000-000000000001', '11111111-0000-0000-0000-000000000001', 'ajustement', 5, 'ADJ3', 'Geste commercial : retard de livraison');
+select pg_temp.ok('fondatrice : ajustement justifié accepté', (select count(*) from public.fidelite_mouvements where reference = 'ADJ3') = 1);
+select pg_temp.en('00000000-0000-0000-0000-0000000000c1');
+select pg_temp.ok('cliente 1 : voit sa carte et ses 2 mouvements', (select count(*) from public.fidelite_cartes) = 1 and (select count(*) from public.fidelite_mouvements) = 2);
+select pg_temp.refus('cliente : ne peut pas se créditer', $q$insert into public.fidelite_mouvements (carte_id, programme_id, type, valeur, reference) values ('22222222-0000-0000-0000-000000000001', '11111111-0000-0000-0000-000000000001', 'gain', 999, 'FRAUDE')$q$);
+select pg_temp.ok('cliente : scanner inaccessible (aucune carte renvoyée)', (select count(*) from public.fidelite_carte_par_jeton(repeat('a', 64))) = 0);
+select pg_temp.en('00000000-0000-0000-0000-0000000000c2');
+select pg_temp.ok('cliente 2 : ne voit ni la carte ni les mouvements de la cliente 1', (select count(*) from public.fidelite_cartes) = 0 and (select count(*) from public.fidelite_mouvements) = 0);
+select pg_temp.ok('cliente 2 : programme Vil''Dor en brouillon invisible', (select count(*) from public.fidelite_programmes where pole = 'VILDOR') = 0);
+insert into public.fidelite_consentements (client_id, entreprise, canal, accorde) values ('00000000-0000-0000-0000-0000000000c2', 'Bella''Studio', 'email', false);
+select pg_temp.refus('consentement au nom d''une autre cliente refusé', $q$insert into public.fidelite_consentements (client_id, entreprise, canal, accorde) values ('00000000-0000-0000-0000-0000000000c1', 'Bella''Studio', 'sms', true)$q$);
+select pg_temp.en('00000000-0000-0000-0000-0000000000a1');
+select pg_temp.ok('collaboratrice FOOD : programme Vil''Dor (autre entreprise) invisible', (select count(*) from public.fidelite_programmes where pole = 'VILDOR') = 0);
+reset role; set role anon;
+select pg_temp.refus('visiteur anonyme : aucune lecture', $q$select count(*) from public.fidelite_mouvements$q$);
+reset role;

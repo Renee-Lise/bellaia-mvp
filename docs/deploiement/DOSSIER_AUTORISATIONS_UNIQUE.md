@@ -13,5 +13,7 @@ Ce dossier regroupe **tout** ce qui demande votre accord : mise en production, m
 | A7 | **Transmission de la notification CNIL** (incident du 18/11) | **OUI, maintenant** (délai dépassé ; le motif du retard figure au dossier) | Risque réglementaire accru | Dossier v4 sur le Drive privé → notifications.cnil.fr |
 | A8 | **Questions au comptable** (régime fiscal, mention de facture, obligation de logiciel de caisse, facturation électronique, ventilation du CA, cotisations de revente) | **OUI** : un seul envoi | Mentions fiscales et POS en attente | Transmettre `docs/administratif/FISCALITE_GUYANE.md` § 4 |
 | A9 | **Permissions sensibles** (accès Bella'Food de l'assistante, comptes des hôtes) | Accès minimal recommandé : consultation et commandes | Assistante sans accès Food | Organisation → Accès & permissions |
+| A10 | **Bellaïa Loyalty** : migration 0161 (préparée, base jetable 24/24) | OUI après la recette sur bellaia-test, avec le lot A2 | Pas de cartes de fidélité en production | GO de vague |
+| A11 | **Apple Developer Program** (Apple Wallet) | Plus tard : la carte web suffit au lancement | Pas de carte dans Apple Wallet | Décision de dépense (99 USD par an) |
 
 **Déjà refusé, à ne pas redemander** : Supabase Pro (décision du 03/12), réactivation de PayPal (décision du 03/12), crédits d'IA payante.

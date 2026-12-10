@@ -1,0 +1,4 @@
+0161 appliquée deux fois : OK (idempotente)
+SCÉNARIOS : 24/24
+Retour arrière : structure identique à l'état initial : OUI
+Réapplication : structure identique : OUI
