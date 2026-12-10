@@ -12,6 +12,7 @@ import React, { useEffect, useState } from "react";
 import { sbRpc } from "../events/eventsAtelierLib";
 import { C, SA, btn, champ, lbl, carte } from "./equipeLib";
 import EspaceEquipe from "./EspaceEquipe";
+import { definirPersonneApercu } from "@/lib/apercuDroits";
 
 const NON_VISIBLE = [
   "Finances, encaissements, paiements, factures et devis",
@@ -36,6 +37,8 @@ export default function ApercuAssistante({ user }: { user: any }) {
     }).catch(() => setMembres([]));
   }, []);
 
+  // Seules les missions de la personne vue sont lues avec le jeton de la fondatrice (apercuDroits.ts) ; tout le reste : droits visiteur
+  useEffect(() => { definirPersonneApercu(voirComme || null); return () => definirPersonneApercu(null); }, [voirComme]);
   const nomVu = membres.find(m => m.id === voirComme)?.nom;
   const ONGLETS: [typeof onglet, string][] = [["missions", "🤝 Mes missions"], ["messages", "💬 Messages"], ["notifications", "🔔 Notifications"], ["food", "🍽 Bella'Food"]];
 

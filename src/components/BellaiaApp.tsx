@@ -5,6 +5,7 @@ import BellaiaLogo from "@/components/BellaiaLogo";
 import DiagnosticBellaia from "@/components/DiagnosticBellaia";
 import { ENVIRONNEMENT } from "@/lib/environnement";
 import { URL_PRODUCTION } from "@/lib/pwa";
+import { droitsRequeteApercu } from "@/lib/apercuDroits";
 import { consulter as consulterInterne, lecteurSupabase, iaIndisponible, messageIaIndisponible } from "@/lib/moteurInterne";
 import { pushSupporte, statutPermissionPush, activerNotificationsPush } from "@/modules/push/pushClient";
 import { FOOD_CATEGORIES, SERVICES_EVENEMENT } from "@/modules/food/foodConsts";
@@ -3654,6 +3655,7 @@ const SB_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
 // l'aperçu déconnecterait la fondatrice) et le chat Bellaïa
 // (/api/chat), qui ne doit jamais casser.
 let apercuEcrituresBloquees = false;
+const SB_URL_APERCU = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
 let fetchAvantApercu: typeof fetch | null = null;
 const APERCU_API_EXCEPTIONS = ["/api/auth/login", "/api/auth/logout", "/api/auth/signup", "/api/chat"];
 
@@ -3707,6 +3709,14 @@ function setApercuActif(actif: boolean) {
           status: 409,
           headers: { "Content-Type": "application/json" },
         }));
+      }
+      // Lectures : jamais avec les droits de la fondatrice (sauf exceptions de apercuDroits.ts) — clé publique à la place
+      const droits = droitsRequeteApercu(url, methode, SB_URL_APERCU, window.location.origin);
+      if (droits === "visiteur") {
+        const entetes = new Headers(init?.headers || (input instanceof Request ? input.headers : undefined));
+        entetes.set("Authorization", "Bearer " + SB_KEY);
+        if (SB_URL_APERCU && url.startsWith(SB_URL_APERCU)) entetes.set("apikey", SB_KEY);
+        return input instanceof Request ? fetchAvantApercu!(new Request(input, { headers: entetes })) : fetchAvantApercu!(input, { ...(init || {}), headers: entetes });
       }
       return fetchAvantApercu!(input, init);
     };
@@ -4193,8 +4203,12 @@ async function creerEvenementPlanning(params, { force = false, user } = {}) {
 function useBSHSupabase(table, localKey, init, mapRow = r => r, filtre = "") {
   const [data, setData] = useState(init);
   const [loaded, setLoaded] = useState(false);
+  const tablePrecedente = useRef(table + "|" + filtre);
 
   useEffect(() => {
+    // Changement de table (ex. stocks de la fondatrice → catalogue public pendant un aperçu client) : les lignes
+    // précédentes ne restent jamais affichées en attendant la nouvelle lecture.
+    if (tablePrecedente.current !== table + "|" + filtre) { tablePrecedente.current = table + "|" + filtre; setLoaded(false); setData(init); }
     // `table` peut changer (catalogue public → table complète quand la
     // fondatrice se connecte) : une lecture devenue périmée est ignorée.
     let actif = true;
@@ -7793,7 +7807,7 @@ function IAF({ user, bshCmds, bshProduits, aller, pagesConnues }: any) {
     // Niveau 1 : consultations internes sans IA payante (agenda, rendez-vous, retards, actions, commandes,
     // paiements, stocks, manuscrits, documents, échéances), avec les droits de la personne connectée.
     try {
-      const interne = await consulterInterne(msg, lecteurSupabase());
+      const interne = await consulterInterne(msg, lecteurSupabase(), new Date(), pagesConnues);
       if (interne) { setMsgs(m => [...m, { role: "assistant", content: interne.texte, actions: (interne.actions || []).filter((a: any) => !pagesConnues || pagesConnues.includes(a.page)) } as any]); setLoading(false); return; }
     } catch { /* question non interne : on tente l'IA générative ci-dessous */ }
 
@@ -14572,15 +14586,18 @@ export default function BellaiaApp() {
 
   // Bloque les écritures Supabase (REST + Storage) tant que l'aperçu
   // utilisateur est actif — jamais l'auth (voir setApercuActif).
-  useEffect(() => {
-    setApercuActif(!!preview);
-    return () => setApercuActif(false);
-  }, [preview]);
+  // Interception activée DÈS le rendu de l'aperçu (et non dans un effet) : les écrans d'aperçu lancent leurs lectures dans
+  // leurs propres effets, exécutés avant ceux de ce composant ; aucune ne doit partir avec les droits de la fondatrice.
+  if (preview && typeof window !== "undefined") setApercuActif(true);
+  // Désactivation seulement quand l'aperçu se termine réellement (ou au démontage) : l'ancien nettoyage
+  // `return () => setApercuActif(false)` s'exécutait à l'OUVERTURE d'un aperçu, entre l'activation et les lectures.
+  useEffect(() => { setApercuActif(!!preview); }, [preview]);
+  useEffect(() => () => setApercuActif(false), []);
 
   // BSH — Supabase avec fallback localStorage
   // Clientes et visiteurs : vue catalogue publique (SANS prix d'achat).
   // Fondatrice : table complète (prix d'achat nécessaire aux marges).
-  const [bshProd, setBshProd] = useBSHSupabase((user as any)?.role === "fondatrice" ? "stocks" : "v_catalogue_public", (user as any)?.role === "fondatrice" ? "b5:bsh:prod" : "b5:bsh:prod:public", PRODS_BSH_INIT,
+  const [bshProd, setBshProd] = useBSHSupabase((user as any)?.role === "fondatrice" && !preview ? "stocks" : "v_catalogue_public", (user as any)?.role === "fondatrice" && !preview ? "b5:bsh:prod" : "b5:bsh:prod:public", PRODS_BSH_INIT,
     r => ({
       id: r.id, name: r.nom, cat: r.categorie || "Lingerie",
       ico: "✨", image: r.image_url || null, prix: parseFloat(r.prix_vente) || 0,
@@ -14609,7 +14626,9 @@ export default function BellaiaApp() {
       id: r.id, nom: r.nom, ico: r.ico||"✨", date: r.date_evenement||"",
       lieu: r.lieu||"", cap: r.capacite||20, dispo: r.places_restantes??20,
       prix: parseFloat(r.prix)||0, statut: r.statut||"actif",
-    })
+    }),
+    // Aperçu : relecture (droits visiteur, filtrés par la base) — jamais les événements vus avec les droits de la fondatrice
+    preview ? "select=*" : ""
   );
 
   useEffect(() => {

@@ -91,5 +91,18 @@ const NOW = new Date(2026, 11, 9, 10, 0, 0); // mercredi 9 décembre 2026, 10 h
   t('où déposer une facture → Gestion › Fichiers', ro.actions[0]?.page === 'documents');
   t('« Quels sont mes prochains événements ? » inchangé', oriente('Quels sont mes prochains événements ?') === 'evenements');
 
+  // Version installée sans certaines rubriques (cas de la production 0e1835f : ni atelier pédagogique, ni Bellaïa Documents, ni Voice Studio)
+  const pagesProd = ['food', 'documents', 'equipe', 'ia'];
+  ro = await M.consulter('Comment importer mes fiches pédagogiques ?', lire0, NOW, pagesProd);
+  t('version sans atelier : « pas encore dans cette version », aucun bouton', /pas encore dans cette version/.test(ro.texte) && !ro.actions.some(a => a.page === 'atelier_pedago'));
+  ro = await M.consulter('Où retrouver un document ?', lire0, NOW, pagesProd);
+  t('version sans Bellaïa Documents : signalé, aucun bouton', /pas encore dans cette version/.test(ro.texte) && ro.actions.length === 0);
+  ro = await M.consulter('Où est le Voice Studio ?', lire0, NOW, pagesProd);
+  t('Voice Studio absent : jamais présenté comme disponible', /pas encore dans cette version/.test(ro.texte) && ro.actions.length === 0);
+  ro = await M.consulter('Importer mes recettes', lire0, NOW, pagesProd);
+  t('rubrique présente : bouton conservé, sans mention', ro.actions[0]?.page === 'food' && !/pas encore/.test(ro.texte));
+  ro = await M.consulter('Comment dicter mes textes ?', lire0, NOW, ['voice_studio']);
+  t('Voice Studio présent : préversion signalée + bouton', /préversion/.test(ro.texte) && ro.actions[0]?.page === 'voice_studio');
+
   console.log(`RÉSULTAT : ${ok}/${n}`); process.exit(ok === n ? 0 : 1);
 })();
