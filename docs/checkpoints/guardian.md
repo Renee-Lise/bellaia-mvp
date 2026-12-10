@@ -11,7 +11,7 @@
 - Dépôt privé : `sauvegarde.yml`, qui épingle les outils sur b85616a et contient le job `etat`, avec le fichier `etat/guardian.json`.
 
 ## Tests
-- `tests/unit/t_guardian.js` : 33/33.
+- `tests/unit/t_guardian.js` : 34/34. Simulateur iPhone 13 `tests/iphone/t_guardian.js` : 13/13 (captures `docs/guardian/captures/`). Non-régression : `t_voix` 21/21, `t_signature` 23/23.
 - Intentions : 31/31. Navigation : 12/12. Mémoire : 14/14. Moteur interne : 67/67.
 - `tester_classement.sh` : conforme.
 - `tsc` : 0 erreur.
@@ -25,9 +25,9 @@
   - dossier du lot A2.
 - RESTE :
   - jeton `GUARDIAN_GITHUB_TOKEN` (action de la fondatrice) ;
-  - recette de l'écran Guardian sur simulateur ;
+  
   - lecture des quotas en direct ;
   - contrôle des droits par entreprise.
 
 ## Prochaine action
-Recette de l'écran Guardian sur simulateur (avec un rapport simulé), puis reprise des chantiers bellaia-test.
+Reprise des chantiers bellaia-test.

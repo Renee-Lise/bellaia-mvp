@@ -20,6 +20,7 @@ t('conforme : sauvegarde du jour', val(r, 'derniere_sauvegarde').statut === 'con
 t('conforme : restauration', val(r, 'restauration').statut === 'conforme' && val(r, 'tables').statut === 'conforme' && val(r, 'erreurs').statut === 'conforme');
 t('Vercel sans jeton : « Non vérifié », jamais conforme', val(r, 'vercel').statut === 'non_verifie');
 t('statut global = plus grave (non vérifié)', r.statut === 'non_verifie' && r.interventions.length === 0);
+t('résumé cohérent : le non vérifié est nommé, jamais « tout est conforme »', /Non vérifié : vercel/.test(r.resume) && !/Tout est conforme/.test(r.resume));
 t('aucune intervention', /Aucune opération ne nécessite votre intervention/.test(G.repondreGuardian('interventions', r)));
 t('réponse « sauvegardées » : oui, datée, heure de Paris', /^Oui\. .*10\/12\/2026 à 20 h 30/.test(G.repondreGuardian('sauvegardees', r)));
 t('réponse restauration : tables citées', /223\/223 tables métier/.test(G.repondreGuardian('restauration', r)));

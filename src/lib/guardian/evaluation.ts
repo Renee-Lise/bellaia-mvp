@@ -155,7 +155,11 @@ export function evaluer(m: Mesures): Rapport {
   const statut = I.reduce<Statut>((s, i) => plusGrave(s, i.statut), "conforme");
   const interventions = I.filter(i => i.statut === "intervention_requise");
   const problemes = I.filter(i => ["anomalie", "echec", "controle_impossible"].includes(i.statut));
-  const resume = interventions.length ? `${interventions.length} intervention(s) requise(s).` : problemes.length ? `${problemes.length} point(s) à surveiller, aucune intervention de votre part n'est nécessaire.` : "Tout est conforme.";
+  const nonVerifies = I.filter(i => i.statut === "non_verifie");
+  const nv = nonVerifies.length ? ` Non vérifié : ${nonVerifies.map(i => i.libelle.toLowerCase()).join(", ")}.` : "";
+  const resume = interventions.length ? `${interventions.length} intervention(s) requise(s).${nv}`
+    : problemes.length ? `${problemes.length} point(s) à surveiller, aucune intervention de votre part n'est nécessaire.${nv}`
+    : nonVerifies.length ? `Sauvegardes et services contrôlés conformes.${nv}` : "Tout est conforme.";
   return { date: m.maintenant, statut, indicateurs: I, interventions, resume };
 }
 
