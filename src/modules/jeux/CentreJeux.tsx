@@ -5,6 +5,7 @@ import React, { useState } from "react";
 import { JEUX, jeuxDe, actionsDe, compter, LIBELLE_ETAT, LIBELLE_LIEU, LIBELLE_ACTION, type Jeu, type Public } from "./catalogue";
 import { IconeSignature, SIG } from "../signature/IconeSignature";
 import { EnTeteEspace } from "../signature/HubSignature";
+import LecteurJeu from "./LecteurJeu";
 
 const THEMES: Record<Public, { fond: string; surface: string; texte: string; doux: string; ligne: string; accent: string; accentTexte: string; titre: string; sur: string }> = {
   jeunesse: { fond: "linear-gradient(160deg, #123b30 0%, #1d5a45 55%, #2b6b4f 100%)", surface: "#fbf6e9", texte: "#173a2c", doux: "rgba(23,58,44,0.66)", ligne: "rgba(23,58,44,0.12)", accent: "#e9a93b", accentTexte: "#2a1a05", titre: "Jeunesse", sur: "Mo Ti-Péyi · Ti-Colibri · Guyane" },
@@ -13,7 +14,7 @@ const THEMES: Record<Public, { fond: string; surface: string; texte: string; dou
 
 function ouvrir(url: string) { try { window.open(url, "_blank", "noopener"); } catch { window.location.assign(url); } }
 
-function CarteJeu({ j, onPage }: { j: Jeu; onPage: (p: string) => void }) {
+function CarteJeu({ j, onPage, onJouer }: { j: Jeu; onPage: (p: string) => void; onJouer: (j: Jeu) => void }) {
   const t = THEMES[j.public];
   const [details, setDetails] = useState(false);
   const actions = actionsDe(j);
@@ -33,7 +34,7 @@ function CarteJeu({ j, onPage }: { j: Jeu; onPage: (p: string) => void }) {
       </div>
       {principales.length > 0 && <div style={{ display: "flex", flexWrap: "wrap", gap: 8, padding: "0 16px 14px" }}>
         {principales.map(a => { const plein = a.cle === "jouer" || a.cle === "previsualiser"; return (
-          <button key={a.cle} data-test={`jeu-${j.id}-${a.cle}`} onClick={() => a.cible && (a.cible.startsWith("/") || a.cible.startsWith("http") ? ouvrir(a.cible) : onPage(a.cible))}
+          <button key={a.cle} data-test={`jeu-${j.id}-${a.cle}`} onClick={() => a.cible && (a.cible.startsWith("jeu:") ? onJouer(j) : a.cible.startsWith("/") || a.cible.startsWith("http") ? ouvrir(a.cible) : onPage(a.cible))}
             style={{ minHeight: 44, padding: "0 16px", borderRadius: 999, border: plein ? "none" : `1px solid ${t.ligne}`, background: plein ? t.accent : "transparent", color: plein ? t.accentTexte : t.texte, fontWeight: 700, fontSize: 14, fontFamily: SIG.sans, display: "inline-flex", alignItems: "center", gap: 8, cursor: "pointer" }}>
             {plein && <IconeSignature nom="jouer" taille={16} />}{LIBELLE_ACTION[a.cle]}</button>); })}
       </div>}
@@ -51,13 +52,13 @@ function CarteJeu({ j, onPage }: { j: Jeu; onPage: (p: string) => void }) {
         </div>
         {aDevelopper.length > 0 && <div style={{ marginTop: 10 }}><div style={{ fontWeight: 700 }}>À développer</div>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 6 }}>{aDevelopper.map(a => <span key={a.cle} style={{ fontSize: 12, padding: "4px 10px", borderRadius: 999, border: `1px dashed ${t.ligne}`, color: t.doux }}>{LIBELLE_ACTION[a.cle]}</span>)}</div></div>}
-        {j.lancement?.type === "externe" && <p style={{ margin: "10px 0 0", fontSize: 12, color: t.doux }}>S'ouvre dans claude.ai : il faut être connectée au compte qui possède l'artefact.</p>}
+        {j.integre && <p style={{ margin: "10px 0 0", fontSize: 12, color: t.doux }}>Se joue dans Bellaïa, dans un cadre isolé ; la partie est sauvegardée sur cet appareil. La version d'origine reste conservée.</p>}
       </div>}
     </article>
   );
 }
 
-function Espace({ p, onPage }: { p: Public; onPage: (x: string) => void }) {
+function Espace({ p, onPage, onJouer }: { p: Public; onPage: (x: string) => void; onJouer: (j: Jeu) => void }) {
   const t = THEMES[p];
   return (
     <section data-test={`jeux-espace-${p}`} style={{ margin: "16px 14px 0", borderRadius: 26, background: t.fond, padding: "18px 14px 16px", boxShadow: SIG.ombre }}>
@@ -66,7 +67,7 @@ function Espace({ p, onPage }: { p: Public; onPage: (x: string) => void }) {
         <div style={{ fontFamily: SIG.serif, fontSize: 26, fontWeight: 600, marginTop: 2 }}>{t.titre}</div>
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 320px), 1fr))", gap: 12 }}>
-        {jeuxDe(p).map(j => <CarteJeu key={j.id} j={j} onPage={onPage} />)}
+        {jeuxDe(p).map(j => <CarteJeu key={j.id} j={j} onPage={onPage} onJouer={onJouer} />)}
       </div>
     </section>
   );
@@ -74,11 +75,13 @@ function Espace({ p, onPage }: { p: Public; onPage: (x: string) => void }) {
 
 export default function CentreJeux({ onPage }: { onPage: (page: string) => void }) {
   const c = compter();
+  const [enJeu, setEnJeu] = useState<Jeu | null>(null);
   return (
     <div data-test="centre-jeux" style={{ maxWidth: 980, margin: "0 auto", paddingBottom: 28, fontFamily: SIG.sans }}>
       <EnTeteEspace sur="Univers interactifs" titre="Bellaïa Play" intro={`${c.jouables} jeux jouables, ${c.prototypes} prototypes, ${c.introuvables} non retrouvé. Chaque jeu indique son état réel ; seuls les jeux jouables proposent « Jouer ».`} />
-      <Espace p="jeunesse" onPage={onPage} />
-      <Espace p="adulte" onPage={onPage} />
+      <Espace p="jeunesse" onPage={onPage} onJouer={setEnJeu} />
+      <Espace p="adulte" onPage={onPage} onJouer={setEnJeu} />
+      {enJeu?.integre && <LecteurJeu id={enJeu.integre} nom={enJeu.nom} onFermer={() => setEnJeu(null)} />}
       <p style={{ margin: "16px 18px 0", fontSize: 12.5, color: SIG.tresDoux, lineHeight: 1.5 }}>Les deux espaces restent séparés : aucun lien, aucun contenu ni aucune donnée ne passe de l'un à l'autre. Les jeux jeunesse s'ouvrent sans compte ni donnée personnelle.</p>
     </div>
   );

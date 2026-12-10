@@ -50,6 +50,8 @@ export default function EspaceEquipe({ user, role, apercu, voirComme }: { user?:
   const [vue, setVue] = useState<"ouvertes" | "a_valider" | "planning" | "faites">("ouvertes");
   const [type, setType] = useState("");
   const [edit, setEdit] = useState<any>(null);
+  // Brouillon préparé par Bellaïa (voix) : ouvert dans le formulaire existant, jamais enregistré sans validation.
+  useEffect(() => { if (!gere) return; try { const b = sessionStorage.getItem("bellaia_brouillon_mission"); if (!b) return; sessionStorage.removeItem("bellaia_brouillon_mission"); const v = JSON.parse(b); setEdit({ pole: "FOOD", type: "autre", statut: "a_faire", priorite: 2, date_prevue: aujourdhui(), assigne_a: null, titre: v.titre || "", details: v.details || "" }); } catch { /* brouillon illisible : ignoré */ } }, [gere]);
   const [msg, setMsg] = useState("");
 
   const charger = async () => {

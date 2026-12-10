@@ -8,7 +8,6 @@ import { PREMIUM_ACTIF, COQUE_PREMIUM } from "@/design/premium";
 import { PAGES_SIGNATURE, HUBS as HUBS_SIGNATURE, parentDe as parentSignature, type Section as SectionSignature } from "@/modules/signature/navigation";
 import { BarreSignature, EnTeteSignature } from "@/modules/signature/CoqueSignature";
 import { HubSignature, EspacesAccueil } from "@/modules/signature/HubSignature";
-import AssistantFlottant from "@/modules/signature/AssistantFlottant";
 import { SIG } from "@/modules/signature/IconeSignature";
 import { pushSupporte, statutPermissionPush, activerNotificationsPush } from "@/modules/push/pushClient";
 import { FOOD_CATEGORIES, SERVICES_EVENEMENT } from "@/modules/food/foodConsts";
@@ -14751,7 +14750,7 @@ function MessagerieWrapper({ user }: any) {
 function ModuleEquipe({ nom, props, libelle }: { nom: string; props: any; libelle: string }) {
   const [Comp, setComp] = React.useState<any>(null);
   React.useEffect(() => {
-    const charge = nom === "EspaceVildor" ? import("../modules/equipe/EspaceVildor") : nom === "BellaiaDocuments" ? import("../modules/documents/BellaiaDocuments") : nom === "BellaiaLibrary" ? import("../modules/bibliotheque/BellaiaLibrary") : nom === "ValidationRapports" ? import("../modules/core/ValidationRapports") : nom === "ReductionsF" ? import("../modules/admin/ReductionsF") : nom === "Candidatures" ? import("../modules/equipe/Candidatures") : nom === "BibliothequeConsignes" ? import("../modules/equipe/BibliothequeConsignes") : nom === "Repertoire" ? import("../modules/repertoire/Repertoire") : nom === "VoiceStudio" ? import("../modules/voix/VoiceStudio") : nom === "AtelierPedagogique" ? import("../modules/editions/atelier/AtelierPedagogique") : nom === "ImportStudio" ? import("../modules/core/importStudio/ImportStudio") : nom === "CentreJeux" ? import("../modules/jeux/CentreJeux") : import("../modules/equipe/AccesPermissions");
+    const charge = nom === "EspaceVildor" ? import("../modules/equipe/EspaceVildor") : nom === "BellaiaDocuments" ? import("../modules/documents/BellaiaDocuments") : nom === "BellaiaLibrary" ? import("../modules/bibliotheque/BellaiaLibrary") : nom === "ValidationRapports" ? import("../modules/core/ValidationRapports") : nom === "ReductionsF" ? import("../modules/admin/ReductionsF") : nom === "Candidatures" ? import("../modules/equipe/Candidatures") : nom === "BibliothequeConsignes" ? import("../modules/equipe/BibliothequeConsignes") : nom === "Repertoire" ? import("../modules/repertoire/Repertoire") : nom === "VoiceStudio" ? import("../modules/voix/VoiceStudio") : nom === "AtelierPedagogique" ? import("../modules/editions/atelier/AtelierPedagogique") : nom === "ImportStudio" ? import("../modules/core/importStudio/ImportStudio") : nom === "CentreJeux" ? import("../modules/jeux/CentreJeux") : nom === "BellaiaVoix" ? import("../modules/assistant/BellaiaVoix") : import("../modules/equipe/AccesPermissions");
     charge.then(m => setComp(()=>m.default)).catch(rechargerSiVersionObsolete);
   }, [nom]);
   if (!Comp) return <div style={{textAlign:"center",color:"rgba(255,255,255,0.4)",padding:40}}>Chargement {libelle}…</div>;
@@ -14925,9 +14924,11 @@ export default function BellaiaApp() {
     if (!roleNav) return;
     const accueil = roleNav === "assistante" ? "equipe" : "dashboard";
     const m = ecranMemorise("f:" + roleNav);
-    const permis = !!m && pageAutorisee(m);
+    const permis = !!m && pageAutorisee(m) && m !== "voix";
     restaureF.current = roleNav;
-    setActiveF(permis ? m! : accueil);
+    // Route /voix (raccourci iOS « Dis Bellaïa ») : ouverture directe de l'assistante vocale
+    let ouvrirVoix = false; try { const u = new URL(window.location.href); ouvrirVoix = u.searchParams.get("ouvrir") === "voix"; if (ouvrirVoix) { u.searchParams.delete("ouvrir"); window.history.replaceState(window.history.state, "", u.pathname + u.search + u.hash); } } catch {}
+    setActiveF(ouvrirVoix && PREMIUM_ACTIF && roleNav === "fondatrice" ? "voix" : permis ? m! : accueil);
     if (permis && m !== accueil) journaliser("ecran_restaure", { module: m! });
   }, [roleNav]);
   useEffect(() => { if (roleNav && restaureF.current === roleNav) { memoriserEcran("f:" + roleNav, activeF); memoriserEcran("dernier", activeF === "bsh" ? "bsh/" + (ecranMemorise("bsh-sec") || "dash") : activeF); } }, [activeF, roleNav]);
@@ -14938,6 +14939,7 @@ export default function BellaiaApp() {
   const groupeActif = groupeDe(groupes, activeF);
   const dernierePage = useRef<Record<string,string>>({});
   const origineSig = useRef<Record<string, string>>({});
+  const retourVoix = useRef<string>("dashboard");
   const allerA = (id: string) => { const g = groupeDe(groupes, id); if (g) dernierePage.current[g.id] = id; if (signature && id !== activeF && (HUBS_SIGNATURE[activeF] || activeF === "dashboard")) origineSig.current[id] = activeF; setActiveF(id); };
   // Badge des actions : une erreur réseau n'est jamais « 0 action » — dernière valeur connue conservée et datée.
   const [badgeActions, setBadgeActions] = useState<EtatBadge>(() => { try { return lireBadgeCache(window.localStorage); } catch { return lireBadgeCache(null); } });
@@ -15189,7 +15191,10 @@ export default function BellaiaApp() {
     dashboard:   PREMIUM_ACTIF ? (signature ? <><EspacesAccueil onOuvrir={allerA} nbActions={badgeActions.valeur}/><PortailFondatriceWrapper user={user} goto={allerA}/></> : <PortailFondatriceWrapper user={user} goto={allerA}/>) : <DashF user={user} goto={setActiveF}/>,
     // Bellaïa Signature : espaces de travail, pôles, fichiers, compte, Import Studio, Bellaïa Play (prévisualisation)
     ...(signature ? Object.fromEntries(Object.keys(HUBS_SIGNATURE).map(h => [h, <HubSignature key={h} id={h} onOuvrir={allerA} onApercu={(t: any) => { setPreview(t); setActiveUnivers(t === "hote" ? "bsh" : null); }} onDeconnexion={deconnexion}/>])) : {}),
-    ...(signature ? { import_studio: <ModuleEquipe nom="ImportStudio" props={{ onPage: allerA }} libelle="d'Import Studio"/>, jeux: <ModuleEquipe nom="CentreJeux" props={{ onPage: allerA }} libelle="de Bellaïa Play"/> } : {}),
+    ...(signature ? { import_studio: <ModuleEquipe nom="ImportStudio" props={{ onPage: allerA }} libelle="d'Import Studio"/>, jeux: <ModuleEquipe nom="CentreJeux" props={{ onPage: allerA }} libelle="de Bellaïa Play"/>,
+      voix: <ModuleEquipe nom="BellaiaVoix" props={{ prenom: user.prenom || undefined, pagesConnues: [...groupes.flatMap((g: any) => (g.pages || []).map((p: any) => p[0])), ...PAGES_SIGNATURE],
+        onFermer: () => setActiveF(retourVoix.current || "dashboard"),
+        onPage: (p: any) => { if (p.bshSection) memoriserEcran("bsh-sec", p.bshSection); if (p.brouillon) { try { sessionStorage.setItem(p.brouillon.cle, JSON.stringify(p.brouillon.valeur)); } catch {} } setActiveF(p.page); } }} libelle="de Bellaïa"/> } : {}),
     crm:         <CrmF user={user}/>,
     finances:    <FinancesP1 user={user}/>,
     compta:      <ComptaWrapper user={user}/>,
@@ -15267,7 +15272,10 @@ export default function BellaiaApp() {
             Bellaïa Signature · version {VERSION_APP} · <button onClick={()=>window.dispatchEvent(new Event("bellaia-ouvrir-diagnostic"))} style={{background:"none",border:"none",color:SIG.tresDoux,textDecoration:"underline",fontSize:10.5,padding:"6px 2px",cursor:"pointer"}}>Diagnostic</button>
           </div>
         </div>
-        {activeF !== "ia" && <AssistantFlottant onPage={allerA} pagesConnues={pagesSig}/>}
+        {activeF !== "voix" && <button data-test="sig-bellaia-flottant" aria-label="Parler à Bellaïa" onClick={() => { retourVoix.current = activeF; setActiveF("voix"); }}
+          style={{position:"fixed",right:16,bottom:"calc(env(safe-area-inset-bottom,0px) + 84px)",zIndex:110,width:54,height:54,borderRadius:999,border:"1px solid "+SIG.ligneForte,background:"radial-gradient(circle at 32% 28%, #fff4dc, #dec796 50%, #8a6a30)",boxShadow:"0 10px 28px rgba(0,0,0,0.45), 0 0 0 5px rgba(222,199,150,0.1)",cursor:"pointer",display:"grid",placeItems:"center"}}>
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke={SIG.nuit} strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3.5a2.8 2.8 0 0 1 2.8 2.8v5.4a2.8 2.8 0 0 1-5.6 0V6.3A2.8 2.8 0 0 1 12 3.5ZM6.5 11.5a5.5 5.5 0 0 0 11 0M12 17v3.5"/></svg>
+        </button>}
         <BarreSignature page={activeF} nbActions={nbActions} horsLigne={badgeActions.synchro==="hors_ligne"} onSection={(_s: SectionSignature, page: string) => { origineSig.current[page] = ""; setActiveF(page); }}/>
       </div>
     );

@@ -14,6 +14,8 @@ export type CleAction = "jouer" | "previsualiser" | "administrer" | "contenus" |
 export type Jeu = {
   id: string; nom: string; public: Public; etat: Etat; lieu: Lieu; version: string; accroche: string;
   lancement: Lancement; admin: string | null;
+  /** Jeu hébergé de façon privée dans Bellaïa (table jeux_ressources, migration 0163) : identifiant de la ressource. */
+  integre?: string;
   fonctions: string[]; manques: string[]; joueurs: string; appareils: string; sauvegarde: string; source: string;
 };
 
@@ -29,16 +31,16 @@ export const LIBELLE_ACTION: Record<CleAction, string> = {
 export const JEUX: Jeu[] = [
   { id: "ticode_guyane", nom: "Ti-Code Guyane", public: "jeunesse", etat: "jouable", lieu: "artefact_prive", version: "V3 (14/11/2026)",
     accroche: "Jouer, apprendre et découvrir la Guyane avec Ti-Colibri, de la petite section au CM2.",
-    lancement: { type: "externe", url: "https://claude.ai/artifact/QoK9Yh3oMvnhYt9qRPu6pC" }, admin: null,
+    lancement: { type: "externe", url: "https://claude.ai/artifact/QoK9Yh3oMvnhYt9qRPu6pC" }, admin: null, integre: "ticode_guyane",
     fonctions: ["Plateaux de programmation par cartes", "Activités par niveau (PS au CM2)", "22 communes de Guyane et défi", "Livres lus à voix haute", "Loto illustré", "Fiches A4 à imprimer avec corrigés", "Réglages de lecture (taille, interligne, fond, voix)", "Espace adulte"],
-    manques: ["Intégration dans l'application Bellaïa", "Textes et images à valider avant publication", "Carte IGN sourcée"],
-    joueurs: "Solo, sans compte", appareils: "iPhone, tablette, ordinateur", sauvegarde: "Sur l'appareil", source: "Artefact privé, copie dans le dépôt privé de sauvegarde" },
+    manques: ["Textes et images à valider avant publication", "Carte IGN sourcée", "Montée en gamme graphique"],
+    joueurs: "Solo, sans compte", appareils: "iPhone, tablette, ordinateur", sauvegarde: "Sur l'appareil", source: "Intégré à Bellaïa (stockage privé) ; original : artefact privé, copie dans le dépôt privé de sauvegarde" },
   { id: "odyssee_guyanaise", nom: "L'Odyssée guyanaise", public: "jeunesse", etat: "jouable", lieu: "artefact_prive", version: "V7 (13/11/2026)",
     accroche: "Grand parcours en 3D au cœur du territoire : 80 cases, lianes et serpents, 54 cartes.",
-    lancement: { type: "externe", url: "https://claude.ai/artifact/GpRzDHGsDDNgni6hEgRtZ7" }, admin: null,
+    lancement: { type: "externe", url: "https://claude.ai/artifact/GpRzDHGsDDNgni6hEgRtZ7" }, admin: null, integre: "odyssee_guyanaise",
     fonctions: ["Plateau 3D (WebGL) de 80 cases", "54 cartes en 7 familles", "1 à 6 joueurs, jetons faune guyanaise", "4 niveaux, dont Petits explorateurs", "Questions à cocher, lecture à voix haute", "Mode découverte et carnet de l'explorateur", "Parties sauvegardées", "Jeu en ligne par code de salle (bêta, uniquement dans claude.ai)"],
-    manques: ["Intégration dans l'application Bellaïa", "Jeu en ligne hors claude.ai", "Livret pédagogique imprimable dans l'application"],
-    joueurs: "1 à 6, local ; en ligne (bêta)", appareils: "iPhone, tablette, ordinateur (WebGL)", sauvegarde: "Sur l'appareil ; salles en ligne dans claude.ai", source: "Artefact privé, copie dans le dépôt privé de sauvegarde" },
+    manques: ["Jeu en ligne entre appareils (bêta seulement dans claude.ai)", "Livret pédagogique et plateau imprimables (non retrouvés)", "Montée en gamme graphique"],
+    joueurs: "1 à 6 sur le même appareil", appareils: "iPhone, tablette, ordinateur (WebGL)", sauvegarde: "Sur l'appareil, dans Bellaïa", source: "Intégré à Bellaïa (stockage privé) ; original : artefact privé, copie dans le dépôt privé de sauvegarde" },
   { id: "ticode_peyi", nom: "Ti-Code Péyi : le premier vol", public: "jeunesse", etat: "jouable", lieu: "preversion", version: "Scène 1 (10/12/2026)",
     accroche: "Aide Ti-Colibri à rejoindre son nid en programmant son vol.",
     lancement: { type: "route", url: "/jeux/ti-code-peyi" }, admin: null,
@@ -71,11 +73,12 @@ export function jeuxDe(p: Public): Jeu[] { return JEUX.filter(j => j.public === 
 
 /** Actions proposées pour un jeu : disponible, ou « à développer » (jamais un bouton qui ne fait rien). */
 export function actionsDe(j: Jeu): { cle: CleAction; disponible: boolean; cible?: string }[] {
-  const jouable = j.etat === "jouable" && !!j.lancement;
-  const peutVoir = !!j.lancement;
+  const jouable = j.etat === "jouable" && (!!j.integre || !!j.lancement);
+  const peutVoir = !!j.lancement || !!j.integre;
+  const cibleJeu = j.integre ? `jeu:${j.integre}` : j.lancement?.url;
   return [
-    { cle: "jouer", disponible: jouable, cible: jouable ? j.lancement!.url : undefined },
-    { cle: "previsualiser", disponible: peutVoir && !jouable, cible: peutVoir && !jouable ? j.lancement!.url : undefined },
+    { cle: "jouer", disponible: jouable, cible: jouable ? cibleJeu : undefined },
+    { cle: "previsualiser", disponible: peutVoir && !jouable, cible: peutVoir && !jouable ? cibleJeu : undefined },
     { cle: "administrer", disponible: !!j.admin, cible: j.admin || undefined },
     { cle: "contenus", disponible: j.id === "secret_games", cible: j.id === "secret_games" ? "bsh" : undefined },
     { cle: "niveaux", disponible: false }, { cle: "missions", disponible: false }, { cle: "joueurs", disponible: false },

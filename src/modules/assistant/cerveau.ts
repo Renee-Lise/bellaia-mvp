@@ -1,0 +1,85 @@
+// ═══════════════════════════════════════════════════════════
+// Bellaïa Personal Intelligence — exécution des intentions (niveau 1, gratuit). Testé : tests/unit/t_assistant_intentions.js
+// Relie chaque intention à une fonction réelle : moteur interne (consultations), navigation, mémoire, Import Studio,
+// brouillons dans les formulaires existants. Aucune donnée inventée : une lecture en échec est dite telle quelle.
+// Niveaux : 1 moteur interne (ici) · 2 voix de l'appareil · 3 modèle libre/local (à l'étude) · 4 IA externe (sur autorisation).
+// ═══════════════════════════════════════════════════════════
+import { consulter } from "../../lib/moteurInterne";
+import { COMMANDES, type Intention, type Cible } from "./intentions";
+import { nouveau, confirmationAjout, correspondants, resumer, type Souvenir } from "./memoire";
+
+export type Etape = "attente" | "ecoute" | "transcription" | "analyse" | "action" | "reponse" | "erreur" | "confirmation";
+export const LIBELLE_ETAPE: Record<Etape, string> = {
+  attente: "En attente", ecoute: "À l'écoute", transcription: "Transcription", analyse: "Analyse", action: "Préparation d'une action",
+  reponse: "Réponse", erreur: "Erreur", confirmation: "Confirmation requise",
+};
+
+export type Proposition = { libelle: string; page: string; bshSection?: string; brouillon?: { cle: string; valeur: any } };
+export type Reponse = {
+  texte: string; ouvrir?: Cible; propositions?: Proposition[]; confirmer?: { question: string; proposition: Proposition };
+  memoire?: { ajout?: Souvenir; oubli?: string[] }; controle?: "stop" | "silence" | "parole" | "plus_lent" | "plus_vite" | "fermer"; importer?: boolean; etat?: Etape;
+};
+export type Contexte = { lire: (table: string, query: string) => Promise<any[]>; souvenirs: Souvenir[]; pagesConnues: string[]; maintenant?: Date };
+
+const p = (c: Cible): Proposition => ({ libelle: `Ouvrir ${c.libelle}`, page: c.page, bshSection: c.bshSection });
+const connue = (c: Proposition | Cible | undefined, pages: string[]) => !!c && pages.includes(c.page);
+
+async function consulterTout(questions: string[], ctx: Contexte): Promise<string[]> {
+  const res: string[] = [];
+  for (const q of questions) { const r = await consulter(q, ctx.lire, ctx.maintenant || new Date(), ctx.pagesConnues).catch(() => null); if (r?.texte) res.push(r.texte); }
+  return res;
+}
+
+export async function repondre(i: Intention, ctx: Contexte): Promise<Reponse> {
+  switch (i.type) {
+    case "controle": {
+      if (i.action === "aide") return { texte: "Voici ce que je sais faire :\n" + COMMANDES.map(c => `• ${c.groupe}${c.etat === "a_venir" ? " (pas encore par la voix)" : c.etat === "partiel" ? " (en partie)" : ""} : « ${c.exemples[0]} »`).join("\n") };
+      const t = { stop: "", silence: "Mode silencieux : je réponds par écrit.", parole: "Je vous réponds de nouveau à voix haute.", plus_lent: "Je parle plus lentement.", plus_vite: "Je parle plus vite.", fermer: "À tout à l'heure." }[i.action];
+      return { texte: t, controle: i.action };
+    }
+    case "ouvrir":
+      if (!connue(i.cible, ctx.pagesConnues)) return { texte: `${i.cible.libelle} n'est pas encore dans cette version de l'application.`, etat: "erreur" };
+      return { texte: `J'ouvre ${i.cible.libelle}.`, ouvrir: i.cible, etat: "action" };
+    case "consulter": {
+      if (!i.questions.length) return { texte: `${i.titre} : j'ouvre l'écran correspondant.`, ouvrir: connue(i.ouvrir, ctx.pagesConnues) ? i.ouvrir : undefined };
+      const textes = await consulterTout(i.questions, ctx);
+      return { texte: textes.length ? textes.join("\n\n") : `${i.titre} : aucune donnée lisible pour le moment (réseau ou droits). Rien n'est inventé.`, propositions: i.ouvrir && connue(i.ouvrir, ctx.pagesConnues) ? [p(i.ouvrir)] : [] };
+    }
+    case "brief": {
+      const textes = await consulterTout(["Quelles actions requises ?", "Qu'est-ce qui est en retard ?", "Quels rendez-vous aujourd'hui ?", "Quelles échéances cette semaine ?", "Quels stocks en rupture ?"], ctx);
+      const decisions = ctx.souvenirs.filter(s => s.nature === "objectif" || s.nature === "consigne").slice(0, 3);
+      const rappel = decisions.length ? `\n\nÀ garder en tête :\n${decisions.map(d => `• ${d.texte}`).join("\n")}` : "";
+      return { texte: (textes.length ? "Voici votre point du jour.\n\n" + textes.join("\n\n") : "Je n'ai pas pu lire vos données pour le point du jour (réseau ou droits). Rien n'est inventé.") + rappel,
+        propositions: [{ libelle: "Ouvrir les actions requises", page: "actions" }, { libelle: "Ouvrir le calendrier", page: "calendrier" }].filter(x => connue(x, ctx.pagesConnues)) };
+    }
+    case "mission": {
+      const pr: Proposition = { libelle: "Ouvrir le brouillon de mission", page: "equipe", brouillon: { cle: "bellaia_brouillon_mission", valeur: { titre: i.texte ? i.texte.charAt(0).toUpperCase() + i.texte.slice(1, 120) : "", details: i.texte || "", origine: "Bellaïa (voix)" } } };
+      if (!connue(pr, ctx.pagesConnues)) return { texte: "L'écran des missions n'est pas disponible dans cette version.", etat: "erreur" };
+      return { texte: i.texte ? `Je prépare la mission « ${i.texte} ». Vérifiez la personne, la date et le pôle, puis enregistrez : rien n'est créé sans votre validation.` : "Je prépare une mission vide. Dites-moi son objet, ou complétez le formulaire.",
+        confirmer: { question: "Ouvrir le brouillon de mission ?", proposition: pr }, etat: "confirmation" };
+    }
+    case "idee": {
+      if (!i.texte) return { texte: "Quelle idée voulez-vous que je note ?", etat: "attente" };
+      return { texte: `Idée notée dans Import Studio${i.pole ? ` pour ${i.pole}` : ""} : « ${i.texte} ». Elle y est orientée vers le bon atelier.`, importer: true, propositions: connue({ page: "import_studio", libelle: "" }, ctx.pagesConnues) ? [{ libelle: "Voir dans Import Studio", page: "import_studio" }] : [] };
+    }
+    case "importer":
+      return { texte: "Joignez le fichier avec le trombone : je l'analyse dans Import Studio et je vous propose son classement. Je ne décris jamais le contenu d'un fichier que je n'ai pas pu lire.", importer: true };
+    case "memoire_ajout": { const s = nouveau(i.texte, i.nature, "voix", ctx.maintenant); return { texte: confirmationAjout(s), memoire: { ajout: s } }; }
+    case "memoire_liste": return { texte: resumer(ctx.souvenirs) };
+    case "memoire_oubli": {
+      const c = correspondants(ctx.souvenirs, i.texte);
+      if (!c.length) return { texte: "Je ne trouve rien de tel dans ma mémoire : rien n'a été supprimé." };
+      return { texte: `Je retire ${c.length} élément${c.length > 1 ? "s" : ""} de ma mémoire : ${c.map(x => `« ${x.texte} »`).join(", ")}. Vous pouvez le vérifier dans « Mémoire ».`, memoire: { oubli: c.map(x => x.id) } };
+    }
+    case "sensible":
+      return { texte: `C'est ${i.motif} : je ne l'exécute jamais à la voix. Faites-le depuis l'écran, où une confirmation vous sera demandée.`, propositions: i.ouvrir && connue(i.ouvrir, ctx.pagesConnues) ? [p(i.ouvrir)] : [], etat: "confirmation" };
+    case "indisponible":
+      return { texte: `${i.quoi} n'existe pas encore. ${i.ouvrir && connue(i.ouvrir, ctx.pagesConnues) ? `Je peux ouvrir ${i.ouvrir.libelle}.` : ""}`.trim(), propositions: i.ouvrir && connue(i.ouvrir, ctx.pagesConnues) ? [p(i.ouvrir)] : [] };
+    case "inconnu": default: {
+      // Dernier recours niveau 1 : le moteur interne (orientation, consultations) ; sinon on le dit.
+      const r = await consulter((i as any).phrase || "", ctx.lire, ctx.maintenant || new Date(), ctx.pagesConnues).catch(() => null);
+      if (r) return { texte: r.texte, propositions: (r.actions || []).filter(a => ctx.pagesConnues.includes(a.page)).map(a => ({ libelle: a.libelle, page: a.page })) };
+      return { texte: "Je n'ai pas compris cette demande avec mes moteurs gratuits. Dites « Que sais-tu faire ? » pour la liste de mes commandes. L'intelligence conversationnelle avancée demande une autorisation budgétaire.", etat: "erreur" };
+    }
+  }
+}

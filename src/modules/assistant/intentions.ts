@@ -1,0 +1,155 @@
+// ═══════════════════════════════════════════════════════════
+// Bellaïa Personal Intelligence — compréhension des commandes (règles pures, niveau 1 gratuit, sans IA).
+// Testé : tests/unit/t_assistant_intentions.js
+// Chaque commande est reliée à une fonction RÉELLE de l'application (ouverture d'un écran, consultation du moteur
+// interne, brouillon dans un formulaire existant, mémoire, Import Studio) ou annonce clairement qu'elle n'existe pas encore.
+// Les actions sensibles (dépense, paiement, remboursement, publication, envoi externe, permissions, suppression,
+// déclaration, signature, production) ne sont JAMAIS exécutées par la voix : Bellaïa le dit et demande de passer par l'écran.
+// La reconnaissance de la voix n'est pas une authentification : seuls les droits de la session connectée comptent.
+// ═══════════════════════════════════════════════════════════
+
+export const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[’']/g, " ").replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
+/** « Bellaïa » tel que la reconnaissance le transcrit souvent (même liste que Voice Studio). */
+export const APPEL = /^(?:ok |dis |he |eh |hey )?(?:bellaia|bella ia|bella ya|bella i a|bel aya|belaya|bellaya|bella yah?|bella)\b\s*/;
+
+export type Cible = { page: string; libelle: string; bshSection?: string };
+export type Intention =
+  | { type: "ouvrir"; cible: Cible }
+  | { type: "consulter"; questions: string[]; titre: string; ouvrir?: Cible }
+  | { type: "brief" }
+  | { type: "mission"; texte: string }
+  | { type: "idee"; texte: string; pole: string }
+  | { type: "importer"; intention: string }
+  | { type: "memoire_ajout"; texte: string; nature: NatureMemoire }
+  | { type: "memoire_liste" }
+  | { type: "memoire_oubli"; texte: string }
+  | { type: "controle"; action: "stop" | "silence" | "parole" | "plus_lent" | "plus_vite" | "aide" | "fermer" }
+  | { type: "sensible"; motif: string; ouvrir?: Cible }
+  | { type: "indisponible"; quoi: string; ouvrir?: Cible }
+  | { type: "inconnu"; phrase: string };
+export type NatureMemoire = "fait" | "preference" | "consigne" | "decision" | "proposition" | "hypothese" | "objectif" | "projet";
+
+/** Écrans ouvrables par la voix (identifiants existants de l'application). L'ordre compte : le plus précis d'abord. */
+export const ECRANS: [RegExp, Cible][] = [
+  [/bsh edit|entre deux hommes/, { page: "bsh", libelle: "BSH Edit", bshSection: "bsh_edit" }],
+  [/secret stories/, { page: "bsh", libelle: "Secret Stories", bshSection: "secret_stories" }],
+  [/secret games|jeux bsh/, { page: "bsh", libelle: "BSH Secret Games", bshSection: "jeux" }],
+  [/secret home|\bbsh\b/, { page: "bsh", libelle: "Bella'Secret Home" }],
+  [/import studio|importer des fichiers|deposer des fichiers/, { page: "import_studio", libelle: "Import Studio" }],
+  [/bellaia play|centre des jeux|les jeux|univers interactifs|ti code|odyssee guyanaise/, { page: "jeux", libelle: "Bellaïa Play" }],
+  [/atelier pedagogique|fiches pedagogiques/, { page: "atelier_pedago", libelle: "Atelier pédagogique" }],
+  [/mo ti peyi|motipy/, { page: "motipy", libelle: "Mo Ti-Péyi" }],
+  [/voice studio|studio vocal/, { page: "voice_studio", libelle: "Voice Studio" }],
+  [/odyssee/, { page: "odyssee", libelle: "Bella'Odyssée" }],
+  [/vil ?dor/, { page: "partenaires", libelle: "Vil'Dor Pâtisse" }],
+  [/bella ?food|\bfood\b|recettes?/, { page: "food", libelle: "Bella'Food" }],
+  [/even ?s\b|evenementiel|bella events/, { page: "events", libelle: "Bella'Even's" }],
+  [/editions?|ebooks?/, { page: "editions", libelle: "Éditions & ebooks" }],
+  [/actions? requises?|mes actions/, { page: "actions", libelle: "Actions requises" }],
+  [/calendrier|agenda/, { page: "calendrier", libelle: "Calendrier" }],
+  [/planning/, { page: "planning", libelle: "Planning" }],
+  [/missions?|equipe|assistante/, { page: "equipe", libelle: "Équipe et missions" }],
+  [/finances?|chiffre d affaires/, { page: "finances", libelle: "Finances" }],
+  [/compta/, { page: "compta", libelle: "Comptabilité" }],
+  [/factures?|devis/, { page: "administratif", libelle: "Documents & factures" }],
+  [/stocks?/, { page: "stocks", libelle: "Stocks" }],
+  [/clientes?|crm/, { page: "crm", libelle: "Clientes" }],
+  [/library|ouvrages/, { page: "library", libelle: "Bellaïa Library" }],
+  [/documents?|fichiers/, { page: "documents_bib", libelle: "Bellaïa Documents" }],
+  [/messages?|messagerie/, { page: "messagerie", libelle: "Messages" }],
+  [/notifications?/, { page: "notifications", libelle: "Notifications" }],
+  [/parametres|diagnostic|reglages/, { page: "parametres", libelle: "Paramètres et diagnostic" }],
+  [/catalogue/, { page: "catalogue_admin", libelle: "Catalogue" }],
+  [/core|rapports/, { page: "core_rapports", libelle: "Bellaïa Core" }],
+  [/pilotage/, { page: "sig_pilotage", libelle: "Pilotage" }],
+  [/organisation/, { page: "sig_organisation", libelle: "Organisation" }],
+  [/creation/, { page: "sig_creation", libelle: "Création" }],
+  [/automatisations?/, { page: "sig_automatisations", libelle: "Automatisations" }],
+  [/poles?/, { page: "sig_poles", libelle: "Pôles" }],
+  [/compte|profil/, { page: "sig_compte", libelle: "Compte" }],
+  [/accueil/, { page: "dashboard", libelle: "Accueil" }],
+];
+export function cibleDe(s: string): Cible | null { const n = norm(s); return ECRANS.find(([re]) => re.test(n))?.[1] ?? null; }
+
+const SENSIBLE: [RegExp, string, Cible?][] = [
+  [/\b(paie|payer|paiement|regle[rz]?|encaisse[rz]?|vire(ment|r))\b/, "un paiement", { page: "finances", libelle: "Finances" }],
+  [/\b(rembourse|remboursement)\b/, "un remboursement", { page: "finances", libelle: "Finances" }],
+  [/\b(achete|acheter|commande(r)? chez|abonne|abonnement|souscri)\w*/, "une dépense"],
+  [/\b(publie|publier|poste[rz]?|mettre en ligne)\b/, "une publication"],
+  [/\b(envoie|envoyer|transmets|transmettre)\b.*\b(a|au|aux)\b/, "une communication externe"],
+  [/\b(supprime|supprimer|efface|effacer|detruis)\b/, "une suppression de données"],
+  [/\b(permission|droits? d acces|donne acces|retire l acces)\b/, "une modification des permissions", { page: "acces", libelle: "Accès & permissions" }],
+  [/\b(signe|signer|signature)\b/, "une signature"],
+  [/\b(declare|declaration|cnil|urssaf|impots)\b/, "une déclaration officielle"],
+  [/\b(deploie|deployer|mise en production|migration)\b/, "une modification en production"],
+];
+
+const memoire = (s: string): { texte: string; nature: NatureMemoire } | null => {
+  const m = s.match(/^(?:retiens|souviens toi|note|memorise|n oublie pas)(?: bien)?(?: que| de| ceci)?\s*:?\s*(.+)$/);
+  if (!m) return null;
+  const t = m[1].trim();
+  const nature: NatureMemoire =
+    /\b(c est decide|j ai decide|decision validee|je valide|c est valide)\b/.test(t) ? "decision"
+    : /\b(je prefere|j aime|ma preference|toujours en|plutot)\b/.test(t) ? "preference"
+    : /\b(toujours|jamais|ne jamais|il faut toujours|consigne)\b/.test(t) ? "consigne"
+    : /\b(objectif|je veux atteindre|chiffre d affaires de)\b/.test(t) ? "objectif"
+    : /\b(projet|je prepare|je lance)\b/.test(t) ? "projet"
+    : /\b(peut etre|je pense que|il me semble|probablement)\b/.test(t) ? "hypothese"
+    : /\b(idee|proposition|on pourrait|je propose)\b/.test(t) ? "proposition"
+    : "fait";
+  return { texte: t, nature };
+};
+
+/** Comprend une phrase (déjà transcrite). « Bellaïa, … » en tête est retiré. */
+export function comprendre(phrase: string): Intention {
+  const brut = phrase.trim();
+  const s = norm(brut).replace(APPEL, "").trim();
+  if (!s) return { type: "inconnu", phrase: brut };
+  // Contrôle de la conversation
+  if (/^(stop|arrete|tais toi|silence s il te plait|chut|attends)$/.test(s)) return { type: "controle", action: "stop" };
+  if (/^(mode silencieux|ne parle plus|reponds par ecrit|sans la voix)$/.test(s)) return { type: "controle", action: "silence" };
+  if (/^(parle|reponds a voix haute|active la voix|mode vocal)$/.test(s)) return { type: "controle", action: "parole" };
+  if (/(parle|lis) (plus )?(lentement|moins vite)/.test(s)) return { type: "controle", action: "plus_lent" };
+  if (/(parle|lis) plus vite/.test(s)) return { type: "controle", action: "plus_vite" };
+  if (/^(aide|que sais tu faire|que peux tu faire|quelles sont tes commandes|liste des commandes)\b/.test(s)) return { type: "controle", action: "aide" };
+  if (/^(ferme|quitte|au revoir|merci c est tout|a plus tard)\b/.test(s)) return { type: "controle", action: "fermer" };
+  // Mémoire
+  if (/^(qu as tu retenu|que sais tu de moi|ta memoire|montre (moi )?ta memoire|qu est ce que tu as retenu)/.test(s)) return { type: "memoire_liste" };
+  const o = s.match(/^(?:oublie|efface de ta memoire|ne retiens plus)\s+(?:que\s+)?(.+)$/); if (o) return { type: "memoire_oubli", texte: o[1] };
+  const m = memoire(s); if (m) return { type: "memoire_ajout", ...m };
+  // Actions sensibles : jamais exécutées à la voix
+  for (const [re, motif, ouvrir] of SENSIBLE) if (re.test(s) && !/\b(prepare|brouillon|montre|combien|liste)\b/.test(s)) return { type: "sensible", motif, ouvrir };
+  // Brief et compte rendu
+  if (/\b(brief|compte rendu|point du jour|resume de (la|ma) journee|quoi de neuf|fais (moi )?le point|ma journee)\b/.test(s)) return { type: "brief" };
+  // Brouillons dans les écrans existants
+  const mi = s.match(/\b(?:prepare|cree|ajoute|nouvelle)\s+(?:une\s+)?mission(?:\s+pour\s+(?:mon|l)\s*assistante?(?:\s+editoriale)?)?\s*:?\s*(.*)$/); if (mi) return { type: "mission", texte: mi[1].trim() };
+  const id = s.match(/\b(?:ajoute|note|garde|enregistre)\s+(?:cette\s+|une\s+|l\s+)?idee\s*(?:a|dans|pour)?\s*(mo ti peyi|motipy|ti colibri|p tit lion|bella ?food|odyssee|bsh|editions?)?\s*:?\s*(.*)$/);
+  if (id) return { type: "idee", pole: id[1] || "", texte: id[2].trim() };
+  if (/\b(classe|range|organise|analyse|importe)\b.*\b(fichiers?|documents?|recettes?|photo|capture|video|pdf|cette (recette|fiche|facture))\b/.test(s)) return { type: "importer", intention: brut };
+  // Fonctions pas encore disponibles par la voix (ouverture de l'écran existant)
+  if (/\b(prepare|cree|fais|redige)\b.*\b(devis|facture)\b/.test(s)) return { type: "indisponible", quoi: "La préparation d'un devis ou d'une facture par la voix", ouvrir: { page: "administratif", libelle: "Documents & factures" } };
+  if (/\bcreneaux?\b|\bdisponibilites?\b/.test(s)) return { type: "indisponible", quoi: "Les créneaux disponibles (ils demandent la migration 0131, non appliquée)", ouvrir: { page: "calendrier", libelle: "Calendrier" } };
+  if (/\b(prepare|redige|programme)\b.*\b(publications?|posts?|reseaux)\b/.test(s)) return { type: "indisponible", quoi: "La préparation des publications par la voix", ouvrir: { page: "editorial", libelle: "Éditorial" } };
+  if (/\b(anomalies?|bugs?|erreurs? de bellaia|diagnostic)\b/.test(s)) return { type: "consulter", titre: "Diagnostic", questions: [], ouvrir: { page: "parametres", libelle: "Paramètres et diagnostic" } };
+  // Consultations (moteur interne)
+  if (/\bmissions?\b.*\bretard|\bretard\b/.test(s)) return { type: "consulter", titre: "Retards", questions: ["Qu'est-ce qui est en retard ?"], ouvrir: { page: "equipe", libelle: "Équipe et missions" } };
+  if (/\b(dernier|derniere|mes)\s+manuscrits?\b|\bretrouve\b.*\bmanuscrit/.test(s)) return { type: "consulter", titre: "Manuscrits", questions: ["Où en sont mes manuscrits ?"], ouvrir: { page: "editions", libelle: "Éditions & ebooks" } };
+  if (/\bplanning\b|\bprogramme\b.*\bsemaine|\bsemaine\b.*\b(organise|prepare)/.test(s)) return { type: "consulter", titre: "Ma semaine", questions: ["Quels rendez-vous cette semaine ?", "Quelles échéances cette semaine ?"], ouvrir: { page: "calendrier", libelle: "Calendrier" } };
+  if (/\b(analyse|bilan|combien)\b.*\b(ventes?|commandes?|chiffre)\b|\bmes ventes\b/.test(s)) return { type: "consulter", titre: "Ventes", questions: ["Quelles commandes ce mois ?", "Quels paiements ce mois ?"], ouvrir: { page: "finances", libelle: "Finances" } };
+  // Ouverture d'un écran
+  if (/^(ouvre|ouvrir|affiche|montre|va (a|dans|sur)|emmene moi|lance|accede a)\b/.test(s)) { const c = cibleDe(s); if (c) return { type: "ouvrir", cible: c }; }
+  return { type: "inconnu", phrase: brut };
+}
+
+/** Catalogue affiché à la fondatrice (« Que sais-tu faire ? »). */
+export const COMMANDES: { groupe: string; exemples: string[]; etat: "disponible" | "partiel" | "a_venir"; detail: string }[] = [
+  { groupe: "Ouvrir un module", exemples: ["Ouvre BSH Edit", "Ouvre Bella'Food", "Montre-moi Bellaïa Play"], etat: "disponible", detail: "Tous les écrans de la navigation, y compris BSH Edit directement." },
+  { groupe: "Consulter", exemples: ["Montre-moi les missions en retard", "Retrouve mon dernier manuscrit", "Analyse mes ventes", "Prépare mon planning de la semaine"], etat: "disponible", detail: "Lecture de vos données avec vos droits, sans crédit d'IA ; une donnée absente est signalée, jamais inventée." },
+  { groupe: "Brief et compte rendu", exemples: ["Fais-moi le point", "Fais-moi un compte rendu"], etat: "disponible", detail: "Actions, retards, échéances, rendez-vous et stocks du moment." },
+  { groupe: "Préparer", exemples: ["Prépare une mission pour mon assistante : relire le tome 3", "Ajoute cette idée à Mo Ti-Péyi : un loto des fruits"], etat: "disponible", detail: "Le brouillon s'ouvre dans l'écran existant ; rien n'est enregistré sans votre validation." },
+  { groupe: "Fichiers", exemples: ["Classe cette recette dans Bella'Food", "Organise mes fichiers"], etat: "partiel", detail: "Joignez le fichier dans la conversation : il est analysé par Import Studio. Enregistrement des originaux : migration 0160." },
+  { groupe: "Mémoire", exemples: ["Retiens que je préfère les réunions le matin", "Qu'as-tu retenu ?", "Oublie que…"], etat: "disponible", detail: "Faits, préférences, consignes, décisions, propositions et hypothèses restent distincts ; consultables, corrigibles et supprimables." },
+  { groupe: "Conversation", exemples: ["Stop", "Mode silencieux", "Parle plus lentement"], etat: "disponible", detail: "Interrompre, couper la voix, régler la vitesse." },
+  { groupe: "Devis, factures, créneaux, publications", exemples: ["Prépare un devis", "Montre-moi les créneaux disponibles", "Prépare mes publications"], etat: "a_venir", detail: "Pas encore possibles par la voix : Bellaïa le dit et ouvre l'écran correspondant." },
+  { groupe: "Actions sensibles", exemples: ["Paie la facture", "Publie le post", "Supprime…"], etat: "a_venir", detail: "Jamais exécutées par la voix : paiement, remboursement, publication, envoi externe, permissions, suppression, signature, déclaration, production." },
+];

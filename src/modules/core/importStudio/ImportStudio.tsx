@@ -12,7 +12,7 @@ import { IconeSignature, SIG } from "../../signature/IconeSignature";
 import { EnTeteEspace } from "../../signature/HubSignature";
 
 type Element = Analyse & { id: string; famille: Famille; sha256?: string; taille?: number; ajoute: string; note?: string; doublonDe?: string };
-const CLE = "bellaia_import_studio_v1";
+import { CLE_BOITE as CLE } from "./boite";
 const ICONE: Record<Famille, string> = { pdf: "document", word: "document", tableur: "liste", texte: "document", archive: "archive", image: "image", video: "video", audio: "audio", lien: "lien", idee: "idee", autre: "document" };
 const LISIBLES = /\.(txt|md|markdown|csv)$/i;
 

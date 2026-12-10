@@ -18,10 +18,10 @@ const liens = [...N.pagesJoignables()].filter(p => !N.PAGES_SIGNATURE.includes(p
 const sansVue = liens.filter(p => !vues.has(p));
 t('chaque lien ouvre un écran existant (aucun bouton sans effet)', sansVue.length === 0);
 if (sansVue.length) console.log('   sans vue :', sansVue.join(', '));
-t('section active : Pilotage → Accueil, BSH → Pôles, Library → Fichiers… ', N.sectionDe('finances') === 'accueil' && N.sectionDe('bsh') === 'poles' && N.sectionDe('documents_bib') === 'fichiers' && N.sectionDe('ia') === 'bellaia' && N.sectionDe('sig_compte') === 'compte' && N.sectionDe('jeux') === 'accueil');
+t('section active : Pilotage → Accueil, BSH → Pôles, Library → Fichiers… ', N.sectionDe('finances') === 'accueil' && N.sectionDe('bsh') === 'poles' && N.sectionDe('documents_bib') === 'fichiers' && N.sectionDe('ia') === 'bellaia' && N.sectionDe('voix') === 'bellaia' && N.sectionDe('sig_compte') === 'compte' && N.sectionDe('jeux') === 'accueil');
 t('retour : depuis un hub vers le hub d\'origine', N.parentDe('finances', 'sig_pilotage') === 'sig_pilotage' && N.parentDe('acces', 'sig_compte') === 'sig_compte');
 t('retour sans origine : hub de rattachement, puis accueil', N.parentDe('compta') === 'sig_pilotage' && N.parentDe('odyssee') === 'sig_poles' && N.parentDe('jeux') === 'dashboard');
-t('pas de bouton retour sur une entrée principale', N.parentDe('dashboard') === null && N.parentDe('sig_poles') === null && N.parentDe('ia') === null);
+t('pas de bouton retour sur une entrée principale', N.parentDe('dashboard') === null && N.parentDe('sig_poles') === null && N.parentDe('voix') === null);
 t('BSH présenté comme adulte, Vil\'Dor indépendante', N.POLES.find(p => p.code === 'BSH').adulte === true && N.POLES.find(p => p.code === 'VILDOR').independant === true);
 t('4 pôles prioritaires présents (BSH, Odyssée, Éditions, Food)', ['BSH', 'ODYSSEE', 'EDITIONS', 'FOOD'].every(c => N.POLES.some(p => p.code === c)));
 t('titres lisibles', N.titreDe('jeux') === 'Bellaïa Play' && N.titreDe('import_studio') === 'Import Studio' && N.titreDe('sig_pilotage') === 'Pilotage' && N.titreDe('compta') === 'Comptabilité');

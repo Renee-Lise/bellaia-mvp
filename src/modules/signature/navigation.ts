@@ -14,7 +14,7 @@ export type Hub = { id: string; titre: string; sur: string; intro: string; secti
 export const SECTIONS: { id: Section; libelle: string; icone: string; page: string }[] = [
   { id: "accueil", libelle: "Accueil", icone: "accueil", page: "dashboard" },
   { id: "poles", libelle: "Pôles", icone: "poles", page: "sig_poles" },
-  { id: "bellaia", libelle: "Bellaïa", icone: "bellaia", page: "ia" },
+  { id: "bellaia", libelle: "Bellaïa", icone: "bellaia", page: "voix" },
   { id: "fichiers", libelle: "Fichiers", icone: "fichiers", page: "sig_fichiers" },
   { id: "compte", libelle: "Compte", icone: "compte", page: "sig_compte" },
 ];
@@ -50,7 +50,7 @@ export const HUBS: Record<string, Hub> = {
   ] },
   sig_automatisations: { id: "sig_automatisations", titre: "Automatisations", sur: "Espace de travail", section: "accueil", intro: "Ce que Bellaïa surveille et prépare pour vous.", note: "Brief quotidien, relances et détection automatique des tâches terminées : en développement. Rien n'est envoyé ni publié sans votre accord.", groupes: [
     { titre: "Surveillance", liens: [L("core_rapports", "Bellaïa Core", "Rapports, preuves, tâches", "automatisations"), L("notifications", "Alertes", "Ruptures, échéances, commandes", "cloche"), L("parametres", "Diagnostic", "État de l'application", "pilotage")] },
-    { titre: "Règles", liens: [L("consignes", "Consignes de l'assistante", "Bibliothèque versionnée", "bellaia")] },
+    { titre: "Assistante", liens: [L("consignes", "Consignes de l'assistante", "Bibliothèque versionnée", "bellaia"), L("ia", "Conversation écrite", "Échanges écrits avec Bellaïa", "message")] },
   ] },
   sig_poles: { id: "sig_poles", titre: "Pôles", sur: "La maison Bellaïa", section: "poles", intro: "Chaque pôle garde son identité, ses données et ses accès.", groupes: [] },
   sig_fichiers: { id: "sig_fichiers", titre: "Fichiers", sur: "Documents et bibliothèques", section: "fichiers", intro: "Tout ce que vous déposez, produisez et conservez.", groupes: [
@@ -75,7 +75,7 @@ export const POLES: { code: string; nom: string; accroche: string; adulte?: bool
 ];
 
 /** Pages propres à Signature (hubs, Import Studio, Bellaïa Play). */
-export const PAGES_SIGNATURE = ["sig_poles", "sig_fichiers", "sig_compte", "sig_pilotage", "sig_organisation", "sig_creation", "sig_automatisations", "import_studio", "jeux"];
+export const PAGES_SIGNATURE = ["sig_poles", "sig_fichiers", "sig_compte", "sig_pilotage", "sig_organisation", "sig_creation", "sig_automatisations", "import_studio", "jeux", "voix"];
 
 /** Toutes les pages joignables depuis la navigation Signature. */
 export function pagesJoignables(): Set<string> {
@@ -88,7 +88,7 @@ export function pagesJoignables(): Set<string> {
 
 /** Section active pour une page (l'onglet surligné dans la barre). Ordre : hubs propres, pôles, fichiers, compte, accueil. */
 export function sectionDe(page: string): Section {
-  if (page === "ia") return "bellaia";
+  if (page === "ia" || page === "voix") return "bellaia";
   const hub = HUBS[page]; if (hub) return hub.section;
   if (POLES.some(p => p.liens.some(l => l.page === page))) return "poles";
   if (HUBS.sig_fichiers.groupes.some(g => g.liens.some(l => l.page === page)) || page === "import_studio") return "fichiers";
@@ -113,6 +113,7 @@ export function titreDe(page: string): string {
   if (page === "ia") return "Bellaïa";
   if (page === "jeux") return "Bellaïa Play";
   if (page === "import_studio") return "Import Studio";
+  if (page === "voix") return "Bellaïa";
   for (const h of Object.values(HUBS)) for (const g of h.groupes) for (const l of g.liens) if (l.page === page) return l.libelle;
   for (const p of POLES) for (const l of p.liens) if (l.page === page) return l.libelle;
   return "Bellaïa";
