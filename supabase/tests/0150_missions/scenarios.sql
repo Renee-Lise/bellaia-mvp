@@ -4,11 +4,12 @@
 \set A '00000000-0000-0000-0000-00000000c001'
 \set M '00000000-0000-0000-0000-00000000b001'
 create or replace function pg_temp.admin(q text) returns text language plpgsql as $$ begin execute q; return 'accepté'; exception when others then return 'refusé'; end $$;
-insert into public.bellaia_actions (id, univers, titre, priorite, statut, created_at) values
-  ('00000000-0000-0000-0000-0000000a0001', 'STUDIO', 'Action fictive 1', 1, 'a_faire', now()),
-  ('00000000-0000-0000-0000-0000000a0002', 'FOOD', 'Action fictive 2', 2, 'a_faire', now());
+-- Structure réelle de production (vérifiée le 10/12) : univers, titre et decision sont obligatoires.
+insert into public.bellaia_actions (id, univers, titre, decision, priorite, statut, created_at) values
+  ('00000000-0000-0000-0000-0000000a0001', 'STUDIO', 'Action fictive 1', 'Décision fictive 1', 1, 'a_faire', now()),
+  ('00000000-0000-0000-0000-0000000a0002', 'FOOD', 'Action fictive 2', 'Décision fictive 2', 2, 'a_faire', now());
 select pg_temp.admin(format($q$update bellaia_actions set responsable = %L, projet = 'Projet fictif', pole = 'FOOD' where id = '00000000-0000-0000-0000-0000000a0002'$q$, :'A')) as attrib \gset
-select pg_temp.admin($q$insert into bellaia_actions (id, titre, priorite, statut) values ('00000000-0000-0000-0000-0000000a0003','Fictive 3',2,'a_faire')$q$) as ins \gset
+select pg_temp.admin($q$insert into bellaia_actions (id, univers, titre, decision, priorite, statut) values ('00000000-0000-0000-0000-0000000a0003','STUDIO','Fictive 3','Décision fictive 3',2,'a_faire')$q$) as ins \gset
 select pg_temp.admin($q$update bellaia_actions set etape_livraison = 'developpe' where id = '00000000-0000-0000-0000-0000000a0001'$q$) as dev \gset
 select avancement as av_dev from bellaia_actions where id = '00000000-0000-0000-0000-0000000a0001' \gset
 select pg_temp.admin($q$update bellaia_actions set avancement = 99 where id = '00000000-0000-0000-0000-0000000a0001'$q$) as av_main \gset

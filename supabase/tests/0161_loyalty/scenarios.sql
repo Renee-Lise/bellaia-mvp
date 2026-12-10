@@ -6,7 +6,7 @@ create or replace function pg_temp.ok(nom text, cond boolean) returns void langu
 create or replace function pg_temp.refus(nom text, sql text) returns void language plpgsql as $$ begin
   begin execute sql; raise notice 'ÉCHEC %', nom; exception when others then raise notice 'OK    %', nom; end; end $$;
 reset role;
-insert into public.profiles (id, prenom, role) values ('00000000-0000-0000-0000-0000000000f0', 'F', 'fondatrice'), ('00000000-0000-0000-0000-0000000000a1', 'Assist', 'cliente'), ('00000000-0000-0000-0000-0000000000c1', 'Cli1', 'cliente'), ('00000000-0000-0000-0000-0000000000c2', 'Cli2', 'cliente') on conflict do nothing;
+insert into public.profiles (id, prenom, role) values ('00000000-0000-0000-0000-0000000000f0', 'F', 'fondatrice'), ('00000000-0000-0000-0000-0000000000a1', 'Assist', 'cliente'), ('00000000-0000-0000-0000-0000000000c1', 'Cli1', 'cliente'), ('00000000-0000-0000-0000-0000000000c2', 'Cli2', 'cliente') on conflict (id) do update set role = excluded.role, prenom = excluded.prenom;
 insert into public.bellaia_permissions (user_id, permission, univers) values ('00000000-0000-0000-0000-0000000000a1', 'fidelite.gerer', 'FOOD');
 grant usage on schema public to authenticated, anon;
 grant select, insert, update, delete on all tables in schema public to authenticated;

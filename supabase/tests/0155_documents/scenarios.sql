@@ -26,7 +26,7 @@ exception when others then execute 'reset role'; return -1; end $$;
 insert into auth.users (id, email) values (:'F', 'fondatrice@exemple.invalid'), (:'L', 'dirigeante1@exemple.invalid'), (:'L2', 'dirigeante2@exemple.invalid'),
   (:'A', 'collaboratrice@exemple.invalid'), (:'X', 'sansdroit@exemple.invalid') on conflict do nothing;
 insert into public.profiles (id, prenom, role, statut) values (:'F', 'Fondatrice', 'fondatrice', 'actif'), (:'L', 'Dirigeante', 'partenaire', 'actif'),
-  (:'L2', 'Dirigeante B', 'partenaire', 'actif'), (:'A', 'Collaboratrice', 'partenaire', 'actif'), (:'X', 'Sans droit', 'cliente', 'actif') on conflict do nothing;
+  (:'L2', 'Dirigeante B', 'partenaire', 'actif'), (:'A', 'Collaboratrice', 'partenaire', 'actif'), (:'X', 'Sans droit', 'cliente', 'actif') on conflict (id) do update set role = excluded.role, prenom = excluded.prenom, statut = excluded.statut;
 insert into public.bellaia_organisations (id, nom_commercial) values (:'C1', 'Entreprise A (fictive)'), (:'C2', 'Entreprise B (fictive)') on conflict do nothing;
 -- Simulation de 0147 (en attente, même contrainte) : la fonction « fondatrice_pole » (dirigeante d'une entreprise) existe.
 alter table public.bellaia_roles drop constraint if exists bellaia_roles_role_check;
