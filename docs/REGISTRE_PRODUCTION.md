@@ -14,6 +14,20 @@
 
 **Production :** migrations appliquées depuis 0128 : **0134a seule (02/12/2026, sur accord)**. Les migrations 0129 à 0155 et 0134a sont préparées, non appliquées. Condition préalable : une sauvegarde complète **restaurée** avec le verdict « COMPLET » — **obtenu le 02/12/2026** (dépôt privé `bellaia-sauvegardes`, exécution 46804303025 ; détail `docs/checkpoints/sauvegarde.md`). Restent avant les migrations générales : étape 5 bis et accord de la fondatrice.
 
+## Production du 10/12/2026 : lot v3 déployé ; BSH Edit prêt pour le GO
+- **Lot v3 déployé** :
+  - `main` = `2b4ee8c`, déploiement `dpl_DZc2AqfwFe1zbJH789HcMC9mVhtA` (READY à 00 h 58 UTC), sur le GO conditionnel de la fondatrice ;
+  - les 6 conditions ont été revérifiées : sauvegarde COMPLÈTE de 23 h 21 UTC, arbre identique au paquet validé, non-régression 236/236 + 21/21 + 10/10 + 8/8, aucune migration, retour arrière `dpl_HkUnJ…`, 0 € ;
+  - vérifications faites : version 2b4ee8c servie, accueil et manifeste 200, 0 erreur d'exécution ;
+  - **recette iPhone à faire** ;
+  - fiche : `docs/deploiement/MISE_EN_PRODUCTION_LOT_V3_2026-12-10.md`.
+- **BSH Edit** :
+  - 0129 rejouée sur base jetable : 100/100, retour arrière identique ;
+  - prérequis de production présents ;
+  - ouvrage de test conforme à l'état validé ;
+  - copie privée prête dans le workflow `bsh_edit_production.yml` (verrouillée).
+  - **En attente du GO unique** : `docs/deploiement/DOSSIER_GO_BSH_EDIT_0129.md`.
+
 ## Ordre de mission du 09/12/2026 (soir) : stabilisation et mise en service
 - **P0** :
   - Dossier de GO du lot v3 `2b4ee8c` : `docs/deploiement/DEMANDE_GO_LOT_V3.md`.

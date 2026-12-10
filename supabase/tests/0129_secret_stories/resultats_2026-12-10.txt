@@ -1,0 +1,11 @@
+— application de 0129 (deux fois)
+  OK (idempotente)
+  objets ajoutés : 544
+— scénarios de droits par profil
+100/100 conformes
+— retour arrière (outils du banc d'essai retirés d'abord : t_erreur, t_nb)
+  structure identique à l'état initial : OUI
+  profils conservés à l'identique : OUI
+— réapplication
+  structure identique à la première application : OUI
+TERMINÉ
