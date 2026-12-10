@@ -5,6 +5,11 @@ import BellaiaLogo from "@/components/BellaiaLogo";
 import { droitsRequeteApercu } from "@/lib/apercuDroits";
 import { consulter as consulterInterne, lecteurSupabase, iaIndisponible, messageIaIndisponible } from "@/lib/moteurInterne";
 import { PREMIUM_ACTIF, COQUE_PREMIUM } from "@/design/premium";
+import { PAGES_SIGNATURE, HUBS as HUBS_SIGNATURE, parentDe as parentSignature, type Section as SectionSignature } from "@/modules/signature/navigation";
+import { BarreSignature, EnTeteSignature } from "@/modules/signature/CoqueSignature";
+import { HubSignature, EspacesAccueil } from "@/modules/signature/HubSignature";
+import AssistantFlottant from "@/modules/signature/AssistantFlottant";
+import { SIG } from "@/modules/signature/IconeSignature";
 import { pushSupporte, statutPermissionPush, activerNotificationsPush } from "@/modules/push/pushClient";
 import { FOOD_CATEGORIES, SERVICES_EVENEMENT } from "@/modules/food/foodConsts";
 import { getCatalogueFoodPublic, getVariantesFoodPublic, getAllergenesFoodPublic, apercuReduction } from "@/modules/food/catalogueApi";
@@ -14746,7 +14751,7 @@ function MessagerieWrapper({ user }: any) {
 function ModuleEquipe({ nom, props, libelle }: { nom: string; props: any; libelle: string }) {
   const [Comp, setComp] = React.useState<any>(null);
   React.useEffect(() => {
-    const charge = nom === "EspaceVildor" ? import("../modules/equipe/EspaceVildor") : nom === "BellaiaDocuments" ? import("../modules/documents/BellaiaDocuments") : nom === "BellaiaLibrary" ? import("../modules/bibliotheque/BellaiaLibrary") : nom === "ValidationRapports" ? import("../modules/core/ValidationRapports") : nom === "ReductionsF" ? import("../modules/admin/ReductionsF") : nom === "Candidatures" ? import("../modules/equipe/Candidatures") : nom === "BibliothequeConsignes" ? import("../modules/equipe/BibliothequeConsignes") : nom === "Repertoire" ? import("../modules/repertoire/Repertoire") : nom === "VoiceStudio" ? import("../modules/voix/VoiceStudio") : nom === "AtelierPedagogique" ? import("../modules/editions/atelier/AtelierPedagogique") : import("../modules/equipe/AccesPermissions");
+    const charge = nom === "EspaceVildor" ? import("../modules/equipe/EspaceVildor") : nom === "BellaiaDocuments" ? import("../modules/documents/BellaiaDocuments") : nom === "BellaiaLibrary" ? import("../modules/bibliotheque/BellaiaLibrary") : nom === "ValidationRapports" ? import("../modules/core/ValidationRapports") : nom === "ReductionsF" ? import("../modules/admin/ReductionsF") : nom === "Candidatures" ? import("../modules/equipe/Candidatures") : nom === "BibliothequeConsignes" ? import("../modules/equipe/BibliothequeConsignes") : nom === "Repertoire" ? import("../modules/repertoire/Repertoire") : nom === "VoiceStudio" ? import("../modules/voix/VoiceStudio") : nom === "AtelierPedagogique" ? import("../modules/editions/atelier/AtelierPedagogique") : nom === "ImportStudio" ? import("../modules/core/importStudio/ImportStudio") : nom === "CentreJeux" ? import("../modules/jeux/CentreJeux") : import("../modules/equipe/AccesPermissions");
     charge.then(m => setComp(()=>m.default)).catch(rechargerSiVersionObsolete);
   }, [nom]);
   if (!Comp) return <div style={{textAlign:"center",color:"rgba(255,255,255,0.4)",padding:40}}>Chargement {libelle}…</div>;
@@ -14910,6 +14915,9 @@ export default function BellaiaApp() {
   const [activeF, setActiveF] = useState("dashboard");
   const roleNav = (user as any)?.role;
   const groupes = roleNav === "assistante" ? NAV_GROUPES_ASSISTANTE : NAV_GROUPES;
+  // Bellaïa Signature (navigation en 5 entrées) : fondatrice, en prévisualisation tant que le GO de production n'est pas donné.
+  const signature = PREMIUM_ACTIF && roleNav === "fondatrice";
+  const pageAutorisee = (id: string) => groupes.some(g => g.pages.some(([x]) => x === id)) || (signature && PAGES_SIGNATURE.includes(id));
   // Rubrique mémorisée PAR RÔLE et restaurée seulement si elle figure dans la navigation autorisée
   // de ce rôle (une assistante ne peut jamais rouvrir une page de la fondatrice).
   const restaureF = useRef<string | null>(null);
@@ -14917,7 +14925,7 @@ export default function BellaiaApp() {
     if (!roleNav) return;
     const accueil = roleNav === "assistante" ? "equipe" : "dashboard";
     const m = ecranMemorise("f:" + roleNav);
-    const permis = !!m && groupes.some(g => g.pages.some(([id]) => id === m));
+    const permis = !!m && pageAutorisee(m);
     restaureF.current = roleNav;
     setActiveF(permis ? m! : accueil);
     if (permis && m !== accueil) journaliser("ecran_restaure", { module: m! });
@@ -14929,7 +14937,8 @@ export default function BellaiaApp() {
   useEffect(() => installerBalayageRetour(), []);
   const groupeActif = groupeDe(groupes, activeF);
   const dernierePage = useRef<Record<string,string>>({});
-  const allerA = (id: string) => { const g = groupeDe(groupes, id); if (g) dernierePage.current[g.id] = id; setActiveF(id); };
+  const origineSig = useRef<Record<string, string>>({});
+  const allerA = (id: string) => { const g = groupeDe(groupes, id); if (g) dernierePage.current[g.id] = id; if (signature && id !== activeF && (HUBS_SIGNATURE[activeF] || activeF === "dashboard")) origineSig.current[id] = activeF; setActiveF(id); };
   // Badge des actions : une erreur réseau n'est jamais « 0 action » — dernière valeur connue conservée et datée.
   const [badgeActions, setBadgeActions] = useState<EtatBadge>(() => { try { return lireBadgeCache(window.localStorage); } catch { return lireBadgeCache(null); } });
   const nbActions = badgeActions.valeur ?? 0;
@@ -15177,7 +15186,10 @@ export default function BellaiaApp() {
 
   // ── Espace Fondatrice
   const views = {
-    dashboard:   PREMIUM_ACTIF ? <PortailFondatriceWrapper user={user} goto={allerA}/> : <DashF user={user} goto={setActiveF}/>,
+    dashboard:   PREMIUM_ACTIF ? (signature ? <><EspacesAccueil onOuvrir={allerA} nbActions={badgeActions.valeur}/><PortailFondatriceWrapper user={user} goto={allerA}/></> : <PortailFondatriceWrapper user={user} goto={allerA}/>) : <DashF user={user} goto={setActiveF}/>,
+    // Bellaïa Signature : espaces de travail, pôles, fichiers, compte, Import Studio, Bellaïa Play (prévisualisation)
+    ...(signature ? Object.fromEntries(Object.keys(HUBS_SIGNATURE).map(h => [h, <HubSignature key={h} id={h} onOuvrir={allerA} onApercu={(t: any) => { setPreview(t); setActiveUnivers(t === "hote" ? "bsh" : null); }} onDeconnexion={deconnexion}/>])) : {}),
+    ...(signature ? { import_studio: <ModuleEquipe nom="ImportStudio" props={{ onPage: allerA }} libelle="d'Import Studio"/>, jeux: <ModuleEquipe nom="CentreJeux" props={{ onPage: allerA }} libelle="de Bellaïa Play"/> } : {}),
     crm:         <CrmF user={user}/>,
     finances:    <FinancesP1 user={user}/>,
     compta:      <ComptaWrapper user={user}/>,
@@ -15201,7 +15213,7 @@ export default function BellaiaApp() {
     biblio:      <BibliothequeF user={user}/>,
     bsh:         <BSHF produits={bshProd} setProduits={setBshProd} commandes={bshCmds} setCommandes={setBshCmds} clientes={bshCli} setClientes={setBshCli} evenements={bshEvts} setEvenements={setBshEvts}/>,
     bsh_members: <BSHMembersAdmin user={user}/>,
-    ia:          <IAF user={user} bshCmds={bshCmds} bshProduits={bshProd} aller={allerA} pagesConnues={groupes.flatMap((g: any) => (g.pages || []).map((p: any) => p[0]))}/>,
+    ia:          <IAF user={user} bshCmds={bshCmds} bshProduits={bshProd} aller={allerA} pagesConnues={[...groupes.flatMap((g: any) => (g.pages || []).map((p: any) => p[0])), ...(signature ? PAGES_SIGNATURE : [])]}/>,
     // Pôles opérationnels
     events:      <BellaEventsF user={user}/>,
     struct:      <BellaStructureF user={user}/>,
@@ -15239,6 +15251,27 @@ export default function BellaiaApp() {
 
   // Coque fondatrice : identité premium (nuit, or champagne) en prévisualisation ; inchangée en production.
   const K: any = PREMIUM_ACTIF ? { ...B, night: COQUE_PREMIUM.fond, deep: COQUE_PREMIUM.barre, border: COQUE_PREMIUM.ligne, gold: COQUE_PREMIUM.or, muted: COQUE_PREMIUM.doux, mutedL: COQUE_PREMIUM.doux, cream: COQUE_PREMIUM.texte } : B;
+  // ── Bellaïa Signature : coque fondatrice (5 entrées, espaces de travail, Bellaïa toujours accessible).
+  // Tous les écrans existants restent joignables ; seule la présentation de la navigation change.
+  if (signature) {
+    const retourSig = activeF === "dashboard" ? null : parentSignature(activeF, origineSig.current[activeF]);
+    const pleinEcran = activeF === "bsh" || activeF === "dashboard";
+    const pagesSig = [...groupes.flatMap((g: any) => (g.pages || []).map((p: any) => p[0])), ...PAGES_SIGNATURE];
+    return (
+      <div data-test="coque-signature" style={{display:"flex",flexDirection:"column",height:"100vh",background:SIG.nuit,fontFamily:SA,color:SIG.ivoire,overflowX:"hidden"}}>
+        <EnTeteSignature page={activeF} retour={retourSig} onRetour={() => retourSig && setActiveF(retourSig)} notifs={notifsNonLues} onNotifs={() => allerA("notifications")}
+          droite={pushPret ? <button onClick={activerPush} disabled={pushActivation} title="Activer les notifications sur cet appareil" style={{minHeight:40,padding:"0 14px",borderRadius:999,border:"1px solid "+SIG.ligneForte,background:"transparent",color:SIG.or,fontSize:12.5,fontWeight:700,fontFamily:SA,whiteSpace:"nowrap"}}>{pushActivation?"…":"Alertes"}</button> : null}/>
+        <div style={{flex:1,overflowY:"auto",padding:pleinEcran||HUBS_SIGNATURE[activeF]||activeF==="import_studio"||activeF==="jeux"?"0 0 160px":"14px 12px 160px"}}>
+          <GardeModule key={activeF} nom={activeF}>{views[activeF] ?? <PlaceholderModule ico="" nom={activeF} desc="Écran indisponible dans cette version"/>}</GardeModule>
+          <div style={{textAlign:"center",fontSize:10.5,color:SIG.tresDoux,padding:"18px 0 6px"}}>
+            Bellaïa Signature · version {VERSION_APP} · <button onClick={()=>window.dispatchEvent(new Event("bellaia-ouvrir-diagnostic"))} style={{background:"none",border:"none",color:SIG.tresDoux,textDecoration:"underline",fontSize:10.5,padding:"6px 2px",cursor:"pointer"}}>Diagnostic</button>
+          </div>
+        </div>
+        {activeF !== "ia" && <AssistantFlottant onPage={allerA} pagesConnues={pagesSig}/>}
+        <BarreSignature page={activeF} nbActions={nbActions} horsLigne={badgeActions.synchro==="hors_ligne"} onSection={(_s: SectionSignature, page: string) => { origineSig.current[page] = ""; setActiveF(page); }}/>
+      </div>
+    );
+  }
   return (
     <div style={{display:"flex",flexDirection:"column",height:"100vh",background:K.night,fontFamily:SA,color:K.cream,overflowX:"hidden"}}>
 

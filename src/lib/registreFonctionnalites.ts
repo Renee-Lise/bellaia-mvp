@@ -9,9 +9,9 @@ export type Disponibilite = "production" | "preversion" | "preparation";
 export type Fonctionnalite = { id: string; libelle: string; chemin: string; page: string | null; disponibilite: Disponibilite; motsCles: RegExp; detail: string };
 
 export const REGISTRE: Fonctionnalite[] = [
-  { id: "importer_classer", libelle: "Importer et classer (Import Studio)", chemin: "Core › Importer et classer", page: null, disponibilite: "preparation",
+  { id: "importer_classer", libelle: "Importer et classer (Import Studio)", chemin: "Accueil › Import Studio (ou Fichiers › Import Studio)", page: "import_studio", disponibilite: "preversion",
     motsCles: /ou (mettre|deposer|ranger|classer|envoyer|stocker|importer)|deposer (mes|des|un|une)|importer (mes|des|un|une) (fichiers?|documents?)|ranger (mes|des) (fichiers?|documents?)/,
-    detail: "Dépôt unique de tous vos fichiers, reconnus et rangés dans leur pôle (moteur de classement prêt, écran en développement). En attendant, utilisez les dépôts par pôle ci-dessous." },
+    detail: "Dépôt unique : fichiers, photos, vidéos, audio, liens et idées dictées, reconnus et orientés vers leur pôle ; les cas incertains restent « À classer ». Disponible en préversion ; les dépôts par pôle ci-dessous restent valables." },
   { id: "importer_recettes", libelle: "Importer des recettes (Bella'Food)", chemin: "Food › Bella'Food › Importer", page: "food", disponibilite: "production",
     motsCles: /importer? (mes |des |une |les )?recettes?|recettes?.*(importer|deposer|ajouter)|ou (mettre|deposer).*(recettes?|fiches? techniques?)/,
     detail: "Fichiers, photos, Word, PDF, ZIP, texte collé ou lien ; originaux privés, empreinte anti-doublon, validation dans la Bibliothèque." },
@@ -33,9 +33,9 @@ export const REGISTRE: Fonctionnalite[] = [
   { id: "dicter", libelle: "Dicter ou écrire à voix haute", chemin: "Organisation › Bellaïa Voice Studio", page: "voice_studio", disponibilite: "preversion",
     motsCles: /dicter|dictee|voice studio|a voix haute|outils? vocaux|vocal/,
     detail: "Dictée sur l'appareil, couches de texte, lecture à voix haute (sans IA payante)." },
-  { id: "jeux", libelle: "Centre des jeux", chemin: "Centre des jeux (en préparation)", page: null, disponibilite: "preparation",
+  { id: "jeux", libelle: "Bellaïa Play, le centre des jeux", chemin: "Accueil › Univers interactifs", page: "jeux", disponibilite: "preversion",
     motsCles: /\bjeux?\b|ti.?code|odyssee guyanaise|secret games|secret world|moovii/,
-    detail: "Inventaire et audit en cours ; aucun jeu n'est présenté comme opérationnel avant un test réel." },
+    detail: "Tous les jeux et leur état réel : Ti-Code Guyane V3 et L'Odyssée guyanaise (jouables), Ti-Code Péyi, Secret Games, Secret World. Jeunesse et adultes séparés. Disponible en préversion." },
 ];
 
 const sa = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[’']/g, "'");

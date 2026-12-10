@@ -1,4 +1,18 @@
-# Inventaire des jeux et audit Mo Ti-Péyi (10/12/2026)
+# Inventaire des jeux et audit Mo Ti-Péyi (10/12/2026, corrigé le même jour)
+
+> **Correction.** La première version de cet inventaire affirmait que L'Odyssée guyanaise et Ti-Code n'avaient « jamais existé en code ». C'était **faux** : la recherche s'était limitée au dépôt bellaia-mvp. La fondatrice l'a contesté, à juste titre.
+>
+> Recherche étendue le 10/12 :
+> - 12 dépôts GitHub ;
+> - 8 projets Vercel ;
+> - Drive ;
+> - 26 artefacts claude.ai.
+>
+> Deux jeux complets ont été retrouvés dans ses artefacts privés :
+> - **Ti-Code Guyane V3** (14/11) ;
+> - **L'Odyssée guyanaise V7** (13/11).
+>
+> Une copie, avec empreintes, est conservée dans le dépôt privé `bellaia-sauvegardes/jeux_recuperes/`. Ils sont accessibles depuis **Bellaïa Play**. Seul Moovii reste introuvable.
 
 **Méthode.** Les sources vérifiées sont :
 - le dépôt (branche de travail et `main`), y compris tout l'historique Git ;
@@ -35,12 +49,13 @@ Le contenu pédagogique qui existe est ailleurs :
 | **Mo Ti-Péyi, jeu de cartes** | Branche : `src/modules/motipy/JeuCartes.tsx`, `src/lib/motipyJeu.ts` | Prototype, réservé à la fondatrice | Tours relatifs, fruits, plateau | Visuels en émojis à remplacer ; fusion prévue avec le moteur Ti-Code | Solo | Web | Aucune |
 | **Mo Ti-Péyi, atelier de fiches** | Branche : `src/modules/motipy/atelierGS/` | Outil de création de fiches (écriture cursive), pas un jeu | Modèles, police de tracé, rendu | — | — | Web | — |
 | **Mo Ti-Péyi, pilotage** | **Production** : `MoTiPeyiF.tsx` | Tableau administrateur vide (voir § 1) | Compteurs, familles | Contenu | — | — | — |
-| **L'Odyssée Guyanaise** | — | **N'existe pas en code.** Le nom figure seulement dans `marques.ts` et la documentation. À ne pas confondre avec le pôle commercial Bella'Odyssée (`OdysseeF.tsx` : boutique, agenda, prestations) | — | Tout : 22 communes, carte, quêtes | — | — | — |
-| **Moovii** | — | **N'existe pas en code** (nom de marque seulement) | — | Tout | — | — | — |
+| **L'Odyssée guyanaise** | Artefact privé claude.ai (V7, 13/11) ; copie dans le dépôt privé | **Jouable**, retrouvé le 10/12 | Plateau 3D (WebGL) de 80 cases, lianes et serpents ; 54 cartes en 7 familles ; 1 à 6 joueurs avec jetons de la faune guyanaise ; 4 niveaux ; questions à cocher ; lecture à voix haute ; mode découverte ; carnet de l'explorateur | Intégration dans l'application ; jeu en ligne hors claude.ai ; livret imprimable | 1 à 6 en local ; en ligne en bêta (dans claude.ai seulement) | iPhone, tablette, ordinateur | Sur l'appareil |
+| **Ti-Code Guyane** | Artefact privé claude.ai (V3, 14/11) ; copie dans le dépôt privé | **Jouable**, retrouvé le 10/12 | Plateaux de programmation par cartes ; activités de la PS au CM2 ; 22 communes et défi ; livres lus à voix haute ; loto illustré ; fiches A4 avec corrigés ; réglages de lecture ; espace adulte | Intégration dans l'application ; textes et images à valider ; carte IGN sourcée. Les « 159 contrôles mobiles » de la V3 ne sont pas revérifiés ici | Solo, sans compte | iPhone, tablette, ordinateur | Sur l'appareil |
+| **Moovii** | — | **Non retrouvé** : 12 dépôts, 8 projets Vercel, Drive et 26 artefacts vérifiés. Seul le nom figure dans le code | — | Une source, à transmettre par Import Studio si elle existe | — | — | — |
 | **BSH Secret Games** | **Production** : `/bsh/secret-games` | Jouable, adulte, en production | Choix de jeux, tirage de cartes animé, **multijoueur tour par tour** (0082), resynchronisation après coupure réseau, « Quitter » libère la place | Modernisation graphique demandée | Multi, en ligne | Web, iPhone | Base (parties) |
 | **BSH Secret World** | Branche : `/bsh/secret-world`, `src/modules/bshMonde/monde.ts` | Phase 1 : monde isométrique en Canvas 2D (Grand Hall, Red Room), déplacement | Exploration de 2 salles | 3D, avatars, Manoir d'environ 20 pièces, multijoueur, voix | Solo | Web | Aucune |
 
-**Recherche sur le Drive.** Aucun fichier de jeu n'a été trouvé : ni code, ni maquette de Ti-Code, d'Odyssée ou de Moovii. Seuls des documents généraux mentionnent ces noms.
+**Autres sources vérifiées.** Le dépôt `bsh-secret-games` contient la démonstration mobile d'octobre de Secret Games ; la version de production est plus récente. Les archives `bellaia-v5-nextjs.zip` et `bellaia-mvp-corrige.zip` ne contiennent aucun jeu. Le Drive ne contient que des documents généraux et les dossiers éditoriaux Ti-Colibri (16 tomes).
 
 ## 3. Bellaïa Play : organisation retenue
 - **Jeunesse** : routes publiques `/jeux/*` (Ti-Code Péyi aujourd'hui ; Mo Ti-Péyi, Odyssée et Moovii ensuite). Sans compte, sans données personnelles, sans lien vers BSH, `noindex` tant que ce n'est pas validé.

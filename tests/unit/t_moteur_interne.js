@@ -74,8 +74,11 @@ const NOW = new Date(2026, 11, 9, 10, 0, 0); // mercredi 9 décembre 2026, 10 h
   t('« Mes factures en brouillon » reste une consultation', oriente('Mes factures en brouillon') === 'documents');
   const lire0 = async () => [];
   let ro = await M.consulter('Où mettre mes fichiers et documents ?', lire0, NOW);
-  t('où déposer : Import Studio annoncé « en préparation » + dépôts par pôle', /Import Studio\) \(en préparation\)/.test(ro.texte) && /Importer des recettes/.test(ro.texte) && /Déposer une facture/.test(ro.texte));
-  t('où déposer : aucun bouton vers une rubrique inexistante', ro.actions.every(a => a.page) && !ro.actions.some(a => /Import Studio/.test(a.libelle)));
+  // 10/12 : Import Studio a un écran (préversion, navigation Signature) : il est proposé en premier, avec les dépôts par pôle.
+  t('où déposer : Import Studio (préversion) + dépôts par pôle', /Import Studio\) \(préversion\)/.test(ro.texte) && /Importer des recettes/.test(ro.texte) && /Déposer une facture/.test(ro.texte));
+  t('où déposer : bouton Import Studio quand l\'écran existe', ro.actions.every(a => a.page) && ro.actions[0]?.page === 'import_studio');
+  const roProd = await M.consulter('Où mettre mes fichiers et documents ?', lire0, NOW, ['food', 'documents', 'documents_bib']);
+  t('où déposer (production sans Import Studio) : aucun bouton vers une rubrique absente', !roProd.actions.some(a => a.page === 'import_studio') && /pas encore dans cette version/.test(roProd.texte));
   t('où déposer : boutons Food et Fichiers proposés', ro.actions.some(a => a.page === 'food') && ro.actions.some(a => a.page === 'documents'));
   ro = await M.consulter('Importer mes recettes', lire0, NOW);
   t('importer mes recettes → Bella\'Food (bouton)', ro.actions[0]?.page === 'food' && /Food › Bella'Food › Importer/.test(ro.texte));

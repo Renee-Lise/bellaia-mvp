@@ -1,6 +1,8 @@
 // Aperçu « profil assistante » par la fondatrice — SIMULATEUR Chromium iPhone 13 (pas un iPhone réel), base simulée MOCK_ATELIER=1.
 // Contrôle : l'aperçu montre le portail RÉEL de la personne choisie (son prénom, SES missions, SES outils), jamais l'identité ni
 // les permissions de la fondatrice ; lecture seule ; une erreur réseau n'affiche jamais « 0 ».
+// Navigation Bellaïa Signature (préversion) : les aperçus sont dans Compte › Aperçus rapides ; ancienne coque : en-tête.
+async function ouvrirApercus(p) { await p.waitForSelector('[data-test="coque-signature"], button[title="Prévisualiser espace client"]', { timeout: 90000 }); if (await p.locator('[data-test="coque-signature"]').count()) await p.locator('[data-test="sig-nav-compte"]').click(); }
 const { chromium, devices } = require('playwright');
 const BASE = process.env.BASE || 'http://localhost:3160'; const MOCK = 'http://localhost:54337'; const D = process.argv[2] || null;
 let ok = 0, n = 0; const t = (nom, v) => { n++; if (v) ok++; console.log(v ? '✅' : '❌', nom); };
@@ -12,7 +14,7 @@ const ouvrir = async (b, coupure) => {
   await c.addInitScript(([u, tk]) => { localStorage.setItem('bellaia_user', JSON.stringify(u)); localStorage.setItem('bellaia_token', tk); localStorage.setItem('bellaia_expiry', String(Math.floor(Date.now() / 1000) + 7000)); }, [{ id: F, role: 'fondatrice', prenom: 'Fondatrice' }, jwt(F)]);
   const p = await c.newPage(); const err = []; p.on('pageerror', e => err.push(String(e)));
   if (coupure) await p.route('**/rest/v1/bellaia_missions?assigne_a=**', r => r.abort('internetdisconnected'));
-  await p.goto(BASE + '/'); await p.waitForSelector('button[title="Prévisualiser le profil assistante"]', { timeout: 90000 });
+  await p.goto(BASE + '/'); await ouvrirApercus(p); await p.waitForSelector('button[title="Prévisualiser le profil assistante"]', { timeout: 90000 });
   await p.locator('button[title="Prévisualiser le profil assistante"]').click();
   await p.waitForSelector('[data-testid="apercu-portail"]', { timeout: 30000 }); await attendre(1500);
   return { c, p, err };

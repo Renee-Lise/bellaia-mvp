@@ -1,0 +1,21 @@
+// Import Studio — entrées multimédias (vidéos, liens, idées). Usage : node tests/unit/t_import_entrees.js
+const path = require('path'); const { charger } = require('./charger_ts');
+const E = charger(path.join(__dirname, '../../src/modules/core/importStudio/entrees.ts'));
+let ok = 0, n = 0; const t = (nom, v) => { n++; if (v) ok++; else console.log('ÉCHEC', nom); };
+t('familles : PDF, Word, Excel, ZIP, image, vidéo, audio', ['a.pdf', 'b.docx', 'c.xlsx', 'd.zip', 'e.HEIC', 'f.MOV', 'g.m4a'].map(E.familleDe).join() === 'pdf,word,tableur,archive,image,video,audio');
+const v = E.analyserFichier('recette colombo poulet.mov');
+t('vidéo conservée, orientée par son nom, contenu signalé non transcrit', v.famille === 'video' && v.format.conservation && v.pole === 'FOOD' && v.manquants.some(m => /non transcrit/.test(m)));
+t('plateformes reconnues', ['https://www.instagram.com/reel/x', 'https://vm.tiktok.com/x', 'https://pin.it/x', 'https://youtu.be/x', 'https://exemple.fr/a'].map(E.plateformeDe).join() === 'instagram,tiktok,pinterest,youtube,internet');
+t('adresse invalide ou non web refusée', E.plateformeDe('pas un lien') === null && E.plateformeDe('javascript:alert(1)') === null);
+const l = E.analyserLien('https://www.instagram.com/reel/abc');
+t('lien Instagram : enregistré, jamais lu, contenu non inventé', l.lu === false && /n'autorise pas la lecture automatique/.test(l.note) && /ni lu ni inventé/.test(l.note));
+t('lien sans description : « À classer » et description demandée', l.confiance === 'indetermine' && l.manquants.includes('description du contenu'));
+const l2 = E.analyserLien('https://www.tiktok.com/@x/video/1', 'recette tarte coco Bella\'Food');
+t('lien décrit : orienté par la description de la fondatrice', l2.pole === 'FOOD' && l2.confiance !== 'indetermine');
+const i = E.analyserIdee('Idée : un livre de coloriage Mo Ti-Péyi sur les fruits de Guyane');
+t('idée : famille idée, pôle reconnu dans le texte', i.famille === 'idee' && i.pole === 'MOTIPY');
+const conflit = E.analyserIdee('jeu adulte 18+ pour enfants de maternelle');
+t('idée adulte ET jeunesse : jamais classée automatiquement', conflit.confiance === 'indetermine' && conflit.pole === null);
+t('ouvrir l\'atelier : Food, atelier pédagogique, Documents ; À classer sans bouton', E.pageAtelier(v) === 'food' && E.pageAtelier(i) === 'atelier_pedago' && E.pageAtelier(E.analyserFichier('facture FAC-2026-001.pdf')) === 'documents_bib' && E.pageAtelier(l) === null);
+t('libellés de classement', E.libelleConfiance('certain') === 'Classé' && E.libelleConfiance('probable') === 'Proposé' && E.libelleConfiance('indetermine') === 'À classer');
+console.log(`RÉSULTAT : ${ok}/${n}`); process.exit(ok === n ? 0 : 1);

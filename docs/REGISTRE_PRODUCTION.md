@@ -14,6 +14,10 @@
 
 **Production :** migrations appliquées depuis 0128 : **0134a (02/12/2026, sur accord)** et **0129 (10/12/2026, sur GO de la fondatrice)**. Les migrations 0130 à 0159 sont préparées, non appliquées. Condition préalable : une sauvegarde complète **restaurée** avec le verdict « COMPLET » — **obtenu le 02/12/2026** (dépôt privé `bellaia-sauvegardes`, exécution 46804303025 ; détail `docs/checkpoints/sauvegarde.md`). Restent avant les migrations générales : étape 5 bis et accord de la fondatrice.
 
+## 10/12/2026 (soir) : Bellaïa Signature, Import Studio, Bellaïa Play, jeux retrouvés
+- **Jeux retrouvés** dans les artefacts privés de la fondatrice : Ti-Code Guyane V3 (14/11) et L'Odyssée guyanaise V7 (13/11). Ce sont deux jeux complets, jouables. L'inventaire précédent, qui les disait inexistants, est corrigé. Copies avec empreintes dans `bellaia-sauvegardes/jeux_recuperes/`. Moovii reste introuvable.
+- **Navigation Signature en 5 entrées, 6 espaces sur l'accueil, Bellaïa flottant (écrit et vocal), Import Studio, Bellaïa Play** : développé · testé (unitaire, simulateur iPhone 13 23/23, aperçus 9/9 et 14/14) · préversion · **non déployé** (lot A2, sans migration). Fiche : `docs/signature/BELLAIA_SIGNATURE.md`.
+
 ## 10/12/2026 (après-midi) : correctif v3.2 en production, Bellaïa Play
 - **v3.2 (GO de la fondatrice, limité à ce correctif).** `main` = **aa16854**, déploiement `dpl_Akk5Dekdjqp77tN2Gc6GWvVNPufd` READY.
   - Sauvegarde restaurée : 48544124905.

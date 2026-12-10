@@ -2,6 +2,8 @@
 // iPhone 13 (pas un iPhone réel), base simulée MOCK_ATELIER=1. Chaque requête émise pendant l'aperçu est enregistrée : seules les deux
 // exceptions de src/lib/apercuDroits.ts (liste de l'équipe pour choisir la personne, missions de la personne vue) partent avec le jeton
 // de la fondatrice ; tout le reste part avec la clé publique (droits d'un visiteur, contrôlés par la base).
+// Navigation Bellaïa Signature (préversion) : les aperçus sont dans Compte › Aperçus rapides ; ancienne coque : en-tête.
+async function ouvrirApercus(p) { await p.waitForSelector('[data-test="coque-signature"], button[title="Prévisualiser espace client"]', { timeout: 90000 }); if (await p.locator('[data-test="coque-signature"]').count()) await p.locator('[data-test="sig-nav-compte"]').click(); }
 const { chromium, devices } = require('playwright');
 const BASE = process.env.BASE || 'http://localhost:3160'; const MOCK = 'http://localhost:54337';
 let ok = 0, n = 0; const t = (nom, v) => { n++; if (v) ok++; console.log(v ? '✅' : '❌', nom); };
@@ -14,7 +16,7 @@ async function apercu(b, titre) {
   const c = await b.newContext({ ...devices['iPhone 13'] });
   await c.addInitScript(([u, tk]) => { localStorage.setItem('bellaia_user', JSON.stringify(u)); localStorage.setItem('bellaia_token', tk); localStorage.setItem('bellaia_expiry', String(Math.floor(Date.now() / 1000) + 7000)); }, [{ id: F, role: 'fondatrice', prenom: 'Fondatrice' }, jwt(F)]);
   const p = await c.newPage(); const err = []; p.on('pageerror', e => err.push(String(e)));
-  await p.goto(BASE + '/'); await p.waitForSelector(`button[title="${titre}"]`, { timeout: 90000 });
+  await p.goto(BASE + '/'); await ouvrirApercus(p); await p.waitForSelector(`button[title="${titre}"]`, { timeout: 90000 });
   const jetonF = jwt(F).split('.')[1];
   const requetes = [];
   p.on('request', r => { const u = r.url(); if (!u.startsWith(MOCK) || u.includes('/auth/v1/')) return; const a = r.headers()['authorization'] || ''; requetes.push({ u, fondatrice: a.includes(jetonF) }); });
