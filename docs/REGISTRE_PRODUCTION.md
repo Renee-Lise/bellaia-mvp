@@ -14,6 +14,17 @@
 
 **Production :** migrations appliquées depuis 0128 : **0134a seule (02/12/2026, sur accord)**. Les migrations 0129 à 0155 et 0134a sont préparées, non appliquées. Condition préalable : une sauvegarde complète **restaurée** avec le verdict « COMPLET » — **obtenu le 02/12/2026** (dépôt privé `bellaia-sauvegardes`, exécution 46804303025 ; détail `docs/checkpoints/sauvegarde.md`). Restent avant les migrations générales : étape 5 bis et accord de la fondatrice.
 
+## Recette physique du 09/12 (soir) : correctif v3.1 prêt
+- **Validé par la fondatrice** : accès à BSH Edit depuis l'espace fondatrice ; agenda sans crédits IA.
+- **PDF sur WhatsApp** : il apparaît dans l'écran de partage ; sa réception effective reste à vérifier.
+- **Corrigé à la cause, dans le candidat `0e1835f`** (non déployé) :
+  - React #300 sur Missions (Hook après un retour anticipé, `EspaceEquipe`) ;
+  - orientation « où déposer », avec registre des fonctionnalités et boutons ;
+  - titre et bouton de retour des aperçus.
+- **Tests** : 13/13, 9/9, 4/4 ; non-régression 21/21, 10/10, 8/8 ; unitaires 249/249 ; TypeScript 0 ajoutée.
+- **Garde permanente** : `tests/unit/t_ordre_hooks.js` (0 anomalie sur 217 fichiers).
+- **Fiche** : `docs/deploiement/DEMANDE_GO_CORRECTIF_V3_1.md`. **En attente du GO.**
+
 ## Production du 10/12/2026 : lot v3 déployé ; BSH Edit prêt pour le GO
 - **Lot v3 déployé** :
   - `main` = `2b4ee8c`, déploiement `dpl_DZc2AqfwFe1zbJH789HcMC9mVhtA` (READY à 00 h 58 UTC), sur le GO conditionnel de la fondatrice ;

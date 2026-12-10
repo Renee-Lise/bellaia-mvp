@@ -1,0 +1,494 @@
+From ee2f3bc4f35a1b4b22ca653b18a7143b6983921e Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 10 Dec 2026 01:32:27 +0000
+Subject: [PATCH 1/3] =?UTF-8?q?Missions=20:=20erreur=20React=20#300=20corr?=
+ =?UTF-8?q?ig=C3=A9e=20=C3=A0=20la=20cause=20(useMemo=20=C2=AB=20parJour?=
+ =?UTF-8?q?=20=C2=BB=20d=C3=A9plac=C3=A9=20avant=20le=20retour=20anticip?=
+ =?UTF-8?q?=C3=A9=20de=20l'=C3=A9diteur=20:=20l'ouverture=20d'une=20missio?=
+ =?UTF-8?q?n=20ne=20change=20plus=20le=20nombre=20de=20Hooks)?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_011dUoRTpeNEWd2mYPTAH8uJ
+---
+ src/modules/equipe/EspaceEquipe.tsx | 13 ++++++++-----
+ 1 file changed, 8 insertions(+), 5 deletions(-)
+
+diff --git a/src/modules/equipe/EspaceEquipe.tsx b/src/modules/equipe/EspaceEquipe.tsx
+index 1d2629a..1dd679d 100644
+--- a/src/modules/equipe/EspaceEquipe.tsx
++++ b/src/modules/equipe/EspaceEquipe.tsx
+@@ -83,6 +83,14 @@ export default function EspaceEquipe({ user, role, apercu, voirComme }: { user?:
+     } catch (e: any) { setMsg("❌ " + String(e?.message || e)); }
+   };
+ 
++  // Tous les Hooks AVANT tout retour anticipé : ouvrir une mission (retour de l'éditeur) ne doit jamais changer
++  // le nombre de Hooks appelés (erreur React #300 constatée en production le 09/12 à 22 h 19).
++  const parJour = useMemo(() => {
++    const g: Record<string, any[]> = {};
++    filtrees.forEach(m => { const d = m.date_prevue || m.echeance || ""; (g[d] = g[d] || []).push(m); });
++    return Object.entries(g).sort(([a], [b]) => (a || "9999").localeCompare(b || "9999"));
++  }, [filtrees]);
++
+   if (edit) return <Editeur m={edit} gere={gere} fondatrice={fondatrice} user={user} membres={membres} onRetour={() => setEdit(null)} onSauve={async (t: string) => { setEdit(null); setMsg(t); await charger(); }} />;
+ 
+   const T = (k: string) => TYPES.find(t => t[0] === k) || TYPES[3];
+@@ -110,11 +118,6 @@ export default function EspaceEquipe({ user, role, apercu, voirComme }: { user?:
+       </div>
+     </div>); };
+ 
+-  const parJour = useMemo(() => {
+-    const g: Record<string, any[]> = {};
+-    filtrees.forEach(m => { const d = m.date_prevue || m.echeance || ""; (g[d] = g[d] || []).push(m); });
+-    return Object.entries(g).sort(([a], [b]) => (a || "9999").localeCompare(b || "9999"));
+-  }, [filtrees]);
+ 
+   return (
+     <div style={{ fontFamily: SA, color: C.texte, display: "flex", flexDirection: "column", gap: 12, maxWidth: 760, margin: "0 auto" }}>
+-- 
+2.43.0
+
+
+From de3117f1738df6a2f1ebf5602abf17af10855a88 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 10 Dec 2026 01:47:44 +0000
+Subject: [PATCH 2/3] =?UTF-8?q?Moteur=20interne=20:=20orientation=20(o?=
+ =?UTF-8?q?=C3=B9=20d=C3=A9poser=20/=20o=C3=B9=20retrouver=20/=20importer?=
+ =?UTF-8?q?=20/=20cr=C3=A9er=20une=20id=C3=A9e=20ou=20une=20mission)=20ava?=
+ =?UTF-8?q?nt=20les=20consultations,=20registre=20des=20fonctionnalit?=
+ =?UTF-8?q?=C3=A9s=20et=20de=20leurs=20chemins,=20bouton=20qui=20ouvre=20l?=
+ =?UTF-8?q?a=20rubrique=20(seulement=20si=20elle=20existe=20dans=20l'appli?=
+ =?UTF-8?q?cation)=20;=20=C2=AB=20o=C3=B9=20mettre=20mes=20documents=20?=
+ =?UTF-8?q?=C2=BB=20n'affiche=20plus=20les=20brouillons=20;=20tests=20unit?=
+ =?UTF-8?q?aires=2061/61,=20simulateur=20Missions=2013/13?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_011dUoRTpeNEWd2mYPTAH8uJ
+---
+ src/components/BellaiaApp.tsx         | 10 +++--
+ src/lib/moteurInterne.ts              | 15 ++++++-
+ src/lib/registreFonctionnalites.ts    | 62 +++++++++++++++++++++++++++
+ tests/iphone/t_missions_hooks.js      | 58 +++++++++++++++++++++++++
+ tests/iphone/t_orientation_interne.js | 32 ++++++++++++++
+ tests/unit/t_moteur_interne.js        | 24 +++++++++++
+ 6 files changed, 196 insertions(+), 5 deletions(-)
+ create mode 100644 src/lib/registreFonctionnalites.ts
+ create mode 100644 tests/iphone/t_missions_hooks.js
+ create mode 100644 tests/iphone/t_orientation_interne.js
+
+diff --git a/src/components/BellaiaApp.tsx b/src/components/BellaiaApp.tsx
+index d94c1d5..5988702 100644
+--- a/src/components/BellaiaApp.tsx
++++ b/src/components/BellaiaApp.tsx
+@@ -7723,7 +7723,7 @@ function IdentiteVisuelleWrapper() {
+ 
+ 
+ 
+-function IAF({ user, bshCmds, bshProduits }) {
++function IAF({ user, bshCmds, bshProduits, aller, pagesConnues }: any) {
+   const [msgs, setMsgs] = useState([{
+     role: "assistant",
+     content: "Bonjour Renée-Lise ✦ Je suis Bellaïa, votre assistante. Je peux analyser vos données, résumer votre activité, rédiger des messages, préparer des devis et détecter les urgences. Comment puis-je vous aider ?"
+@@ -7794,7 +7794,7 @@ function IAF({ user, bshCmds, bshProduits }) {
+     // paiements, stocks, manuscrits, documents, échéances), avec les droits de la personne connectée.
+     try {
+       const interne = await consulterInterne(msg, lecteurSupabase());
+-      if (interne) { setMsgs(m => [...m, { role: "assistant", content: interne.texte }]); setLoading(false); return; }
++      if (interne) { setMsgs(m => [...m, { role: "assistant", content: interne.texte, actions: (interne.actions || []).filter((a: any) => !pagesConnues || pagesConnues.includes(a.page)) } as any]); setLoading(false); return; }
+     } catch { /* question non interne : on tente l'IA générative ci-dessous */ }
+ 
+     try {
+@@ -7872,6 +7872,10 @@ function IAF({ user, bshCmds, bshProduits }) {
+             <div key={i} style={{display:"flex",justifyContent:m.role==="user"?"flex-end":"flex-start"}}>
+               <div style={{maxWidth:"82%",padding:"10px 13px",borderRadius:m.role==="user"?"14px 14px 4px 14px":"14px 14px 14px 4px",background:m.role==="user"?"linear-gradient(135deg,"+(B.violet)+",#9333ea)":"rgba(255,255,255,0.06)",border:m.role==="assistant"?"1px solid "+(B.border):"none",fontSize:12,lineHeight:1.65,color:B.cream,whiteSpace:"pre-wrap"}}>
+                 {m.content}
++                {/* Orientation : bouton qui ouvre directement la rubrique (registre des fonctionnalités) */}
++                {Array.isArray((m as any).actions) && (m as any).actions.length > 0 && aller && <div style={{display:"flex",flexDirection:"column",gap:6,marginTop:10}}>
++                  {(m as any).actions.map((a: any) => <button key={a.page} data-testid={"ouvrir-"+a.page} onClick={()=>aller(a.page)} style={{minHeight:44,textAlign:"left",padding:"8px 12px",borderRadius:12,border:"1px solid rgba(201,168,76,0.5)",background:"rgba(201,168,76,0.12)",color:"#e9d6a8",fontWeight:700,fontSize:13.5,fontFamily:"inherit",cursor:"pointer"}}>{a.libelle} ›</button>)}
++                </div>}
+               </div>
+             </div>
+           ))}
+@@ -14736,7 +14740,7 @@ export default function BellaiaApp() {
+     biblio:      <BibliothequeF user={user}/>,
+     bsh:         <BSHF produits={bshProd} setProduits={setBshProd} commandes={bshCmds} setCommandes={setBshCmds} clientes={bshCli} setClientes={setBshCli} evenements={bshEvts} setEvenements={setBshEvts}/>,
+     bsh_members: <BSHMembersAdmin user={user}/>,
+-    ia:          <IAF user={user} bshCmds={bshCmds} bshProduits={bshProd}/>,
++    ia:          <IAF user={user} bshCmds={bshCmds} bshProduits={bshProd} aller={allerA} pagesConnues={groupes.flatMap((g: any) => (g.pages || []).map((p: any) => p[0]))}/>,
+     // Pôles opérationnels
+     events:      <BellaEventsF user={user}/>,
+     struct:      <BellaStructureF user={user}/>,
+diff --git a/src/lib/moteurInterne.ts b/src/lib/moteurInterne.ts
+index aa32b19..37bb26b 100644
+--- a/src/lib/moteurInterne.ts
++++ b/src/lib/moteurInterne.ts
+@@ -9,7 +9,8 @@
+ // Testé : tests/unit/t_moteur_interne.js
+ // ═══════════════════════════════════════════════════════════
+ 
+-export type Sujet = "evenements" | "rendez_vous" | "retards" | "actions" | "commandes" | "paiements" | "stocks" | "manuscrits" | "documents" | "echeances" | "aide";
++import { estOrientation, orienter, texteOrientation, type Fonctionnalite } from "./registreFonctionnalites";
++export type Sujet = "orientation" | "evenements" | "rendez_vous" | "retards" | "actions" | "commandes" | "paiements" | "stocks" | "manuscrits" | "documents" | "echeances" | "aide";
+ export type Periode = { debut: Date; fin: Date; libelle: string };
+ export type Intention = { sujet: Sujet; periode: Periode | null; question: string };
+ 
+@@ -49,6 +50,9 @@ const REGLES: [Sujet, RegExp][] = [
+ export function comprendre(question: string, maintenant: Date = new Date()): Intention | null {
+   const s = sansAccent(question).replace(/[’']/g, "'").trim();
+   if (!s) return null;
++  // Orientation (« où déposer / où retrouver / importer / créer ») AVANT les consultations : « où mettre mes documents ? »
++  // ne doit jamais afficher les documents en brouillon (retour de recette du 09/12).
++  if (estOrientation(question)) return { sujet: "orientation", periode: null, question };
+   for (const [sujet, re] of REGLES) if (re.test(s)) return { sujet, periode: periodeDe(question, maintenant), question };
+   return null;
+ }
+@@ -61,6 +65,7 @@ export function requetes(i: Intention, maintenant: Date = new Date()): Requete[]
+   const j = jour(maintenant); const p = i.periode;
+   const debut = iso(p?.debut || j), fin = iso(p?.fin || plusJours(j, 31));
+   switch (i.sujet) {
++    case "orientation": return [];
+     case "evenements": return [
+       { table: "calendar_events", query: `select=titre,date_debut,date_fin,lieu,pole,type_event,statut&date_debut=gte.${debut}&date_debut=lt.${fin}&order=date_debut.asc&limit=20` },
+       { table: "bsh_evenements", query: `select=nom,date_evenement,lieu,ville,statut&date_evenement=gte.${debut.slice(0, 10)}&date_evenement=lt.${fin.slice(0, 10)}&order=date_evenement.asc&limit=20` },
+@@ -106,6 +111,7 @@ export type ResultatTable = { table: string; lignes: any[] | null; erreur?: stri
+ 
+ /** Réponse rédigée à partir des seules lignes reçues ; une table en erreur est signalée, jamais comptée « 0 ». */
+ export function formater(i: Intention, res: ResultatTable[], maintenant: Date = new Date()): string {
++  if (i.sujet === "orientation") return texteOrientation(orienter(i.question));
+   if (i.sujet === "aide") return "Consultations internes disponibles sans IA payante :\n• " + AIDE.join("\n• ");
+   const pl = i.periode ? ` (${i.periode.libelle})` : "";
+   const erreurs = res.filter(r => r.lignes === null);
+@@ -147,8 +153,13 @@ export function formater(i: Intention, res: ResultatTable[], maintenant: Date =
+ }
+ 
+ /** Exécute les requêtes avec la fonction de lecture fournie (jeton de la personne connectée). */
+-export async function consulter(question: string, lire: (table: string, query: string) => Promise<any[]>, maintenant: Date = new Date()): Promise<{ intention: Intention; texte: string } | null> {
++export type ActionInterne = { libelle: string; page: string };
++export async function consulter(question: string, lire: (table: string, query: string) => Promise<any[]>, maintenant: Date = new Date()): Promise<{ intention: Intention; texte: string; actions?: ActionInterne[] } | null> {
+   const i = comprendre(question, maintenant); if (!i) return null;
++  if (i.sujet === "orientation") {
++    const f: Fonctionnalite[] = orienter(question);
++    return { intention: i, texte: texteOrientation(f), actions: f.filter(x => x.page && x.disponibilite !== "preparation").map(x => ({ libelle: `Ouvrir : ${x.libelle}`, page: x.page as string })) };
++  }
+   const res: ResultatTable[] = await Promise.all(requetes(i, maintenant).map(async r => {
+     try { return { table: r.table, lignes: await lire(r.table, r.query) }; }
+     catch (e: any) { return { table: r.table, lignes: null, erreur: String(e?.message || e || "erreur").slice(0, 120) }; }
+diff --git a/src/lib/registreFonctionnalites.ts b/src/lib/registreFonctionnalites.ts
+new file mode 100644
+index 0000000..ba74c35
+--- /dev/null
++++ b/src/lib/registreFonctionnalites.ts
+@@ -0,0 +1,62 @@
++// ═══════════════════════════════════════════════════════════
++// Registre des fonctionnalités et de leurs chemins d'accès (moteur interne sans IA payante).
++// Il sert à ORIENTER : « où déposer / où retrouver / importer / créer » → la bonne rubrique, avec un bouton qui l'ouvre.
++// Chaque entrée dit honnêtement où la fonction existe : production, préversion (branche) ou en préparation.
++// Le bouton n'est proposé que si la page existe dans l'application installée.
++// Testé : tests/unit/t_moteur_interne.js
++// ═══════════════════════════════════════════════════════════
++export type Disponibilite = "production" | "preversion" | "preparation";
++export type Fonctionnalite = { id: string; libelle: string; chemin: string; page: string | null; disponibilite: Disponibilite; motsCles: RegExp; detail: string };
++
++export const REGISTRE: Fonctionnalite[] = [
++  { id: "importer_classer", libelle: "Importer et classer (Import Studio)", chemin: "Core › Importer et classer", page: null, disponibilite: "preparation",
++    motsCles: /ou (mettre|deposer|ranger|classer|envoyer|stocker|importer)|deposer (mes|des|un|une)|importer (mes|des|un|une) (fichiers?|documents?)|ranger (mes|des) (fichiers?|documents?)/,
++    detail: "Dépôt unique de tous vos fichiers, reconnus et rangés dans leur pôle (moteur de classement prêt, écran en développement). En attendant, utilisez les dépôts par pôle ci-dessous." },
++  { id: "importer_recettes", libelle: "Importer des recettes (Bella'Food)", chemin: "Food › Bella'Food › Importer", page: "food", disponibilite: "production",
++    motsCles: /importer? (mes |des |une |les )?recettes?|recettes?.*(importer|deposer|ajouter)|ou (mettre|deposer).*(recettes?|fiches? techniques?)/,
++    detail: "Fichiers, photos, Word, PDF, ZIP, texte collé ou lien ; originaux privés, empreinte anti-doublon, validation dans la Bibliothèque." },
++  { id: "importer_fiches", libelle: "Importer des fiches pédagogiques", chemin: "Éditions › Atelier pédagogique › Importer", page: "atelier_pedago", disponibilite: "preversion",
++    motsCles: /importer? (mes |des |les )?fiches?|fiches? pedagogiques?|(mo ?ti ?peyi|motipy).*(importer|deposer|ajouter)|ou (mettre|deposer).*fiches?/,
++    detail: "PDF multipages découpés, ZIP, Word, images ; doublons, versions, reprise après coupure. Disponible en préversion ; en production : Mo Ti-Péyi › Atelier." },
++  { id: "deposer_piece", libelle: "Déposer une facture, un devis, un document administratif", chemin: "Gestion › Fichiers", page: "documents", disponibilite: "production",
++    motsCles: /(deposer|ranger|ajouter|importer).*(factures?|devis|contrats?|pieces?|justificatifs?|attestations?)|ou (mettre|deposer|ranger).*(factures?|devis|contrats?|justificatifs?)/,
++    detail: "Pièces conservées en privé ; les devis et factures émis se créent dans Documents & factures." },
++  { id: "retrouver_document", libelle: "Retrouver un document", chemin: "Organisation › Bellaïa Documents", page: "documents_bib", disponibilite: "production",
++    motsCles: /ou (retrouver|trouver|sont|est)|retrouver (mes|un|une|le|la)|chercher (un|une|mes) (document|fichier)/,
++    detail: "Modèles, documents générés et pièces ; Gestion › Fichiers pour les fichiers déposés ; Bellaïa Library pour les ouvrages." },
++  { id: "ajouter_idee", libelle: "Ajouter une idée de production", chemin: "Éditions › Atelier pédagogique › Idées", page: "atelier_pedago", disponibilite: "preversion",
++    motsCles: /(ajouter|noter|deposer|enregistrer) (une |mon |mes )?idees?|boite a idees|idee de (production|fiche|livre|jeu)/,
++    detail: "Idée écrite ou dictée, photos, liens, fichiers ; transformable en mission. Disponible en préversion." },
++  { id: "creer_mission", libelle: "Créer une mission", chemin: "Organisation › Équipe › ＋ Mission", page: "equipe", disponibilite: "production",
++    motsCles: /(creer|attribuer|confier|ajouter|donner) (une |des )?missions?|nouvelle mission|mission (a|pour) (mon|mes|l')?assistante?/,
++    detail: "Consignes, échéance, priorité, personne assignée ; suivi « À valider » puis validation." },
++  { id: "dicter", libelle: "Dicter ou écrire à voix haute", chemin: "Organisation › Bellaïa Voice Studio", page: "voice_studio", disponibilite: "production",
++    motsCles: /dicter|dictee|voice studio|a voix haute|outils? vocaux|vocal/,
++    detail: "Dictée sur l'appareil, couches de texte, lecture à voix haute (sans IA payante)." },
++  { id: "jeux", libelle: "Centre des jeux", chemin: "Centre des jeux (en préparation)", page: null, disponibilite: "preparation",
++    motsCles: /\bjeux?\b|ti.?code|odyssee guyanaise|secret games|secret world|moovii/,
++    detail: "Inventaire et audit en cours ; aucun jeu n'est présenté comme opérationnel avant un test réel." },
++];
++
++const sa = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[’']/g, "'");
++
++/** Questions d'ORIENTATION (où / comment / importer / créer) : distinctes des CONSULTATIONS (combien, lesquels). */
++export function estOrientation(question: string): boolean {
++  const s = sa(question);
++  return /\bou (mettre|deposer|ranger|classer|envoyer|stocker|importer|retrouver|trouver|sont|est|puis-je|je peux)\b|comment (importer|deposer|ajouter|creer|attribuer|dicter|trouver|retrouver)|\b(importer|deposer|ajouter|creer|attribuer|confier|dicter)\b.*\b(fichiers?|documents?|recettes?|fiches?|idees?|missions?|factures?|devis)\b|\bboite a idees\b|\bcentre des jeux\b/.test(s);
++}
++
++/** Fonctionnalités correspondant à une question d'orientation, de la plus précise à la plus générale. */
++export function orienter(question: string): Fonctionnalite[] {
++  const s = sa(question);
++  const trouvees = REGISTRE.filter(f => f.motsCles.test(s));
++  // « Où mettre mes fichiers ? » (sans type précis) : point d'entrée général + dépôts par pôle disponibles
++  if (trouvees.length === 1 && trouvees[0].id === "importer_classer") return [trouvees[0], ...REGISTRE.filter(f => ["importer_recettes", "importer_fiches", "deposer_piece"].includes(f.id))];
++  return trouvees.sort((a, b) => (a.id === "importer_classer" ? 1 : 0) - (b.id === "importer_classer" ? 1 : 0));
++}
++
++export function texteOrientation(f: Fonctionnalite[]): string {
++  if (!f.length) return "Je ne connais pas encore cette rubrique. Dites par exemple : « Où déposer une facture ? », « Importer mes recettes », « Créer une mission ».";
++  const etat: Record<Disponibilite, string> = { production: "", preversion: " (préversion)", preparation: " (en préparation)" };
++  return "Voici où aller (sans IA payante) :\n" + f.map(x => `• ${x.libelle}${etat[x.disponibilite]} — ${x.chemin}\n  ${x.detail}`).join("\n");
++}
+diff --git a/tests/iphone/t_missions_hooks.js b/tests/iphone/t_missions_hooks.js
+new file mode 100644
+index 0000000..ee1660b
+--- /dev/null
++++ b/tests/iphone/t_missions_hooks.js
+@@ -0,0 +1,58 @@
++// Page Missions : non-régression de l'erreur React #300 (ordre des Hooks) — SIMULATEUR Chromium iPhone 13 (pas un iPhone réel).
++// Parcours fondatrice et assistante : ouverture / fermeture d'une mission, onglets, chargement lent, permission refusée,
++// coupure réseau. Une erreur est comptée si elle remonte (pageerror) OU si l'écran d'erreur de l'application s'affiche.
++// Usage : node tests/iphone/mockapp.js & ; next start -p 3160 ; node tests/iphone/t_missions_hooks.js
++const { chromium, devices } = require('playwright');
++const BASE = process.env.BASE || 'http://localhost:3160'; const MOCK = 'http://localhost:54337';
++let ok = 0, n = 0; const t = (nom, v) => { n++; if (v) ok++; console.log(v ? '✅' : '❌', nom); };
++const jwt = sub => { const b = o => Buffer.from(JSON.stringify(o)).toString('base64url'); return `${b({ alg: 'HS256' })}.${b({ role: 'authenticated', sub, iss: MOCK + '/auth/v1', exp: Math.floor(Date.now() / 1000) + 7200 })}.x`; };
++const F = '00000000-0000-0000-0000-0000000000f0', A = '00000000-0000-0000-0000-0000000000e0';
++const sem = j => new Date(Date.now() + j * 864e5).toISOString().slice(0, 10);
++const MISSIONS = [['m1', 'Mission de démonstration A', 'a_faire'], ['m2', 'Mission de démonstration B', 'en_cours'], ['m3', 'Mission de démonstration C', 'a_valider']]
++  .map(([id, titre, statut], i) => ({ id, titre, statut, type: 'autre', pole: 'STUDIO', univers: 'STUDIO', priorite: 2, date_prevue: sem(i), assigne_a: A, livrables: [], pieces_jointes: [], created_at: new Date().toISOString() }));
++const attendre = ms => new Promise(r => setTimeout(r, ms));
++async function session(b, role, uid, opts = {}) {
++  const c = await b.newContext({ ...devices['iPhone 13'] });
++  await c.addInitScript(([u, tk]) => { localStorage.setItem('bellaia_user', JSON.stringify(u)); localStorage.setItem('bellaia_token', tk); localStorage.setItem('bellaia_expiry', String(Math.floor(Date.now() / 1000) + 7000)); if (u.role !== 'fondatrice') localStorage.setItem('bellaia_espace_' + u.id, 'assistante'); }, [{ id: uid, role, prenom: 'Test' }, jwt(uid)]);
++  await c.route(/\/rest\/v1\/bellaia_missions\?select=\*/, async r => {
++    if (opts.coupure) return r.abort('internetdisconnected');
++    if (opts.lent) await attendre(2500);
++    r.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify(MISSIONS) });
++  });
++  if (opts.sansPermission) await c.route(/\/rest\/v1\/rpc\/mes_acces/, r => r.fulfill({ status: 401, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: '{"message":"JWT expired"}' }));
++  const p = await c.newPage(); const err = []; p.on('pageerror', e => err.push(e.message));
++  const ecranErreur = async () => /Une erreur est survenue|Minified React error|#300|#310/.test(await p.locator('body').innerText());
++  await p.goto(BASE + '/'); await attendre(6000);
++  return { c, p, err, ecranErreur };
++}
++async function ouvrirMissions(p, role) {
++  if (role === 'fondatrice') { await p.getByText('Organisation', { exact: true }).last().click(); await attendre(1000); await p.getByText(/Équipe/).first().click(); }
++  else await p.getByText('Mes missions').first().click();
++  await attendre(3500);
++}
++(async () => {
++  const b = await chromium.launch();
++  for (const [role, uid] of [['fondatrice', F], ['assistante', A]]) {
++    let s = await session(b, role, uid); await ouvrirMissions(s.p, role);
++    t(`${role} : page Missions affichée sans erreur`, !(await s.ecranErreur()) && s.err.length === 0);
++    for (const onglet of ['À valider', 'Planning', 'Terminées', 'En cours']) { await s.p.locator('button', { hasText: new RegExp('^' + onglet + '$') }).last().click().catch(() => {}); await attendre(400); }   // .last() : l'onglet, et non la page « Planning » du menu du haut
++    t(`${role} : 4 onglets parcourus sans erreur`, !(await s.ecranErreur()) && s.err.length === 0);
++    for (let k = 0; k < 3; k++) {   // ouvrir puis fermer une mission, trois fois (changement du nombre de Hooks avant correction)
++      await s.p.locator('button', { hasText: 'Mission de démonstration A' }).first().click(); await attendre(900);
++      await s.p.getByText(/‹|Retour/).first().click().catch(() => {}); await attendre(900);
++    }
++    t(`${role} : ouvrir / fermer une mission ×3 sans erreur #300`, !(await s.ecranErreur()) && s.err.length === 0);
++    if (role === 'fondatrice') { await s.p.getByText('＋ Mission').first().click(); await attendre(1200); t('fondatrice : « ＋ Mission » sans erreur #300', !(await s.ecranErreur()) && s.err.length === 0); }
++    if (s.err.length) console.log('   ', s.err.slice(0, 2).join(' | '));
++    await s.c.close();
++    s = await session(b, role, uid, { lent: true }); await ouvrirMissions(s.p, role); await attendre(1500);
++    await s.p.locator('button', { hasText: 'Mission de démonstration B' }).first().click().catch(() => {}); await attendre(800);
++    t(`${role} : chargement lent puis ouverture d'une mission sans erreur`, !(await s.ecranErreur()) && s.err.length === 0); await s.c.close();
++    s = await session(b, role, uid, { sansPermission: true }); await ouvrirMissions(s.p, role);
++    t(`${role} : permissions non lues (session expirée) sans plantage`, !(await s.ecranErreur()) && s.err.length === 0); await s.c.close();
++    s = await session(b, role, uid, { coupure: true }); await ouvrirMissions(s.p, role);
++    const txt = await s.p.locator('body').innerText();
++    t(`${role} : coupure réseau sans plantage, message affiché`, !(await s.ecranErreur()) && s.err.length === 0 && /(Failed to fetch|connexion|réseau|erreur|❌)/i.test(txt)); await s.c.close();
++  }
++  await b.close(); console.log(`\nRÉSULTAT : ${ok}/${n}`); process.exit(ok === n ? 0 : 1);
++})().catch(e => { console.error(e); process.exit(1); });
+diff --git a/tests/iphone/t_orientation_interne.js b/tests/iphone/t_orientation_interne.js
+new file mode 100644
+index 0000000..b0eef9f
+--- /dev/null
++++ b/tests/iphone/t_orientation_interne.js
+@@ -0,0 +1,32 @@
++// Orientation par le moteur interne (sans IA payante) — SIMULATEUR Chromium iPhone 13 (pas un iPhone réel), base simulée.
++// « Où mettre mes fichiers et documents ? » doit orienter (dépôts, boutons) au lieu d'afficher les documents en brouillon.
++const { chromium, devices } = require('playwright');
++const BASE = process.env.BASE || 'http://localhost:3160'; const MOCK = 'http://localhost:54337';
++let ok = 0, n = 0; const t = (nom, v) => { n++; if (v) ok++; console.log(v ? '✅' : '❌', nom); };
++const F = '00000000-0000-0000-0000-0000000000f0';
++const jwt = sub => { const b = o => Buffer.from(JSON.stringify(o)).toString('base64url'); return `${b({ alg: 'HS256' })}.${b({ role: 'authenticated', sub, iss: MOCK + '/auth/v1', exp: Math.floor(Date.now() / 1000) + 7200 })}.x`; };
++(async () => {
++  const b = await chromium.launch(); const c = await b.newContext({ ...devices['iPhone 13'] });
++  await c.addInitScript(([u, tk]) => { localStorage.setItem('bellaia_user', JSON.stringify(u)); localStorage.setItem('bellaia_token', tk); localStorage.setItem('bellaia_expiry', String(Math.floor(Date.now() / 1000) + 7000)); localStorage.setItem('bellaia-nav', JSON.stringify({ 'f:fondatrice': { v: 'ia', t: Date.now() } })); }, [{ id: F, role: 'fondatrice', prenom: 'Fondatrice' }, jwt(F)]);
++  const p = await c.newPage(); let appelsIA = 0; const err = []; p.on('pageerror', e => err.push(e.message));
++  await p.route('**/api/chat', r => { appelsIA++; r.fulfill({ status: 400, contentType: 'application/json', body: '{}' }); });
++  await p.goto(BASE + '/');
++  const champ = p.getByPlaceholder('Message à Bellaïa…');
++  if (!(await champ.waitFor({ timeout: 25000 }).then(() => true).catch(() => false))) { await p.getByText('Studio', { exact: true }).last().tap(); await p.getByText('IA', { exact: true }).first().tap(); await champ.waitFor({ timeout: 60000 }); }
++  await champ.fill('Où mettre mes fichiers et documents ?'); await champ.press('Enter'); await p.waitForTimeout(2500);
++  let txt = await p.locator('body').innerText();
++  t('orientation affichée (« Voici où aller »)', /Voici où aller/.test(txt));
++  t('plus de liste « Documents en brouillon » pour cette question', !/Documents en brouillon/.test(txt));
++  t('Import Studio annoncé honnêtement « en préparation »', /Import Studio\) \(en préparation\)/.test(txt));
++  t('bouton vers l\'import Bella\'Food', await p.locator('[data-testid="ouvrir-food"]').count() === 1);
++  t('bouton vers Gestion › Fichiers', await p.locator('[data-testid="ouvrir-documents"]').count() === 1);
++  t('aucun appel à l\'IA', appelsIA === 0);
++  await champ.fill('Quels documents sont en brouillon ?'); await champ.press('Enter'); await p.waitForTimeout(2500);
++  txt = await p.locator('body').innerText();
++  t('« Quels documents sont en brouillon ? » reste une consultation', /Documents en brouillon|Aucun document en brouillon|Données indisponibles/.test(txt));
++  await champ.fill('Créer une mission pour mon assistante'); await champ.press('Enter'); await p.waitForTimeout(2500);
++  await p.locator('[data-testid="ouvrir-equipe"]').last().click(); await p.waitForTimeout(3000);
++  t('le bouton « Créer une mission » ouvre l\'écran Missions', /Missions de l'équipe/.test(await p.locator('body').innerText()));
++  t('aucune erreur JavaScript', err.length === 0); if (err.length) console.log(err.slice(0, 2));
++  await b.close(); console.log(`\nRÉSULTAT : ${ok}/${n}`); process.exit(ok === n ? 0 : 1);
++})().catch(e => { console.error(e); process.exit(1); });
+diff --git a/tests/unit/t_moteur_interne.js b/tests/unit/t_moteur_interne.js
+index 214d657..1b2c5b4 100644
+--- a/tests/unit/t_moteur_interne.js
++++ b/tests/unit/t_moteur_interne.js
+@@ -67,5 +67,29 @@ const NOW = new Date(2026, 11, 9, 10, 0, 0); // mercredi 9 décembre 2026, 10 h
+   t('session expirée : PAS une indisponibilité IA', !M.iaIndisponible(401, 'Session expirée.'));
+   t('message : français, sans dépense, alternatives listées', /indisponible/.test(M.messageIaIndisponible('credit balance')) && /Aucune dépense/.test(M.messageIaIndisponible('')) && /crédit du fournisseur épuisé/.test(M.messageIaIndisponible('credit balance')) && /prochains événements/.test(M.messageIaIndisponible('')));
+ 
++  // Orientation (retour de recette du 09/12) : où déposer ≠ où retrouver ≠ brouillons ≠ importer ≠ idée ≠ mission
++  const oriente = q => M.comprendre(q, NOW)?.sujet;
++  t('« Où mettre mes fichiers et documents ? » = orientation (pas les brouillons)', oriente('Où mettre mes fichiers et documents ?') === 'orientation');
++  t('« Quels documents sont en brouillon ? » reste une consultation', oriente('Quels documents sont en brouillon ?') === 'documents');
++  t('« Mes factures en brouillon » reste une consultation', oriente('Mes factures en brouillon') === 'documents');
++  const lire0 = async () => [];
++  let ro = await M.consulter('Où mettre mes fichiers et documents ?', lire0, NOW);
++  t('où déposer : Import Studio annoncé « en préparation » + dépôts par pôle', /Import Studio\) \(en préparation\)/.test(ro.texte) && /Importer des recettes/.test(ro.texte) && /Déposer une facture/.test(ro.texte));
++  t('où déposer : aucun bouton vers une rubrique inexistante', ro.actions.every(a => a.page) && !ro.actions.some(a => /Import Studio/.test(a.libelle)));
++  t('où déposer : boutons Food et Fichiers proposés', ro.actions.some(a => a.page === 'food') && ro.actions.some(a => a.page === 'documents'));
++  ro = await M.consulter('Importer mes recettes', lire0, NOW);
++  t('importer mes recettes → Bella\'Food (bouton)', ro.actions[0]?.page === 'food' && /Food › Bella'Food › Importer/.test(ro.texte));
++  ro = await M.consulter('Comment importer mes fiches pédagogiques ?', lire0, NOW);
++  t('importer mes fiches → atelier pédagogique (préversion signalée)', ro.actions.some(a => a.page === 'atelier_pedago') && /préversion/.test(ro.texte));
++  ro = await M.consulter('Où retrouver un document ?', lire0, NOW);
++  t('où retrouver → Bellaïa Documents', ro.actions.some(a => a.page === 'documents_bib'));
++  ro = await M.consulter('Ajouter une idée de production', lire0, NOW);
++  t('ajouter une idée → boîte à idées', ro.actions.some(a => a.page === 'atelier_pedago') && /Idées/.test(ro.texte));
++  ro = await M.consulter('Créer une mission pour mon assistante', lire0, NOW);
++  t('créer une mission → Équipe › ＋ Mission', ro.actions[0]?.page === 'equipe' && /＋ Mission/.test(ro.texte));
++  ro = await M.consulter('Où déposer une facture ?', lire0, NOW);
++  t('où déposer une facture → Gestion › Fichiers', ro.actions[0]?.page === 'documents');
++  t('« Quels sont mes prochains événements ? » inchangé', oriente('Quels sont mes prochains événements ?') === 'evenements');
++
+   console.log(`RÉSULTAT : ${ok}/${n}`); process.exit(ok === n ? 0 : 1);
+ })();
+-- 
+2.43.0
+
+
+From 0e1835f2ea141bdaf7cd08802bf8653e63eb2cd7 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 10 Dec 2026 01:55:30 +0000
+Subject: [PATCH 3/3] =?UTF-8?q?Aper=C3=A7us=20:=20titre=20=C2=AB=20Mes=20m?=
+ =?UTF-8?q?issions=20=C2=BB=20au=20nom=20de=20la=20personne=20choisie=20(j?=
+ =?UTF-8?q?amais=20la=20fondatrice)=20;=20un=20seul=20bouton=20de=20retour?=
+ =?UTF-8?q?=20(bandeau=20fixe,=2044=20pt),=20bouton=20flottant=20redondant?=
+ =?UTF-8?q?=20qui=20masquait=20le=20contenu=20supprim=C3=A9?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_011dUoRTpeNEWd2mYPTAH8uJ
+---
+ src/components/BellaiaApp.tsx       | 42 ++++++++++++++---------------
+ src/modules/equipe/EspaceEquipe.tsx |  2 +-
+ 2 files changed, 21 insertions(+), 23 deletions(-)
+
+diff --git a/src/components/BellaiaApp.tsx b/src/components/BellaiaApp.tsx
+index 5988702..2e60807 100644
+--- a/src/components/BellaiaApp.tsx
++++ b/src/components/BellaiaApp.tsx
+@@ -14662,29 +14662,27 @@ export default function BellaiaApp() {
+   // Sur iPhone, le haut de l'écran est sous l'encoche / la barre d'état :
+   // le bandeau commence sous la zone sûre, passe au-dessus de tout écran
+   // d'aperçu, et un second bouton reste toujours accessible en bas.
+-  const BandeauApercu = () => (<>
+-    <div style={{position:"fixed",top:0,left:0,right:0,zIndex:2147483000,background:"linear-gradient(90deg,#9d2539,#c9a84c)",padding:"calc(env(safe-area-inset-top, 0px) + 8px) 14px 8px",display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+-      <div style={{fontSize:11,fontWeight:700,color:"#fff"}}>👁 Mode aperçu utilisateur</div>
+-      <button onClick={()=>{setPreview(null);setActiveUnivers(null);}}
+-        style={{background:"rgba(0,0,0,0.25)",border:"1px solid rgba(255,255,255,0.3)",borderRadius:8,padding:"4px 12px",color:"#fff",cursor:"pointer",fontSize:11,fontWeight:700,fontFamily:"Inter,system-ui,sans-serif"}}>
++  // Un SEUL bouton de retour, dans le bandeau fixe (toujours visible, sous l'encoche) : l'ancien bouton flottant du bas,
++  // redondant, masquait le contenu (retour de recette du 09/12). Zone tactile de 44 pt.
++  const BandeauApercu = () => (
++    <div style={{position:"fixed",top:0,left:0,right:0,zIndex:2147483000,background:"linear-gradient(90deg,#9d2539,#c9a84c)",padding:"calc(env(safe-area-inset-top, 0px) + 6px) 12px 6px",display:"flex",justifyContent:"space-between",alignItems:"center",gap:10}}>
++      <div style={{fontSize:12,fontWeight:700,color:"#fff"}}>Mode aperçu · lecture seule</div>
++      <button onClick={()=>{setPreview(null);setActiveUnivers(null);}} aria-label="Retour à l'espace fondatrice"
++        style={{minHeight:44,background:"rgba(0,0,0,0.25)",border:"1px solid rgba(255,255,255,0.35)",borderRadius:22,padding:"6px 16px",color:"#fff",cursor:"pointer",fontSize:14,fontWeight:700,fontFamily:"Inter,system-ui,sans-serif"}}>
+         ← Retour fondatrice
+       </button>
+     </div>
+-    <button onClick={()=>{setPreview(null);setActiveUnivers(null);}} aria-label="Retour à l'espace fondatrice"
+-      style={{position:"fixed",left:12,bottom:"calc(env(safe-area-inset-bottom, 0px) + 14px)",zIndex:2147483000,minHeight:44,padding:"10px 16px",borderRadius:99,border:"1px solid rgba(255,255,255,0.35)",background:"rgba(157,37,57,0.95)",color:"#fff",fontWeight:800,fontSize:13,fontFamily:"Inter,system-ui,sans-serif",boxShadow:"0 6px 20px rgba(0,0,0,0.45)",cursor:"pointer"}}>
+-      ← Fondatrice
+-    </button>
+-  </>);
++  );
+ 
+   if (preview === "client") {
+-    if (!activeUnivers) return <><BandeauApercu/><div style={{paddingTop:"calc(env(safe-area-inset-top, 0px) + 46px)",paddingBottom:80}}><PortailClient user={{...user,role:"cliente"}} produits={bshProd} evenements={bshEvts}
++    if (!activeUnivers) return <><BandeauApercu/><div style={{paddingTop:"calc(env(safe-area-inset-top, 0px) + 58px)",paddingBottom:"calc(env(safe-area-inset-bottom, 0px) + 24px)"}}><PortailClient user={{...user,role:"cliente"}} produits={bshProd} evenements={bshEvts}
+       onLogout={()=>{setPreview(null);setActiveUnivers(null);}}
+       onNewCommande={()=>{setTimeout(rechargerBshCmds,1500);}}/></div></>;
+-    if (activeUnivers==="bsh")    return <><BandeauApercu/><div style={{paddingTop:"calc(env(safe-area-inset-top, 0px) + 46px)",paddingBottom:80}}><ClientBSH produits={bshProd} evenements={bshEvts} onBack={()=>setActiveUnivers(null)} onNewCommande={()=>{setTimeout(rechargerBshCmds,1500);}} user={user}/></div></>;
+-    if (activeUnivers==="bo")     return <><BandeauApercu/><div style={{paddingTop:"calc(env(safe-area-inset-top, 0px) + 46px)",paddingBottom:80}}><ClientOdyssee user={{...user,role:"cliente"}} rdvs={[]} onBack={()=>setActiveUnivers(null)}/></div></>;
+-    if (activeUnivers==="events") return <><BandeauApercu/><div style={{paddingTop:"calc(env(safe-area-inset-top, 0px) + 46px)",paddingBottom:80}}><ClientEvents onBack={()=>setActiveUnivers(null)} onNewCommande={async cmd=>setBshCmds(p=>[cmd,...p])}/></div></>;
+-    if (activeUnivers==="struct") return <><BandeauApercu/><div style={{paddingTop:"calc(env(safe-area-inset-top, 0px) + 46px)",paddingBottom:80}}><ClientStructurePortail onBack={()=>setActiveUnivers(null)}/></div></>;
+-    return <><BandeauApercu/><div style={{paddingTop:"calc(env(safe-area-inset-top, 0px) + 46px)",paddingBottom:80}}><PlaceholderUnivers univers={activeUnivers} onBack={()=>setActiveUnivers(null)}/></div></>;
++    if (activeUnivers==="bsh")    return <><BandeauApercu/><div style={{paddingTop:"calc(env(safe-area-inset-top, 0px) + 58px)",paddingBottom:"calc(env(safe-area-inset-bottom, 0px) + 24px)"}}><ClientBSH produits={bshProd} evenements={bshEvts} onBack={()=>setActiveUnivers(null)} onNewCommande={()=>{setTimeout(rechargerBshCmds,1500);}} user={user}/></div></>;
++    if (activeUnivers==="bo")     return <><BandeauApercu/><div style={{paddingTop:"calc(env(safe-area-inset-top, 0px) + 58px)",paddingBottom:"calc(env(safe-area-inset-bottom, 0px) + 24px)"}}><ClientOdyssee user={{...user,role:"cliente"}} rdvs={[]} onBack={()=>setActiveUnivers(null)}/></div></>;
++    if (activeUnivers==="events") return <><BandeauApercu/><div style={{paddingTop:"calc(env(safe-area-inset-top, 0px) + 58px)",paddingBottom:"calc(env(safe-area-inset-bottom, 0px) + 24px)"}}><ClientEvents onBack={()=>setActiveUnivers(null)} onNewCommande={async cmd=>setBshCmds(p=>[cmd,...p])}/></div></>;
++    if (activeUnivers==="struct") return <><BandeauApercu/><div style={{paddingTop:"calc(env(safe-area-inset-top, 0px) + 58px)",paddingBottom:"calc(env(safe-area-inset-bottom, 0px) + 24px)"}}><ClientStructurePortail onBack={()=>setActiveUnivers(null)}/></div></>;
++    return <><BandeauApercu/><div style={{paddingTop:"calc(env(safe-area-inset-top, 0px) + 58px)",paddingBottom:"calc(env(safe-area-inset-bottom, 0px) + 24px)"}}><PlaceholderUnivers univers={activeUnivers} onBack={()=>setActiveUnivers(null)}/></div></>;
+   }
+   if (preview === "hote") {
+     // activeUnivers vient du choix fait dans Mode aperçu (ApercuUXF) —
+@@ -14692,16 +14690,16 @@ export default function BellaiaApp() {
+     // champs du compte de la fondatrice elle-même (jamais "bsh").
+     const univHote = activeUnivers || user?.univers || user?.module || "";
+     if (univHote === "odyssee" || univHote === "bo" || user?.pole === "ODYSSEE") {
+-      return <><BandeauApercu/><div style={{paddingTop:"calc(env(safe-area-inset-top, 0px) + 46px)",paddingBottom:80}}><HoteOdyssee user={user} onBack={()=>setPreview(null)}/></div></>;
++      return <><BandeauApercu/><div style={{paddingTop:"calc(env(safe-area-inset-top, 0px) + 58px)",paddingBottom:"calc(env(safe-area-inset-bottom, 0px) + 24px)"}}><HoteOdyssee user={user} onBack={()=>setPreview(null)}/></div></>;
+     }
+     if (univHote === "bsh" || user?.pole === "BSH") {
+-      return <><BandeauApercu/><div style={{paddingTop:"calc(env(safe-area-inset-top, 0px) + 46px)",paddingBottom:80}}><HoteBSH user={user} onBack={()=>setPreview(null)}/></div></>;
++      return <><BandeauApercu/><div style={{paddingTop:"calc(env(safe-area-inset-top, 0px) + 58px)",paddingBottom:"calc(env(safe-area-inset-bottom, 0px) + 24px)"}}><HoteBSH user={user} onBack={()=>setPreview(null)}/></div></>;
+     }
+-    return <><BandeauApercu/><div style={{paddingTop:"calc(env(safe-area-inset-top, 0px) + 46px)",paddingBottom:80}}><EspaceHote user={user} onLogout={()=>setPreview(null)}/></div></>;
++    return <><BandeauApercu/><div style={{paddingTop:"calc(env(safe-area-inset-top, 0px) + 58px)",paddingBottom:"calc(env(safe-area-inset-bottom, 0px) + 24px)"}}><EspaceHote user={user} onLogout={()=>setPreview(null)}/></div></>;
+   }
+-  if (preview === "partenaire") return <><BandeauApercu/><div style={{paddingTop:"calc(env(safe-area-inset-top, 0px) + 46px)",paddingBottom:80}}><EspacePartenaire user={user} onLogout={()=>setPreview(null)}/></div></>;
+-  if (preview === "partenaire_vildor") return <><BandeauApercu/><div style={{paddingTop:"calc(env(safe-area-inset-top, 0px) + 46px)",paddingBottom:80}}><div style={{maxWidth:860,margin:"0 auto",padding:"12px"}}><ModuleEquipe nom="EspaceVildor" props={{ user, mode: "partenaire" }} libelle="de l'espace partenaire"/></div></div></>;
+-  if (preview === "assistante") return <><BandeauApercu/><div style={{paddingTop:"calc(env(safe-area-inset-top, 0px) + 46px)",paddingBottom:80}}><ApercuAssistanteWrapper user={user}/></div></>;
++  if (preview === "partenaire") return <><BandeauApercu/><div style={{paddingTop:"calc(env(safe-area-inset-top, 0px) + 58px)",paddingBottom:"calc(env(safe-area-inset-bottom, 0px) + 24px)"}}><EspacePartenaire user={user} onLogout={()=>setPreview(null)}/></div></>;
++  if (preview === "partenaire_vildor") return <><BandeauApercu/><div style={{paddingTop:"calc(env(safe-area-inset-top, 0px) + 58px)",paddingBottom:"calc(env(safe-area-inset-bottom, 0px) + 24px)"}}><div style={{maxWidth:860,margin:"0 auto",padding:"12px"}}><ModuleEquipe nom="EspaceVildor" props={{ user, mode: "partenaire" }} libelle="de l'espace partenaire"/></div></div></>;
++  if (preview === "assistante") return <><BandeauApercu/><div style={{paddingTop:"calc(env(safe-area-inset-top, 0px) + 58px)",paddingBottom:"calc(env(safe-area-inset-bottom, 0px) + 24px)"}}><ApercuAssistanteWrapper user={user}/></div></>;
+ 
+   // ── Routage par rôle
+   if (espaceEffectif === "client")
+diff --git a/src/modules/equipe/EspaceEquipe.tsx b/src/modules/equipe/EspaceEquipe.tsx
+index 1dd679d..06c0f2f 100644
+--- a/src/modules/equipe/EspaceEquipe.tsx
++++ b/src/modules/equipe/EspaceEquipe.tsx
+@@ -122,7 +122,7 @@ export default function EspaceEquipe({ user, role, apercu, voirComme }: { user?:
+   return (
+     <div style={{ fontFamily: SA, color: C.texte, display: "flex", flexDirection: "column", gap: 12, maxWidth: 760, margin: "0 auto" }}>
+       <div>
+-        <div style={{ fontSize: 20, fontWeight: 900 }}>🤝 {gere ? "Missions de l'équipe" : `Mes missions${user?.prenom ? " — " + user.prenom : ""}`}</div>
++        <div style={{ fontSize: 20, fontWeight: 900 }}>🤝 {gere ? "Missions de l'équipe" : `Mes missions${apercu ? (voirComme ? " — " + (membres.find(m => m.id === voirComme)?.nom || "personne choisie") : " — non attribuées") : user?.prenom ? " — " + user.prenom : ""}`}</div>
+         <div style={{ fontSize: 13, color: C.doux, marginTop: 4, lineHeight: 1.5 }}>
+           {gere ? "Pâtisserie, créations Canva, accueil BSH et missions de tous les univers. Vous validez ou demandez une correction." : "Renseignez l'avancement, déposez vos livrables, puis passez la mission « À valider »."}
+         </div>
+-- 
+2.43.0
+

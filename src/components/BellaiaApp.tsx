@@ -8047,7 +8047,7 @@ function IdentiteVisuelleWrapper() {
 
 
 
-function IAF({ user, bshCmds, bshProduits }: any) {
+function IAF({ user, bshCmds, bshProduits, aller, pagesConnues }: any) {
   const [msgs, setMsgs] = useState([{
     role: "assistant",
     content: "Bonjour Renée-Lise ✦ Je suis Bellaïa, votre assistante. Je peux analyser vos données, résumer votre activité, rédiger des messages, préparer des devis et détecter les urgences. Comment puis-je vous aider ?"
@@ -8118,7 +8118,7 @@ function IAF({ user, bshCmds, bshProduits }: any) {
     // paiements, stocks, manuscrits, documents, échéances), avec les droits de la personne connectée.
     try {
       const interne = await consulterInterne(msg, lecteurSupabase());
-      if (interne) { setMsgs(m => [...m, { role: "assistant", content: interne.texte }]); setLoading(false); return; }
+      if (interne) { setMsgs(m => [...m, { role: "assistant", content: interne.texte, actions: (interne.actions || []).filter((a: any) => !pagesConnues || pagesConnues.includes(a.page)) } as any]); setLoading(false); return; }
     } catch { /* question non interne : on tente l'IA générative ci-dessous */ }
 
     try {
@@ -8196,6 +8196,10 @@ function IAF({ user, bshCmds, bshProduits }: any) {
             <div key={i} style={{display:"flex",justifyContent:m.role==="user"?"flex-end":"flex-start"}}>
               <div style={{maxWidth:"82%",padding:"10px 13px",borderRadius:m.role==="user"?"14px 14px 4px 14px":"14px 14px 14px 4px",background:m.role==="user"?"linear-gradient(135deg,"+(B.violet)+",#9333ea)":"rgba(255,255,255,0.06)",border:m.role==="assistant"?"1px solid "+(B.border):"none",fontSize:12,lineHeight:1.65,color:B.cream,whiteSpace:"pre-wrap"}}>
                 {m.content}
+                {/* Orientation : bouton qui ouvre directement la rubrique (registre des fonctionnalités) */}
+                {Array.isArray((m as any).actions) && (m as any).actions.length > 0 && aller && <div style={{display:"flex",flexDirection:"column",gap:6,marginTop:10}}>
+                  {(m as any).actions.map((a: any) => <button key={a.page} data-testid={"ouvrir-"+a.page} onClick={()=>aller(a.page)} style={{minHeight:44,textAlign:"left",padding:"8px 12px",borderRadius:12,border:"1px solid rgba(201,168,76,0.5)",background:"rgba(201,168,76,0.12)",color:"#e9d6a8",fontWeight:700,fontSize:13.5,fontFamily:"inherit",cursor:"pointer"}}>{a.libelle} ›</button>)}
+                </div>}
               </div>
             </div>
           ))}
@@ -15177,7 +15181,7 @@ export default function BellaiaApp() {
     biblio:      <BibliothequeF user={user}/>,
     bsh:         <BSHF produits={bshProd} setProduits={setBshProd} commandes={bshCmds} setCommandes={setBshCmds} clientes={bshCli} setClientes={setBshCli} evenements={bshEvts} setEvenements={setBshEvts}/>,
     bsh_members: <BSHMembersAdmin user={user}/>,
-    ia:          <IAF user={user} bshCmds={bshCmds} bshProduits={bshProd}/>,
+    ia:          <IAF user={user} bshCmds={bshCmds} bshProduits={bshProd} aller={allerA} pagesConnues={groupes.flatMap((g: any) => (g.pages || []).map((p: any) => p[0]))}/>,
     // Pôles opérationnels
     events:      <BellaEventsF user={user}/>,
     struct:      <BellaStructureF user={user}/>,

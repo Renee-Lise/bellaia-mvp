@@ -9,7 +9,8 @@
 // Testé : tests/unit/t_moteur_interne.js
 // ═══════════════════════════════════════════════════════════
 
-export type Sujet = "evenements" | "rendez_vous" | "retards" | "actions" | "commandes" | "paiements" | "stocks" | "manuscrits" | "documents" | "echeances" | "aide";
+import { estOrientation, orienter, texteOrientation, type Fonctionnalite } from "./registreFonctionnalites";
+export type Sujet = "orientation" | "evenements" | "rendez_vous" | "retards" | "actions" | "commandes" | "paiements" | "stocks" | "manuscrits" | "documents" | "echeances" | "aide";
 export type Periode = { debut: Date; fin: Date; libelle: string };
 export type Intention = { sujet: Sujet; periode: Periode | null; question: string };
 
@@ -49,6 +50,9 @@ const REGLES: [Sujet, RegExp][] = [
 export function comprendre(question: string, maintenant: Date = new Date()): Intention | null {
   const s = sansAccent(question).replace(/[’']/g, "'").trim();
   if (!s) return null;
+  // Orientation (« où déposer / où retrouver / importer / créer ») AVANT les consultations : « où mettre mes documents ? »
+  // ne doit jamais afficher les documents en brouillon (retour de recette du 09/12).
+  if (estOrientation(question)) return { sujet: "orientation", periode: null, question };
   for (const [sujet, re] of REGLES) if (re.test(s)) return { sujet, periode: periodeDe(question, maintenant), question };
   return null;
 }
@@ -61,6 +65,7 @@ export function requetes(i: Intention, maintenant: Date = new Date()): Requete[]
   const j = jour(maintenant); const p = i.periode;
   const debut = iso(p?.debut || j), fin = iso(p?.fin || plusJours(j, 31));
   switch (i.sujet) {
+    case "orientation": return [];
     case "evenements": return [
       { table: "calendar_events", query: `select=titre,date_debut,date_fin,lieu,pole,type_event,statut&date_debut=gte.${debut}&date_debut=lt.${fin}&order=date_debut.asc&limit=20` },
       { table: "bsh_evenements", query: `select=nom,date_evenement,lieu,ville,statut&date_evenement=gte.${debut.slice(0, 10)}&date_evenement=lt.${fin.slice(0, 10)}&order=date_evenement.asc&limit=20` },
@@ -106,6 +111,7 @@ export type ResultatTable = { table: string; lignes: any[] | null; erreur?: stri
 
 /** Réponse rédigée à partir des seules lignes reçues ; une table en erreur est signalée, jamais comptée « 0 ». */
 export function formater(i: Intention, res: ResultatTable[], maintenant: Date = new Date()): string {
+  if (i.sujet === "orientation") return texteOrientation(orienter(i.question));
   if (i.sujet === "aide") return "Consultations internes disponibles sans IA payante :\n• " + AIDE.join("\n• ");
   const pl = i.periode ? ` (${i.periode.libelle})` : "";
   const erreurs = res.filter(r => r.lignes === null);
@@ -147,8 +153,13 @@ export function formater(i: Intention, res: ResultatTable[], maintenant: Date = 
 }
 
 /** Exécute les requêtes avec la fonction de lecture fournie (jeton de la personne connectée). */
-export async function consulter(question: string, lire: (table: string, query: string) => Promise<any[]>, maintenant: Date = new Date()): Promise<{ intention: Intention; texte: string } | null> {
+export type ActionInterne = { libelle: string; page: string };
+export async function consulter(question: string, lire: (table: string, query: string) => Promise<any[]>, maintenant: Date = new Date()): Promise<{ intention: Intention; texte: string; actions?: ActionInterne[] } | null> {
   const i = comprendre(question, maintenant); if (!i) return null;
+  if (i.sujet === "orientation") {
+    const f: Fonctionnalite[] = orienter(question);
+    return { intention: i, texte: texteOrientation(f), actions: f.filter(x => x.page && x.disponibilite !== "preparation").map(x => ({ libelle: `Ouvrir : ${x.libelle}`, page: x.page as string })) };
+  }
   const res: ResultatTable[] = await Promise.all(requetes(i, maintenant).map(async r => {
     try { return { table: r.table, lignes: await lire(r.table, r.query) }; }
     catch (e: any) { return { table: r.table, lignes: null, erreur: String(e?.message || e || "erreur").slice(0, 120) }; }
