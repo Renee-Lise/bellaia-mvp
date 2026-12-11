@@ -34,6 +34,7 @@ export type NatureMemoire = "fait" | "preference" | "consigne" | "decision" | "p
 /** Écrans ouvrables par la voix (identifiants existants de l'application). L'ordre compte : le plus précis d'abord. */
 export const ECRANS: [RegExp, Cible][] = [
   [/guardian|securite|tableau de bord de (la )?securite|mes sauvegardes/, { page: "guardian", libelle: "Bellaïa Guardian" }],
+  [/\bcaisse\b|encaisser|encaissement/, { page: "caisse", libelle: "Bellaïa Caisse" }],
   [/bsh edit|entre deux hommes/, { page: "bsh", libelle: "BSH Edit", bshSection: "bsh_edit" }],
   [/secret stories/, { page: "bsh", libelle: "Secret Stories", bshSection: "secret_stories" }],
   [/secret games|jeux bsh/, { page: "bsh", libelle: "BSH Secret Games", bshSection: "jeux" }],
