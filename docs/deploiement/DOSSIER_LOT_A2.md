@@ -130,6 +130,40 @@
 
 ---
 
+## A2-6 : correction des 3 alertes ERROR Supabase (catalogue public)
+
+| Rubrique | Contenu |
+|---|---|
+| Analyse | `v_catalogue_public`, `v_catalogue_food_public` et `v_variantes_food_public` sont des vues « security definer » : elles contournent les règles d'accès. Elles servent le catalogue public sans connexion (boutique BSH, Odyssée, Bella'Food) |
+| Risques réels | (1) La seule barrière était la définition des vues. (2) `v_catalogue_public` publie les **niveaux de stock** (`quantite`, `quantite_min`). (3) Les notes internes n'étaient filtrées que par une **liste de mots**, si bien qu'une note sans ces mots aurait été publiée. (4) **Piège latent** : le rôle anonyme a le droit de lecture sur toutes les colonnes de `stocks`, `catalogue_produits` et `catalogue_variantes` (prix d'achat, coût de revient, marge), neutralisé par une règle « false ». Passer simplement les vues en « invoker » aurait ouvert ces colonnes |
+| Correctif | **0164** : 3 tables de **projection publique** (colonnes publiques des lignes publiques), tenues à jour par déclencheurs. Les notes sont nettoyées à l'écriture. Les vues gardent le même nom et les mêmes colonnes en mode « invoker » : **aucun changement de code** |
+| Tests | bellaia-test : **12/12** (même nombre de lignes publiques qu'avant ; aucune colonne de coût, marge ni prix d'achat dans les projections ; produit désactivé retiré ; note interne jamais publiée ; mise à jour non appelable par l'API). Retour arrière exécuté sur bellaia-test : vues d'origine rétablies à l'identique, projections supprimées ; puis 0164 réappliquée (12/12) |
+| Décision à prendre | Publier ou non les **niveaux de stock** (`quantite`) : aujourd'hui publiés, et utilisés par la boutique pour afficher la disponibilité. Recommandation : n'afficher que « disponible / épuisé » (petite modification de code et de 0164) |
+| Retour arrière | `rollback/0164_catalogue_public_invoker_rollback.sql`, testé |
+| Coût | 0 € |
+
+## A2-7 : Bellaïa Caisse (caisse tactile, espèces)
+
+| Rubrique | Contenu |
+|---|---|
+| Fonctionnalités | Accueil › Pilotage › **Caisse** (fondatrice) : <br>• articles Food, BSH et Odyssée du catalogue, sans jamais inventer de prix ; <br>• panier tactile ; <br>• espèces avec rendu de monnaie et coupures ; <br>• carte sur le terminal externe (SumUp non relié), chèque, virement, paiements mixtes ; <br>• ticket à partager ou imprimer ; <br>• journal, annulation par vente inverse ; <br>• ouverture avec fond de caisse, clôture avec comptage et écart |
+| Migration | **0165** : sessions de caisse ; journal des ventes **inaltérable** (ajout seul, chaînage SHA-256) ; clôture calculée par la base ; accès réservé à la fondatrice ou à la permission « caisse.utiliser » **pour le pôle** |
+| Tests | Règles : **30/30**. bellaia-test : **19/19** scénarios. Le premier passage a révélé un vrai défaut : une permission accordée pour un pôle n'était pas reconnue ; il est corrigé. Simulateur iPhone 13 en configuration production : **15/15**, mode entraînement (table absente) et mode réel (vente, annulation, clôture juste) |
+| Sans 0165 en production | La caisse s'ouvre en **mode entraînement** clairement signalé : aucune vente n'est enregistrée |
+| Conformité | **Logiciel non certifié** (pas d'attestation NF525) : la mention figure sur l'écran et sur chaque ticket, qui « ne vaut pas facture ». Avis de l'expert-comptable requis avant usage fiscal réel |
+| Retour arrière | `rollback/0165_bellaia_caisse_rollback.sql`. Il supprime le journal : l'exporter d'abord |
+| Coût | 0 € (aucun matériel ni abonnement) |
+
+## État de préparation au 11/12 (après-midi)
+
+| Sous-lot | Migrations sur bellaia-test | Scénarios sur la structure réelle | Prêt pour GO |
+|---|---|---|---|
+| A2-3 | 0130, 0152, 0158, 0159 appliquées | 0158 et 0159 validés auparavant ; le scénario 0152 demande l'environnement du banc (à adapter) | **Non** (scénario 0152 à faire passer) |
+| A2-4 | 0131, 0132, 0150 appliquées | 0150 : 16/19 (3 cas demandent les comptes fictifs du banc) | **Non** (à compléter) |
+| A2-5 | 0161 appliquée | scénarios à adapter (comptes fictifs, format) | **Non** |
+| A2-6 | 0164 appliquée | **12/12** + retour arrière testé | **Oui**, après votre décision sur les niveaux de stock |
+| A2-7 | 0165 appliquée | **19/19** + simulateur 15/15 | **Oui**, sous réserve de l'avis de l'expert-comptable pour un usage fiscal |
+
 ## Sous-lots soumis maintenant
 
 **A2-0** et **A2-1**. Les deux sont prêts, indépendants des autres et réversibles en quelques minutes.
