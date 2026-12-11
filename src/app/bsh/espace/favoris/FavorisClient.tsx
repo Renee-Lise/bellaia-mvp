@@ -13,6 +13,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { BSH_PALETTE as C, BSH_FONT_DISPLAY as DISPLAY, BSH_FONT_BODY as BODY } from "../../bshTokens";
 import { useBshEspace, espaceFetch } from "../useBshEspace";
+import { lireAvecCatalogue } from "../catalogueEspace";
 import ProductCard from "../../ProductCard";
 import type { ProduitBSH } from "../../boutique/getProduits";
 
@@ -32,12 +33,10 @@ export default function FavorisClient() {
     let actif = true;
 
     (async () => {
-      const res = await espaceFetch(
-        token,
-        "favoris?select=id,stocks(id,nom,categorie,notes,tailles,composition,usage_conseils,entretien)&order=created_at.desc&limit=200"
-      );
+      // Fiches lues dans le catalogue public (la table privée des stocks n'est pas lisible par une cliente).
+      const lignes = await lireAvecCatalogue<{ id: string }>(token, "favoris", "id");
       if (!actif) return;
-      if (res.ok) setFavoris(await res.json());
+      if (lignes) setFavoris(lignes as any);
     })();
 
     return () => {

@@ -14,6 +14,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { BSH_PALETTE as C, BSH_FONT_DISPLAY as DISPLAY, BSH_FONT_BODY as BODY } from "../../bshTokens";
 import { useBshEspace, espaceFetch } from "../useBshEspace";
+import { etapeSuivi } from "@/modules/boutique/commandeBsh";
 
 interface Commande {
   id: string;
@@ -63,12 +64,22 @@ export default function CommandesClient() {
     let actif = true;
 
     (async () => {
-      const res = await espaceFetch(
-        token,
-        "stripe_payment_intents?module=eq.BSH&select=id,commande_id,description,items_json,montant_total_cts,statut,statut_suivi,created_at&order=created_at.desc&limit=50"
-      );
+      // Deux sources, chacune limitée par ses règles aux lignes de la cliente :
+      // anciens paiements Stripe (stripe_payment_intents) et commandes du panier BSH (bellaia_commandes, 12/12).
+      const [res, res2] = await Promise.all([
+        espaceFetch(token, "stripe_payment_intents?module=eq.BSH&select=id,commande_id,description,items_json,montant_total_cts,statut,statut_suivi,created_at&order=created_at.desc&limit=50"),
+        espaceFetch(token, "bellaia_commandes?bu=eq.BSH&select=id,reference,statut,total,lignes,created_at&order=created_at.desc&limit=50"),
+      ]);
       if (!actif) return;
-      if (res.ok) setCommandes(await res.json());
+      if (!res.ok && !res2.ok) { setCommandes(null); return; }
+      const a: Commande[] = res.ok ? await res.json() : [];
+      const b: Commande[] = res2.ok ? ((await res2.json()) as any[]).map((c) => ({
+        id: c.id, commande_id: c.reference, description: null,
+        items_json: (Array.isArray(c.lignes) ? c.lignes : []).map((l: any) => ({ nom: l.libelle, qty: l.qte })),
+        montant_total_cts: Math.round(Number(c.total || 0) * 100),
+        statut: /ANNUL/i.test(c.statut || "") ? "canceled" : null, statut_suivi: etapeSuivi(c.statut), created_at: c.created_at,
+      })) : [];
+      setCommandes([...a, ...b].sort((x, y) => String(y.created_at || "").localeCompare(String(x.created_at || ""))));
     })();
 
     return () => {
