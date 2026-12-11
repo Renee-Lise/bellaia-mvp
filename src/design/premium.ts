@@ -10,6 +10,9 @@ export const PREMIUM_PRODUCTION = false;
 // Environnement fixé à la COMPILATION par next.config.js (VERCEL_ENV, toujours fourni par Vercel) ; NEXT_PUBLIC_VERCEL_ENV en secours.
 const ENVIRONNEMENT_COMPILE = process.env.NEXT_PUBLIC_ENVIRONNEMENT || process.env.NEXT_PUBLIC_VERCEL_ENV;
 export const PREMIUM_ACTIF = ENVIRONNEMENT_COMPILE !== "production" || PREMIUM_PRODUCTION;
+// Caisse (A2-7) : encaissements RÉELS interdits en production tant que la fondatrice n'a pas donné son GO
+// (NEXT_PUBLIC_CAISSE_REELLE=1 posé sur Vercel à ce moment-là). Ailleurs (préversions sur bellaia-test) : autorisés.
+export const CAISSE_REELLE_AUTORISEE = ENVIRONNEMENT_COMPILE !== "production" || process.env.NEXT_PUBLIC_CAISSE_REELLE === "1";
 /** Sous-lot A2-0 : Bellaïa Signature pour la FONDATRICE seule en production (clientes, assistante, hôtes inchangés).
  *  Activé uniquement par la variable Vercel NEXT_PUBLIC_SIGNATURE_FONDATRICE=1 (GO de la fondatrice) ; retrait = variable supprimée + redéploiement. */
 export const SIGNATURE_FONDATRICE_PRODUCTION = process.env.NEXT_PUBLIC_SIGNATURE_FONDATRICE === "1";

@@ -1,17 +1,28 @@
 -- 0164 v2 : vues publiques en « invoker » sur projections à colonnes explicites ; statuts commerciaux au lieu des quantités.
 -- Chaque ligne doit afficher « t ». Transaction annulée par l'exécuteur (aucune donnée conservée).
+-- Jeu d'essai créé AVANT les contrôles d'accès (la base de test peut être vide : jamais de comparaison 0 = 0).
+insert into public.stocks (id, nom_produit, nom, univers, statut, quantite, prix_vente, notes) values
+  ('00000000-0000-0000-0000-000000164a01', 'Essai A', 'Essai A', 'BSH', 'actif', 3, 19.9, 'Belle pièce'),
+  ('00000000-0000-0000-0000-000000164a02', 'Essai B', 'Essai B', 'BSH', 'actif', 0, 25, null),
+  ('00000000-0000-0000-0000-000000164a03', 'Essai C', 'Essai C', 'BSH', 'inactif', 9, 30, null),
+  ('00000000-0000-0000-0000-000000164a04', 'Essai D', 'Essai D', 'ODYSSEE', 'brouillon', 9, 12, null),
+  ('00000000-0000-0000-0000-000000164a05', 'Essai E', 'Essai E', 'SECRET', 'actif', 9, 40, null),
+  ('00000000-0000-0000-0000-000000164a06', 'Essai F', 'Essai F', 'ODYSSEE', 'actif', 2, 9, null);
+insert into public.catalogue_produits (id, nom, business_unit, statut, visible_client, disponible, prix) values
+  ('00000000-0000-0000-0000-000000164f02', 'Essai Food public', 'FOOD', 'actif', true, true, 7);
+insert into public.catalogue_variantes (id, produit_id, nom, prix, disponible) values ('00000000-0000-0000-0000-000000164f12', '00000000-0000-0000-0000-000000164f02', 'Petit', 7, true);
 create temp table attendu as
   select (select count(*) from public.stocks where univers = any (array['BSH','ODYSSEE']) and statut = 'actif') s,
          (select count(*) from public.catalogue_produits where business_unit = 'FOOD' and visible_client and disponible and statut = 'actif') f,
          (select count(*) from public.catalogue_variantes v join public.catalogue_produits p on p.id = v.produit_id where v.disponible and p.business_unit = 'FOOD' and p.visible_client and p.disponible and p.statut = 'actif') v;
 grant select on attendu to anon, authenticated;
 select '01 les 3 vues sont en security_invoker', (select count(*) from pg_class where relname in ('v_catalogue_public','v_catalogue_food_public','v_variantes_food_public') and reloptions @> array['security_invoker=true']) = 3;
-select '02 anonyme : même nombre de produits BSH/Odyssée', pg_temp.compte_anon('select count(*) from public.v_catalogue_public') = (select s from attendu);
-select '03 anonyme : même nombre de produits Food', pg_temp.compte_anon('select count(*) from public.v_catalogue_food_public') = (select f from attendu);
-select '04 anonyme : même nombre de variantes', pg_temp.compte_anon('select count(*) from public.v_variantes_food_public') = (select v from attendu);
+select '02 anonyme : même nombre de produits BSH/Odyssée (au moins les 3 essais publics)', (select s from attendu) >= 3 and pg_temp.compte_anon('select count(*) from public.v_catalogue_public') = (select s from attendu);
+select '03 anonyme : même nombre de produits Food (au moins 1)', (select f from attendu) >= 1 and pg_temp.compte_anon('select count(*) from public.v_catalogue_food_public') = (select f from attendu);
+select '04 anonyme : même nombre de variantes (au moins 1)', (select v from attendu) >= 1 and pg_temp.compte_anon('select count(*) from public.v_variantes_food_public') = (select v from attendu);
 select '05 anonyme : « commandable » est calculé', pg_temp.compte_anon('select count(*) from public.v_catalogue_food_public where commandable is null') = 0;
-select '06 anonyme : aucune ligne lisible dans stocks', pg_temp.compte_anon('select count(*) from public.stocks') = 0;
-select '07 anonyme : aucune ligne dans catalogue_produits ni catalogue_variantes', pg_temp.compte_anon('select count(*) from public.catalogue_produits') = 0 and pg_temp.compte_anon('select count(*) from public.catalogue_variantes') = 0;
+select '06 anonyme : aucune ligne lisible dans stocks (alors qu''il en existe)', (select count(*) from public.stocks) >= 6 and pg_temp.compte_anon('select count(*) from public.stocks') = 0;
+select '07 anonyme : aucune ligne dans catalogue_produits ni catalogue_variantes (alors qu''il en existe)', (select count(*) from public.catalogue_produits) >= 1 and pg_temp.compte_anon('select count(*) from public.catalogue_produits') = 0 and pg_temp.compte_anon('select count(*) from public.catalogue_variantes') = 0;
 select '08 cliente connectée : même catalogue que le public, aucune ligne de stocks', pg_temp.compte('00000000-0000-0000-0000-00000000c164', 'select count(*) from public.v_catalogue_public') = (select s from attendu) and pg_temp.compte('00000000-0000-0000-0000-00000000c164', 'select count(*) from public.stocks') = 0;
 select '09 aucune colonne confidentielle dans les projections ni les vues', not exists (select 1 from information_schema.columns where table_schema='public' and (table_name like 'catalogue_public_%' or table_name in ('v_catalogue_public','v_catalogue_food_public','v_variantes_food_public')) and column_name in ('quantite','quantite_min','seuil_alerte','prix_achat','cout_revient','marge','taux_marge','cout','sku','stock','metadata','reference','fournisseur','mode_commercial','branche','unite'));
 select '10 v_catalogue_public : liste de colonnes exacte', (select string_agg(column_name, ',' order by ordinal_position) from information_schema.columns where table_schema='public' and table_name='v_catalogue_public') = 'id,nom,nom_produit,categorie,univers,statut,image_url,tailles,composition,usage_conseils,entretien,notes,prix_vente,statut_commercial,created_at';
@@ -20,18 +31,11 @@ select '12 personne ne peut écrire dans une projection', not has_table_privileg
 select '13 statuts publics limités aux 4 valeurs', not exists (select 1 from public.catalogue_public_stocks where statut_commercial is null or statut_commercial not in ('disponible','epuise','sur_commande','precommande'));
 select '14 « sur commande » / « précommande » jamais attribués sans réglage manuel', not exists (select 1 from public.catalogue_public_stocks c join public.stocks s on s.id = c.id where c.statut_commercial in ('sur_commande','precommande') and s.mode_commercial is null);
 create or replace function pg_temp.c164_refuse() returns boolean language plpgsql as $$
-begin update public.stocks set mode_commercial = 'disponible' where id = (select id from public.stocks limit 1); return false;
+begin update public.stocks set mode_commercial = 'disponible' where id = '00000000-0000-0000-0000-000000164a01'; return false;
 exception when check_violation then return true; end $$;
 select '15 le réglage manuel refuse toute autre valeur que sur_commande / precommande', pg_temp.c164_refuse();
+select '08b anonyme : un article d''essai public est lisible avec son statut, jamais sa quantité', pg_temp.compte_anon('select count(*) from public.v_catalogue_public where id = ''00000000-0000-0000-0000-000000164a01'' and statut_commercial = ''disponible''') = 1;
 select '15b contrainte du réglage présente', exists (select 1 from pg_constraint where conname = 'stocks_mode_commercial_check');
--- Création : un produit actif apparaît, un brouillon / inactif / autre univers jamais.
-insert into public.stocks (id, nom_produit, nom, univers, statut, quantite, prix_vente, notes) values
-  ('00000000-0000-0000-0000-000000164a01', 'Essai A', 'Essai A', 'BSH', 'actif', 3, 19.9, 'Belle pièce'),
-  ('00000000-0000-0000-0000-000000164a02', 'Essai B', 'Essai B', 'BSH', 'actif', 0, 25, null),
-  ('00000000-0000-0000-0000-000000164a03', 'Essai C', 'Essai C', 'BSH', 'inactif', 9, 30, null),
-  ('00000000-0000-0000-0000-000000164a04', 'Essai D', 'Essai D', 'ODYSSEE', 'brouillon', 9, 12, null),
-  ('00000000-0000-0000-0000-000000164a05', 'Essai E', 'Essai E', 'SECRET', 'actif', 9, 40, null),
-  ('00000000-0000-0000-0000-000000164a06', 'Essai F', 'Essai F', 'ODYSSEE', 'actif', 2, 9, null);
 select '16 création : un produit actif devient public', exists (select 1 from public.catalogue_public_stocks where id = '00000000-0000-0000-0000-000000164a01');
 select '17 quantité > 0 sans réglage → disponible', (select statut_commercial from public.catalogue_public_stocks where id = '00000000-0000-0000-0000-000000164a01') = 'disponible';
 select '18 quantité 0 sans réglage → épuisé (jamais sur commande)', (select statut_commercial from public.catalogue_public_stocks where id = '00000000-0000-0000-0000-000000164a02') = 'epuise';

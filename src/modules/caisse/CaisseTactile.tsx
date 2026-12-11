@@ -6,6 +6,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { IconeSignature, SIG } from "../signature/IconeSignature";
 import { ajouter, retirer, totaux, regler, creerVente, annuler, cloturer, repartirRendu, numeroVente, ticketTexte, centimesDe, euros, LIBELLE_MODE, MENTION_TICKET,
   type Article, type Ligne, type Paiement, type ModePaiement, type Vente } from "./regles";
+import { CAISSE_REELLE_AUTORISEE } from "@/design/premium";
 import { POLES, chargerArticles, sessionOuverte, ouvrirSession, ventesSession, cloturerSession, rangDuJour, enregistrerVente, CaisseIndisponible, type Pole, type Session } from "./donnees";
 
 const uid = () => (typeof crypto !== "undefined" && (crypto as any).randomUUID ? (crypto as any).randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`);
@@ -16,6 +17,8 @@ export default function CaisseTactile() {
   const [pole, setPole] = useState<Pole>("FOOD");
   const [articles, setArticles] = useState<Article[]>([]); const [sansPrix, setSansPrix] = useState<string[]>([]);
   const [session, setSession] = useState<Session | null>(null); const [entrainement, setEntrainement] = useState(false);
+  // Pourquoi l'entraînement : base sans 0165, production sans GO, ou choix de la fondatrice (toujours possible).
+  const [raisonEntr, setRaisonEntr] = useState<"base" | "production" | "choix" | null>(null); const [choixEntr, setChoixEntr] = useState(!CAISSE_REELLE_AUTORISEE);
   const [ventes, setVentes] = useState<Vente[]>([]); const [panier, setPanier] = useState<Ligne[]>([]);
   const [recherche, setRecherche] = useState(""); const [categorie, setCategorie] = useState<string>("");
   const [ecran, setEcran] = useState<"vente" | "reglement" | "ticket" | "journal" | "cloture">("vente");
@@ -26,10 +29,12 @@ export default function CaisseTactile() {
   const charger = useCallback(async () => {
     setCharge(true); setMessage(""); setPanier([]); setEcran("vente");
     try { const a = await chargerArticles(pole); setArticles(a.articles); setSansPrix(a.sansPrix); } catch (e: any) { setArticles([]); setMessage(`Articles illisibles : ${String(e?.message || e).slice(0, 90)}`); }
-    try { const s = await sessionOuverte(pole); setEntrainement(false); setSession(s); setVentes(s ? await ventesSession(s.id) : []); }
-    catch (e) { if (e instanceof CaisseIndisponible) { setEntrainement(true); setSession({ id: "entrainement", pole, fond_centimes: 0, ouverte_le: new Date().toISOString(), statut: "ouverte" }); setVentes([]); } else setMessage(`Caisse illisible : ${String((e as any)?.message || e).slice(0, 90)}`); }
+    const entrainer = (r: "base" | "production" | "choix") => { setEntrainement(true); setRaisonEntr(r); setSession({ id: "entrainement", pole, fond_centimes: 0, ouverte_le: new Date().toISOString(), statut: "ouverte" }); setVentes([]); };
+    if (!CAISSE_REELLE_AUTORISEE || choixEntr) { entrainer(CAISSE_REELLE_AUTORISEE ? "choix" : "production"); setCharge(false); return; }
+    try { const s = await sessionOuverte(pole); setEntrainement(false); setRaisonEntr(null); setSession(s); setVentes(s ? await ventesSession(s.id) : []); }
+    catch (e) { if (e instanceof CaisseIndisponible) { setRaisonEntr("base"); setEntrainement(true); setSession({ id: "entrainement", pole, fond_centimes: 0, ouverte_le: new Date().toISOString(), statut: "ouverte" }); setVentes([]); } else setMessage(`Caisse illisible : ${String((e as any)?.message || e).slice(0, 90)}`); }
     setCharge(false);
-  }, [pole]);
+  }, [pole, choixEntr]);
   useEffect(() => { charger(); }, [charger]);
 
   const T = useMemo(() => totaux(panier), [panier]);
@@ -84,7 +89,8 @@ export default function CaisseTactile() {
       {POLES.map(p => <button key={p.code} data-test={`caisse-pole-${p.code}`} onClick={() => setPole(p.code)} style={{ ...bouton(pole === p.code), minHeight: 40, fontSize: 13 }}>{p.libelle}</button>)}
     </div>
     {entrainement && <div data-test="caisse-entrainement" style={{ marginTop: 12, padding: "10px 14px", borderRadius: 12, background: "rgba(232,194,122,0.12)", border: "1px solid rgba(232,194,122,0.4)", color: "#e8c27a", fontSize: 13.5 }}>
-      Mode entraînement : la caisse n'est pas encore installée sur cette base (migration 0165). Aucune vente n'est enregistrée.</div>}
+      <strong>MODE ENTRAÎNEMENT</strong> — {raisonEntr === "production" ? "les encaissements réels ne sont pas encore autorisés en production." : raisonEntr === "choix" ? "choisi par vous." : "la caisse n'est pas encore installée sur cette base (migration 0165)."} Aucune vente n'est enregistrée : ni stock, ni comptabilité, ni fidélité, ni chiffre d'affaires.</div>}
+    {CAISSE_REELLE_AUTORISEE && <button data-test="caisse-bascule-entrainement" onClick={() => setChoixEntr(v => !v)} style={{ ...bouton(choixEntr), marginTop: 8, minHeight: 40, fontSize: 13 }}>{choixEntr ? "Quitter l'entraînement" : "Passer en mode entraînement"}</button>}
     <div style={{ marginTop: 8, fontSize: 12, color: SIG.tresDoux }}>{MENTION_TICKET}</div>
     {message && <div data-test="caisse-message" role="status" style={{ marginTop: 10, padding: "10px 14px", borderRadius: 12, background: SIG.nuit3, border: `1px solid ${SIG.ligneForte}`, fontSize: 14 }}>{message}</div>}
     {charge && <div style={{ marginTop: 20, color: SIG.doux }}>Chargement…</div>}

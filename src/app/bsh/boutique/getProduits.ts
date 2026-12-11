@@ -22,9 +22,11 @@ export interface ProduitBSH {
   entretien: string | null;
   image_url: string | null;
   prix_vente: number | null;
+  // Statut public (0164) : jamais de quantité exposée. Absent si la base n'a pas encore 0164.
+  statut_commercial?: string | null;
 }
 
-const SELECT = "id,nom,categorie,notes,tailles,composition,usage_conseils,entretien,image_url,prix_vente";
+const SELECT = "id,nom,categorie,notes,tailles,composition,usage_conseils,entretien,image_url,prix_vente,statut_commercial";
 
 export interface ResultatProduitsBSH {
   produits: ProduitBSH[];
