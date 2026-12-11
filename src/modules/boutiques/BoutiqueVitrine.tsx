@@ -14,15 +14,16 @@ import { Illustration } from "./illustrations";
 import { sbSelect } from "../events/eventsAtelierLib";
 import { useDonneesFood, OptionsFood, PanierFood, type LigneFood } from "./CommandeFood";
 import { getOffrePublique, appliquerOffre } from "../food/menuJourApi";
+import { normaliserStatut, statutCommandable, LIBELLES_STATUT, couleursStatut, type StatutCommercial } from "@/lib/statutCommercial";
 
-export type Produit = { sauces?: string[]; commandableVue?: boolean; id: string; nom: string; categorie: string; prix: number | null; prixPromo?: number | null; description?: string | null; photo?: string | null; commandable: boolean; mention?: string | null; prixNote?: string | null; unite?: string | null; nouveau?: boolean };
+export type Produit = { statutCommercial?: StatutCommercial | null; sauces?: string[]; commandableVue?: boolean; id: string; nom: string; categorie: string; prix: number | null; prixPromo?: number | null; description?: string | null; photo?: string | null; commandable: boolean; mention?: string | null; prixNote?: string | null; unite?: string | null; nouveau?: boolean };
 const euros = (n: number) => n.toFixed(2).replace(".", ",") + " €";
 
 export async function chargerProduits(code: string): Promise<Produit[]> {
   if (code === "BSH" || code === "ODYSSEE") {
-    const r = await sbSelect<any>("v_catalogue_public", `univers=eq.${code}&select=id,nom,categorie,prix_vente,image_url,composition,usage_conseils,created_at&order=created_at.desc&limit=500`);
+    const r = await sbSelect<any>("v_catalogue_public", `univers=eq.${code}&select=id,nom,categorie,prix_vente,statut_commercial,image_url,composition,usage_conseils,created_at&order=created_at.desc&limit=500`);
     const recents = r.slice(0, 24).map(x => x.id);
-    return r.map(x => ({ id: x.id, nom: x.nom, categorie: x.categorie || "Autres", prix: x.prix_vente != null ? Number(x.prix_vente) : null, photo: x.image_url, description: x.usage_conseils || x.composition, commandable: x.prix_vente > 0, nouveau: recents.includes(x.id) }));
+    return r.map(x => ({ id: x.id, nom: x.nom, categorie: x.categorie || "Autres", prix: x.prix_vente != null ? Number(x.prix_vente) : null, photo: x.image_url, description: x.usage_conseils || x.composition, commandable: x.prix_vente > 0 && statutCommandable(normaliserStatut(x.statut_commercial)), statutCommercial: normaliserStatut(x.statut_commercial), mention: normaliserStatut(x.statut_commercial) === "epuise" ? "Épuisé" : null, nouveau: recents.includes(x.id) }));
   }
   if (code === "FOOD") {
     // Offre du jour (24/11) : la cliente ne voit QUE les plats cochés et les menus publiés pour aujourd'hui
@@ -93,6 +94,7 @@ export default function BoutiqueVitrine({ univers, produits: initiaux, theme: th
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 6, gap: 6 }}><Prix p={p} />
           {t.code === "BSH" || t.code === "FOOD" ? <button onClick={e => { e.stopPropagation(); if (food) setFiche(p); else ajouter(p); }} disabled={!p.commandable} style={{ minWidth: 34, height: 34, borderRadius: 99, border: "none", background: p.commandable ? t.accent : t.ligne, color: t.code === "BSH" ? "#1a0a10" : "#fff", fontWeight: 900, fontSize: t.code === "FOOD" ? 13 : 20, padding: t.code === "FOOD" ? "0 12px" : 0, cursor: p.commandable ? "pointer" : "default" }}>{t.code === "FOOD" ? (p.commandable ? "＋" : "—") : "+"}</button> : null}
         </div>
+        {p.statutCommercial && p.statutCommercial !== "epuise" && <span data-statut={p.statutCommercial} style={{ display: "inline-block", marginTop: 5, fontSize: 10, fontWeight: 700, padding: "2px 8px", borderRadius: 99, background: couleursStatut(p.statutCommercial).fond, color: couleursStatut(p.statutCommercial).texte }}>{LIBELLES_STATUT[p.statutCommercial]}</span>}
         {!p.commandable && p.mention && <div style={{ fontSize: 10.5, color: t.doux, marginTop: 4, fontStyle: "italic", lineHeight: 1.3 }}>{p.mention}</div>}
       </div>
     </div>);
@@ -163,7 +165,8 @@ export default function BoutiqueVitrine({ univers, produits: initiaux, theme: th
         <div style={{ fontFamily: t.titres, fontSize: 22, fontWeight: 600, lineHeight: 1.2, marginTop: 2 }}>{fiche.nom}</div>
         <div style={{ marginTop: 8 }}><Prix p={fiche} gros /></div>
         {fiche.description && <div style={{ fontSize: 14, color: t.doux, marginTop: 10, lineHeight: 1.5 }}>{fiche.description}</div>}
-        {!fiche.commandable && fiche.mention && <div style={{ marginTop: 10, fontSize: 13, padding: 10, borderRadius: 10, background: t.ligne }}>{fiche.mention} — ce produit sera commandable dès que sa fiche sera complète.</div>}
+        {!fiche.commandable && fiche.mention && <div style={{ marginTop: 10, fontSize: 13, padding: 10, borderRadius: 10, background: t.ligne }}>{fiche.statutCommercial === "epuise" ? "Épuisé pour le moment." : `${fiche.mention} — ce produit sera commandable dès que sa fiche sera complète.`}</div>}
+        {fiche.statutCommercial && fiche.statutCommercial !== "epuise" && <div data-statut={fiche.statutCommercial} style={{ marginTop: 10, fontSize: 13, fontWeight: 700, color: couleursStatut(fiche.statutCommercial).texte }}>{LIBELLES_STATUT[fiche.statutCommercial]}</div>}
         {food && <OptionsFood key={fiche.id} t={t} p={fiche} variantes={donneesFood.variantes[fiche.id] || []} allergenes={donneesFood.allergenes[fiche.id]} ajouter={l => { ajouterFood(l); setFiche(null); }} />}
         {!food && <div style={{ display: "flex", gap: 8, marginTop: 14 }}>
           <button onClick={() => basculerFav(fiche.id)} style={{ width: 52, height: 52, borderRadius: t.code === "ODYSSEE" ? 0 : 99, border: `1px solid ${t.ligne}`, background: "none", color: favs.includes(fiche.id) ? t.accent : t.texte, fontSize: 22 }}>{favs.includes(fiche.id) ? "♥" : "♡"}</button>

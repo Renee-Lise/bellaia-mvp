@@ -23,6 +23,7 @@ import { sbSelect } from "@/modules/events/eventsAtelierLib";
 import type { MenuJour } from "@/modules/food/foodTypes";
 import CaptchaTurnstile from "@/components/CaptchaTurnstile";
 import { captchaActif, controleCaptcha } from "@/lib/captcha";
+import { MODES_COMMERCIAUX, calculerStatutLibelle } from "@/lib/statutCommercial";
 // ═══════════════════════════════════════════════════════════
 // MARQUEUR DE VERSION — sert à vérifier que Vercel sert le bon code
 // Si ce texte apparaît sur l'écran de connexion, le build est à jour.
@@ -6608,6 +6609,8 @@ function BSHF({produits,setProduits,commandes,setCommandes,clientes,setClientes,
         quantite_min: parseFloat(form.min) || 3,
         prix_vente: parseFloat(form.prix) || 0,
         prix_achat: parseFloat(form.achat) || 0,
+        // Réglage manuel uniquement (0164) : vide = automatique (Disponible / Épuisé selon le stock).
+        mode_commercial: form.mode === "sur_commande" || form.mode === "precommande" ? form.mode : null,
         unite: "unité", statut: "actif",
         notes: form.desc || "",
         image_url: form.image || null,
@@ -7556,6 +7559,12 @@ function BSHF({produits,setProduits,commandes,setCommandes,clientes,setClientes,
           <Fld label="Prix achat €"><Inp type="number" value={form.achat??""} onChange={e=>setForm({...form,achat:e.target.value})}/></Fld>
           <Fld label="Stock"><Inp type="number" value={form.stock??""} onChange={e=>setForm({...form,stock:e.target.value})}/></Fld>
         </div>
+        <Fld label="Statut affiché au public">
+          <select aria-label="Statut affiché au public" value={form.mode||""} onChange={e=>setForm({...form,mode:e.target.value||null})} style={{width:"100%",padding:"9px 10px",borderRadius:8,background:"rgba(255,255,255,0.05)",color:"inherit",border:"1px solid rgba(198,161,91,0.3)",fontSize:13}}>
+            {MODES_COMMERCIAUX.map(m=><option key={m.valeur||"auto"} value={m.valeur||""}>{m.libelle} — {m.aide}</option>)}
+          </select>
+          <div style={{fontSize:10,opacity:0.65,marginTop:4}}>Les clientes ne voient jamais la quantité : seulement {calculerStatutLibelle(form.mode, form.stock)}.</div>
+        </Fld>
         {erreurProd && (
           <div style={{background:"rgba(239,68,68,0.1)",border:"1px solid rgba(239,68,68,0.3)",borderRadius:8,padding:"8px 12px",marginBottom:10,fontSize:11,color:"#ef4444"}}>
             ⚠ {erreurProd}
@@ -15042,6 +15051,9 @@ export default function BellaiaApp() {
       stock: parseFloat(r.quantite) || 0,
       min: parseFloat(r.quantite_min) || 3,
       desc: r.notes || "",
+      // 0164 : statut public (clientes) ou réglage manuel (fondatrice) — jamais de quantité dans le catalogue public.
+      statut: r.statut_commercial || null,
+      mode: r.mode_commercial || null,
     }),
     "univers=eq.BSH"
   );

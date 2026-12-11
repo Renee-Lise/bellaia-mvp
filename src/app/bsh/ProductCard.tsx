@@ -8,6 +8,7 @@
 // ═══════════════════════════════════════════════════════════
 import { BSH_PALETTE as C, BSH_FONT_DISPLAY as DISPLAY } from "./bshTokens";
 import type { ProduitBSH } from "./boutique/getProduits";
+import { normaliserStatut, LIBELLES_STATUT, couleursStatut } from "@/lib/statutCommercial";
 
 export default function ProductCard({ p }: { p: ProduitBSH }) {
   const details: { label: string; valeur: string }[] = [];
@@ -95,6 +96,10 @@ export default function ProductCard({ p }: { p: ProduitBSH }) {
         </div>
       )}
 
+      {(() => { const st = normaliserStatut(p.statut_commercial); if (!st) return null; const c = couleursStatut(st); return (
+        <div data-statut={st} style={{ alignSelf: "flex-start", marginTop: 6, fontSize: 10, fontWeight: 700, letterSpacing: 0.4, padding: "2px 8px", borderRadius: 999, background: c.fond, color: c.texte }}>
+          {LIBELLES_STATUT[st]}
+        </div>); })()}
       {p.prix_vente ? (
         <div style={{ marginTop: "auto", fontSize: 14, fontFamily: DISPLAY, fontWeight: 600, color: C.goldL }}>
           {p.prix_vente.toLocaleString("fr-FR", { style: "currency", currency: "EUR" })}
