@@ -7,9 +7,10 @@
 // Testé : tests/unit/t_brief.js
 // ═══════════════════════════════════════════════════════════
 
+import { estPersonnelle, classer, centreDe } from "../../lib/actionsRequises";
 export type Gravite = "info" | "attention" | "urgent";
 export type Element = { texte: string; page?: string; gravite?: Gravite };
-export type CleSection = "rendez_vous" | "commandes" | "missions" | "echeances" | "retards" | "stocks" | "anomalies" | "bellaia" | "decisions" | "opportunites" | "sauvegardes" | "objectifs";
+export type CleSection = "rendez_vous" | "commandes" | "missions" | "echeances" | "retards" | "stocks" | "anomalies" | "bellaia" | "claude" | "decisions" | "opportunites" | "sauvegardes" | "objectifs";
 export type Section = { cle: CleSection; titre: string; icone: string; etat: "ok" | "indisponible"; elements: Element[]; manquantes?: string[] };
 export type Brief = { date: string; libelleDate: string; genereLe: string; sections: Section[]; resume: string; tablesIllisibles: string[] };
 export type Requete = { id: string; table: string; query: string };
@@ -37,7 +38,7 @@ export function requetesBrief(maintenant: Date): Requete[] {
     { id: "agenda", table: "calendar_events", query: `select=titre,date_debut,lieu,pole,statut&date_debut=gte.${debut}&date_debut=lt.${fin}&order=date_debut.asc&limit=30` },
     { id: "commandes", table: "bellaia_commandes", query: `select=reference,bu,client_nom,statut,total,acompte,acompte_paye,solde,date_livraison&${FINI_COMMANDE}&order=date_livraison.asc.nullslast&limit=100` },
     { id: "missions", table: "bellaia_missions", query: `select=titre,pole,echeance,date_prevue,statut,priorite,assigne_a&${OUVERT_MISSION}&order=echeance.asc.nullslast&limit=200` },
-    { id: "actions", table: "bellaia_actions", query: `select=titre,univers,priorite,bloque,date_limite,decision,statut&${OUVERT_ACTION}&order=priorite.asc,date_limite.asc.nullslast&limit=200` },
+    { id: "actions", table: "bellaia_actions", query: `select=cle,titre,univers,priorite,bloque,date_limite,decision,statut&${OUVERT_ACTION}&order=priorite.asc,date_limite.asc.nullslast&limit=200` },
     { id: "pieces", table: "bellaia_pieces", query: `select=type,numero,statut,date_echeance,total_ttc,destinataire&statut=eq.brouillon&order=date_document.desc&limit=100` },
     { id: "stocks", table: "stocks", query: `select=nom,nom_produit,univers,quantite,seuil_alerte,quantite_min,prix_vente,statut,mode_commercial&statut=eq.actif&limit=1000` },
   ];
@@ -47,12 +48,12 @@ type CleBase = Exclude<CleSection, "sauvegardes" | "objectifs">;
 const TITRES: Record<CleBase, [string, string]> = {
   rendez_vous: ["Rendez-vous du jour", "📅"], commandes: ["Commandes en cours", "🛍️"], missions: ["Missions du jour", "🧭"],
   echeances: ["Échéances des 7 prochains jours", "⏳"], retards: ["Tâches en retard", "⚠️"], stocks: ["Stocks à surveiller", "📦"],
-  anomalies: ["Anomalies détectées", "🔎"], bellaia: ["Ce que Bellaïa peut préparer", "✨"], decisions: ["Décisions qui vous attendent", "✍️"],
+  anomalies: ["Anomalies détectées", "🔎"], bellaia: ["Ce que Bellaïa peut préparer", "✨"], claude: ["Ce que Claude prend en charge", "🤖"], decisions: ["Décisions qui vous attendent", "✍️"],
   opportunites: ["Opportunités commerciales", "💡"],
 };
 const SOURCES: Record<CleBase, string[]> = {
   rendez_vous: ["reservations", "agenda"], commandes: ["commandes"], missions: ["missions"], echeances: ["missions", "actions", "pieces"],
-  retards: ["missions", "actions"], stocks: ["stocks"], anomalies: ["stocks", "commandes", "missions"], bellaia: ["commandes", "stocks", "pieces"],
+  retards: ["missions", "actions"], stocks: ["stocks"], anomalies: ["stocks", "commandes", "missions"], bellaia: ["commandes", "stocks", "pieces", "actions"], claude: ["actions"],
   decisions: ["actions", "pieces"], opportunites: ["pieces", "commandes", "stocks"],
 };
 const LIBELLE_TABLE: Record<string, string> = { reservations: "réservations", agenda: "agenda", commandes: "commandes", missions: "missions", actions: "actions requises", pieces: "documents commerciaux", stocks: "stocks" };
@@ -61,12 +62,12 @@ const nomStock = (s: any) => s.nom || s.nom_produit || "Article";
 const seuilDe = (s: any) => Number(s.seuil_alerte ?? s.quantite_min ?? 0) || 0;
 const termine = (x: any) => /^(termin|valid|annul|livr|resol|clos|archiv)/i.test(String(x?.statut || ""));
 
-/** Calcule les 10 rubriques. `lignes[id] === null` = lecture impossible (jamais « 0 »). */
+/** Calcule les 11 rubriques. `lignes[id] === null` = lecture impossible (jamais « 0 »). */
 export function composerBrief(lignes: Lignes, maintenant: Date): Brief {
   const j = jourCayenne(maintenant), dans7 = ajouterJours(j, 7);
   const L = (id: string): any[] => (Array.isArray(lignes[id]) ? (lignes[id] as any[]) : []);
   const illisibles = Object.keys(LIBELLE_TABLE).filter(id => id in lignes && lignes[id] === null);
-  const S: Record<CleBase, Element[]> = { rendez_vous: [], commandes: [], missions: [], echeances: [], retards: [], stocks: [], anomalies: [], bellaia: [], decisions: [], opportunites: [] };
+  const S: Record<CleBase, Element[]> = { rendez_vous: [], commandes: [], missions: [], echeances: [], retards: [], stocks: [], anomalies: [], bellaia: [], claude: [], decisions: [], opportunites: [] };
 
   // 1. Rendez-vous et agenda du jour
   L("reservations").filter(r => !/annul/i.test(r.statut || "")).forEach(r => S.rendez_vous.push({ texte: `${heure(r.date_rdv)} — ${r.prestation || "Rendez-vous"}${r.client_nom ? " · " + r.client_nom : ""}${r.lieu ? " · " + r.lieu : ""}`, page: "calendrier" }));
@@ -126,6 +127,17 @@ export function composerBrief(lignes: Lignes, maintenant: Date): Brief {
 
   // 9. Décisions qui vous attendent
   actions.filter(a => a.bloque || (a.decision && String(a.decision).trim())).forEach(a => S.decisions.push({ texte: `${a.titre}${a.bloque ? " · bloquée" : ""}${a.univers ? " · " + a.univers : ""}`, page: "actions", gravite: a.bloque ? "urgent" : "attention" }));
+  // Centre des actions (5 catégories) : interventions personnelles = « Mes décisions » ; le reste est pris en charge.
+  const dejaListees = new Set(S.decisions.map(e => e.texte));
+  actions.filter(a => estPersonnelle(a)).forEach(a => {
+    const k = classer(a); const texte = `${a.titre}${a.univers ? " · " + a.univers : ""}`;
+    if (![...dejaListees].some(t => t.startsWith(a.titre))) S.decisions.push({ texte: `${texte} — ${k.suite}`, page: "actions", gravite: a.priorite === 1 ? "urgent" : "attention" });
+  });
+  const parCentre = (c: string) => actions.filter(a => a.cle && centreDe(a) === c);
+  const pourClaude = parCentre("claude"), pourBellaia = parCentre("bellaia");
+  pourClaude.slice(0, 5).forEach(a => S.claude.push({ texte: `${a.titre} — ${classer(a).suite}`, page: "actions" }));
+  if (pourClaude.length > 5) S.claude.push({ texte: `Et ${pourClaude.length - 5} autre(s) tâche(s) prise(s) en charge par Claude`, page: "actions" });
+  pourBellaia.forEach(a => S.bellaia.push({ texte: `${a.titre} — ${classer(a).suite}`, page: "actions" }));
   const aSigner = pieces.filter(p => /devis|contrat|facture/i.test(p.type || ""));
   if (aSigner.length) S.decisions.push({ texte: `${aSigner.length} devis, contrat(s) ou facture(s) en brouillon à valider`, page: "documents", gravite: "attention" });
 

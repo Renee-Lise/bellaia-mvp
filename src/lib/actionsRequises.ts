@@ -77,7 +77,7 @@ export const CLASSEMENT: Record<string, Classement> = {
   concorde_demande_celine: c("validation", "Relire et envoyer le brouillon prêt.", F, [], "Relire docs/concorde/DIAGNOSTIC_IMAGES_CONCORDE_PRO.md §5 et envoyer."),
   emetteurs_par_pole: c("validation", "Relire les fiches émetteurs.", F, [], "Administratif › Émetteurs."),
   biblio_valider_recettes: c("validation", "Comparer 8 recettes à l'original.", F, [], "Bella'Food › Bibliothèque."),
-  push_iphone: c("validation", "Activer les notifications sur l'iPhone (1 min).", F, [], "Safari › Sur l'écran d'accueil › Activer."),
+  push_iphone: c("validation", "Activer les notifications sur l'iPhone (1 min) : le brief du matin ne peut être notifié qu'ensuite (aucune notification n'est présentée comme envoyée sans confirmation).", F, [], "Safari › Sur l'écran d'accueil › Activer."),
   food_recettes_manquantes: c("a_fournir", "Quantités de 4 recettes.", F, [], "Donner les quantités."),
   ptitlion_medias: c("a_fournir", "Illustrations et narrations du P'tit Lion (ou accord pour les produire).", F, [], "Déposer les fichiers ou donner l'accord."),
   bsh_hotes_comptes: c("a_fournir", "E-mails de connexion des deux hôtes.", F, [], "Donner les deux adresses."),
@@ -86,23 +86,26 @@ export const CLASSEMENT: Record<string, Classement> = {
   atelier_mesures: c("a_fournir", "Formats réels des produits papeterie.", F, [], "Donner les dimensions."),
   biblio_droits_massena: c("a_fournir", "Justificatif des droits Massena.", F, [], "Joindre le justificatif."),
   hotes_transmission_documents: c("claude", "Développement, après 0132.", "Claude", ["0132"], "Développer après la vague concernée."),
-  boutiques_panier_premium: c("claude", "Développement, après stabilisation.", "Claude", [], "Reprendre après la stabilisation."),
+  boutiques_panier_premium: c("claude", "Panier BSH réel corrigé et mis en production le 12/12 (commande, 10 statuts, reprise du paiement, isolement des clientes). Reste : raccorder la vitrine premium à ce même panier.", "Claude", [], "Raccorder la vitrine premium, tester, présenter.", { preuve: "Déploiement a75185c (12/12/2026) ; simulateur iPhone 13 : panier 33/33" }),
   ticolibri_manuscrits: c("claude", "Textes retrouvés au Drive : aperçu d'import préparé par Claude.", "Claude", [], "Aperçu d'import, puis GO de la fondatrice pour l'écriture.", { preuve: "Inventaire du Drive du 03/12 : 16 tomes" }),
   concorde_photos: c("claude", "Rattachement des photos, après accord écrit sur les droits.", "Claude", ["concorde_demande_celine"], "Attendre l'accord écrit."),
-  fichiers_inutilises: c("claude", "Archivage des anciens fichiers non chargés.", "Claude", [], "Archiver dans Git et présenter la liste."),
+  fichiers_inutilises: c("claude", "Les erreurs TypeScript sont à 0 ; reste l'archivage des anciens fichiers non chargés.", "Claude", [], "Archiver dans Git et présenter la liste.", { preuve: "Revue du 12/12/2026" }),
   vdp_cumul_patisserie: c("partenaire", "Demande de cumul (rectorat).", "Partenaire Vil'Dor Pâtisse", [], "Suivre l'avancement de la demande."),
   vdp_cumul_assistante: c("partenaire", "Autorisation pour les missions d'assistante.", "Partenaire Vil'Dor Pâtisse", [], "Suivre."),
   vdp_cumul_hotesse: c("partenaire", "Autorisation pour les missions d'hôtesse.", "Partenaire Vil'Dor Pâtisse", [], "Suivre."),
   vdp_immatriculation: c("partenaire", "Immatriculation, après le cumul.", "Partenaire Vil'Dor Pâtisse", ["vdp_cumul_patisserie"], "Après le cumul."),
   vdp_sanitaire: c("partenaire", "Déclarations sanitaires (DAAF).", "Partenaire Vil'Dor Pâtisse", [], "Suivre."),
   revente_fiches: c("partenaire", "Parfums, allergènes, photos de la collection.", "Partenaire Vil'Dor Pâtisse", [], "Obtenir les fiches."),
-  regime_fiscal: c("prestataire", "Recherche des sources officielles préparée par Claude (TVA non applicable en Guyane, art. 294 CGI) ; reste le régime exact, à confirmer par le comptable puis la fondatrice.", "Comptable, puis fondatrice", [], "Question au comptable avec le dossier préparé.", { preuve: "docs/administratif/FISCALITE_GUYANE.md" }),
+  regime_fiscal: c("prestataire", "Sources officielles préparées (TVA non applicable en Guyane, art. 294 CGI). Le courrier de demande au comptable ou au service des impôts est prérempli (Pilotage › Finances › Courrier fiscal) ; c'est la réponse du comptable qui est attendue.", "Comptable, puis fondatrice", [], "Compléter le SIRET dans le courrier et l'envoyer soi-même ; attendre la réponse.", { preuve: "Revue du 12/12/2026 : page Courrier fiscal en production (a75185c)" }),
   facturation_electronique: c("prestataire", "Facturation électronique.", "Comptable", [], "Question au comptable."),
   repartition_paiement: c("prestataire", "Modèle de répartition des paiements.", "Comptable, puis fondatrice", [], "Question au comptable."),
   revente_cotisations: c("prestataire", "Frais et cotisations de la revente.", "Comptable", [], "Question au comptable."),
   vdp_contrat: c("prestataire", "Contrat de fourniture.", "Juriste ou rédacteur juridique", [], "Faire rédiger."),
-  sumup_test: c("bloquee", "Attend 0149 et l'ouverture des paiements par entreprise.", F, ["0149"], "Après la vague concernée."),
+  sumup_test: c("bloquee", "Attend 0149 et l'ouverture des paiements par entreprise. Carte en ligne BSH fermée en production tant que la compatibilité des articles BSH avec les conditions de SumUp n'est pas confirmée.", F, ["0149", "bsh_carte_sumup"], "Après la vague concernée.", { preuve: "Revue du 12/12/2026" }),
   allergenes_recettes: c("bloquee", "Attend la mise en production de l'assistant (lot A-bis).", F + " (validation)", ["lot A-bis déployé"], "Validation fiche par fiche après déploiement."),
+  a2_11_droits_dangereux: c("decision", "Sous-lot A2-11 (0168) prêt et testé sur bellaia-test : retirer les droits dangereux restants sur tout le schéma public et sur les futures tables. Détails dans le dossier privé.", F, [], "GO ou non pour A2-11 (sauvegarde vérifiée avant, retour arrière sûr).", { preuve: "Test sur bellaia-test du 12/12/2026 : 0 droit dangereux restant, lectures publiques et écritures clientes intactes" }),
+  vercel_usage_commercial: c("decision", "Le projet est sur l'offre Hobby de Vercel, prévue pour un usage personnel et non commercial ; la documentation consultée le 12/12 ne l'a pas confirmé mot pour mot. Aucune souscription sans votre accord.", F, [], "Vérifier les conditions Vercel et décider de rester ou de passer à une offre payante (dépense).", { preuve: "Revue du 12/12/2026 : équipe Vercel sur Hobby, 14 tâches planifiées quotidiennes" }),
+  bsh_carte_sumup: c("a_fournir", "Confirmer que SumUp accepte les articles BSH (lingerie, articles pour adultes) en paiement en ligne : leurs conditions n'ont pas pu être lues depuis la session (réseau).", F, [], "Confirmer par écrit (conditions ou réponse de SumUp) ; Claude ouvrira alors la carte en ligne BSH.", { preuve: "Revue du 12/12/2026 : sites SumUp inaccessibles depuis la session ; carte BSH fermée en production" }),
   migration_0129_secret_stories: c("a_cloturer", "Appliquée le 10/12/2026 sur GO de la fondatrice ; ouvrage importé, empreintes identiques.", "Claude", [], "Clôturée avec preuve.", { preuve: "docs/deploiement/MISE_EN_PRODUCTION_BSH_EDIT_0129_2026-12-10.md" }),
   secret_stories_paiements: c("bloquee", "Attend la ligne éditoriale et 0129.", F, ["secret_stories_ligne_editoriale", "0129"], "Après les deux."),
   ebooks_prix: c("bloquee", "Attend les réponses éditoriales.", F, ["ebooks_questions"], "Après les réponses."),
@@ -111,7 +114,7 @@ export const CLASSEMENT: Record<string, Classement> = {
   assistante_compte: c("validation_technique", "Comptes créés ; reste à vérifier que la bonne personne a les bons accès.", "Claude (contrôle), fondatrice (confirmation)", [], "Contrôler les accès de la partenaire Vil'Dor dans Accès & permissions.", { preuve: "03/12/2026 : 2 comptes partenaires, 11 permissions attribuées (lecture de profiles et bellaia_permissions)." }),
   migrations_0130_0131: c("bloquee", "Planifiées dans les vagues, NON appliquées : une migration planifiée n'est pas exécutée.", F, ["GO de la vague concernée"], "GO de vague, puis application et contrôle.", { preuve: "03/12/2026 : 0130, 0131, 0132 absentes de supabase_migrations en production ; inscrites au plan des vagues." }),
   assistante_espace_fondatrice: c("a_cloturer", "Corrigée.", "Claude (preuve), fondatrice (confirmation)", [], "Clôturer avec la preuve.", { preuve: "Déploiement 0b3c20a : rôle relu en base, seul le rôle fondatrice ouvre l'espace fondatrice." }),
-  typescript_lots: c("validation_technique", "0 erreur sur la branche ; la production en compte encore environ 1 400 jusqu'au déploiement du lot A-bis.", "Claude", ["lot A-bis déployé"], "Contrôler après déploiement.", { preuve: "03/12/2026 : npx tsc --noEmit = 0 erreur sur le commit candidat." }),
+  typescript_lots: c("a_cloturer", "Plan exécuté : 0 erreur TypeScript sur main, déployé en production le 12/12/2026.", "Claude", [], "Clôturée avec preuve.", { preuve: "npx tsc --noEmit : 0 erreur sur a75185c = main ; déploiement dpl_B8xHwDi4ELd4gTSLBuNMm3HimYRo READY (12/12/2026)" }),
 };
 
 // ── Centre des actions : cinq catégories (demande de la fondatrice du 10/12/2026) ──
@@ -124,7 +127,7 @@ export const LIBELLES_CENTRE: Record<Centre, string> = {
 };
 const TYPES_CENTRE: Record<TypeAction, Centre> = {
   decision: "mes_decisions", validation: "mes_decisions", a_fournir: "mes_decisions", execution: "mes_decisions", bloquee: "mes_decisions",
-  recurrente: "mes_decisions", claude: "claude", validation_technique: "claude", a_cloturer: "claude", core: "bellaia",
+  recurrente: "mes_decisions", claude: "claude", validation_technique: "claude", a_cloturer: "terminees", core: "bellaia",
   collaborateur: "tiers", partenaire: "tiers", prestataire: "tiers",
 };
 export function centreDe(a: ActionMin & { titre?: string | null }): Centre {

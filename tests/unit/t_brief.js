@@ -36,7 +36,7 @@ const L = {
 };
 const b = B.composerBrief(L, maintenant);
 const s = c => b.sections.find(x => x.cle === c);
-t('10 rubriques dans l\'ordre demandé', b.sections.map(x => x.cle).join() === 'rendez_vous,commandes,missions,echeances,retards,stocks,anomalies,bellaia,decisions,opportunites');
+t('11 rubriques dans l\'ordre demandé', b.sections.map(x => x.cle).join() === 'rendez_vous,commandes,missions,echeances,retards,stocks,anomalies,bellaia,claude,decisions,opportunites');
 t('rendez-vous du jour (annulé exclu, heure de Cayenne)', s('rendez_vous').elements.length === 2 && /^11:00 — Soin visage/.test(s('rendez_vous').elements[0].texte));
 t('commande en retard de livraison = urgente et en tête', s('commandes').elements[0].gravite === 'urgent' && /C1/.test(s('commandes').elements[0].texte));
 t('missions du jour', s('missions').elements.length === 1 && /Menu du jour/.test(s('missions').elements[0].texte));
@@ -57,6 +57,16 @@ t('aucune donnée lisible : message honnête', /aucune de vos données/.test(vid
 const tx = B.texteBrief(b);
 t('texte : date, résumé, rubriques', /^Brief du vendredi 11 décembre/.test(tx) && /Tâches en retard :/.test(tx));
 t('ouverture automatique le matin, une fois par jour', B.briefAOuvrir(null, maintenant) && !B.briefAOuvrir('2026-12-11', maintenant) && !B.briefAOuvrir(null, new Date('2026-12-11T18:00:00Z')));
+// Centre des actions relié au brief : décisions personnelles, tâches de Claude, tâches des tiers absentes
+const bc = B.composerBrief({ commandes: [], missions: [], pieces: [], stocks: [], reservations: [], agenda: [], actions: [
+  { cle: 'creole_relecture', titre: 'Validation des mots créoles', statut: 'a_faire', priorite: 2 },
+  { cle: 'canva_connexion', titre: 'Connexion Canva', statut: 'a_faire', priorite: 2 },
+  { cle: 'vdp_sanitaire', titre: 'Déclarations sanitaires', statut: 'a_faire', priorite: 2 },
+] }, maintenant);
+const sc = k => bc.sections.find(x => x.cle === k);
+t('centre → brief : décision personnelle listée avec sa prochaine étape', sc('decisions').elements.some(e => /mots créoles — Donner un nom/.test(e.texte)));
+t('centre → brief : tâche de Claude dans « Ce que Claude prend en charge »', sc('claude').elements.some(e => /Connexion Canva/.test(e.texte)) && !sc('decisions').elements.some(e => /Canva/.test(e.texte)));
+t('centre → brief : tâche d\'un tiers jamais présentée comme décision', !sc('decisions').elements.some(e => /sanitaires/.test(e.texte)));
 (async () => {
   const lu = await B.lireBrief(async (table) => { if (table === 'stocks') throw new Error('réseau'); return [{ x: 1 }]; }, maintenant);
   t('lecture en échec → null (illisible)', lu.stocks === null && Array.isArray(lu.commandes));

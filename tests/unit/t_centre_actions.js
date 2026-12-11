@@ -20,4 +20,10 @@ t('action inconnue → Mes décisions par prudence (jamais masquée)', L.centreD
 const V = L.vuesCentre([a('go_p0', 'fait'), a('bsh_anniversaire'), a('apercu_boutiques'), a('vdp_contrat'), a('sumup_test')]);
 t('vues : chaque action dans une seule catégorie', V.terminees.length === 1 && V.mes_decisions.length === 2 && V.claude.length === 1 && V.tiers.length === 1 && V.bellaia.length === 0);
 t('libellés des cinq catégories', Object.keys(L.LIBELLES_CENTRE).join() === 'mes_decisions,bellaia,claude,tiers,terminees');
+// Revue du 12/12/2026
+t('A2-11 et usage commercial Vercel → Mes décisions, comptées', L.estPersonnelle(a('a2_11_droits_dangereux')) && L.estPersonnelle(a('vercel_usage_commercial')));
+t('confirmation SumUp BSH → information à fournir, comptée', L.classer(a('bsh_carte_sumup')).type === 'a_fournir' && L.estPersonnelle(a('bsh_carte_sumup')));
+t('TypeScript : plan exécuté avec preuve → Terminées et vérifiées, jamais compté', L.centreDe(a('typescript_lots')) === 'terminees' && !L.estPersonnelle(a('typescript_lots')) && /a75185c/.test(L.classer(a('typescript_lots')).preuve));
+t('régime fiscal : réponse du comptable attendue, courrier prêt indiqué', L.centreDe(a('regime_fiscal')) === 'tiers' && /Courrier fiscal/.test(L.classer(a('regime_fiscal')).motif));
+t('test SumUp : bloqué aussi par la confirmation BSH', L.classer(a('sumup_test')).dependances.includes('bsh_carte_sumup') && !L.estPersonnelle(a('sumup_test')));
 console.log(`RÉSULTAT : ${ok}/${n}`); process.exit(ok === n ? 0 : 1);

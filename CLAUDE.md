@@ -33,7 +33,7 @@ Ce fichier est la **source unique des règles de travail**. Les détails restent
 - La production est la branche `main` (déployée). Le travail se fait sur la branche de session et **n'est pas en production** tant qu'il n'est pas fusionné et déployé.
 
 ## Architecture (repères)
-- Next.js 15, React 19 et TypeScript (`strict: false`). L'objectif de 0 erreur TypeScript sur la branche de travail est **atteint**, mais **pas en production** (environ 1 400 erreurs dans `main`).
+- Next.js 15, React 19 et TypeScript (`strict: false`). 0 erreur TypeScript sur la branche de travail **et en production** depuis le déploiement a75185c du 12/12/2026.
 - Supabase : production en PostgreSQL 17, organisation sur l'offre **gratuite**. Les migrations sont numérotées dans `supabase/migrations`, avec leur retour arrière dans `rollback/`.
   - **Ne jamais lancer `supabase db push`.**
 - Application : `src/components/BellaiaApp.tsx`. Les modules sont chargés à la demande par `ModuleEquipe` (nom → import).

@@ -107,5 +107,24 @@ const NOW = new Date(2026, 11, 9, 10, 0, 0); // mercredi 9 décembre 2026, 10 h
   ro = await M.consulter('Comment dicter mes textes ?', lire0, NOW, ['voice_studio']);
   t('Voice Studio présent : préversion signalée + bouton', /préversion/.test(ro.texte) && ro.actions[0]?.page === 'voice_studio');
 
-  console.log(`RÉSULTAT : ${ok}/${n}`); process.exit(ok === n ? 0 : 1);
+  // Centre des actions : commande vocale de la fondatrice (12/12/2026)
+{
+  const q = "Bellaïa, traite toutes les tâches que tu peux gérer à ma place et présente-moi uniquement celles qui nécessitent mon intervention.";
+  const iq = M.comprendre(q, NOW);
+  t('commande vocale « traite toutes les tâches… » → centre des actions', iq && iq.sujet === 'actions');
+  const rq = M.requetes(iq, NOW)[0];
+  t('actions : seuls les statuts ouverts réels sont lus (jamais « fait »)', /statut=in\.\(a_faire,en_cours,reporte\)/.test(rq.query) && /cle/.test(rq.query));
+  const lignes = [
+    { cle: 'bsh_anniversaire', titre: 'Date anniversaire BSH', statut: 'a_faire', priorite: 3 },
+    { cle: 'canva_connexion', titre: 'Connexion Canva', statut: 'a_faire', priorite: 2 },
+    { cle: 'vdp_sanitaire', titre: 'Déclarations sanitaires', statut: 'a_faire', priorite: 2 },
+    { cle: 'sumup_test', titre: 'Tester un vrai paiement SumUp', statut: 'a_faire', priorite: 1 },
+  ];
+  const txt = M.formater(iq, [{ table: 'bellaia_actions', lignes }], NOW);
+  t('réponse : uniquement mes interventions listées', /nécessite votre intervention \(1\)/.test(txt) && /Date anniversaire BSH/.test(txt) && !/• Connexion Canva/.test(txt) && !/• Déclarations sanitaires/.test(txt));
+  t('réponse : le reste pris en charge, chiffré par catégorie', /Claude 1 · Bellaïa 0 · en attente d'un tiers 1/.test(txt) && /1 décision\(s\) en attente d'une dépendance/.test(txt));
+  t('réponse : aucune clôture automatique annoncée', /Aucune tâche n'est exécutée ni clôturée automatiquement/.test(txt));
+  t('lecture impossible : jamais « aucune intervention »', !/Aucune intervention/.test(M.formater(iq, [{ table: 'bellaia_actions', lignes: null }], NOW)));
+}
+console.log(`RÉSULTAT : ${ok}/${n}`); process.exit(ok === n ? 0 : 1);
 })();

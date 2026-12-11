@@ -126,6 +126,10 @@ export function comprendre(phrase: string): Intention {
   const m = memoire(s); if (m) return { type: "memoire_ajout", ...m };
   // Actions sensibles : jamais exécutées à la voix
   for (const [re, motif, ouvrir] of SENSIBLE) if (re.test(s) && !/\b(prepare|brouillon|montre|combien|liste)\b/.test(s)) return { type: "sensible", motif, ouvrir };
+  // Centre des actions (12/12/2026) : « traite toutes les tâches que tu peux gérer… et présente-moi celles qui nécessitent
+  // mon intervention » → tri en 5 catégories, lecture seule ; aucune tâche n'est exécutée ni clôturée par la voix.
+  if (/\btrait\w* (toutes )?(les )?taches\b|\btaches? que tu peux (gerer|traiter)\b|\bnecessit\w* mon intervention\b|\bcentre des actions\b/.test(s))
+    return { type: "consulter", titre: "Centre des actions", questions: ["Centre des actions"], ouvrir: { page: "actions", libelle: "Centre des actions" } };
   // Bellaïa Guardian : sauvegardes, restauration, anomalies, interventions (lecture seule, données datées)
   if (!/^(ouvre|ouvrir|affiche|va (a|dans|sur)|emmene moi|lance|accede a)\b/.test(s)) { const q = questionGuardian(s); if (q) return { type: "guardian", question: q }; }
   // Brief et compte rendu

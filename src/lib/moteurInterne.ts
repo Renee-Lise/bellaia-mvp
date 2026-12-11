@@ -9,6 +9,7 @@
 // Testé : tests/unit/t_moteur_interne.js
 // ═══════════════════════════════════════════════════════════
 
+import { vuesCentre, estPersonnelle, classer } from "./actionsRequises";
 import { estOrientation, orienter, texteOrientation, estAccessible, type Fonctionnalite } from "./registreFonctionnalites";
 export type Sujet = "orientation" | "evenements" | "rendez_vous" | "retards" | "actions" | "commandes" | "paiements" | "stocks" | "manuscrits" | "documents" | "echeances" | "aide";
 export type Periode = { debut: Date; fin: Date; libelle: string };
@@ -33,9 +34,10 @@ export function periodeDe(q: string, maintenant: Date): Periode | null {
 }
 
 const REGLES: [Sujet, RegExp][] = [
+  ["actions", /trait\w* (toutes )?(les )?taches|necessit\w* mon intervention/],
   ["aide", /^(aide|que (sais|peux)[- ]tu faire|que peux-tu faire|commandes? disponibles?)\b|qu'?est-ce que tu (sais|peux)/],
   ["retards", /\ben retard\b|retards?\b|non terminee?s?|pas (encore )?terminee?s?|depassee?s?/],
-  ["actions", /actions? requises?|a (valider|decider)|decisions?\b|en attente de (ma|ta|votre) (decision|validation)/],
+  ["actions", /actions? requises?|a (valider|decider)|decisions?\b|en attente de (ma|ta|votre) (decision|validation)|trait\w* (toutes )?(les )?taches|taches? que tu peux (gerer|traiter)|necessit\w* mon intervention|centre des actions/],
   ["paiements", /paiements?|impaye|acomptes?|reste a payer|soldes?|a encaisser|encaissement/],
   ["stocks", /stocks?|ruptures?|rupture de stock|reapprovision|seuils?|inventaire/],
   ["manuscrits", /manuscrits?|ouvrages?|\blivres?\b|\btomes?\b|chapitres?|progression editoriale|\bedition/],
@@ -74,7 +76,8 @@ export function requetes(i: Intention, maintenant: Date = new Date()): Requete[]
     case "retards": return [
       { table: "bellaia_missions", query: `select=titre,pole,echeance,date_prevue,statut,priorite&echeance=lt.${iso(j).slice(0, 10)}&statut=not.in.(termine,terminee,valide,validee,annule,annulee,livre)&order=echeance.asc&limit=30` },
     ];
-    case "actions": return [{ table: "bellaia_actions", query: `select=titre,univers,priorite,date_limite,statut,bloque&statut=not.in.(resolu,resolue,clos,close,archive,archivee)&order=priorite.asc,date_limite.asc.nullslast&limit=30` }];
+    // Statuts réels de la table : a_faire, en_cours, reporte, fait (contrainte de la base). Les actions fermées ne sont jamais lues.
+    case "actions": return [{ table: "bellaia_actions", query: `select=cle,titre,univers,priorite,date_limite,statut,bloque&statut=in.(a_faire,en_cours,reporte)&order=priorite.asc,date_limite.asc.nullslast&limit=200` }];
     case "commandes": return [{ table: "bellaia_commandes", query: `select=reference,bu,client_nom,statut,total,date_livraison,date_commande&statut=not.in.(LIVREE,livree,TERMINEE,terminee,ANNULEE,annulee)&order=date_livraison.asc.nullslast&limit=30` }];
     case "paiements": return [{ table: "bellaia_commandes", query: `select=reference,bu,client_nom,statut,total,acompte,acompte_paye,solde&solde=gt.0&statut=not.in.(ANNULEE,annulee)&order=date_commande.desc&limit=30` }];
     case "stocks": return [{ table: "stocks", query: `select=nom_produit,nom,univers,quantite,seuil_alerte,quantite_min,unite&order=quantite.asc&limit=200` }];
@@ -131,7 +134,15 @@ export function formater(i: Intention, res: ResultatTable[], maintenant: Date = 
     }
     case "rendez_vous": corps = ok("reservations") ? liste(`Rendez-vous${pl || " (31 prochains jours)"} :`, L("reservations").map((r: any) => `${dateFr(r.date_rdv, true)} — ${r.prestation || "Prestation"}${r.client_nom ? " · " + r.client_nom : ""}${r.statut ? " · " + r.statut : ""}`), `Aucun rendez-vous enregistré${pl || " pour les 31 prochains jours"}.`) : ""; break;
     case "retards": corps = ok("bellaia_missions") ? liste(`Tâches en retard (${L("bellaia_missions").length}) :`, L("bellaia_missions").map((m: any) => `${m.titre} · échéance ${dateFr(m.echeance)}${m.pole ? " · " + m.pole : ""}${m.statut ? " · " + m.statut : ""}`), "Aucune tâche en retard dans vos missions.") : ""; break;
-    case "actions": corps = ok("bellaia_actions") ? liste(`Actions requises (${L("bellaia_actions").length}) :`, L("bellaia_actions").map((a: any) => `${a.titre}${a.univers ? " · " + a.univers : ""}${a.date_limite ? " · avant le " + dateFr(a.date_limite) : ""}${a.bloque ? " · bloquant" : ""}`), "Aucune action requise en cours.") : ""; break;
+    case "actions": {
+      // Centre des actions : seules les interventions personnelles sont présentées ; le reste est pris en charge.
+      const l = L("bellaia_actions"); const v = vuesCentre(l); const perso = l.filter((a: any) => estPersonnelle(a));
+      const attente = v.mes_decisions.filter((a: any) => !estPersonnelle(a));
+      corps = ok("bellaia_actions") ? [
+        liste(`Ce qui nécessite votre intervention (${perso.length}) :`, perso.map((a: any) => `${a.titre}${a.univers ? " · " + a.univers : ""} — ${classer(a).suite}`), "Aucune intervention de votre part n'est nécessaire aujourd'hui."),
+        `Pris en charge sans vous : Claude ${v.claude.length} · Bellaïa ${v.bellaia.length} · en attente d'un tiers ${v.tiers.length}${attente.length ? ` · ${attente.length} décision(s) en attente d'une dépendance (non comptées)` : ""}.`,
+        "Aucune tâche n'est exécutée ni clôturée automatiquement : une clôture exige une preuve.",
+      ].join("\n\n") : ""; break; }
     case "commandes": corps = ok("bellaia_commandes") ? liste(`Commandes en cours (${L("bellaia_commandes").length}) :`, L("bellaia_commandes").map((c: any) => `${c.reference || "Sans référence"} · ${c.client_nom || "cliente non renseignée"} · ${c.statut || "?"}${c.date_livraison ? " · livraison " + dateFr(c.date_livraison) : ""} · ${eur(c.total)}`), "Aucune commande en cours.") : ""; break;
     case "paiements": { const l = L("bellaia_commandes"); const tot = l.reduce((s: number, c: any) => s + Number(c.solde || 0), 0);
       corps = ok("bellaia_commandes") ? liste(`Paiements en attente (${l.length}, total ${eur(tot)}) :`, l.map((c: any) => `${c.reference || "Sans référence"} · ${c.client_nom || "cliente non renseignée"} · reste ${eur(c.solde)}${c.acompte && !c.acompte_paye ? " · acompte non réglé" : ""}`), "Aucun paiement en attente.") : ""; break; }

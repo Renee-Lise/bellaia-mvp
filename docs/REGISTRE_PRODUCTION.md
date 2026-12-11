@@ -14,6 +14,52 @@
 
 **Production :** migrations appliquées depuis 0128 : **0134a (02/12/2026, sur accord)** et **0129 (10/12/2026, sur GO de la fondatrice)**. Les migrations 0130 à 0159 sont préparées, non appliquées. Condition préalable : une sauvegarde complète **restaurée** avec le verdict « COMPLET » — **obtenu le 02/12/2026** (dépôt privé `bellaia-sauvegardes`, exécution 46804303025 ; détail `docs/checkpoints/sauvegarde.md`). Restent avant les migrations générales : étape 5 bis et accord de la fondatrice.
 
+## 12/12/2026 (nuit) : GO A2-8, A2-9 et A2-10 exécutés
+
+**État de chaque élément**
+- **A2-9 (0166)** : appliquée en production.
+  - Sauvegarde complète préalable : exécution 48873132467, verdict COMPLET (tables 230/230, auth 26/26, règles de stockage 44/44).
+  - Vérifications après application :
+    - le public n'a plus aucun droit sur `stocks`, `catalogue_produits` et `catalogue_variantes` ;
+    - plus aucun droit TRUNCATE sur ces tables ;
+    - catalogues publics inchangés (268, 116 et 21 lignes) ;
+    - une cliente lit 0 ligne ; la fondatrice voit tout (394, 153 et 21 lignes) ;
+    - aucune alerte de niveau ERROR dans les conseils de sécurité Supabase.
+  - Retour arrière réécrit : il ne rend jamais TRUNCATE, TRIGGER ni REFERENCES.
+- **Sous-lot A2-11 (0168)** : préparé, testé sur bellaia-test, **non appliqué**. Il retire les droits dangereux sur tout le schéma public et sur les tables futures. Il attend un GO distinct. Les détails restent dans le dossier privé.
+- **A2-10 (0167)** : appliquée en production.
+  - Vérifications : public refusé, cliente 0 ligne, fondatrice 1 ligne de réglages (8 h).
+  - `CRON_SECRET` créée sur Vercel : type « sensitive », production uniquement. La valeur n'est jamais publiée.
+  - Notification du brief : marquée « envoyée » seulement si le service de notification l'accepte.
+  - Alerte urgente de sécurité : notifiée même un jour de fermeture.
+- **A2-8 (panier BSH)** :
+  - les 10 statuts de commande sont distingués ;
+  - « Payée » uniquement après confirmation de SumUp ;
+  - la reprise du paiement réutilise la commande existante ;
+  - un second paiement d'une commande réglée est refusé ;
+  - l'historique est calculé côté serveur et isolé par cliente.
+- **Carte en ligne BSH : fermée en production.**
+  - Les conditions de SumUp concernant les articles pour adultes n'ont pas pu être lues : les sites de SumUp sont bloqués par le réseau de la session.
+  - Les modes virement et retrait restent ouverts.
+  - Ouverture de la carte : poser la variable `NEXT_PUBLIC_BSH_CARTE_EN_LIGNE=1` après confirmation par la fondatrice.
+- **Caisse (A2-7)** : masquée en production (navigation, voix, chargement).
+- **Courrier fiscal** : page dédiée, accessible par Pilotage › Finances › Courrier fiscal.
+
+**Déploiement** : `main` avance rapidement jusqu'à a75185c (déploiement `dpl_B8xHwDi4ELd4gTSLBuNMm3HimYRo`).
+
+**Tests**
+- Unitaires :
+  - statuts de commande 23/23 ;
+  - commande BSH 17/17 ;
+  - brief 22/22 ; brief serveur 24/24 ;
+  - Guardian 53/53 ; caisse 32/32 ;
+  - intentions vocales 31/31.
+- Simulateur iPhone 13 :
+  - configuration déployée 7/7 ;
+  - panier 33/33 ; caisse en production 13/13 ;
+  - brief 14/14 ; brief serveur 11/11 à 8 h et à 19 h ;
+  - Signature 23/23 ; Guardian 13/13.
+
 ## 12/12/2026 : panier BSH corrigé, moindre privilège, brief serveur (branche, non déployés)
 - **Panier BSH (A2-8)**
   - Anomalie reproduite sur bellaia-test : le panier contenait des articles mais l'écran n'en montrait aucun (fiches lues dans la table privée `stocks`). Corrigé.
