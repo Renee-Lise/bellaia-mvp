@@ -14,6 +14,16 @@
 
 **Production :** migrations appliquées depuis 0128 : **0134a (02/12/2026, sur accord)** et **0129 (10/12/2026, sur GO de la fondatrice)**. Les migrations 0130 à 0159 sont préparées, non appliquées. Condition préalable : une sauvegarde complète **restaurée** avec le verdict « COMPLET » — **obtenu le 02/12/2026** (dépôt privé `bellaia-sauvegardes`, exécution 46804303025 ; détail `docs/checkpoints/sauvegarde.md`). Restent avant les migrations générales : étape 5 bis et accord de la fondatrice.
 
+## 11/12/2026 (après-midi) : alertes ERROR et caisse, sur bellaia-test
+- **3 alertes ERROR Supabase** (vues « security definer » du catalogue public). Risques analysés : niveaux de stock publiés, filtre des notes fragile, droits anonymes latents sur les colonnes de coût et de marge.
+  - Correctif **0164** : projections publiques et vues « invoker ».
+  - Tests : bellaia-test 12/12 ; retour arrière testé. Statut : **testé**, non déployé (sous-lot A2-6).
+- **Bellaïa Caisse.**
+  - Règles 30/30.
+  - Migration **0165** : journal inaltérable chaîné, clôture calculée par la base ; bellaia-test 19/19, après correction d'un défaut de droits par pôle.
+  - Écran tactile : simulateur iPhone 15/15.
+  - Statut : **testé** (unitaires, bellaia-test, simulateur), non déployé (sous-lot A2-7). **Logiciel non certifié NF525.**
+
 ## 11/12/2026 : A2-0, A2-1 et A2-2 en production (GO de la fondatrice)
 - **A2-0** : `main` avancé de aa16854 à **cf35a27** ; variable `NEXT_PUBLIC_SIGNATURE_FONDATRICE=1` en production. Bellaïa Signature, la voix, Guardian, Import Studio et Bellaïa Play sont **déployés pour la fondatrice** ; les autres rôles sont inchangés.
 - **A2-1** : migrations 0162 et 0163 appliquées, 2 jeux chargés (empreintes et intégrité vérifiées).
