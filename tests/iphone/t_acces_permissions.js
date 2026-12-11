@@ -75,7 +75,7 @@ async function sauver(p, attendu = /enregistrée|interrompu/) {
 (async () => {
   const b = await chromium.launch();
   const ctx = await b.newContext({ ...devices['iPhone 13'] });
-  await ctx.addInitScript(([u, tk]) => { if (!localStorage.getItem('bellaia_user')) { localStorage.setItem('bellaia_user', JSON.stringify(u)); localStorage.setItem('bellaia_token', tk); localStorage.setItem('bellaia_expiry', String(Math.floor(Date.now() / 1000) + 7000)); localStorage.setItem('bellaia-nav', JSON.stringify({ 'f:fondatrice': { v: 'acces', t: Date.now() } })); } }, [{ id: F, role: 'fondatrice', prenom: 'Fondatrice' }, jwt(F)]);
+  await ctx.addInitScript(([u, tk]) => { if (!localStorage.getItem('bellaia_user')) { localStorage.setItem('bellaia_user', JSON.stringify(u)); localStorage.setItem('bellaia_token', tk); localStorage.setItem('bellaia_brief_vu', new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10)); localStorage.setItem('bellaia_expiry', String(Math.floor(Date.now() / 1000) + 7000)); localStorage.setItem('bellaia-nav', JSON.stringify({ 'f:fondatrice': { v: 'acces', t: Date.now() } })); } }, [{ id: F, role: 'fondatrice', prenom: 'Fondatrice' }, jwt(F)]);
   await baseSimulee(ctx);
   const p = await ctx.newPage(); const err = []; p.on('pageerror', e => err.push(e.message));
   const dialogues = []; p.on('dialog', d => { dialogues.push(d.message()); d.accept(); });
@@ -168,7 +168,7 @@ async function sauver(p, attendu = /enregistrée|interrompu/) {
 
   // ── Répertoire (Organisation › Répertoire)
   const ctx3 = await b.newContext({ ...devices['iPhone 13'], acceptDownloads: true });
-  await ctx3.addInitScript(([u, tk]) => { localStorage.setItem('bellaia_user', JSON.stringify(u)); localStorage.setItem('bellaia_token', tk); localStorage.setItem('bellaia_expiry', String(Math.floor(Date.now() / 1000) + 7000)); localStorage.setItem('bellaia-nav', JSON.stringify({ 'f:fondatrice': { v: 'repertoire', t: Date.now() } })); }, [{ id: F, role: 'fondatrice', prenom: 'Fondatrice' }, jwt(F)]);
+  await ctx3.addInitScript(([u, tk]) => { localStorage.setItem('bellaia_user', JSON.stringify(u)); localStorage.setItem('bellaia_token', tk); localStorage.setItem('bellaia_brief_vu', new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10)); localStorage.setItem('bellaia_expiry', String(Math.floor(Date.now() / 1000) + 7000)); localStorage.setItem('bellaia-nav', JSON.stringify({ 'f:fondatrice': { v: 'repertoire', t: Date.now() } })); }, [{ id: F, role: 'fondatrice', prenom: 'Fondatrice' }, jwt(F)]);
   await baseSimulee(ctx3);
   const r3 = await ctx3.newPage(); const err3 = []; r3.on('pageerror', e => err3.push(e.message));
   await r3.goto('http://localhost:3160/', { waitUntil: 'networkidle', timeout: 180000 }); await r3.addStyleTag({ content: 'nextjs-portal{display:none!important}' });
@@ -193,7 +193,7 @@ async function sauver(p, attendu = /enregistrée|interrompu/) {
 
   // ── Côté partenaire : « Mes espaces » et rôle relu sans déconnexion
   const ctx2 = await b.newContext({ ...devices['iPhone 13'] });
-  await ctx2.addInitScript(([u, tk]) => { localStorage.setItem('bellaia_user', JSON.stringify(u)); localStorage.setItem('bellaia_token', tk); localStorage.setItem('bellaia_expiry', String(Math.floor(Date.now() / 1000) + 7000)); }, [{ id: A, role: 'cliente', prenom: 'Lina' }, jwt(A)]);
+  await ctx2.addInitScript(([u, tk]) => { localStorage.setItem('bellaia_user', JSON.stringify(u)); localStorage.setItem('bellaia_token', tk); localStorage.setItem('bellaia_brief_vu', new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10)); localStorage.setItem('bellaia_expiry', String(Math.floor(Date.now() / 1000) + 7000)); }, [{ id: A, role: 'cliente', prenom: 'Lina' }, jwt(A)]);
   await ctx2.route(/\/rest\/v1\/profiles\?id=eq\./, r => json(r, [{ role: 'partenaire', prenom: 'Lina', nom: 'TESTEUR' }]));
   await ctx2.route(/\/rest\/v1\/bellaia_roles\?/, r => json(r, DB.roles.filter(x => x.user_id === A && x.statut !== 'revoque').map(x => ({ role: x.role, statut: x.statut, organisation_id: x.organisation_id, bellaia_organisations: x.organisation_id ? { nom_commercial: "Vil'Dor Pâtisse" } : null }))));
   await ctx2.route(/\/rest\/v1\/bsh_hotes\?/, r => json(r, []));

@@ -20,7 +20,7 @@ const VARIANTES = [{ id: 'v1', produit_id: '11111111-0000-0000-0000-000000000009
 (async () => {
   const out = process.argv[2] || '.'; const R = []; let n = 0; const ok = (m, v) => { n++; R.push(`${String(n).padStart(2, '0')} ${m} : ${v ? 'OK' : 'ÉCHEC'}`); };
   const b = await chromium.launch(); const ctx = await b.newContext({ ...devices['iPhone 13'] });
-  await ctx.addInitScript(([u, t]) => { localStorage.setItem('bellaia_user', JSON.stringify(u)); localStorage.setItem('bellaia_token', t); localStorage.setItem('bellaia_expiry', String(Math.floor(Date.now() / 1000) + 7000)); localStorage.removeItem('bellaia-nav'); }, [{ id: F, role: 'fondatrice', prenom: 'Fondatrice' }, jwt(F)]);
+  await ctx.addInitScript(([u, t]) => { localStorage.setItem('bellaia_user', JSON.stringify(u)); localStorage.setItem('bellaia_token', t); localStorage.setItem('bellaia_brief_vu', new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10)); localStorage.setItem('bellaia_expiry', String(Math.floor(Date.now() / 1000) + 7000)); localStorage.removeItem('bellaia-nav'); }, [{ id: F, role: 'fondatrice', prenom: 'Fondatrice' }, jwt(F)]);
   const p = await ctx.newPage(); const err = []; p.on('pageerror', e => err.push(e.message)); p.on('dialog', d => d.accept());
   const ecritures = []; let journee = null;
   await p.route(/\/rest\/v1\/catalogue_produits(\?|$)/, async r => { const m = r.request().method(); if (m === 'GET') return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(PRODUITS) }); ecritures.push({ table: 'catalogue_produits', m, url: r.request().url(), corps: JSON.parse(r.request().postData() || 'null') }); return r.fulfill({ status: m === 'POST' ? 201 : 204, contentType: 'application/json', body: m === 'POST' ? '[{}]' : '' }); });

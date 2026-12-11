@@ -11,7 +11,7 @@ const JETON = 'a'.repeat(64);
   const b = await chromium.launch();
   const session = async (role, url = 'http://localhost:3160/') => {
     const ctx = await b.newContext({ ...devices['iPhone 13'] });
-    await ctx.addInitScript(([u, t]) => { localStorage.setItem('bellaia_user', JSON.stringify(u)); localStorage.setItem('bellaia_token', t); localStorage.setItem('bellaia_expiry', String(Math.floor(Date.now() / 1000) + 7200)); }, [{ id: UID[role], role, email: role + '@exemple.invalid' }, jwt(UID[role])]);
+    await ctx.addInitScript(([u, t]) => { localStorage.setItem('bellaia_user', JSON.stringify(u)); localStorage.setItem('bellaia_token', t); localStorage.setItem('bellaia_brief_vu', new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10)); localStorage.setItem('bellaia_expiry', String(Math.floor(Date.now() / 1000) + 7200)); }, [{ id: UID[role], role, email: role + '@exemple.invalid' }, jwt(UID[role])]);
     const p = await ctx.newPage(); const err = []; p.on('pageerror', e => err.push(e.message)); p.on('dialog', d => d.accept());
     return { ctx, p, err, url };
   };

@@ -12,7 +12,7 @@ const cap = (p, nom) => D ? p.screenshot({ path: `${D}/${nom}.png` }) : null;
 const contexte = async (b, mode) => {
   const c = await b.newContext({ ...devices['iPhone 13'], acceptDownloads: true, permissions: ['clipboard-read', 'clipboard-write'] });
   await c.addInitScript(([u, tk, mode]) => {
-    localStorage.setItem('bellaia_user', JSON.stringify(u)); localStorage.setItem('bellaia_token', tk); localStorage.setItem('bellaia_expiry', String(Math.floor(Date.now() / 1000) + 7000));
+    localStorage.setItem('bellaia_user', JSON.stringify(u)); localStorage.setItem('bellaia_token', tk); localStorage.setItem('bellaia_brief_vu', new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10)); localStorage.setItem('bellaia_expiry', String(Math.floor(Date.now() / 1000) + 7000));
     localStorage.setItem('bellaia-nav', JSON.stringify({ 'f:fondatrice': { v: 'administratif', t: Date.now() } }));
     window.__partages = [];
     if (mode === 'iphone' || mode === 'annule') {

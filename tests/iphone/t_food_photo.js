@@ -8,7 +8,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 (async () => {
   const out = process.argv[2] || '.'; const R = []; const ok = (n, v) => R.push(`${n} : ${v ? 'OK' : 'ÉCHEC'}`);
   const b = await chromium.launch(); const ctx = await b.newContext({ ...devices['iPhone 13'] });
-  await ctx.addInitScript(([u, t]) => { localStorage.setItem('bellaia_user', JSON.stringify(u)); localStorage.setItem('bellaia_token', t); localStorage.setItem('bellaia_expiry', String(Math.floor(Date.now() / 1000) + 7200)); }, [{ id: UID, role: 'fondatrice' }, jwt(UID)]);
+  await ctx.addInitScript(([u, t]) => { localStorage.setItem('bellaia_user', JSON.stringify(u)); localStorage.setItem('bellaia_token', t); localStorage.setItem('bellaia_brief_vu', new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10)); localStorage.setItem('bellaia_expiry', String(Math.floor(Date.now() / 1000) + 7200)); }, [{ id: UID, role: 'fondatrice' }, jwt(UID)]);
   const envois = [], patchs = [];
   await ctx.route(/\/storage\/v1\/object\/food-recettes-media\//, r => { envois.push(r.request().url()); r.fulfill({ status: 200, contentType: 'application/json', body: '{"Key":"ok"}' }); });
   await ctx.route(/\/storage\/v1\/object\/public\/food-recettes-media\//, r => r.fulfill({ status: 200, contentType: 'image/png', body: PNG }));

@@ -8,7 +8,7 @@ const jwt = sub => { const b = o => Buffer.from(JSON.stringify(o)).toString('bas
   const role = process.argv[2] || 'cliente', out = process.argv[3] || '.'; const R = []; const ok = (n, v) => R.push(`${n} : ${v ? 'OK' : 'ÉCHEC'}`);
   const appareil = process.argv[4] === 'ordinateur' ? { viewport: { width: 1366, height: 900 } } : { ...devices['iPhone 13'] };
   const b = await chromium.launch(); const ctx = await b.newContext(appareil);
-  await ctx.addInitScript(([u, t]) => { localStorage.setItem('bellaia_user', JSON.stringify(u)); localStorage.setItem('bellaia_token', t); localStorage.setItem('bellaia_expiry', String(Math.floor(Date.now() / 1000) + 7200)); }, [{ id: UID[role], role }, jwt(UID[role])]);
+  await ctx.addInitScript(([u, t]) => { localStorage.setItem('bellaia_user', JSON.stringify(u)); localStorage.setItem('bellaia_token', t); localStorage.setItem('bellaia_brief_vu', new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10)); localStorage.setItem('bellaia_expiry', String(Math.floor(Date.now() / 1000) + 7200)); }, [{ id: UID[role], role }, jwt(UID[role])]);
   const p = await ctx.newPage(); const err = []; p.on('pageerror', e => err.push(e.message));
   const avant = (await (await fetch('http://localhost:54337/rest/v1/__commandes_food')).json()).length;
   await p.goto('http://localhost:3160/apercu/boutiques?u=FOOD&commande=1', { waitUntil: 'networkidle', timeout: 120000 });

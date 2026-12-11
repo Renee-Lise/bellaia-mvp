@@ -18,7 +18,7 @@ const execs = [{ evenement: 'workflow_dispatch', date: '2026-12-10T19:00:13Z', c
 const rapport = g => G.evaluer({ maintenant: '2026-12-10T21:00:00Z', github: g, supabase: { etat: 'ok', latenceMs: 92 }, version: { version: '3.2', date: '10/12/2026', commit: 'aa16854', environnement: 'production' }, vercel: { etat: 'non_configure' } });
 (async () => {
   const b = await chromium.launch(); const c = await b.newContext({ ...devices['iPhone 13'] });
-  await c.addInitScript(([u, tk]) => { localStorage.setItem('bellaia_user', JSON.stringify(u)); localStorage.setItem('bellaia_token', tk); localStorage.setItem('bellaia_expiry', String(Math.floor(Date.now() / 1000) + 7000)); }, [{ id: F, role: 'fondatrice', prenom: 'Renée-Lise' }, jwt(F)]);
+  await c.addInitScript(([u, tk]) => { localStorage.setItem('bellaia_user', JSON.stringify(u)); localStorage.setItem('bellaia_token', tk); localStorage.setItem('bellaia_brief_vu', new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10)); localStorage.setItem('bellaia_expiry', String(Math.floor(Date.now() / 1000) + 7000)); }, [{ id: F, role: 'fondatrice', prenom: 'Renée-Lise' }, jwt(F)]);
   let mode = 'ok';
   await c.route('**/api/guardian', r => mode === 'reseau' ? r.abort() : r.fulfill({ status: 200, contentType: 'application/json',
     body: JSON.stringify({ rapport: mode === 'ok' ? rapport({ etat: 'ok', guardian: etatReel, executions: execs, alertesOuvertes: 0 }) : rapport({ etat: 'jeton_absent' }) }) }));

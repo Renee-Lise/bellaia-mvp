@@ -9,7 +9,7 @@ const jwt = sub => { const b = o => Buffer.from(JSON.stringify(o)).toString('bas
   const out = process.argv[2] || '.'; const R = []; const ok = (n, v) => R.push(`${n} : ${v ? 'OK' : 'ÉCHEC'}`);
   const b = await chromium.launch(); const lignes = []; const ia = [];
   const session = async role => { const ctx = await b.newContext({ ...devices['iPhone 13'], permissions: ['clipboard-read', 'clipboard-write'] });
-    await ctx.addInitScript(([u, t]) => { localStorage.setItem('bellaia_user', JSON.stringify(u)); localStorage.setItem('bellaia_token', t); localStorage.setItem('bellaia_expiry', String(Math.floor(Date.now() / 1000) + 7200)); }, [{ id: UID[role], role }, jwt(UID[role])]);
+    await ctx.addInitScript(([u, t]) => { localStorage.setItem('bellaia_user', JSON.stringify(u)); localStorage.setItem('bellaia_token', t); localStorage.setItem('bellaia_brief_vu', new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10)); localStorage.setItem('bellaia_expiry', String(Math.floor(Date.now() / 1000) + 7200)); }, [{ id: UID[role], role }, jwt(UID[role])]);
     await ctx.route(/\/rest\/v1\/bellaia_documents/, async r => { const q = r.request(); const u = new URL(q.url());
       if (q.method() === 'POST') { const row = { ...JSON.parse(q.postData()), id: 'd' + (lignes.length + 1), created_at: new Date().toISOString() }; lignes.push(row); return r.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify([row]) }); }
       if (q.method() === 'PATCH') { const id = u.searchParams.get('id').slice(3); const l = lignes.find(x => x.id === id); Object.assign(l, JSON.parse(q.postData())); return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([l]) }); }

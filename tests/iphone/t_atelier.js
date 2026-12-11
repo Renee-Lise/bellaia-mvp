@@ -9,7 +9,7 @@ const API = 'http://localhost:54337';
   const out = process.argv[2] || '.', fx = process.argv[3], appareil = process.argv[4] || 'iphone'; const R = []; const ok = (n, v) => R.push(`${n} : ${v ? 'OK' : 'ÉCHEC'}`);
   const b = await chromium.launch();
   const contexte = async role => { const ctx = await b.newContext({ ...(appareil === 'iphone' ? devices['iPhone 13'] : { viewport: { width: 1366, height: 900 } }), acceptDownloads: true });
-    await ctx.addInitScript(([u, t]) => { localStorage.setItem('bellaia_user', JSON.stringify(u)); localStorage.setItem('bellaia_token', t); localStorage.setItem('bellaia_expiry', String(Math.floor(Date.now() / 1000) + 7200)); }, [{ id: UID[role], role }, jwt(UID[role])]); return ctx; };
+    await ctx.addInitScript(([u, t]) => { localStorage.setItem('bellaia_user', JSON.stringify(u)); localStorage.setItem('bellaia_token', t); localStorage.setItem('bellaia_brief_vu', new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10)); localStorage.setItem('bellaia_expiry', String(Math.floor(Date.now() / 1000) + 7200)); }, [{ id: UID[role], role }, jwt(UID[role])]); return ctx; };
   const ctx = await contexte('fondatrice'); const p = await ctx.newPage(); const err = []; p.on('pageerror', e => err.push(e.message)); p.on('dialog', d => d.accept());
   const texte = () => p.evaluate(() => document.body.innerText);
   const cliquer = async re => p.evaluate(src => { const r = new RegExp(src); const e = [...document.querySelectorAll('button')].find(x => r.test((x.textContent || '').trim())); if (e) { e.scrollIntoView(); e.click(); return true; } return false; }, re.source);

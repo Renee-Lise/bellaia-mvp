@@ -18,7 +18,7 @@ async function pdf(pages, titre) {
 const contexte = async (b, qui, role, nav) => {
   const c = await b.newContext({ ...devices['iPhone 13'], permissions: ['clipboard-read', 'clipboard-write'] });
   await c.addInitScript(([u, tk, nav]) => {
-    localStorage.setItem('bellaia_user', JSON.stringify(u)); localStorage.setItem('bellaia_token', tk); localStorage.setItem('bellaia_expiry', String(Math.floor(Date.now() / 1000) + 7000));
+    localStorage.setItem('bellaia_user', JSON.stringify(u)); localStorage.setItem('bellaia_token', tk); localStorage.setItem('bellaia_brief_vu', new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10)); localStorage.setItem('bellaia_expiry', String(Math.floor(Date.now() / 1000) + 7000));
     if (nav) localStorage.setItem('bellaia-nav', JSON.stringify({ 'f:fondatrice': { v: nav, t: Date.now() } }));
     if (u.role !== 'fondatrice') localStorage.setItem('bellaia_espace_' + u.id, 'assistante');   // « Mes espaces » : espace professionnel choisi
   }, [{ id: UID[qui], role, prenom: qui === 'fondatrice' ? 'Fondatrice' : 'Test' }, jwt(UID[qui]), nav]);

@@ -17,7 +17,7 @@ const PRODUITS = [
 ];
 async function lancer(b, tablePresente) {
   const c = await b.newContext({ ...devices['iPhone 13'] });
-  await c.addInitScript(([u, tk]) => { localStorage.setItem('bellaia_user', JSON.stringify(u)); localStorage.setItem('bellaia_token', tk); localStorage.setItem('bellaia_expiry', String(Math.floor(Date.now() / 1000) + 7000)); }, [{ id: F, role: 'fondatrice', prenom: 'Renée-Lise' }, jwt(F)]);
+  await c.addInitScript(([u, tk]) => { localStorage.setItem('bellaia_user', JSON.stringify(u)); localStorage.setItem('bellaia_token', tk); localStorage.setItem('bellaia_brief_vu', new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10)); localStorage.setItem('bellaia_expiry', String(Math.floor(Date.now() / 1000) + 7000)); }, [{ id: F, role: 'fondatrice', prenom: 'Renée-Lise' }, jwt(F)]);
   const memoire = { sessions: [], ventes: [], ecritures: 0 };
   await c.route('**/rest/v1/catalogue_produits?*', r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(PRODUITS) }));
   await c.route(/\/rest\/v1\/(caisse_sessions|caisse_ventes|rpc\/caisse_cloturer)/, async r => {

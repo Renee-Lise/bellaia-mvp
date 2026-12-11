@@ -1,4 +1,4 @@
-# Registre central de production Bellaïa : état au 10/12/2026
+# Registre central de production Bellaïa : état au 11/12/2026
 
 **Légende des statuts :**
 - Présent : existe et fonctionne dans le code ;
@@ -13,6 +13,27 @@
 **Règle :** un bouton, une maquette ou un écran de démonstration ne fait pas un module terminé. Rien n'est indiqué « validé sur appareil réel » sans test fait par la fondatrice sur son appareil.
 
 **Production :** migrations appliquées depuis 0128 : **0134a (02/12/2026, sur accord)** et **0129 (10/12/2026, sur GO de la fondatrice)**. Les migrations 0130 à 0159 sont préparées, non appliquées. Condition préalable : une sauvegarde complète **restaurée** avec le verdict « COMPLET » — **obtenu le 02/12/2026** (dépôt privé `bellaia-sauvegardes`, exécution 46804303025 ; détail `docs/checkpoints/sauvegarde.md`). Restent avant les migrations générales : étape 5 bis et accord de la fondatrice.
+
+## 11/12/2026 (fin d'après-midi) : A2-6 en production, caisse verrouillée, brief du jour
+- **A2-6, catalogues publics (GO de la fondatrice)**
+  - 0164 v2 appliquée en production. Le public ne voit plus que les statuts Disponible, Épuisé, Sur commande et Précommande, jamais de quantité.
+  - Sur commande et Précommande se règlent uniquement à la main, dans la fiche produit BSH.
+  - Les **3 alertes ERROR ont disparu**, sans nouvelle alerte. Décomptes publics identiques avant et après : 268 articles, 116 produits Food, 21 variantes.
+  - Code `af855ba` sur `main`, déploiement `dpl_F9phRDJzyahn7gwwvXeAUHiBmEsb` (READY), 0 erreur d'exécution.
+  - Sauvegardes : avant 48803836424 (COMPLET, 227/227) ; après 48806821981 (COMPLET, 230/230).
+  - Retour arrière sûr : catalogue désactivé, jamais de vue « definer » ni de quantité.
+  - Statut : **déployé** · testé (bellaia-test 35/35 deux fois, simulateur) · appareil réel : à faire.
+  - Preuves : `docs/deploiement/MISE_EN_PRODUCTION_A2_6_2026-12-11.md`.
+- **Caisse A2-7 (développement et tests uniquement)**
+  - En production, l'entraînement serait forcé, avec 0 écriture vérifiée sur simulateur. La caisse n'est d'ailleurs pas déployée.
+  - Régime de TVA « à confirmer » : aucun montant de TVA imprimé.
+  - Dossier fiscal et demande écrite SIE / expert-comptable : `docs/caisse/`.
+  - Tests : règles 32/32, simulateur 13/13.
+- **Bellaïa Autopilot : brief du jour**
+  - 10 rubriques calculées par des règles, sans IA payante.
+  - Ouverture automatique le matin, une seule fois par jour.
+  - En cas de panne, le dernier brief connu est affiché avec sa date. Le brief est disponible à la voix (« Fais-moi le point »).
+  - Statut : développé · testé (règles 22/22, simulateur 14/14) · **non déployé**.
 
 ## 11/12/2026 (après-midi) : alertes ERROR et caisse, sur bellaia-test
 - **3 alertes ERROR Supabase** (vues « security definer » du catalogue public). Risques analysés : niveaux de stock publiés, filtre des notes fragile, droits anonymes latents sur les colonnes de coût et de marge.

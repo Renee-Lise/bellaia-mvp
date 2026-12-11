@@ -6,7 +6,7 @@ const jwt = sub => { const b = o => Buffer.from(JSON.stringify(o)).toString('bas
 (async () => {
   const out = process.argv[2] || '.'; const R = []; const ok = (n, v) => R.push(`${n} : ${v ? 'OK' : 'ÉCHEC'}`);
   const b = await chromium.launch(); const ctx = await b.newContext({ ...devices['iPhone 13'] });
-  await ctx.addInitScript(([u, t]) => { localStorage.setItem('bellaia_user', JSON.stringify(u)); localStorage.setItem('bellaia_token', t); localStorage.setItem('bellaia_expiry', String(Math.floor(Date.now() / 1000) + 7200)); }, [{ id: UID, role: 'fondatrice' }, jwt(UID)]);
+  await ctx.addInitScript(([u, t]) => { localStorage.setItem('bellaia_user', JSON.stringify(u)); localStorage.setItem('bellaia_token', t); localStorage.setItem('bellaia_brief_vu', new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10)); localStorage.setItem('bellaia_expiry', String(Math.floor(Date.now() / 1000) + 7200)); }, [{ id: UID, role: 'fondatrice' }, jwt(UID)]);
   const ALERTES = [{ id: 'n1', type: 'ODYSSEE', titre: 'Nouveau RDV Odyssée — Extensions de cils', contenu: 'Client : Essai\nRéférence : BO-TEST', lu: false, created_at: new Date().toISOString() },
                    { id: 'n2', type: 'FOOD', titre: 'Nouvelle commande Bella\'Food', contenu: 'Référence : BF-TEST', lu: true, created_at: new Date(Date.now() - 3600e3).toISOString() }];
   const patchs = []; let filtreUser = '';

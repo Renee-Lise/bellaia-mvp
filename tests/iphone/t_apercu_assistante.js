@@ -11,7 +11,7 @@ const jwt = sub => { const b = o => Buffer.from(JSON.stringify(o)).toString('bas
 const attendre = ms => new Promise(r => setTimeout(r, ms));
 const ouvrir = async (b, coupure) => {
   const c = await b.newContext({ ...devices['iPhone 13'] });
-  await c.addInitScript(([u, tk]) => { localStorage.setItem('bellaia_user', JSON.stringify(u)); localStorage.setItem('bellaia_token', tk); localStorage.setItem('bellaia_expiry', String(Math.floor(Date.now() / 1000) + 7000)); }, [{ id: F, role: 'fondatrice', prenom: 'Fondatrice' }, jwt(F)]);
+  await c.addInitScript(([u, tk]) => { localStorage.setItem('bellaia_user', JSON.stringify(u)); localStorage.setItem('bellaia_token', tk); localStorage.setItem('bellaia_brief_vu', new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10)); localStorage.setItem('bellaia_expiry', String(Math.floor(Date.now() / 1000) + 7000)); }, [{ id: F, role: 'fondatrice', prenom: 'Fondatrice' }, jwt(F)]);
   const p = await c.newPage(); const err = []; p.on('pageerror', e => err.push(String(e)));
   if (coupure) await p.route('**/rest/v1/bellaia_missions?assigne_a=**', r => r.abort('internetdisconnected'));
   await p.goto(BASE + '/'); await ouvrirApercus(p); await p.waitForSelector('button[title="Prévisualiser le profil assistante"]', { timeout: 90000 });

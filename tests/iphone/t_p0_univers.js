@@ -11,7 +11,7 @@ let ok = 0, ko = 0; const R = []; const verif = (c, m) => { c ? ok++ : ko++; R.p
 async function scenario(b, nom, ouvrirAvant, ouvrirModule, attenduApres) {
   await demarrer(S + '/buildA');
   const ctx = await b.newContext({ ...devices['iPhone 13'] });
-  await ctx.addInitScript(([u, t]) => { if (!localStorage.getItem('bellaia_user')) { localStorage.setItem('bellaia_user', JSON.stringify(u)); localStorage.setItem('bellaia_token', t); localStorage.setItem('bellaia_expiry', String(Math.floor(Date.now() / 1000) + 7000)); } }, [{ id: F, role: 'fondatrice', prenom: 'Fondatrice' }, jwt(F)]);
+  await ctx.addInitScript(([u, t]) => { if (!localStorage.getItem('bellaia_user')) { localStorage.setItem('bellaia_user', JSON.stringify(u)); localStorage.setItem('bellaia_token', t); localStorage.setItem('bellaia_brief_vu', new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10)); localStorage.setItem('bellaia_expiry', String(Math.floor(Date.now() / 1000) + 7000)); } }, [{ id: F, role: 'fondatrice', prenom: 'Fondatrice' }, jwt(F)]);
   const p = await ctx.newPage(); const nav = []; p.on('load', () => nav.push('chargement')); p.on('dialog', d => d.accept());   // `load` : vrais chargements de page uniquement (pas les entrées d'historique)
   await p.goto('http://localhost:3170/', { waitUntil: 'networkidle' }); await p.waitForSelector('text=Centre de direction', { timeout: 60000 });
   await ouvrirAvant(p); const n0 = nav.length;

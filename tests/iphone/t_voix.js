@@ -25,7 +25,7 @@ const DOUBLURES = () => {
 (async () => {
   const b = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
   const c = await b.newContext({ ...devices['iPhone 13'], permissions: ['microphone'] });
-  await c.addInitScript(([u, tk]) => { if (window.top !== window) return; localStorage.setItem('bellaia_user', JSON.stringify(u)); localStorage.setItem('bellaia_token', tk); localStorage.setItem('bellaia_expiry', String(Math.floor(Date.now() / 1000) + 7000)); }, [{ id: F, role: 'fondatrice', prenom: 'Renée-Lise' }, jwt(F)]);
+  await c.addInitScript(([u, tk]) => { if (window.top !== window) return; localStorage.setItem('bellaia_user', JSON.stringify(u)); localStorage.setItem('bellaia_token', tk); localStorage.setItem('bellaia_brief_vu', new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10)); localStorage.setItem('bellaia_expiry', String(Math.floor(Date.now() / 1000) + 7000)); }, [{ id: F, role: 'fondatrice', prenom: 'Renée-Lise' }, jwt(F)]);
   await c.addInitScript(DOUBLURES);
   // Table de mémoire absente (comme en production aujourd'hui) ; jeux servis depuis la copie privée
   await c.route('**/rest/v1/bellaia_memoire**', r => r.fulfill({ status: 404, contentType: 'application/json', body: '{"message":"relation does not exist"}' }));

@@ -18,7 +18,7 @@ async function demarrerMock(avec0141) {
 }
 async function contexte(b, sub, role, espace) {
   const ctx = await b.newContext({ ...devices['iPhone 13'] });
-  await ctx.addInitScript(([u, t, e]) => { localStorage.setItem('bellaia_user', JSON.stringify(u)); localStorage.setItem('bellaia_token', t); localStorage.setItem('bellaia_expiry', String(Math.floor(Date.now() / 1000) + 7000)); if (e) localStorage.setItem('bellaia_espace_' + u.id, e); localStorage.setItem('bsh-agenda-rubrique', 'tableau'); }, [{ id: sub, role, prenom: role === 'fondatrice' ? 'Fondatrice' : null, email: 'test@example.invalid' }, jwt(sub), espace || null]);
+  await ctx.addInitScript(([u, t, e]) => { localStorage.setItem('bellaia_user', JSON.stringify(u)); localStorage.setItem('bellaia_token', t); localStorage.setItem('bellaia_brief_vu', new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10)); localStorage.setItem('bellaia_expiry', String(Math.floor(Date.now() / 1000) + 7000)); if (e) localStorage.setItem('bellaia_espace_' + u.id, e); localStorage.setItem('bsh-agenda-rubrique', 'tableau'); }, [{ id: sub, role, prenom: role === 'fondatrice' ? 'Fondatrice' : null, email: 'test@example.invalid' }, jwt(sub), espace || null]);
   await ctx.addInitScript(() => { const s = document.createElement('style'); s.textContent = ':root{--bellaia-haut:47px!important}nextjs-portal{display:none!important}'; document.addEventListener('DOMContentLoaded', () => document.head.appendChild(s)); });
   const p = await ctx.newPage(); p.err = []; p.on('pageerror', e => p.err.push(e.message)); p.on('dialog', d => d.accept()); return p;
 }

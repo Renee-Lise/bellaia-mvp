@@ -13,7 +13,7 @@ const MISSIONS = [['m1', 'Mission de démonstration A', 'a_faire'], ['m2', 'Miss
 const attendre = ms => new Promise(r => setTimeout(r, ms));
 async function session(b, role, uid, opts = {}) {
   const c = await b.newContext({ ...devices['iPhone 13'] });
-  await c.addInitScript(([u, tk]) => { localStorage.setItem('bellaia_user', JSON.stringify(u)); localStorage.setItem('bellaia_token', tk); localStorage.setItem('bellaia_expiry', String(Math.floor(Date.now() / 1000) + 7000)); if (u.role !== 'fondatrice') localStorage.setItem('bellaia_espace_' + u.id, 'assistante'); }, [{ id: uid, role, prenom: 'Test' }, jwt(uid)]);
+  await c.addInitScript(([u, tk]) => { localStorage.setItem('bellaia_user', JSON.stringify(u)); localStorage.setItem('bellaia_token', tk); localStorage.setItem('bellaia_brief_vu', new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10)); localStorage.setItem('bellaia_expiry', String(Math.floor(Date.now() / 1000) + 7000)); if (u.role !== 'fondatrice') localStorage.setItem('bellaia_espace_' + u.id, 'assistante'); }, [{ id: uid, role, prenom: 'Test' }, jwt(uid)]);
   await c.route(/\/rest\/v1\/bellaia_missions\?select=\*/, async r => {
     if (opts.coupure) return r.abort('internetdisconnected');
     if (opts.lent) await attendre(2500);

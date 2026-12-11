@@ -7,7 +7,7 @@ const jwt = sub => { const b = o => Buffer.from(JSON.stringify(o)).toString('bas
 (async () => {
   const out = process.argv[2] || '.'; fs.mkdirSync(out + '/cache_img', { recursive: true }); const R = []; const ok = (n, v) => R.push(`${n} : ${v ? 'OK' : 'ÉCHEC'}`);
   const b = await chromium.launch(); const ctx = await b.newContext({ ...devices['iPhone 13'], acceptDownloads: true }); const id = '00000000-0000-0000-0000-0000000000f0';
-  await ctx.addInitScript(([u, t]) => { localStorage.setItem('bellaia_user', JSON.stringify(u)); localStorage.setItem('bellaia_token', t); localStorage.setItem('bellaia_expiry', String(Math.floor(Date.now() / 1000) + 7200)); localStorage.removeItem('bellaia_bsh_validations_photos'); }, [{ id, role: 'fondatrice' }, jwt(id)]);
+  await ctx.addInitScript(([u, t]) => { localStorage.setItem('bellaia_user', JSON.stringify(u)); localStorage.setItem('bellaia_token', t); localStorage.setItem('bellaia_brief_vu', new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10)); localStorage.setItem('bellaia_expiry', String(Math.floor(Date.now() / 1000) + 7200)); localStorage.removeItem('bellaia_bsh_validations_photos'); }, [{ id, role: 'fondatrice' }, jwt(id)]);
   const p = await ctx.newPage(); const err = []; p.on('pageerror', e => err.push(e.message)); p.on('dialog', d => d.accept());
   // Photos réelles servies depuis un cache local (lecture seule, rien n'est enregistré dans Bellaïa)
   await p.route('https://www.concordepro.com/**', async route => { const u = route.request().url(); const f = out + '/cache_img/' + crypto.createHash('md5').update(u).digest('hex') + '.jpg';

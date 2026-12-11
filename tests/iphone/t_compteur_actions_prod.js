@@ -15,7 +15,7 @@ const lignes = [
   const out = process.argv[2] || '.'; const mode = process.argv[3] || 'iphone'; const R = []; const ok = (n, v) => R.push(`${n} : ${v ? 'OK' : 'ÉCHEC'}`);
   const b = await chromium.launch(); const ctx = await b.newContext(mode === 'ordinateur' ? { viewport: { width: 1366, height: 900 } } : { ...devices['iPhone 13'] });
   const u = { id: '00000000-0000-0000-0000-0000000000f0', role: 'fondatrice', prenom: 'Test' };
-  await ctx.addInitScript(([u, t]) => { localStorage.setItem('bellaia_user', JSON.stringify(u)); localStorage.setItem('bellaia_token', t); localStorage.setItem('bellaia_expiry', String(Math.floor(Date.now() / 1000) + 7000)); }, [u, jwt(u.id)]);
+  await ctx.addInitScript(([u, t]) => { localStorage.setItem('bellaia_user', JSON.stringify(u)); localStorage.setItem('bellaia_token', t); localStorage.setItem('bellaia_brief_vu', new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10)); localStorage.setItem('bellaia_expiry', String(Math.floor(Date.now() / 1000) + 7000)); }, [u, jwt(u.id)]);
   let limite = false; let coupe = false;
   await ctx.route(/\/rest\/v1\/bellaia_actions\?/, async r => { if (coupe) return r.abort('internetdisconnected'); const q = decodeURIComponent(r.request().url()); if (/limit=50\b/.test(q)) limite = true; if (/cle=eq\.suivi_exigences|id=eq\./.test(q)) return r.continue(); await r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(lignes) }); });
   const p = await ctx.newPage(); const err = []; p.on('pageerror', e => err.push(e.message));

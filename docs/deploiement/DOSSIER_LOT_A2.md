@@ -161,8 +161,8 @@
 | A2-3 | 0130, 0152, 0158, 0159 appliquées | 0158 et 0159 validés auparavant ; le scénario 0152 demande l'environnement du banc (à adapter) | **Non** (scénario 0152 à faire passer) |
 | A2-4 | 0131, 0132, 0150 appliquées | 0150 : 16/19 (3 cas demandent les comptes fictifs du banc) | **Non** (à compléter) |
 | A2-5 | 0161 appliquée | scénarios à adapter (comptes fictifs, format) | **Non** |
-| A2-6 | 0164 appliquée | **12/12** + retour arrière testé | **Oui**, après votre décision sur les niveaux de stock |
-| A2-7 | 0165 appliquée | **19/19** + simulateur 15/15 | **Oui**, sous réserve de l'avis de l'expert-comptable pour un usage fiscal |
+| A2-6 | **En production (11/12)** | **35/35** ×2 + retour arrière sûr testé | **Déployé** : `af855ba`, alertes ERROR résolues (voir `MISE_EN_PRODUCTION_A2_6_2026-12-11.md`) |
+| A2-7 | 0165 appliquée sur bellaia-test | **19/19** + simulateur 13/13 (production : entraînement forcé, 0 écriture) | **Non** : développement et tests uniquement (décision du 11/12) ; avis écrit SIE / expert-comptable attendu (`docs/caisse/`) |
 
 ## Sous-lots soumis maintenant
 

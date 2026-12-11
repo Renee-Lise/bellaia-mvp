@@ -8,7 +8,8 @@
 ## Tests
 - Règles : 30/30.
 - bellaia-test : 19/19.
-- Simulateur iPhone 13 en configuration production : 15/15.
+- Simulateur iPhone 13 en configuration production : 13/13 (entraînement forcé en production, 0 écriture vers la base).
+- Dossier fiscal : `docs/caisse/DOSSIER_FISCAL_CAISSE.md` et demande écrite `docs/caisse/DEMANDE_CONFIRMATION_SIE_COMPTABLE.md`.
 
 ## Reste à faire
 - Liaison au terminal SumUp, après 0149 et l'application OAuth.

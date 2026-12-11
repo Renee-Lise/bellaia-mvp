@@ -14929,12 +14929,6 @@ export default function BellaiaApp() {
   // Bellaïa Signature (navigation en 5 entrées) : fondatrice, en prévisualisation tant que le GO de production n'est pas donné.
   const signature = premiumF && roleNav === "fondatrice";
   const pageAutorisee = (id: string) => groupes.some(g => g.pages.some(([x]) => x === id)) || (signature && PAGES_SIGNATURE.includes(id));
-  // Autopilot : le brief du jour s'ouvre de lui-même le matin (5 h – 12 h, Cayenne), une seule fois par jour.
-  useEffect(() => {
-    if (!signature || previewDemande) return;
-    let vu: string | null = null; try { vu = localStorage.getItem("bellaia_brief_vu"); } catch { /* stockage indisponible */ }
-    if (briefAOuvrir(vu, new Date())) setActiveF(a => (a === "dashboard" ? "brief" : a));
-  }, [signature]); // eslint-disable-line react-hooks/exhaustive-deps
   // Rubrique mémorisée PAR RÔLE et restaurée seulement si elle figure dans la navigation autorisée
   // de ce rôle (une assistante ne peut jamais rouvrir une page de la fondatrice).
   const restaureF = useRef<string | null>(null);
@@ -14946,7 +14940,10 @@ export default function BellaiaApp() {
     restaureF.current = roleNav;
     // Route /voix (raccourci iOS « Dis Bellaïa ») : ouverture directe de l'assistante vocale
     let ouvrirVoix = false; try { const u = new URL(window.location.href); ouvrirVoix = u.searchParams.get("ouvrir") === "voix"; if (ouvrirVoix) { u.searchParams.delete("ouvrir"); window.history.replaceState(window.history.state, "", u.pathname + u.search + u.hash); } } catch {}
-    setActiveF(ouvrirVoix && premiumF && roleNav === "fondatrice" ? "voix" : permis ? m! : accueil);
+    // Autopilot : à la première ouverture du matin (avant la rubrique mémorisée), le brief du jour s'ouvre de lui-même le matin (5 h – 12 h, Cayenne), une fois par jour.
+    let vuBrief: string | null = null; try { vuBrief = localStorage.getItem("bellaia_brief_vu"); } catch { /* stockage indisponible */ }
+    const cible = ouvrirVoix && premiumF && roleNav === "fondatrice" ? "voix" : permis ? m! : accueil;
+    setActiveF(!ouvrirVoix && premiumF && roleNav === "fondatrice" && briefAOuvrir(vuBrief, new Date()) ? "brief" : cible);
     if (permis && m !== accueil) journaliser("ecran_restaure", { module: m! });
   }, [roleNav]);
   useEffect(() => { if (roleNav && restaureF.current === roleNav) { memoriserEcran("f:" + roleNav, activeF); memoriserEcran("dernier", activeF === "bsh" ? "bsh/" + (ecranMemorise("bsh-sec") || "dash") : activeF); } }, [activeF, roleNav]);

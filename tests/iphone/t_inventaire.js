@@ -9,7 +9,7 @@ const UID = { fondatrice: '00000000-0000-0000-0000-0000000000f0', assistante: '0
   const out = process.argv[2] || '.'; const mode = process.argv[3] || 'iphone'; const R = []; const ok = (n, v) => R.push(`${n} : ${v ? 'OK' : 'ÉCHEC'}`);
   const appareil = mode === 'ordinateur' ? { viewport: { width: 1366, height: 900 } } : { ...devices['iPhone 13'] };
   const b = await chromium.launch(); const ctx = await b.newContext(appareil);
-  await ctx.addInitScript(([u, t]) => { localStorage.setItem('bellaia_user', JSON.stringify(u)); localStorage.setItem('bellaia_token', t); localStorage.setItem('bellaia_expiry', String(Math.floor(Date.now() / 1000) + 7200)); }, [{ id: UID.fondatrice, role: 'fondatrice' }, jwt(UID.fondatrice)]);
+  await ctx.addInitScript(([u, t]) => { localStorage.setItem('bellaia_user', JSON.stringify(u)); localStorage.setItem('bellaia_token', t); localStorage.setItem('bellaia_brief_vu', new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10)); localStorage.setItem('bellaia_expiry', String(Math.floor(Date.now() / 1000) + 7200)); }, [{ id: UID.fondatrice, role: 'fondatrice' }, jwt(UID.fondatrice)]);
   const p = await ctx.newPage(); const err = []; p.on('pageerror', e => err.push(e.message)); p.on('dialog', d => d.accept());
   const ecritures = async () => (await fetch('http://localhost:54337/rest/v1/__ecritures')).json();
   const e0 = (await ecritures()).length; const texte = () => p.evaluate(() => document.body.innerText);
@@ -50,7 +50,7 @@ const UID = { fondatrice: '00000000-0000-0000-0000-0000000000f0', assistante: '0
   await p.screenshot({ path: `${out}/inventaire_${mode}.png`, fullPage: false });
   // Assistante : aucune donnée de stock
   const ctx2 = await b.newContext(appareil);
-  await ctx2.addInitScript(([u, t]) => { localStorage.setItem('bellaia_user', JSON.stringify(u)); localStorage.setItem('bellaia_token', t); localStorage.setItem('bellaia_expiry', String(Math.floor(Date.now() / 1000) + 7200)); }, [{ id: UID.assistante, role: 'assistante' }, jwt(UID.assistante)]);
+  await ctx2.addInitScript(([u, t]) => { localStorage.setItem('bellaia_user', JSON.stringify(u)); localStorage.setItem('bellaia_token', t); localStorage.setItem('bellaia_brief_vu', new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10)); localStorage.setItem('bellaia_expiry', String(Math.floor(Date.now() / 1000) + 7200)); }, [{ id: UID.assistante, role: 'assistante' }, jwt(UID.assistante)]);
   const r = await fetch('http://localhost:54337/rest/v1/stocks?univers=eq.BSH&select=id', { headers: { Authorization: 'Bearer ' + jwt(UID.assistante), apikey: 'cle-anon-locale' } });
   ok('assistante : lecture des stocks refusée (0 ligne)', (await r.json()).length === 0);
   await ctx2.close(); await b.close();

@@ -16,7 +16,7 @@ const sha = b => crypto.createHash('sha256').update(b).digest('hex');
   const fichiers = noms.map(nom => ({ name: nom, mimeType: 'application/pdf', buffer: fs.readFileSync(path.join(LOT, nom)) }));
   const avant = Object.fromEntries(fichiers.map(f => [f.name, sha(f.buffer)]));
   const b = await chromium.launch(); const c = await b.newContext({ ...devices['iPhone 13'] });
-  await c.addInitScript(([u, tk]) => { localStorage.setItem('bellaia_user', JSON.stringify(u)); localStorage.setItem('bellaia_token', tk); localStorage.setItem('bellaia_expiry', String(Math.floor(Date.now() / 1000) + 7000)); localStorage.setItem('bellaia-nav', JSON.stringify({ 'f:fondatrice': { v: 'atelier_pedago', t: Date.now() } })); }, [{ id: F, role: 'fondatrice', prenom: 'Fondatrice' }, jwt(F)]);
+  await c.addInitScript(([u, tk]) => { localStorage.setItem('bellaia_user', JSON.stringify(u)); localStorage.setItem('bellaia_token', tk); localStorage.setItem('bellaia_brief_vu', new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10)); localStorage.setItem('bellaia_expiry', String(Math.floor(Date.now() / 1000) + 7000)); localStorage.setItem('bellaia-nav', JSON.stringify({ 'f:fondatrice': { v: 'atelier_pedago', t: Date.now() } })); }, [{ id: F, role: 'fondatrice', prenom: 'Fondatrice' }, jwt(F)]);
   const p = await c.newPage(); const erreurs = []; p.on('pageerror', e => erreurs.push(String(e)));
   await p.goto(BASE + '/'); await p.waitForSelector('[data-testid="atelier-pedagogique"]', { timeout: 90000 });
   await p.locator('[data-testid="onglet-importer"]').click(); await p.fill('[data-testid="import-collection"]', 'mo-ti-peyi-lot01');
