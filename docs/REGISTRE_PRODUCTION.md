@@ -14,6 +14,14 @@
 
 **Production :** migrations appliquées depuis 0128 : **0134a (02/12/2026, sur accord)** et **0129 (10/12/2026, sur GO de la fondatrice)**. Les migrations 0130 à 0159 sont préparées, non appliquées. Condition préalable : une sauvegarde complète **restaurée** avec le verdict « COMPLET » — **obtenu le 02/12/2026** (dépôt privé `bellaia-sauvegardes`, exécution 46804303025 ; détail `docs/checkpoints/sauvegarde.md`). Restent avant les migrations générales : étape 5 bis et accord de la fondatrice.
 
+## 11/12/2026 : A2-0, A2-1 et A2-2 en production (GO de la fondatrice)
+- **A2-0** : `main` avancé de aa16854 à **cf35a27** ; variable `NEXT_PUBLIC_SIGNATURE_FONDATRICE=1` en production. Bellaïa Signature, la voix, Guardian, Import Studio et Bellaïa Play sont **déployés pour la fondatrice** ; les autres rôles sont inchangés.
+- **A2-1** : migrations 0162 et 0163 appliquées, 2 jeux chargés (empreintes et intégrité vérifiées).
+- **A2-2** : migrations 0155 et 0157 appliquées ; 17 documents inchangés.
+- **Sauvegardes** : avant (48680191488, COMPLET), entre A2-1 et A2-2 (48693674918, COMPLET), après (48750996629).
+- **Statut** : déployé et accessible. **Opérationnel non confirmé** tant que la recette sur iPhone réel n'est pas faite.
+- Preuves : `docs/deploiement/MISE_EN_PRODUCTION_A2_0_1_2_2026-12-11.md`.
+
 ## 11/12/2026 : G1 validé ; branche prête pour la mise en service progressive
 - **G1 validé** par la fondatrice. Les contrôles d'intégrité, le classement des erreurs, les alertes et le rétablissement sont maintenus.
 - **Fusion de `main` dans la branche** (44b8f1c) : les 15 correctifs v3.1 et v3.2 étaient déjà présents dans la branche. La production est désormais ancêtre de la branche.

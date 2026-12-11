@@ -36,3 +36,7 @@ Reprise des chantiers bellaia-test.
 - G1 validé. Guardian : 8 questions de plus, solutions et missions, jeton « Contents » seul, expiration surveillée (53/53).
 - A2-0 : interrupteur fondatrice ; recettes production avec et sans interrupteur. A2 sur bellaia-test : 12 migrations appliquées.
 - Prochaine action : sur GO A2-0 et A2-1, appliquer la procédure commune ; sinon, parcours métier des 4 pôles.
+
+## 11/12/2026 (production)
+- A2-0, A2-1 et A2-2 déployés : cf35a27, migrations 0155, 0157, 0162 et 0163, jeux chargés. Preuves : MISE_EN_PRODUCTION_A2_0_1_2_2026-12-11.md.
+- Prochaine action : recette iPhone (fondatrice) ; parcours métier des 4 pôles.

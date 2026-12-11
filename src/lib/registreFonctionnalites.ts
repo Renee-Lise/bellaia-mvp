@@ -9,12 +9,12 @@ export type Disponibilite = "production" | "preversion" | "preparation";
 export type Fonctionnalite = { id: string; libelle: string; chemin: string; page: string | null; disponibilite: Disponibilite; motsCles: RegExp; detail: string };
 
 export const REGISTRE: Fonctionnalite[] = [
-  { id: "guardian", libelle: "Sauvegardes et sécurité (Bellaïa Guardian)", chemin: "Accueil › Automatisations › Bellaïa Guardian", page: "guardian", disponibilite: "preversion",
+  { id: "guardian", libelle: "Sauvegardes et sécurité (Bellaïa Guardian)", chemin: "Accueil › Automatisations › Bellaïa Guardian", page: "guardian", disponibilite: "production",
     motsCles: /sauvegardes?|restauration|guardian|securite (de|des) (mes )?donnees|mes donnees sont(-| )elles protegees/,
-    detail: "État réel et daté des sauvegardes (quotidienne, complète), de la dernière restauration vérifiée, des automatisations, des accès et des services. Lecture seule ; aucun secret affiché. Préversion : demande le jeton de lecture GUARDIAN_GITHUB_TOKEN côté serveur." },
-  { id: "importer_classer", libelle: "Importer et classer (Import Studio)", chemin: "Accueil › Import Studio (ou Fichiers › Import Studio)", page: "import_studio", disponibilite: "preversion",
+    detail: "État réel et daté des sauvegardes (quotidienne, complète), de la dernière restauration vérifiée, des automatisations, des accès et des services. Lecture seule ; aucun secret affiché. En production (fondatrice) depuis le 11/12 ; lecture en direct dès que le jeton de lecture (G2) est configuré, sinon « Intervention requise »." },
+  { id: "importer_classer", libelle: "Importer et classer (Import Studio)", chemin: "Accueil › Import Studio (ou Fichiers › Import Studio)", page: "import_studio", disponibilite: "production",
     motsCles: /ou (mettre|deposer|ranger|classer|envoyer|stocker|importer)|deposer (mes|des|un|une)|importer (mes|des|un|une) (fichiers?|documents?)|ranger (mes|des) (fichiers?|documents?)/,
-    detail: "Dépôt unique : fichiers, photos, vidéos, audio, liens et idées dictées, reconnus et orientés vers leur pôle ; les cas incertains restent « À classer ». Disponible en préversion ; les dépôts par pôle ci-dessous restent valables." },
+    detail: "Dépôt unique : fichiers, photos, vidéos, audio, liens et idées dictées, reconnus et orientés vers leur pôle ; les cas incertains restent « À classer ». En production (fondatrice) depuis le 11/12 ; le classement se fait sur l'appareil (analyse réelle du contenu, OCR et transcription : en développement). Les dépôts par pôle ci-dessous restent valables." },
   { id: "importer_recettes", libelle: "Importer des recettes (Bella'Food)", chemin: "Food › Bella'Food › Importer", page: "food", disponibilite: "production",
     motsCles: /importer? (mes |des |une |les )?recettes?|recettes?.*(importer|deposer|ajouter)|ou (mettre|deposer).*(recettes?|fiches? techniques?)/,
     detail: "Fichiers, photos, Word, PDF, ZIP, texte collé ou lien ; originaux privés, empreinte anti-doublon, validation dans la Bibliothèque." },
@@ -36,9 +36,9 @@ export const REGISTRE: Fonctionnalite[] = [
   { id: "dicter", libelle: "Dicter ou écrire à voix haute", chemin: "Organisation › Bellaïa Voice Studio", page: "voice_studio", disponibilite: "preversion",
     motsCles: /dicter|dictee|voice studio|a voix haute|outils? vocaux|vocal/,
     detail: "Dictée sur l'appareil, couches de texte, lecture à voix haute (sans IA payante)." },
-  { id: "jeux", libelle: "Bellaïa Play, le centre des jeux", chemin: "Accueil › Univers interactifs", page: "jeux", disponibilite: "preversion",
+  { id: "jeux", libelle: "Bellaïa Play, le centre des jeux", chemin: "Accueil › Univers interactifs", page: "jeux", disponibilite: "production",
     motsCles: /\bjeux?\b|ti.?code|odyssee guyanaise|secret games|secret world|moovii/,
-    detail: "Tous les jeux et leur état réel : Ti-Code Guyane V3 et L'Odyssée guyanaise (jouables), Ti-Code Péyi, Secret Games, Secret World. Jeunesse et adultes séparés. Disponible en préversion." },
+    detail: "Tous les jeux et leur état réel : Ti-Code Guyane V3 et L'Odyssée guyanaise (jouables), Ti-Code Péyi, Secret Games, Secret World. Jeunesse et adultes séparés. En production (fondatrice) depuis le 11/12 ; aucun multijoueur présenté comme opérationnel." },
 ];
 
 const sa = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[’']/g, "'");
