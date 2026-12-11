@@ -26,4 +26,8 @@ t('confirmation SumUp BSH → information à fournir, comptée', L.classer(a('bs
 t('TypeScript : plan exécuté avec preuve → Terminées et vérifiées, jamais compté', L.centreDe(a('typescript_lots')) === 'terminees' && !L.estPersonnelle(a('typescript_lots')) && /a75185c/.test(L.classer(a('typescript_lots')).preuve));
 t('régime fiscal : réponse du comptable attendue, courrier prêt indiqué', L.centreDe(a('regime_fiscal')) === 'tiers' && /Courrier fiscal/.test(L.classer(a('regime_fiscal')).motif));
 t('test SumUp : bloqué aussi par la confirmation BSH', L.classer(a('sumup_test')).dependances.includes('bsh_carte_sumup') && !L.estPersonnelle(a('sumup_test')));
+t('preuve de clôture lue dans l\'historique', L.preuveDeCloture({ historique: [{ note: 'État attribué.' }, { note: 'Revue du 12/12 : plan exécuté. Preuve : tsc 0 erreur.' }] }) === 'Revue du 12/12 : plan exécuté. Preuve : tsc 0 erreur.');
+t('preuve de clôture lue dans la réponse', /Clôturée sur preuve/.test(L.preuveDeCloture({ reponse: 'Clôturée sur preuve le 10/12 : doc', historique: [] })));
+t('aucune trace : null (signalée à l\'écran)', L.preuveDeCloture({ reponse: '  ', historique: [{ note: 'État attribué.' }] }) === null);
+t('décision de la fondatrice : la réponse tient lieu de trace', /Décision du 03\/12/.test(L.preuveDeCloture({ reponse: 'Décision du 03/12/2026 : PayPal inactif', historique: [] })));
 console.log(`RÉSULTAT : ${ok}/${n}`); process.exit(ok === n ? 0 : 1);

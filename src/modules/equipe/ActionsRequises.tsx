@@ -9,7 +9,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { sbSelect, sbUpdate, sbInsert } from "../events/eventsAtelierLib";
 import { deposerPrive, ouvrirPrive, nomFichierSur } from "./equipeLib";
-import { compterActions, estOuverte, vuesMissions, vuesCentre, classer, LIBELLES_TYPE, LIBELLES_CENTRE } from "../../lib/actionsRequises";
+import { compterActions, estOuverte, vuesMissions, vuesCentre, classer, preuveDeCloture, LIBELLES_TYPE, LIBELLES_CENTRE } from "../../lib/actionsRequises";
 
 const CLE_CACHE_LISTE = "bellaia_actions_liste";
 // Cinq catégories (demande du 10/12/2026) ; le détail (décision, validation, information à fournir, dépendance…) reste affiché sur chaque ligne.
@@ -166,6 +166,7 @@ export default function ActionsRequises() {
               </div>
               <div style={{ fontSize: 16, fontWeight: 800 }}>{a.titre}</div>
               {estOuverte(a) && (() => { const k = classer(a); return <div data-test="classement" style={{ fontSize: 12, color: C.or, marginTop: 3, lineHeight: 1.45 }}>{LIBELLES_TYPE[k.type]} · {k.motif}{k.realisable === false ? " · pas encore réalisable" : ""}<br /><span style={{ color: C.doux }}>Responsable : {k.responsable}{k.dependances.length ? ` · Dépend de : ${k.dependances.join(", ")}` : ""} · Prochaine étape : {k.suite} · Preuve : {k.preuve}</span></div>; })()}
+              {!estOuverte(a) && (() => { const p = preuveDeCloture(a); return <div data-test="preuve-cloture" style={{ fontSize: 12, color: p ? C.ok : C.rouge, marginTop: 3, lineHeight: 1.45 }}>{p ? `Trace de clôture : ${p}` : "Aucune trace de clôture enregistrée : à revérifier."}</div>; })()}
               {!ouv && <div style={{ fontSize: 13, color: C.doux, marginTop: 4, lineHeight: 1.45 }}>{a.decision}</div>}
             </button>
             {ouv && (
