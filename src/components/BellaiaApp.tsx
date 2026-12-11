@@ -24,6 +24,7 @@ import type { MenuJour } from "@/modules/food/foodTypes";
 import CaptchaTurnstile from "@/components/CaptchaTurnstile";
 import { captchaActif, controleCaptcha } from "@/lib/captcha";
 import { MODES_COMMERCIAUX, calculerStatutLibelle } from "@/lib/statutCommercial";
+import { briefAOuvrir } from "@/modules/autopilot/brief";
 // ═══════════════════════════════════════════════════════════
 // MARQUEUR DE VERSION — sert à vérifier que Vercel sert le bon code
 // Si ce texte apparaît sur l'écran de connexion, le build est à jour.
@@ -14759,7 +14760,7 @@ function MessagerieWrapper({ user }: any) {
 function ModuleEquipe({ nom, props, libelle }: { nom: string; props: any; libelle: string }) {
   const [Comp, setComp] = React.useState<any>(null);
   React.useEffect(() => {
-    const charge = nom === "EspaceVildor" ? import("../modules/equipe/EspaceVildor") : nom === "BellaiaDocuments" ? import("../modules/documents/BellaiaDocuments") : nom === "BellaiaLibrary" ? import("../modules/bibliotheque/BellaiaLibrary") : nom === "ValidationRapports" ? import("../modules/core/ValidationRapports") : nom === "ReductionsF" ? import("../modules/admin/ReductionsF") : nom === "Candidatures" ? import("../modules/equipe/Candidatures") : nom === "BibliothequeConsignes" ? import("../modules/equipe/BibliothequeConsignes") : nom === "Repertoire" ? import("../modules/repertoire/Repertoire") : nom === "VoiceStudio" ? import("../modules/voix/VoiceStudio") : nom === "AtelierPedagogique" ? import("../modules/editions/atelier/AtelierPedagogique") : nom === "ImportStudio" ? import("../modules/core/importStudio/ImportStudio") : nom === "CentreJeux" ? import("../modules/jeux/CentreJeux") : nom === "BellaiaVoix" ? import("../modules/assistant/BellaiaVoix") : nom === "TableauGuardian" ? import("../modules/guardian/TableauGuardian") : nom === "CaisseTactile" ? import("../modules/caisse/CaisseTactile") : import("../modules/equipe/AccesPermissions");
+    const charge = nom === "EspaceVildor" ? import("../modules/equipe/EspaceVildor") : nom === "BellaiaDocuments" ? import("../modules/documents/BellaiaDocuments") : nom === "BellaiaLibrary" ? import("../modules/bibliotheque/BellaiaLibrary") : nom === "ValidationRapports" ? import("../modules/core/ValidationRapports") : nom === "ReductionsF" ? import("../modules/admin/ReductionsF") : nom === "Candidatures" ? import("../modules/equipe/Candidatures") : nom === "BibliothequeConsignes" ? import("../modules/equipe/BibliothequeConsignes") : nom === "Repertoire" ? import("../modules/repertoire/Repertoire") : nom === "VoiceStudio" ? import("../modules/voix/VoiceStudio") : nom === "AtelierPedagogique" ? import("../modules/editions/atelier/AtelierPedagogique") : nom === "ImportStudio" ? import("../modules/core/importStudio/ImportStudio") : nom === "CentreJeux" ? import("../modules/jeux/CentreJeux") : nom === "BellaiaVoix" ? import("../modules/assistant/BellaiaVoix") : nom === "TableauGuardian" ? import("../modules/guardian/TableauGuardian") : nom === "CaisseTactile" ? import("../modules/caisse/CaisseTactile") : nom === "BriefDuJour" ? import("../modules/autopilot/BriefDuJour") : import("../modules/equipe/AccesPermissions");
     charge.then(m => setComp(()=>m.default)).catch(rechargerSiVersionObsolete);
   }, [nom]);
   if (!Comp) return <div style={{textAlign:"center",color:"rgba(255,255,255,0.4)",padding:40}}>Chargement {libelle}…</div>;
@@ -14928,6 +14929,12 @@ export default function BellaiaApp() {
   // Bellaïa Signature (navigation en 5 entrées) : fondatrice, en prévisualisation tant que le GO de production n'est pas donné.
   const signature = premiumF && roleNav === "fondatrice";
   const pageAutorisee = (id: string) => groupes.some(g => g.pages.some(([x]) => x === id)) || (signature && PAGES_SIGNATURE.includes(id));
+  // Autopilot : le brief du jour s'ouvre de lui-même le matin (5 h – 12 h, Cayenne), une seule fois par jour.
+  useEffect(() => {
+    if (!signature || previewDemande) return;
+    let vu: string | null = null; try { vu = localStorage.getItem("bellaia_brief_vu"); } catch { /* stockage indisponible */ }
+    if (briefAOuvrir(vu, new Date())) setActiveF(a => (a === "dashboard" ? "brief" : a));
+  }, [signature]); // eslint-disable-line react-hooks/exhaustive-deps
   // Rubrique mémorisée PAR RÔLE et restaurée seulement si elle figure dans la navigation autorisée
   // de ce rôle (une assistante ne peut jamais rouvrir une page de la fondatrice).
   const restaureF = useRef<string | null>(null);
@@ -15208,6 +15215,7 @@ export default function BellaiaApp() {
     ...(signature ? { import_studio: <ModuleEquipe nom="ImportStudio" props={{ onPage: allerA }} libelle="d'Import Studio"/>, jeux: <ModuleEquipe nom="CentreJeux" props={{ onPage: allerA }} libelle="de Bellaïa Play"/>,
       guardian: <ModuleEquipe nom="TableauGuardian" props={{ onPage: allerA }} libelle="de Bellaïa Guardian"/>,
       caisse: <ModuleEquipe nom="CaisseTactile" props={{}} libelle="de la caisse"/>,
+      brief: <ModuleEquipe nom="BriefDuJour" props={{ onPage: allerA }} libelle="du brief du jour"/>,
       voix: <ModuleEquipe nom="BellaiaVoix" props={{ prenom: user.prenom || undefined, pagesConnues: [...groupes.flatMap((g: any) => (g.pages || []).map((p: any) => p[0])), ...PAGES_SIGNATURE],
         onFermer: () => setActiveF(retourVoix.current || "dashboard"),
         onPage: (p: any) => { if (p.bshSection) memoriserEcran("bsh-sec", p.bshSection); if (p.brouillon) { try { sessionStorage.setItem(p.brouillon.cle, JSON.stringify(p.brouillon.valeur)); } catch {} } setActiveF(p.page); } }} libelle="de Bellaïa"/> } : {}),
@@ -15282,7 +15290,7 @@ export default function BellaiaApp() {
       <div data-test="coque-signature" style={{display:"flex",flexDirection:"column",height:"100vh",background:SIG.nuit,fontFamily:SA,color:SIG.ivoire,overflowX:"hidden"}}>
         <EnTeteSignature page={activeF} retour={retourSig} onRetour={() => retourSig && setActiveF(retourSig)} notifs={notifsNonLues} onNotifs={() => allerA("notifications")}
           droite={pushPret ? <button onClick={activerPush} disabled={pushActivation} title="Activer les notifications sur cet appareil" style={{minHeight:40,padding:"0 14px",borderRadius:999,border:"1px solid "+SIG.ligneForte,background:"transparent",color:SIG.or,fontSize:12.5,fontWeight:700,fontFamily:SA,whiteSpace:"nowrap"}}>{pushActivation?"…":"Alertes"}</button> : null}/>
-        <div style={{flex:1,overflowY:"auto",padding:pleinEcran||HUBS_SIGNATURE[activeF]||activeF==="import_studio"||activeF==="jeux"||activeF==="guardian"||activeF==="caisse"?"0 0 160px":"14px 12px 160px"}}>
+        <div style={{flex:1,overflowY:"auto",padding:pleinEcran||HUBS_SIGNATURE[activeF]||activeF==="import_studio"||activeF==="jeux"||activeF==="guardian"||activeF==="caisse"||activeF==="brief"?"0 0 160px":"14px 12px 160px"}}>
           <GardeModule key={activeF} nom={activeF}>{views[activeF] ?? <PlaceholderModule ico="" nom={activeF} desc="Écran indisponible dans cette version"/>}</GardeModule>
           <div style={{textAlign:"center",fontSize:10.5,color:SIG.tresDoux,padding:"18px 0 6px"}}>
             Bellaïa Signature · version {VERSION_APP} · <button onClick={()=>window.dispatchEvent(new Event("bellaia-ouvrir-diagnostic"))} style={{background:"none",border:"none",color:SIG.tresDoux,textDecoration:"underline",fontSize:10.5,padding:"6px 2px",cursor:"pointer"}}>Diagnostic</button>

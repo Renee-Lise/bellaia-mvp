@@ -33,7 +33,7 @@ const L = (page: string, libelle: string, detail: string, icone: string): Lien =
 
 export const HUBS: Record<string, Hub> = {
   sig_pilotage: { id: "sig_pilotage", titre: "Pilotage", sur: "Espace de travail", section: "accueil", intro: "Décider, encaisser, suivre les ventes et les stocks.", groupes: [
-    { titre: "Décisions", liens: [L("actions", "Actions requises", "Centre des actions en 5 catégories", "coche"), L("exigences", "Suivi des exigences", "Demandes de la fondatrice et preuves", "liste"), L("core_rapports", "Core · Rapports et tâches", "Rapprochement des rapports et clôtures", "automatisations")] },
+    { titre: "Décisions", liens: [L("brief", "Brief du jour", "Rendez-vous, commandes, retards, décisions", "bellaia"), L("actions", "Actions requises", "Centre des actions en 5 catégories", "coche"), L("exigences", "Suivi des exigences", "Demandes de la fondatrice et preuves", "liste"), L("core_rapports", "Core · Rapports et tâches", "Rapprochement des rapports et clôtures", "automatisations")] },
     { titre: "Finances", liens: [L("caisse", "Caisse", "Encaisser : espèces, carte, chèque ; clôture", "pilotage"), L("finances", "Finances", "Chiffre d'affaires, encaissements, retards", "pilotage"), L("compta", "Comptabilité", "Écritures et exports", "document"), L("administratif", "Documents & factures", "Devis, factures, reçus", "document"), L("workflow_erp", "Suivi des factures", "Circuit de validation", "liste"), L("reductions", "Réductions", "Codes et avantages", "etiquette")] },
     { titre: "Clientèle et ventes", liens: [L("crm", "Clientes", "Fiches clientes", "compte"), L("crm_central", "CRM central", "Vue consolidée", "poles")] },
     { titre: "Stocks et catalogue", liens: [L("stocks", "Stocks", "Seuils et alertes", "boite"), L("stock_central", "Stock central", "Mouvements", "boite"), L("catalogue_admin", "Catalogue", "Produits et prestations", "etiquette")] },
@@ -49,7 +49,7 @@ export const HUBS: Record<string, Hub> = {
     { titre: "Studio", liens: [L("studio", "Studio de création", "Visuels et déclinaisons", "creation"), L("voice_studio", "Voice Studio", "Dictée, lecture, voix", "micro"), L("identite", "Identité visuelle", "Logos et chartes", "etoile")] },
   ] },
   sig_automatisations: { id: "sig_automatisations", titre: "Automatisations", sur: "Espace de travail", section: "accueil", intro: "Ce que Bellaïa surveille et prépare pour vous.", note: "Brief quotidien, relances et détection automatique des tâches terminées : en développement. Rien n'est envoyé ni publié sans votre accord.", groupes: [
-    { titre: "Surveillance", liens: [L("guardian", "Bellaïa Guardian", "Sauvegardes, restauration, sécurité", "verrou"), L("core_rapports", "Bellaïa Core", "Rapports, preuves, tâches", "automatisations"), L("notifications", "Alertes", "Ruptures, échéances, commandes", "cloche"), L("parametres", "Diagnostic", "État de l'application", "pilotage")] },
+    { titre: "Surveillance", liens: [L("brief", "Brief du jour", "Chaque matin, sans IA payante", "automatisations"), L("guardian", "Bellaïa Guardian", "Sauvegardes, restauration, sécurité", "verrou"), L("core_rapports", "Bellaïa Core", "Rapports, preuves, tâches", "automatisations"), L("notifications", "Alertes", "Ruptures, échéances, commandes", "cloche"), L("parametres", "Diagnostic", "État de l'application", "pilotage")] },
     { titre: "Assistante", liens: [L("consignes", "Consignes de l'assistante", "Bibliothèque versionnée", "bellaia"), L("ia", "Conversation écrite", "Échanges écrits avec Bellaïa", "message")] },
   ] },
   sig_poles: { id: "sig_poles", titre: "Pôles", sur: "La maison Bellaïa", section: "poles", intro: "Chaque pôle garde son identité, ses données et ses accès.", groupes: [] },
@@ -75,7 +75,7 @@ export const POLES: { code: string; nom: string; accroche: string; adulte?: bool
 ];
 
 /** Pages propres à Signature (hubs, Import Studio, Bellaïa Play). */
-export const PAGES_SIGNATURE = ["sig_poles", "sig_fichiers", "sig_compte", "sig_pilotage", "sig_organisation", "sig_creation", "sig_automatisations", "import_studio", "jeux", "voix", "guardian", "caisse"];
+export const PAGES_SIGNATURE = ["brief", "sig_poles", "sig_fichiers", "sig_compte", "sig_pilotage", "sig_organisation", "sig_creation", "sig_automatisations", "import_studio", "jeux", "voix", "guardian", "caisse"];
 
 /** Toutes les pages joignables depuis la navigation Signature. */
 export function pagesJoignables(): Set<string> {

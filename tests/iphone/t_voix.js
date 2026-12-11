@@ -77,7 +77,7 @@ const DOUBLURES = () => {
   // Mode continu : l'écoute reprend seule après la réponse
   await T('voix-mode-continu').click();
   await p.evaluate(() => window.__phrases.push('Fais-moi le point')); await T('voix-micro').click();
-  await p.waitForFunction(() => /point du jour|n'ai pas pu lire/i.test([...document.querySelectorAll('[data-test="voix-reponse"]')].pop()?.textContent || ''), null, { timeout: 20000 });
+  await p.waitForFunction(() => /Brief du |point du jour|n'ai pas pu lire|aucune de vos données/i.test([...document.querySelectorAll('[data-test="voix-reponse"]')].pop()?.textContent || ''), null, { timeout: 20000 });
   await p.waitForFunction(() => ['ecoute', 'transcription'].includes(document.querySelector('[data-test="voix"]')?.getAttribute('data-etape')), null, { timeout: 8000 }).catch(() => {});
   t('conversation continue : brief, puis écoute relancée automatiquement', ['ecoute', 'transcription'].includes(await T('voix').getAttribute('data-etape')));
   await T('voix-micro').click(); await T('voix-mode-appuyer').click();

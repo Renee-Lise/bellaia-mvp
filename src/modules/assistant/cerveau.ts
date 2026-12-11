@@ -5,6 +5,7 @@
 // Niveaux : 1 moteur interne (ici) · 2 voix de l'appareil · 3 modèle libre/local (à l'étude) · 4 IA externe (sur autorisation).
 // ═══════════════════════════════════════════════════════════
 import { consulter } from "../../lib/moteurInterne";
+import { composerBrief, lireBrief, texteBrief } from "../autopilot/brief";
 import { COMMANDES, type Intention, type Cible } from "./intentions";
 import { nouveau, confirmationAjout, correspondants, resumer, type Souvenir } from "./memoire";
 
@@ -65,11 +66,13 @@ export async function repondre(i: Intention, ctx: Contexte): Promise<Reponse> {
       return { texte, propositions: ouvrir };
     }
     case "brief": {
-      const textes = await consulterTout(["Quelles actions requises ?", "Qu'est-ce qui est en retard ?", "Quels rendez-vous aujourd'hui ?", "Quelles échéances cette semaine ?", "Quels stocks en rupture ?"], ctx);
+      // Brief Autopilot : 10 rubriques par règles (brief.ts), lu avec le jeton de la personne connectée.
+      const maintenant = ctx.maintenant || new Date();
+      const b = composerBrief(await lireBrief(ctx.lire, maintenant), maintenant);
       const decisions = ctx.souvenirs.filter(s => s.nature === "objectif" || s.nature === "consigne").slice(0, 3);
       const rappel = decisions.length ? `\n\nÀ garder en tête :\n${decisions.map(d => `• ${d.texte}`).join("\n")}` : "";
-      return { texte: (textes.length ? "Voici votre point du jour.\n\n" + textes.join("\n\n") : "Je n'ai pas pu lire vos données pour le point du jour (réseau ou droits). Rien n'est inventé.") + rappel,
-        propositions: [{ libelle: "Ouvrir les actions requises", page: "actions" }, { libelle: "Ouvrir le calendrier", page: "calendrier" }].filter(x => connue(x, ctx.pagesConnues)) };
+      return { texte: texteBrief(b, 3) + rappel,
+        propositions: [{ libelle: "Ouvrir le brief du jour", page: "brief" }, { libelle: "Ouvrir les actions requises", page: "actions" }, { libelle: "Ouvrir le calendrier", page: "calendrier" }].filter(x => connue(x, ctx.pagesConnues)) };
     }
     case "mission": {
       const pr: Proposition = { libelle: "Ouvrir le brouillon de mission", page: "equipe", brouillon: { cle: "bellaia_brouillon_mission", valeur: { titre: i.texte ? i.texte.charAt(0).toUpperCase() + i.texte.slice(1, 120) : "", details: i.texte || "", origine: "Bellaïa (voix)" } } };

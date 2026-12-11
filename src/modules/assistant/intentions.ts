@@ -35,6 +35,7 @@ export type NatureMemoire = "fait" | "preference" | "consigne" | "decision" | "p
 export const ECRANS: [RegExp, Cible][] = [
   [/guardian|securite|tableau de bord de (la )?securite|mes sauvegardes/, { page: "guardian", libelle: "Bellaïa Guardian" }],
   [/\bcaisse\b|encaisser|encaissement/, { page: "caisse", libelle: "Bellaïa Caisse" }],
+  [/\bbrief\b.*\b(ecran|page|ouvr)|ouvr\w* (le |mon )?brief/, { page: "brief", libelle: "Brief du jour" }],
   [/bsh edit|entre deux hommes/, { page: "bsh", libelle: "BSH Edit", bshSection: "bsh_edit" }],
   [/secret stories/, { page: "bsh", libelle: "Secret Stories", bshSection: "secret_stories" }],
   [/secret games|jeux bsh/, { page: "bsh", libelle: "BSH Secret Games", bshSection: "jeux" }],
