@@ -1,6 +1,9 @@
 // Bellaïa Caisse — SIMULATEUR Chromium iPhone 13 (pas un iPhone réel). Catalogue FICTIF servi par page.route.
 // Cas 1 : table de caisse absente (production sans 0165) → mode entraînement, rien n'est enregistré.
 // Cas 2 : table présente (bellaia-test) → ouverture, vente en espèces avec rendu, annulation, clôture.
+// CAISSE_CONFIG=production (compilation VERCEL_ENV=production) : même table présente, la caisse RESTE en entraînement
+// (pas de GO encaissements réels) et AUCUNE écriture de caisse ne part vers la base.
+const PROD = process.env.CAISSE_CONFIG === 'production';
 const { chromium, devices } = require('playwright'); const path = require('path');
 const BASE = process.env.BASE || 'http://localhost:3160'; const MOCK = 'http://localhost:54337';
 const CAP = path.join(__dirname, '../../docs/caisse/captures'); require('fs').mkdirSync(CAP, { recursive: true });
@@ -15,11 +18,11 @@ const PRODUITS = [
 async function lancer(b, tablePresente) {
   const c = await b.newContext({ ...devices['iPhone 13'] });
   await c.addInitScript(([u, tk]) => { localStorage.setItem('bellaia_user', JSON.stringify(u)); localStorage.setItem('bellaia_token', tk); localStorage.setItem('bellaia_expiry', String(Math.floor(Date.now() / 1000) + 7000)); }, [{ id: F, role: 'fondatrice', prenom: 'Renée-Lise' }, jwt(F)]);
-  const memoire = { sessions: [], ventes: [] };
+  const memoire = { sessions: [], ventes: [], ecritures: 0 };
   await c.route('**/rest/v1/catalogue_produits?*', r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(PRODUITS) }));
   await c.route(/\/rest\/v1\/(caisse_sessions|caisse_ventes|rpc\/caisse_cloturer)/, async r => {
     if (!tablePresente) return r.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ code: 'PGRST205', message: "Could not find the table 'public.caisse_sessions' in the schema cache" }) });
-    const u = new URL(r.request().url()); const m = r.request().method();
+    const u = new URL(r.request().url()); const m = r.request().method(); if (m !== 'GET') memoire.ecritures++;
     if (u.pathname.endsWith('caisse_sessions') && m === 'GET') return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(memoire.sessions.filter(s => s.statut === 'ouverte')) });
     if (u.pathname.endsWith('caisse_sessions') && m === 'POST') { const s = { id: 's1', ouverte_le: new Date().toISOString(), statut: 'ouverte', ...JSON.parse(r.request().postData()) }; memoire.sessions.push(s); return r.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify([s]) }); }
     if (u.pathname.endsWith('caisse_ventes') && m === 'GET') return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(u.search.includes('numero=like') ? [] : memoire.ventes) });
@@ -49,11 +52,20 @@ async function lancer(b, tablePresente) {
   t('espèces : rendu 1,50 € et coupures', (await T(p, 'caisse-rendu').innerText()) === '1,50 €' && /1 × 1,00 € \+ 1 × 0,50 €/.test(await T(p, 'caisse-coupures').innerText()));
   await p.screenshot({ path: path.join(CAP, 'caisse_reglement.png') });
   await T(p, 'caisse-valider').click(); await p.waitForSelector('[data-test="caisse-ticket"]');
-  t('ticket d\'entraînement : non enregistré', /n'est pas enregistré/.test(await T(p, 'caisse-ticket').innerText()) && /TOTAL TTC  18,50 €/.test(await T(p, 'caisse-ticket').innerText()));
+  t('ticket d\'entraînement : non enregistré', /n'est pas enregistré/.test(await T(p, 'caisse-ticket').innerText()) && /TOTAL  18,50 €/.test(await T(p, 'caisse-ticket').innerText()));
   t('aucune erreur JavaScript (entraînement)', err.length === 0); if (err.length) console.log(err);
   await c.close();
   // Cas 2 : table présente
-  ({ c, p, err } = await lancer(b, true));
+  let memoire; ({ c, p, err, memoire } = await lancer(b, true));
+  if (PROD) {
+    t('production sans GO : entraînement forcé même si la table existe', /pas encore autorisés en production/.test(await T(p, 'caisse-entrainement').innerText()) && await T(p, 'caisse-ouverture').count() === 0);
+    t('production : pas de bouton pour quitter l\'entraînement', await T(p, 'caisse-bascule-entrainement').count() === 0);
+    await T(p, 'caisse-article').first().click(); await T(p, 'caisse-encaisser').click(); await T(p, 'caisse-billet-2000').click(); await T(p, 'caisse-valider').click(); await p.waitForSelector('[data-test="caisse-ticket"]');
+    t('production : ticket non enregistré, régime de TVA « à confirmer »', /n'est pas enregistré/.test(await T(p, 'caisse-ticket').innerText()) && /Régime de TVA à confirmer/.test(await T(p, 'caisse-ticket').innerText()));
+    t('production : AUCUNE écriture de caisse envoyée à la base', memoire.ecritures === 0);
+    t('aucune erreur JavaScript', err.length === 0); if (err.length) console.log(err);
+    await b.close(); console.log(`RÉSULTAT : ${ok}/${n}`); process.exit(ok === n ? 0 : 1);
+  }
   t('caisse fermée : écran d\'ouverture', await T(p, 'caisse-ouverture').count() === 1);
   await T(p, 'caisse-fond').fill('100'); await T(p, 'caisse-ouvrir').click(); await p.waitForTimeout(500);
   await T(p, 'caisse-article').first().click(); await T(p, 'caisse-article').first().click(); await T(p, 'caisse-article').nth(1).click();
