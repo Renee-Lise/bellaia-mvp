@@ -116,7 +116,7 @@ Ensuite, 0 ligne d'essai restante (vérifié).
 
 ## Sauvegarde après déploiement
 
-Exécution 48750996629, sauvegarde complète. Le verdict est indiqué dans le rapport et dans Guardian (« Dernière sauvegarde validée »).
+Exécution 48750996629, sauvegarde complète : **COMPLET**. 227/227 tables (dont les 4 nouvelles) et 26/26 tables d'authentification ; 0 erreur inattendue ; 0 alerte ouverte. Archive `sauvegarde-2026-12-11-0911-complete`.
 
 ## Chemins sur iPhone (fondatrice)
 

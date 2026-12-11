@@ -18,7 +18,7 @@
 - **A2-0** : `main` avancé de aa16854 à **cf35a27** ; variable `NEXT_PUBLIC_SIGNATURE_FONDATRICE=1` en production. Bellaïa Signature, la voix, Guardian, Import Studio et Bellaïa Play sont **déployés pour la fondatrice** ; les autres rôles sont inchangés.
 - **A2-1** : migrations 0162 et 0163 appliquées, 2 jeux chargés (empreintes et intégrité vérifiées).
 - **A2-2** : migrations 0155 et 0157 appliquées ; 17 documents inchangés.
-- **Sauvegardes** : avant (48680191488, COMPLET), entre A2-1 et A2-2 (48693674918, COMPLET), après (48750996629).
+- **Sauvegardes** : avant (48680191488, COMPLET), entre A2-1 et A2-2 (48693674918, COMPLET), après (48750996629, COMPLET, 227/227 tables).
 - **Statut** : déployé et accessible. **Opérationnel non confirmé** tant que la recette sur iPhone réel n'est pas faite.
 - Preuves : `docs/deploiement/MISE_EN_PRODUCTION_A2_0_1_2_2026-12-11.md`.
 
