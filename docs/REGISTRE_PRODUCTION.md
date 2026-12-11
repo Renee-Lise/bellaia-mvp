@@ -45,7 +45,26 @@
 - **Caisse (A2-7)** : masquée en production (navigation, voix, chargement).
 - **Courrier fiscal** : page dédiée, accessible par Pilotage › Finances › Courrier fiscal.
 
-**Déploiement** : `main` avance rapidement jusqu'à a75185c (déploiement `dpl_B8xHwDi4ELd4gTSLBuNMm3HimYRo`).
+**Déploiements**
+- `main` avance rapidement jusqu'à a75185c : déploiement `dpl_B8xHwDi4ELd4gTSLBuNMm3HimYRo`, READY.
+  - Vérifications : `/api/version` renvoie a75185c ; `/api/cron/brief` et `/api/cron/occasions` refusent sans secret (401) ; aucune erreur d'exécution.
+  - Sauvegarde après déploiement : exécution 48888651416, verdict COMPLET (tables 232/232, auth 26/26, règles de stockage 44/44).
+- Puis jusqu'à 3922135 : déploiement `dpl_Dt41khuv4vKx59cp8MEv2npsTNKt`, pour le Centre des actions relié au brief et à la voix.
+
+**Centre des actions : revue du 12/12/2026**
+- Les 55 actions ouvertes ont été relues.
+- `typescript_lots` est clôturée avec preuve : 0 erreur TypeScript en production ; la preuve est inscrite dans l'historique de l'action.
+- Trois décisions ont été créées :
+  - `a2_11_droits_dangereux` ;
+  - `vercel_usage_commercial` ;
+  - `bsh_carte_sumup`.
+- Motifs mis à jour : panier premium, régime fiscal (courrier prêt), test SumUp, notifications iPhone, fichiers inutilisés.
+- Brief : nouvelle rubrique « Ce que Claude prend en charge » ; « Décisions » liste les interventions personnelles du centre.
+- Commande vocale « traite toutes les tâches… » : affiche seulement les interventions de la fondatrice ; le reste est chiffré par catégorie. Rien n'est exécuté ni clôturé automatiquement.
+- Bug corrigé : la consultation vocale des actions listait aussi les actions terminées (filtre sur des statuts inexistants).
+- Tests :
+  - unitaires : centre 21/21, moteur interne 73/73, intentions 32/32, brief 25/25 ;
+  - simulateur : brief 14/14, configuration déployée 7/7, sans IA 8/8, voix 21/21, Signature 23/23.
 
 **Tests**
 - Unitaires :
