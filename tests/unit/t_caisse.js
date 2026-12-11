@@ -44,7 +44,7 @@ const v = C.creerVente(p, [{ mode: 'especes', montant_centimes: 1850, donne_cent
 t('vente créée', v.id === 'v1' && v.total_centimes === 1850 && v.rendu_centimes === 150 && v.lignes.length === 2);
 t('panier vide : refus', C.creerVente([], [], 'FOOD', 'x', 'x', d).erreur === 'Panier vide');
 t('vente non réglée : refus', /Reste à payer/.test(C.creerVente(p, [{ mode: 'especes', montant_centimes: 100 }], 'FOOD', 'x', 'x', d).erreur));
-const tk = C.ticketTexte(v, "Bella'Food");
+const tk = C.ticketTexte(v, "Bella'Food", "appliquee");
 t('ticket : total, TVA, rendu, mention « non certifié »', /TOTAL TTC  18,50 €/.test(tk) && /dont TVA 10 %/.test(tk) && /Rendu : 1,50 €/.test(tk) && /non certifié/.test(tk) && /Ne vaut pas facture/.test(tk));
 
 // Annulation (jamais de suppression)
@@ -53,6 +53,10 @@ t('annulation = vente inverse liée', a.total_centimes === -1850 && a.annule_ven
 t('annulation : remboursement espèces NET (18,50 €)', a.paiements.length === 1 && a.paiements[0].mode === 'especes' && a.paiements[0].montant_centimes === -1850);
 t('double annulation refusée', /déjà annulée/.test(C.annuler(v, 'v3', 'x', d, new Set(['v1'])).erreur));
 t("une annulation ne s'annule pas", /ne s'annule pas/.test(C.annuler(a, 'v4', 'x', d, new Set()).erreur));
+const tkDef = C.ticketTexte(v, "Bella'Food");
+t('ticket par défaut : régime de TVA « à confirmer », aucun montant de TVA imprimé', /Régime de TVA à confirmer/.test(tkDef) && !/dont TVA/.test(tkDef) && /TOTAL  18,50 €/.test(tkDef));
+const tk294 = C.ticketTexte(v, "Bella'Food", "non_applicable_294");
+t('ticket « TVA non applicable — art. 294 » si confirmé', /TVA non applicable — art\. 294 du CGI/.test(tk294) && !/dont TVA/.test(tk294) && /non certifié/.test(tk294));
 t('ticket d\'annulation marqué', /^.*\nANNULATION — Ticket/.test(C.ticketTexte(a, "Bella'Food")));
 
 // Clôture

@@ -4,12 +4,14 @@
 // Sans la migration 0165 : mode ENTRAÎNEMENT clairement signalé, aucune vente enregistrée.
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { IconeSignature, SIG } from "../signature/IconeSignature";
-import { ajouter, retirer, totaux, regler, creerVente, annuler, cloturer, repartirRendu, numeroVente, ticketTexte, centimesDe, euros, LIBELLE_MODE, MENTION_TICKET,
+import { ajouter, retirer, totaux, regler, creerVente, annuler, cloturer, repartirRendu, numeroVente, ticketTexte, LIBELLE_REGIME_TVA, type RegimeTva, centimesDe, euros, LIBELLE_MODE, MENTION_TICKET,
   type Article, type Ligne, type Paiement, type ModePaiement, type Vente } from "./regles";
 import { CAISSE_REELLE_AUTORISEE } from "@/design/premium";
 import { POLES, chargerArticles, sessionOuverte, ouvrirSession, ventesSession, cloturerSession, rangDuJour, enregistrerVente, CaisseIndisponible, type Pole, type Session } from "./donnees";
 
 const uid = () => (typeof crypto !== "undefined" && (crypto as any).randomUUID ? (crypto as any).randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`);
+// Régime de TVA : « à confirmer » tant que l'expert-comptable ou le SIE n'a pas répondu par écrit (docs/caisse/DOSSIER_FISCAL_CAISSE.md).
+const REGIME_TVA: RegimeTva = "a_confirmer";
 const bouton = (actif = false): React.CSSProperties => ({ minHeight: 48, padding: "0 16px", borderRadius: 14, border: `1px solid ${actif ? SIG.or : SIG.ligneForte}`, background: actif ? SIG.or : "transparent", color: actif ? SIG.nuit : SIG.ivoire, fontFamily: SIG.sans, fontSize: 15, fontWeight: 600, cursor: "pointer" });
 const carte: React.CSSProperties = { borderRadius: 18, background: SIG.nuit2, border: `1px solid ${SIG.ligne}`, padding: 14 };
 
@@ -132,7 +134,7 @@ export default function CaisseTactile() {
             <div style={{ width: 80, textAlign: "right", fontWeight: 600 }}>{euros(l.article.prix_centimes * l.quantite)}</div>
           </div>)}
           <div style={{ display: "flex", justifyContent: "space-between", marginTop: 10, fontSize: 20, fontWeight: 700 }}><span>Total</span><span data-test="caisse-total">{euros(T.total_centimes)}</span></div>
-          <div style={{ fontSize: 12, color: SIG.tresDoux }}>{T.tva.map(x => `TVA ${String(x.taux).replace(".", ",")} % : ${euros(x.tva_centimes)}`).join(" · ")}{T.tva_non_renseignee_centimes ? ` · TVA non renseignée sur ${euros(T.tva_non_renseignee_centimes)}` : ""}</div>
+          <div style={{ fontSize: 12, color: SIG.tresDoux }}>{REGIME_TVA === "appliquee" ? <>{T.tva.map(x => `TVA ${String(x.taux).replace(".", ",")} % : ${euros(x.tva_centimes)}`).join(" · ")}{T.tva_non_renseignee_centimes ? ` · TVA non renseignée sur ${euros(T.tva_non_renseignee_centimes)}` : ""}</> : LIBELLE_REGIME_TVA[REGIME_TVA]}</div>
           <button data-test="caisse-encaisser" disabled={!panier.length} onClick={() => { setPaiements([]); setMode("especes"); setEcran("reglement"); }} style={{ ...bouton(true), width: "100%", marginTop: 12, minHeight: 56, fontSize: 17, opacity: panier.length ? 1 : 0.5 }}>Encaisser {euros(T.total_centimes)}</button>
         </div>
       </div>}
@@ -163,10 +165,10 @@ export default function CaisseTactile() {
       </div>}
 
       {ecran === "ticket" && ticket && <div data-test="caisse-ticket" style={{ ...carte, marginTop: 14 }}>
-        <pre style={{ whiteSpace: "pre-wrap", fontFamily: "ui-monospace, Menlo, monospace", fontSize: 13, lineHeight: 1.5, margin: 0 }}>{ticketTexte(ticket, enseigne)}</pre>
+        <pre style={{ whiteSpace: "pre-wrap", fontFamily: "ui-monospace, Menlo, monospace", fontSize: 13, lineHeight: 1.5, margin: 0 }}>{ticketTexte(ticket, enseigne, REGIME_TVA)}</pre>
         {entrainement && <div style={{ marginTop: 8, color: "#e8c27a", fontSize: 13 }}>Mode entraînement : ce ticket n'est pas enregistré.</div>}
         <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
-          <button onClick={() => partager(ticketTexte(ticket, enseigne))} style={bouton()}>Partager ou copier</button>
+          <button onClick={() => partager(ticketTexte(ticket, enseigne, REGIME_TVA))} style={bouton()}>Partager ou copier</button>
           <button onClick={() => window.print()} style={bouton()}>Imprimer</button>
           <button data-test="caisse-nouvelle-vente" onClick={() => setEcran("vente")} style={{ ...bouton(true), flex: 1 }}>Nouvelle vente</button>
         </div>

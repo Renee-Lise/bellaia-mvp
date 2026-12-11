@@ -115,13 +115,23 @@ export function cloturer(fond_centimes: number, ventes: Vente[], compte_centimes
 }
 
 export const MENTION_TICKET = "Justificatif de vente — logiciel de caisse non certifié (pas d'attestation NF525). Ne vaut pas facture.";
-export function ticketTexte(v: Vente, enseigne: string): string {
+// Régime de TVA affiché sur le ticket : décision de l'expert-comptable ou du SIE (Guyane, art. 294 du CGI).
+// Par défaut « à confirmer » : aucun montant de TVA n'est imprimé tant que le régime n'est pas confirmé par écrit.
+export type RegimeTva = "a_confirmer" | "non_applicable_294" | "appliquee";
+export const LIBELLE_REGIME_TVA: Record<RegimeTva, string> = {
+  a_confirmer: "Régime de TVA à confirmer (Guyane — art. 294 du CGI)",
+  non_applicable_294: "TVA non applicable — art. 294 du CGI",
+  appliquee: "TVA appliquée selon les taux des articles",
+};
+export function ticketTexte(v: Vente, enseigne: string, regime: RegimeTva = "a_confirmer"): string {
   const t = totaux(v.lignes.map(l => ({ article: { id: l.article_id, nom: l.nom, prix_centimes: l.prix_centimes, tva: l.tva, pole: v.pole }, quantite: l.quantite, remise_centimes: l.remise_centimes })));
   const d = new Intl.DateTimeFormat("fr-FR", { timeZone: "America/Cayenne", dateStyle: "short", timeStyle: "short" }).format(new Date(v.cree_le));
   return [enseigne, `${v.annule_vente_id ? "ANNULATION — " : ""}Ticket ${v.numero} · ${d}`, "",
     ...v.lignes.map(l => `${l.quantite} × ${l.nom}  ${euros(l.prix_centimes * l.quantite - l.remise_centimes)}`), "",
-    `TOTAL TTC  ${euros(v.total_centimes)}`,
-    ...t.tva.map(x => `dont TVA ${String(x.taux).replace(".", ",")} % : ${euros(x.tva_centimes)}`),
-    ...(t.tva_non_renseignee_centimes ? [`TVA non renseignée sur ${euros(t.tva_non_renseignee_centimes)}`] : []),
+    `${regime === "appliquee" ? "TOTAL TTC" : "TOTAL"}  ${euros(v.total_centimes)}`,
+    ...(regime === "appliquee" ? [
+      ...t.tva.map(x => `dont TVA ${String(x.taux).replace(".", ",")} % : ${euros(x.tva_centimes)}`),
+      ...(t.tva_non_renseignee_centimes ? [`TVA non renseignée sur ${euros(t.tva_non_renseignee_centimes)}`] : []),
+    ] : [LIBELLE_REGIME_TVA[regime]]),
     ...v.paiements.map(p => `${LIBELLE_MODE[p.mode]} : ${euros(p.montant_centimes)}`), ...(v.rendu_centimes ? [`Rendu : ${euros(v.rendu_centimes)}`] : []), "", MENTION_TICKET].join("\n");
 }
