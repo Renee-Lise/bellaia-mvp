@@ -135,6 +135,16 @@ export function centreDe(a: ActionMin & { titre?: string | null }): Centre {
   if (estTechnique(a)) return "claude";
   return TYPES_CENTRE[classer(a as any).type] || "mes_decisions";
 }
+/** Trace d'une action fermée (« Terminées et vérifiées »), dans cet ordre :
+ *  1. la réponse de clôture (décision de la fondatrice, ou « Clôturée sur preuve… ») ;
+ *  2. la dernière note de l'historique qui cite une preuve.
+ *  null = aucune trace : signalé à l'écran, jamais masqué.
+ *  NB : un déclencheur de la table réécrit l'historique à chaque mise à jour ; la preuve se met donc dans `reponse`. */
+export function preuveDeCloture(a: { reponse?: string | null; historique?: any[] | null }): string | null {
+  if (a.reponse && a.reponse.trim()) return a.reponse.trim();
+  const notes = (Array.isArray(a.historique) ? a.historique : []).map((h: any) => String(h?.note || "")).filter(n => /preuve/i.test(n));
+  return notes.length ? notes[notes.length - 1] : null;
+}
 export function vuesCentre(actions: (ActionMin & { titre?: string | null })[]) {
   const v: Record<Centre, any[]> = { mes_decisions: [], bellaia: [], claude: [], tiers: [], terminees: [] };
   for (const a of actions) v[centreDe(a)].push(a);

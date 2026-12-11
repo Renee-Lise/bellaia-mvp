@@ -49,7 +49,8 @@
 - `main` avance rapidement jusqu'à a75185c : déploiement `dpl_B8xHwDi4ELd4gTSLBuNMm3HimYRo`, READY.
   - Vérifications : `/api/version` renvoie a75185c ; `/api/cron/brief` et `/api/cron/occasions` refusent sans secret (401) ; aucune erreur d'exécution.
   - Sauvegarde après déploiement : exécution 48888651416, verdict COMPLET (tables 232/232, auth 26/26, règles de stockage 44/44).
-- Puis jusqu'à 3922135 : déploiement `dpl_Dt41khuv4vKx59cp8MEv2npsTNKt`, pour le Centre des actions relié au brief et à la voix.
+- Puis jusqu'à 3922135 : déploiement `dpl_Dt41khuv4vKx59cp8MEv2npsTNKt`, READY (vérifié à 23 h 03 UTC), pour le Centre des actions relié au brief et à la voix.
+  - Vérifications : `/api/version` renvoie 3922135 ; `/api/cron/brief` refuse sans secret (401) ; aucune erreur d'exécution.
 
 **Centre des actions : revue du 12/12/2026**
 - Les 55 actions ouvertes ont été relues.
