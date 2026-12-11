@@ -1,0 +1,33 @@
+// Brief Autopilot côté serveur — planification, fermetures, rubriques. Usage : node tests/unit/t_brief_serveur.js
+const path = require('path'); const { charger } = require('./charger_ts');
+const P = charger(path.join(__dirname, '../../src/modules/autopilot/planification.ts'));
+const B = charger(path.join(__dirname, '../../src/modules/autopilot/brief.ts'));
+let ok = 0, n = 0; const t = (nom, v) => { n++; if (v) ok++; else console.log('ÉCHEC', nom); };
+const a = h => new Date(Date.UTC(2026, 11, 12, h + 3, 5)); // h = heure de Guyane, samedi 12/12/2026
+const D = P.REGLAGES_DEFAUT;
+t('défaut : 8 h, pas de soir, notification active, rien d\'inventé', D.heure_matin === 8 && !D.soir_actif && D.notification && D.objectif_ca_mensuel === null);
+t('normalisation : hors bornes → défaut, fermetures filtrées', (() => { const r = P.normaliserReglages({ heure_matin: 3, heure_soir: 30, jours_fermes: { FOOD: [0, 1, 9, 'x'], INCONNU: [2] }, objectif_ca_mensuel: -5 }); return r.heure_matin === 8 && r.heure_soir === 19 && r.jours_fermes.FOOD.join() === '0,1' && !('INCONNU' in r.jours_fermes) && r.objectif_ca_mensuel === null; })());
+t('avant 8 h : rien', P.creneauAExecuter(D, a(7), []) === null);
+t('à 8 h : brief du matin', P.creneauAExecuter(D, a(8), []) === 'matin');
+t('déjà fait : pas de doublon', P.creneauAExecuter(D, a(9), ['matin']) === null);
+t('rattrapage à 10 h si 8 h manqué', P.creneauAExecuter(D, a(10), []) === 'matin');
+t('heure réglée 6 h : prêt dès 6 h', P.creneauAExecuter({ ...D, heure_matin: 6 }, a(6), []) === 'matin');
+t('soir désactivé : rien à 19 h (matin non rattrapé le soir)', P.creneauAExecuter(D, a(19), []) === null);
+t('soir activé : récapitulatif à 19 h, une fois', P.creneauAExecuter({ ...D, soir_actif: true }, a(19), ['matin']) === 'soir' && P.creneauAExecuter({ ...D, soir_actif: true }, a(20), ['matin', 'soir']) === null);
+const R = { ...D, jours_fermes: { FOOD: [6] } };
+t('fermeture : Food fermé le samedi', P.fermeesAujourdhui(R, a(8)).join() === 'FOOD');
+t('notification maintenue si une activité reste ouverte', P.doitNotifier(R, a(8)));
+t('aucune notification si tout est fermé ou si coupée', !P.doitNotifier({ ...D, jours_fermes: { BSH: [6], ODYSSEE: [6], FOOD: [6], STUDIO: [6] } }, a(8)) && !P.doitNotifier({ ...D, notification: false }, a(8)));
+const base = B.composerBrief({ commandes: [], missions: [], actions: [], pieces: [], stocks: [], reservations: [], agenda: [] }, a(8));
+const b1 = P.completerBrief(base, { type: 'matin', reglages: R, maintenant: a(8), sauvegarde: { statut: 'conforme', resume: 'Sauvegarde complète vérifiée', date: '12/12' }, caMois: null });
+t('fermeture annoncée dans le résumé', /Fermé aujourd'hui \(samedi\) : Bella'Food/.test(b1.resume));
+t('rubrique sauvegardes : rapport repris tel quel', b1.sections.find(s => s.cle === 'sauvegardes').elements[0].texte.includes('Sauvegarde complète vérifiée'));
+t('pas de rubrique objectif sans objectif saisi', !b1.sections.some(s => s.cle === 'objectifs'));
+const b2 = P.completerBrief(base, { type: 'soir', reglages: { ...D, objectif_ca_mensuel: 3000 }, maintenant: a(19), sauvegarde: 'illisible', caMois: 1200 });
+t('sauvegardes illisibles : jamais « tout va bien »', /illisible/.test(b2.sections.find(s => s.cle === 'sauvegardes').elements[0].texte));
+t('objectif : 1 200 € sur 3 000 € (40 %)', /1200,00 € encaissés sur 3000,00 € \(40 %\)/.test(b2.sections.find(s => s.cle === 'objectifs').elements[0].texte));
+t('récapitulatif du soir identifié', /^Récapitulatif du soir/.test(b2.resume) && /soir/.test(P.titreNotification(b2, 'soir').titre));
+const b3 = P.completerBrief(base, { type: 'matin', reglages: { ...D, objectif_ca_mensuel: 3000 }, maintenant: a(8), sauvegarde: null, caMois: 'illisible' });
+t('CA illisible : progression inconnue, pas 0 %', /illisible/.test(b3.sections.find(s => s.cle === 'objectifs').elements[0].texte));
+t('notification : urgents comptés', /1 point\(s\) urgent/.test(P.titreNotification(P.completerBrief(base, { type: 'matin', reglages: D, maintenant: a(8), sauvegarde: { statut: 'echec', resume: 'Dernière sauvegarde en échec', date: null }, caMois: null }), 'matin').message));
+console.log(`brief serveur : ${ok}/${n}`); process.exit(ok === n ? 0 : 1);

@@ -5,6 +5,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { SIG } from "../signature/IconeSignature";
 import { composerBrief, lireBrief, texteBrief, jourCayenne, type Brief, type Gravite } from "./brief";
 import { lecteurSupabase } from "@/lib/moteurInterne";
+import ReglagesBrief from "./ReglagesBrief";
 
 const CLE_CACHE = "bellaia_brief_dernier";
 export const CLE_VU = "bellaia_brief_vu";
@@ -76,6 +77,7 @@ export default function BriefDuJour({ onPage }: { onPage?: (page: string) => voi
         {s.elements.length > 4 && <button onClick={() => setOuvertes(o => ({ ...o, [s.cle]: !ouvert }))} style={{ ...btn, minHeight: 36, marginTop: 6, fontSize: 13 }}>{ouvert ? "Réduire" : `Voir les ${s.elements.length}`}</button>}
       </section>;
     })}
+    <ReglagesBrief />
     <div style={{ marginTop: 14, fontSize: 12, color: SIG.tresDoux, lineHeight: 1.4 }}>Calculé par des règles, sans IA payante. Bellaïa prépare des brouillons ; rien n'est envoyé ni modifié sans votre validation.</div>
   </div>;
 }

@@ -14939,11 +14939,12 @@ export default function BellaiaApp() {
     const permis = !!m && pageAutorisee(m) && m !== "voix";
     restaureF.current = roleNav;
     // Route /voix (raccourci iOS « Dis Bellaïa ») : ouverture directe de l'assistante vocale
-    let ouvrirVoix = false; try { const u = new URL(window.location.href); ouvrirVoix = u.searchParams.get("ouvrir") === "voix"; if (ouvrirVoix) { u.searchParams.delete("ouvrir"); window.history.replaceState(window.history.state, "", u.pathname + u.search + u.hash); } } catch {}
+    let ouvrirVoix = false, ouvrirBrief = false; try { const u = new URL(window.location.href); ouvrirVoix = u.searchParams.get("ouvrir") === "voix"; ouvrirBrief = u.searchParams.get("ouvrir") === "brief"; if (ouvrirVoix || ouvrirBrief) { u.searchParams.delete("ouvrir"); window.history.replaceState(window.history.state, "", u.pathname + u.search + u.hash); } } catch {}
     // Autopilot : à la première ouverture du matin (avant la rubrique mémorisée), le brief du jour s'ouvre de lui-même le matin (5 h – 12 h, Cayenne), une fois par jour.
     let vuBrief: string | null = null; try { vuBrief = localStorage.getItem("bellaia_brief_vu"); } catch { /* stockage indisponible */ }
     const cible = ouvrirVoix && premiumF && roleNav === "fondatrice" ? "voix" : permis ? m! : accueil;
-    setActiveF(!ouvrirVoix && premiumF && roleNav === "fondatrice" && briefAOuvrir(vuBrief, new Date()) ? "brief" : cible);
+    // Notification du brief (préparé côté serveur) : /?ouvrir=brief ouvre directement l'écran du brief.
+    setActiveF(!ouvrirVoix && premiumF && roleNav === "fondatrice" && (ouvrirBrief || briefAOuvrir(vuBrief, new Date())) ? "brief" : cible);
     if (permis && m !== accueil) journaliser("ecran_restaure", { module: m! });
   }, [roleNav]);
   useEffect(() => { if (roleNav && restaureF.current === roleNav) { memoriserEcran("f:" + roleNav, activeF); memoriserEcran("dernier", activeF === "bsh" ? "bsh/" + (ecranMemorise("bsh-sec") || "dash") : activeF); } }, [activeF, roleNav]);

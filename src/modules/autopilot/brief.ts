@@ -9,7 +9,7 @@
 
 export type Gravite = "info" | "attention" | "urgent";
 export type Element = { texte: string; page?: string; gravite?: Gravite };
-export type CleSection = "rendez_vous" | "commandes" | "missions" | "echeances" | "retards" | "stocks" | "anomalies" | "bellaia" | "decisions" | "opportunites";
+export type CleSection = "rendez_vous" | "commandes" | "missions" | "echeances" | "retards" | "stocks" | "anomalies" | "bellaia" | "decisions" | "opportunites" | "sauvegardes" | "objectifs";
 export type Section = { cle: CleSection; titre: string; icone: string; etat: "ok" | "indisponible"; elements: Element[]; manquantes?: string[] };
 export type Brief = { date: string; libelleDate: string; genereLe: string; sections: Section[]; resume: string; tablesIllisibles: string[] };
 export type Requete = { id: string; table: string; query: string };
@@ -43,13 +43,14 @@ export function requetesBrief(maintenant: Date): Requete[] {
   ];
 }
 
-const TITRES: Record<CleSection, [string, string]> = {
+type CleBase = Exclude<CleSection, "sauvegardes" | "objectifs">;
+const TITRES: Record<CleBase, [string, string]> = {
   rendez_vous: ["Rendez-vous du jour", "📅"], commandes: ["Commandes en cours", "🛍️"], missions: ["Missions du jour", "🧭"],
   echeances: ["Échéances des 7 prochains jours", "⏳"], retards: ["Tâches en retard", "⚠️"], stocks: ["Stocks à surveiller", "📦"],
   anomalies: ["Anomalies détectées", "🔎"], bellaia: ["Ce que Bellaïa peut préparer", "✨"], decisions: ["Décisions qui vous attendent", "✍️"],
   opportunites: ["Opportunités commerciales", "💡"],
 };
-const SOURCES: Record<CleSection, string[]> = {
+const SOURCES: Record<CleBase, string[]> = {
   rendez_vous: ["reservations", "agenda"], commandes: ["commandes"], missions: ["missions"], echeances: ["missions", "actions", "pieces"],
   retards: ["missions", "actions"], stocks: ["stocks"], anomalies: ["stocks", "commandes", "missions"], bellaia: ["commandes", "stocks", "pieces"],
   decisions: ["actions", "pieces"], opportunites: ["pieces", "commandes", "stocks"],
@@ -65,7 +66,7 @@ export function composerBrief(lignes: Lignes, maintenant: Date): Brief {
   const j = jourCayenne(maintenant), dans7 = ajouterJours(j, 7);
   const L = (id: string): any[] => (Array.isArray(lignes[id]) ? (lignes[id] as any[]) : []);
   const illisibles = Object.keys(LIBELLE_TABLE).filter(id => id in lignes && lignes[id] === null);
-  const S: Record<CleSection, Element[]> = { rendez_vous: [], commandes: [], missions: [], echeances: [], retards: [], stocks: [], anomalies: [], bellaia: [], decisions: [], opportunites: [] };
+  const S: Record<CleBase, Element[]> = { rendez_vous: [], commandes: [], missions: [], echeances: [], retards: [], stocks: [], anomalies: [], bellaia: [], decisions: [], opportunites: [] };
 
   // 1. Rendez-vous et agenda du jour
   L("reservations").filter(r => !/annul/i.test(r.statut || "")).forEach(r => S.rendez_vous.push({ texte: `${heure(r.date_rdv)} — ${r.prestation || "Rendez-vous"}${r.client_nom ? " · " + r.client_nom : ""}${r.lieu ? " · " + r.lieu : ""}`, page: "calendrier" }));
@@ -136,7 +137,7 @@ export function composerBrief(lignes: Lignes, maintenant: Date): Brief {
   const reservables = stocks.filter(s => s.mode_commercial === "precommande" || s.mode_commercial === "sur_commande");
   if (reservables.length) S.opportunites.push({ texte: `${reservables.length} article(s) proposés en précommande ou sur commande : à mettre en avant`, page: "stocks" });
 
-  const sections: Section[] = (Object.keys(TITRES) as CleSection[]).map(cle => {
+  const sections: Section[] = (Object.keys(TITRES) as CleBase[]).map(cle => {
     const manquantes = SOURCES[cle].filter(id => illisibles.includes(id));
     const toutesIllisibles = SOURCES[cle].every(id => illisibles.includes(id) || !(id in lignes));
     return { cle, titre: TITRES[cle][0], icone: TITRES[cle][1], etat: toutesIllisibles && cle !== "anomalies" ? "indisponible" : "ok", elements: S[cle], ...(manquantes.length ? { manquantes: manquantes.map(m => LIBELLE_TABLE[m]) } : {}) };
