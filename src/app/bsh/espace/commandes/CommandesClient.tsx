@@ -14,7 +14,6 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { BSH_PALETTE as C, BSH_FONT_DISPLAY as DISPLAY, BSH_FONT_BODY as BODY } from "../../bshTokens";
 import { useBshEspace, espaceFetch } from "../useBshEspace";
-import { etapeSuivi } from "@/modules/boutique/commandeBsh";
 
 interface Commande {
   id: string;
@@ -25,7 +24,14 @@ interface Commande {
   statut: string | null;
   statut_suivi: string | null;
   created_at: string | null;
+  /** Commandes du panier BSH : état calculé par le serveur (paiements confirmés par SumUp uniquement). */
+  etat?: { code: string; libelle: string; detail?: string; paiementPossible: boolean; reste: number };
 }
+
+const INDEX_CODE: Record<string, number> = {
+  en_attente_paiement: 0, paiement_en_cours: 0, confirmee: 1, payee: 2,
+  en_preparation: 3, disponible_retrait: 4, expediee: 4, terminee: 5,
+};
 
 const ETAPES = [
   { label: "Demande reçue", ico: "📩" },
@@ -68,16 +74,17 @@ export default function CommandesClient() {
       // anciens paiements Stripe (stripe_payment_intents) et commandes du panier BSH (bellaia_commandes, 12/12).
       const [res, res2] = await Promise.all([
         espaceFetch(token, "stripe_payment_intents?module=eq.BSH&select=id,commande_id,description,items_json,montant_total_cts,statut,statut_suivi,created_at&order=created_at.desc&limit=50"),
-        espaceFetch(token, "bellaia_commandes?bu=eq.BSH&select=id,reference,statut,total,lignes,created_at&order=created_at.desc&limit=50"),
+        fetch("/api/bsh/commandes/mes-commandes", { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" }),
       ]);
       if (!actif) return;
       if (!res.ok && !res2.ok) { setCommandes(null); return; }
       const a: Commande[] = res.ok ? await res.json() : [];
-      const b: Commande[] = res2.ok ? ((await res2.json()) as any[]).map((c) => ({
+      const b: Commande[] = res2.ok ? (((await res2.json())?.commandes || []) as any[]).map((c) => ({
         id: c.id, commande_id: c.reference, description: null,
         items_json: (Array.isArray(c.lignes) ? c.lignes : []).map((l: any) => ({ nom: l.libelle, qty: l.qte })),
         montant_total_cts: Math.round(Number(c.total || 0) * 100),
-        statut: /ANNUL/i.test(c.statut || "") ? "canceled" : null, statut_suivi: etapeSuivi(c.statut), created_at: c.created_at,
+        statut: null, statut_suivi: c.libelle, created_at: c.created_at,
+        etat: { code: c.code, libelle: c.libelle, detail: c.detail, paiementPossible: !!c.paiementPossible, reste: Number(c.reste) || 0 },
       })) : [];
       setCommandes([...a, ...b].sort((x, y) => String(y.created_at || "").localeCompare(String(x.created_at || ""))));
     })();
@@ -165,7 +172,7 @@ export default function CommandesClient() {
         ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
             {commandes.map((c) => (
-              <CommandeCard key={c.id} c={c} />
+              <CommandeCard key={c.id} c={c} token={etat.statut === "connectee" ? etat.token : ""} />
             ))}
           </div>
         )}
@@ -174,7 +181,22 @@ export default function CommandesClient() {
   );
 }
 
-function CommandeCard({ c }: { c: Commande }) {
+function CommandeCard({ c, token }: { c: Commande; token: string }) {
+  const [paiement, setPaiement] = useState<{ enCours: boolean; message: string | null }>({ enCours: false, message: null });
+  // Reprise du paiement de CETTE commande : aucune nouvelle commande ; le serveur relit le montant et réutilise
+  // un lien SumUp encore valide. La commande ne passe « Payée » qu'après confirmation de SumUp.
+  async function reprendrePaiement() {
+    if (paiement.enCours || !c.commande_id) return;
+    setPaiement({ enCours: true, message: "Ouverture du paiement sécurisé…" });
+    try {
+      const r = await fetch("/api/payments/sumup/create-checkout", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ source: "commande", reference: c.commande_id, option: "total" }) });
+      const j = await r.json().catch(() => ({}));
+      if (r.ok && j?.url) { window.location.href = j.url; return; }
+      setPaiement({ enCours: false, message: j?.error || "Le paiement en ligne n'est pas disponible pour le moment. Votre commande reste enregistrée." });
+    } catch {
+      setPaiement({ enCours: false, message: "Connexion impossible : votre commande reste enregistrée, réessayez plus tard." });
+    }
+  }
   const items = Array.isArray(c.items_json) ? c.items_json : [];
   const produit =
     items.length > 0
@@ -204,7 +226,21 @@ function CommandeCard({ c }: { c: Commande }) {
       <div style={{ fontSize: 13, color: C.cream, marginBottom: 4 }}>{produit}</div>
       <div style={{ fontFamily: DISPLAY, fontSize: 16, color: C.goldL, marginBottom: 14 }}>{montant} €</div>
 
-      {annulee ? (
+      {c.etat ? (
+        <>
+          <div data-test="commande-statut" style={{ fontSize: 12, color: c.etat.code === "annulee" || c.etat.code === "remboursee" ? "#f87171" : C.goldL, marginBottom: 6 }}>
+            {c.etat.libelle}{c.etat.detail ? ` · ${c.etat.detail}` : ""}
+          </div>
+          {c.etat.code === "annulee" || c.etat.code === "remboursee" ? null : <Frise etapeActuelle={INDEX_CODE[c.etat.code] ?? 0} />}
+          {c.etat.paiementPossible && token ? (
+            <button data-test="reprendre-paiement" onClick={reprendrePaiement} disabled={paiement.enCours}
+              style={{ marginTop: 12, background: C.gold, color: C.night, border: 0, borderRadius: 2, padding: "9px 16px", fontSize: 12, cursor: paiement.enCours ? "wait" : "pointer", opacity: paiement.enCours ? 0.6 : 1 }}>
+              {paiement.enCours ? "Ouverture…" : `Reprendre le paiement · ${c.etat.reste.toFixed(2).replace(".", ",")} €`}
+            </button>
+          ) : null}
+          {paiement.message ? <div data-test="paiement-message" style={{ marginTop: 8, fontSize: 11, color: C.muted }}>{paiement.message}</div> : null}
+        </>
+      ) : annulee ? (
         <BandeauEtat couleur="#f87171" texte="Commande annulée." />
       ) : problemePaiement ? (
         <BandeauEtat couleur="#f87171" texte={problemePaiement} />

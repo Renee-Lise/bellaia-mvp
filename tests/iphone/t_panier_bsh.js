@@ -61,7 +61,7 @@ const etatBase = async () => (await fetch(MOCK + '/rest/v1/etat_test_panier')).j
   // Historique
   await p.goto(BASE + '/bsh/espace/commandes'); await p.waitForTimeout(2500);
   const hist = await p.evaluate(() => document.body.innerText);
-  t('historique : la commande apparaît avec « Demande reçue »', hist.includes(r1.d.reference) && /Demande reçue/.test(hist));
+  t('historique : la commande apparaît « En attente de paiement » (jamais « payée » sans SumUp)', hist.includes(r1.d.reference) && /En attente de paiement/.test(hist) && !/Payée/.test(hist));
   // Paiement en ligne : honnête quand SumUp n'est pas configuré
   await p.goto(BASE + '/bsh/espace/panier'); await p.waitForTimeout(1500);
   await p.evaluate(async ([j]) => { await fetch('http://localhost:54337/rest/v1/panier_items', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + j }, body: JSON.stringify({ stock_id: '11111111-0000-4000-8000-000000000003', quantite: 1 }) }); }, [jwt(CLIENTE)]);
@@ -71,6 +71,27 @@ const etatBase = async () => (await fetch(MOCK + '/rest/v1/etat_test_panier')).j
   await p.waitForFunction(() => !/Ouverture/.test(document.querySelector('[data-test="bsh-paiement-message"]')?.textContent || 'Ouverture'), null, { timeout: 30000 }).catch(() => {});
   console.log('   message paiement :', await T('bsh-paiement-message').innerText());
   t('carte en ligne indisponible : message honnête, commande conservée', /indisponible|injoignable/.test(await T('bsh-paiement-message').innerText()) && /reste enregistrée/.test(await T('bsh-paiement-message').innerText()));
+  // Reprise du paiement depuis l'historique : même commande, aucune nouvelle commande
+  const avantReprise = (await etatBase()).commandes.length;
+  await p.goto(BASE + '/bsh/espace/commandes'); await p.waitForSelector('[data-test="reprendre-paiement"]', { timeout: 20000 });
+  t('commande carte non réglée : bouton « Reprendre le paiement »', await T('reprendre-paiement').count() >= 1);
+  await T('reprendre-paiement').first().click(); await p.waitForSelector('[data-test="paiement-message"]', { timeout: 20000 });
+  await p.waitForFunction(() => !/Ouverture/.test(document.querySelector('[data-test="paiement-message"]')?.textContent || 'Ouverture'), null, { timeout: 30000 }).catch(() => {});
+  t('reprise : message honnête si SumUp indisponible, aucune commande créée', /indisponible|configur|reste enregistrée/i.test(await T('paiement-message').first().innerText()) && (await etatBase()).commandes.length === avantReprise);
+  await p.screenshot({ path: path.join(CAP, 'bsh_historique_reprise.png') });
+  // Paiement confirmé par le serveur (simulation du webhook SumUp vérifié) → « Payée », plus de bouton, plus de second paiement
+  const cmdCarte = (await etatBase()).commandes.find(x => /Carte bancaire en ligne/.test(x.notes || ''));
+  await fetch(MOCK + '/rest/v1/etat_test_paiement', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ commande_id: cmdCarte.id, statut: 'reçu', montant: cmdCarte.total }) });
+  await p.reload(); await p.waitForTimeout(2500);
+  const carte = p.locator('div', { hasText: cmdCarte.reference }).last();
+  const hist2 = await p.evaluate(() => document.body.innerText);
+  t('paiement confirmé : « Payée » affiché', /Payée/.test(hist2));
+  const reprise = await p.evaluate(async ([ref, j]) => { const r = await fetch('/api/payments/sumup/create-checkout', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + j }, body: JSON.stringify({ source: 'commande', reference: ref, option: 'total' }) }); return { s: r.status, d: await r.json() }; }, [cmdCarte.reference, jwt(CLIENTE)]);
+  t('commande réglée : second paiement refusé par le serveur', reprise.s === 409 && reprise.d.code === 'DEJA_REGLEE');
+  // Isolement : une autre cliente ne voit aucune commande de celle-ci
+  const autre = await p.evaluate(async ([j]) => { const r = await fetch('/api/bsh/commandes/mes-commandes', { headers: { Authorization: 'Bearer ' + j } }); return r.json(); }, [jwt('00000000-0000-0000-0000-0000000000c0')]);
+  t('isolement : un autre compte connecté, 0 commande', Array.isArray(autre.commandes) && autre.commandes.length === 0);
+  t('historique : aucun lien ni identifiant SumUp renvoyé', !/lien_paiement|provider_ref|checkout/.test(JSON.stringify(autre)));
   t('pas de défilement horizontal (390 px)', await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
   t('aucune erreur JavaScript', err.length === 0); if (err.length) console.log(err);
   await b.close(); console.log(`RÉSULTAT : ${ok}/${n}`); process.exit(ok === n ? 0 : 1);

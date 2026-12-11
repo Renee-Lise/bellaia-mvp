@@ -1,0 +1,27 @@
+// Statuts des commandes BSH (A2-8). Usage : node tests/unit/t_statuts_commande.js
+const path = require('path'); const { charger } = require('./charger_ts');
+const S = charger(path.join(__dirname, '../../src/modules/boutique/statutsCommande.ts'));
+let ok = 0, n = 0; const t = (nom, v) => { n++; if (v) ok++; else console.log('ÉCHEC', nom); };
+const M = new Date('2026-12-12T15:00:00Z'); const il = min => new Date(M.getTime() - min * 60000).toISOString();
+const e = (statutCommande, paiements, mode = 'carte_en_ligne', total = 50) => S.statutCommandeBsh({ statutCommande, total, mode, paiements, maintenant: M });
+t('10 statuts distincts', Object.keys(S.LIBELLES_STATUT).length === 10 && new Set(Object.values(S.LIBELLES_STATUT)).size === 10);
+t('nouvelle commande carte : en attente de paiement, paiement possible', e('BROUILLON', []).code === 'en_attente_paiement' && e('BROUILLON', []).paiementPossible);
+t('lien SumUp récent non confirmé : paiement en cours (reprise possible, même commande)', e('BROUILLON', [{ statut: 'en_attente', montant: 50, created_at: il(5) }]).code === 'paiement_en_cours' && e('BROUILLON', [{ statut: 'en_attente', montant: 50, created_at: il(5) }]).paiementPossible);
+t('lien ancien non confirmé : retour en attente de paiement', e('BROUILLON', [{ statut: 'en_attente', montant: 50, created_at: il(90) }]).code === 'en_attente_paiement');
+t('paiement échoué : en attente + reprise proposée', /reprendre/.test(e('BROUILLON', [{ statut: 'annulé', montant: 50, created_at: il(5) }]).detail) && e('BROUILLON', [{ statut: 'annulé', montant: 50, created_at: il(5) }]).paiementPossible);
+t('payée SEULEMENT avec un paiement « reçu » couvrant le total', e('BROUILLON', [{ statut: 'reçu', montant: 50 }]).code === 'payee' && !e('BROUILLON', [{ statut: 'reçu', montant: 50 }]).paiementPossible);
+t('statut « PAYE » saisi sans paiement confirmé : jamais « Payée »', e('PAYE', []).code !== 'payee');
+t('paiement partiel : pas payée, reste calculé', e('BROUILLON', [{ statut: 'reçu', montant: 20 }]).code === 'en_attente_paiement' && e('BROUILLON', [{ statut: 'reçu', montant: 20 }]).reste === 30);
+t('montant reçu inférieur au total : pas payée', e('BROUILLON', [{ statut: 'reçu', montant: 49.99 }]).code !== 'payee');
+t('confirmée + réglée', e('CONFIRMEE', [{ statut: 'reçu', montant: 50 }]).code === 'confirmee' && e('CONFIRMEE', [{ statut: 'reçu', montant: 50 }]).detail === 'réglée');
+t('en préparation', e('EN_PREPARATION', [{ statut: 'reçu', montant: 50 }]).code === 'en_preparation');
+t('disponible au retrait, règlement au retrait', e('DISPONIBLE_RETRAIT', [], 'au_retrait').code === 'disponible_retrait' && e('DISPONIBLE_RETRAIT', [], 'au_retrait').detail === 'règlement au retrait' && !e('DISPONIBLE_RETRAIT', [], 'au_retrait').paiementPossible);
+t('expédiée', e('EXPEDIEE', [{ statut: 'reçu', montant: 50 }]).code === 'expediee');
+t('terminée (LIVRE)', e('LIVRE', [{ statut: 'reçu', montant: 50 }]).code === 'terminee');
+t('annulée : aucun paiement possible', e('ANNULEE', []).code === 'annulee' && !e('ANNULEE', []).paiementPossible);
+t('remboursée', e('BROUILLON', [{ statut: 'remboursé', montant: 50 }]).code === 'remboursee' && e('REMBOURSEE', []).code === 'remboursee');
+t('virement / au retrait : pas de bouton carte', !e('BROUILLON', [], 'virement').paiementPossible && !e('BROUILLON', [], 'au_retrait').paiementPossible);
+t('mode lu dans les notes serveur', S.modeDepuisNotes("Commande boutique BSH · règlement : Carte bancaire en ligne") === 'carte_en_ligne' && S.modeDepuisNotes("règlement : Au retrait") === 'au_retrait' && S.modeDepuisNotes('') === 'inconnu');
+t('mode inconnu : jamais de bouton de paiement', !e('BROUILLON', [], 'inconnu').paiementPossible);
+t('total nul : jamais « payée »', e('BROUILLON', [], 'carte_en_ligne', 0).code !== 'payee');
+console.log(`statuts commande : ${ok}/${n}`); process.exit(ok === n ? 0 : 1);

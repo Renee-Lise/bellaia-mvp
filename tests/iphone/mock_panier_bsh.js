@@ -16,7 +16,7 @@ const ETAT = {
     { id: 'p4', user_id: CLIENTE, stock_id: ID.retire, quantite: 1, created_at: '2026-12-12T10:00:01Z' },
     { id: 'pX', user_id: '99999999-0000-0000-0000-00000000000b', stock_id: ID.dispo, quantite: 7, created_at: '2026-12-12T09:00:00Z' },
   ],
-  commandes: [], ecrituresStocks: 0,
+  commandes: [], paiements: [], ecrituresStocks: 0,
 };
 const ids = v => (v || '').replace(/^in\.\(/, '').replace(/\)$/, '').split(',').map(x => x.replace(/"/g, '').trim()).filter(Boolean);
 const val = (u, k) => (u.searchParams.get(k) || '').replace(/^eq\./, '');
@@ -49,10 +49,17 @@ async function gerer(t, q, u, sub, corps) {
     if (q.method === 'POST') { const b = await corps(q); if (ETAT.commandes.some(c => c.idempotency_key && c.idempotency_key === b.idempotency_key)) return { status: 409, body: { code: '23505', message: 'duplicate key' } };
       const c = { id: 'cmd-' + (ETAT.commandes.length + 1), created_at: new Date().toISOString(), total_verifie: service ? true : false, ...b }; ETAT.commandes.push(c); return rep([c], 201); }
     let l = ETAT.commandes.filter(c => service || c.created_by === sub);
-    for (const k of ['idempotency_key', 'reference', 'bu']) { const v = val(u, k); if (v) l = l.filter(c => String(c[k]) === v); }
+    for (const k of ['idempotency_key', 'reference', 'bu', 'created_by']) { const v = val(u, k); if (v) l = l.filter(c => String(c[k]) === v); }
     return rep(l);
   }
-  if (t === 'payments') return rep([]);
+  if (t === 'etat_test_paiement') { const b = await corps(q); ETAT.paiements.push({ created_at: new Date().toISOString(), ...b }); return { status: 201, body: b }; }
+  if (t === 'payments') { // lecture serveur seulement (clé de service) ; jamais lisible par une cliente
+    if (!service) return rep([]);
+    let l = ETAT.paiements; const cid = u.searchParams.get('commande_id');
+    if (cid) l = cid.startsWith('in.') ? l.filter(x => ids(cid).includes(x.commande_id)) : l.filter(x => x.commande_id === val(u, 'commande_id'));
+    const st = val(u, 'statut'); if (st) l = l.filter(x => x.statut === st);
+    if (q.method === 'POST') return rep([{ id: 'pmt-x' }], 201);
+    return rep(l); }
   if (t === 'prochaine_reference') { const b = await corps(q); ETAT.ref = (ETAT.ref || 0) + 1; return { status: 200, body: `${b?.p_prefixe || 'X'}-2026-${String(ETAT.ref).padStart(4, '0')}` }; }
   return null;
 }

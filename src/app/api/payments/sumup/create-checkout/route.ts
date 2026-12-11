@@ -108,10 +108,19 @@ export async function POST(req: NextRequest) {
     if (!cmd || (!qui.staff && cmd.created_by !== qui.id)) return refus(404, "Commande introuvable.", "COMMANDE_INTROUVABLE");
     if (cmd.total_verifie === false) return refus(409, "Le montant de cette commande doit d'abord être confirmé par Bella'Studio.", "TOTAL_A_VERIFIER");
     if (["ANNULE", "ANNULEE", "LIVRE", "PAYE"].includes(String(cmd.statut || "").toUpperCase())) return refus(409, "Cette commande ne peut plus être réglée.", "COMMANDE_CLOSE");
+    // Paiements déjà confirmés par SumUp (écrits par le serveur) : une commande réglée ne se paie jamais deux fois.
+    const { data: recus, error: eRecus } = await SB.from("payments").select("montant,statut").eq("commande_id", cmd.id).eq("statut", "reçu");
+    if (eRecus) return refus(503, "Vérification des paiements impossible pour le moment.", "PAIEMENTS_ILLISIBLES");
+    const dejaRegle = (recus || []).reduce((n: number, p: any) => n + Math.round(Number(p.montant) * 100), 0);
+    if (dejaRegle > 0 && dejaRegle >= Math.round(Number(cmd.total) * 100)) return refus(409, "Cette commande est déjà réglée.", "DEJA_REGLEE");
     const total = Math.round(Number(cmd.total) * 100), acompte = Math.round(Number(cmd.acompte) * 100);
     const solde = Math.round(Number(cmd.solde ?? (Number(cmd.total) - (cmd.acompte_paye ? Number(cmd.acompte) : 0))) * 100);
     if (option === "acompte" && (cmd.acompte_paye || !(acompte > 0))) return refus(409, "Aucun acompte à régler.", "ACOMPTE_INDISPONIBLE");
-    const centimes = option === "total" ? (cmd.acompte_paye ? solde : total) : option === "acompte" ? acompte : solde;
+    // Si l'acompte a été pointé par Bella'Studio (acompte_paye), « solde » en tient déjà compte : on ne retranche
+    // les paiements confirmés que dans l'autre cas, pour ne jamais les déduire deux fois.
+    const brut = option === "total" ? (cmd.acompte_paye ? solde : total) : option === "acompte" ? acompte : solde;
+    const centimes = option === "acompte" || cmd.acompte_paye ? brut : Math.max(0, brut - dejaRegle);
+    if (!(centimes > 0)) return refus(409, "Aucun montant restant à régler.", "DEJA_REGLEE");
     calc = { centimes, univers: UNIVERS_OK.includes(String(cmd.bu)) ? String(cmd.bu) : "GENERAL", commande_ref: reference, commande_id: cmd.id,
       description: `${option === "acompte" ? "Acompte" : option === "solde" ? "Solde" : "Règlement"} commande ${reference}`, detail: { option } };
   } else if (source === "billet") {
