@@ -67,9 +67,17 @@ export function completerBrief(b: Brief, o: { type: TypeBrief; reglages: Reglage
   return { ...b, sections, resume: prefixe + b.resume };
 }
 
-/** Faut-il notifier ? Jamais si les notifications sont coupées ou si toutes les activités sont fermées. */
-export function doitNotifier(r: Reglages, maintenant: Date): boolean {
-  return r.notification && fermeesAujourdhui(r, maintenant).length < ACTIVITES.length;
+/** Le brief contient-il une alerte urgente de sécurité (sauvegardes, Guardian) ? */
+export function alerteSecuriteUrgente(b: Brief): boolean {
+  return b.sections.some(s => (s.cle === "sauvegardes" || s.cle === "anomalies") && s.elements.some(e => e.gravite === "urgent"));
+}
+
+/** Faut-il notifier ? Jamais si les notifications sont coupées. Un jour où toutes les activités sont fermées,
+ *  seule une alerte urgente de sécurité déclenche la notification (elle n'est jamais masquée). */
+export function doitNotifier(r: Reglages, maintenant: Date, b?: Brief): boolean {
+  if (!r.notification) return false;
+  if (fermeesAujourdhui(r, maintenant).length < ACTIVITES.length) return true;
+  return !!b && alerteSecuriteUrgente(b);
 }
 
 export function titreNotification(b: Brief, type: TypeBrief): { titre: string; message: string } {

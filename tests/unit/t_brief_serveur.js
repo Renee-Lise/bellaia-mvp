@@ -27,6 +27,12 @@ const b2 = P.completerBrief(base, { type: 'soir', reglages: { ...D, objectif_ca_
 t('sauvegardes illisibles : jamais « tout va bien »', /illisible/.test(b2.sections.find(s => s.cle === 'sauvegardes').elements[0].texte));
 t('objectif : 1 200 € sur 3 000 € (40 %)', /1200,00 € encaissés sur 3000,00 € \(40 %\)/.test(b2.sections.find(s => s.cle === 'objectifs').elements[0].texte));
 t('récapitulatif du soir identifié', /^Récapitulatif du soir/.test(b2.resume) && /soir/.test(P.titreNotification(b2, 'soir').titre));
+const TF = { ...D, jours_fermes: { BSH: [6], ODYSSEE: [6], FOOD: [6], STUDIO: [6] } };
+const bUrg = P.completerBrief(base, { type: 'matin', reglages: TF, maintenant: a(8), sauvegarde: { statut: 'critique', resume: 'Sauvegarde en échec', date: '12/12' }, caMois: null });
+t('tout fermé + alerte urgente de sécurité : notification maintenue', P.alerteSecuriteUrgente(bUrg) && P.doitNotifier(TF, a(8), bUrg));
+t('tout fermé sans alerte urgente : pas de notification', !P.doitNotifier(TF, a(8), P.completerBrief(base, { type: 'matin', reglages: TF, maintenant: a(8), sauvegarde: { statut: 'conforme', resume: 'ok', date: null }, caMois: null })));
+t('notifications coupées : même une alerte urgente ne notifie pas', !P.doitNotifier({ ...TF, notification: false }, a(8), bUrg));
+t('alerte urgente visible dans le brief d\'un jour fermé', bUrg.sections.find(s => s.cle === 'sauvegardes').elements[0].gravite === 'urgent');
 const b3 = P.completerBrief(base, { type: 'matin', reglages: { ...D, objectif_ca_mensuel: 3000 }, maintenant: a(8), sauvegarde: null, caMois: 'illisible' });
 t('CA illisible : progression inconnue, pas 0 %', /illisible/.test(b3.sections.find(s => s.cle === 'objectifs').elements[0].texte));
 t('notification : urgents comptés', /1 point\(s\) urgent/.test(P.titreNotification(P.completerBrief(base, { type: 'matin', reglages: D, maintenant: a(8), sauvegarde: { statut: 'echec', resume: 'Dernière sauvegarde en échec', date: null }, caMois: null }), 'matin').message));

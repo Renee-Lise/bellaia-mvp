@@ -63,7 +63,7 @@ export default function ReglagesBrief() {
       {!hist.length ? <div style={{ fontSize: 13, color: SIG.tresDoux, marginTop: 6 }}>Aucun brief préparé côté serveur pour l'instant.</div>
         : hist.map(h => <div key={h.id} style={{ borderTop: `1px solid ${SIG.ligne}`, marginTop: 8, paddingTop: 8 }}>
           <button onClick={() => setOuvert(o => (o === h.id ? null : h.id))} style={{ width: "100%", textAlign: "left", background: "none", border: "none", color: SIG.ivoire, fontFamily: SIG.sans, fontSize: 14, padding: 0 }}>
-            <strong>{h.jour.split("-").reverse().join("/")} · {h.type === "soir" ? "soir" : "matin"}</strong>{h.notifie_le ? " · notifié" : ""}<div style={{ fontSize: 12, color: SIG.doux, marginTop: 2 }}>{h.resume}</div></button>
+            <strong>{h.jour.split("-").reverse().join("/")} · {h.type === "soir" ? "soir" : "matin"}</strong>{h.notifie_le ? " · notification acceptée par le service" : " · non notifié"}<div style={{ fontSize: 12, color: SIG.doux, marginTop: 2 }}>{h.resume}</div></button>
           {ouvert === h.id && <pre style={{ whiteSpace: "pre-wrap", fontFamily: SIG.sans, fontSize: 13, color: SIG.ivoire, margin: "8px 0 0" }}>{h.texte}</pre>}
         </div>)}
     </section>

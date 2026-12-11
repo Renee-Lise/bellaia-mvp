@@ -63,11 +63,14 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ ok: false, raison: "Brief non enregistré." }, { status: 500 });
   }
   let notifie = false;
-  if (doitNotifier(reglages, maintenant)) {
+  if (doitNotifier(reglages, maintenant, brief)) {
     const n = titreNotification(brief, type);
-    await envoyerPushFondatrice({ titre: n.titre, message: n.message, url: "/?ouvrir=brief", tag: `brief_${type}_${jour}` });
-    await SB.from("bellaia_briefs").update({ notifie_le: new Date().toISOString() }).eq("id", cree!.id);
-    notifie = true;
+    // « Envoyée » uniquement si le service de notification a accepté au moins un envoi.
+    const acceptes = await envoyerPushFondatrice({ titre: n.titre, message: n.message, url: "/?ouvrir=brief", tag: `brief_${type}_${jour}` });
+    if (acceptes > 0) {
+      await SB.from("bellaia_briefs").update({ notifie_le: new Date().toISOString() }).eq("id", cree!.id);
+      notifie = true;
+    }
   }
   return NextResponse.json({ ok: true, action: "prepare", jour, type, notifie, tablesIllisibles: brief.tablesIllisibles.length });
 }
