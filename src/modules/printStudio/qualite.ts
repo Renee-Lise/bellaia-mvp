@@ -1,0 +1,65 @@
+// ═══════════════════════════════════════════════════════════
+// Bellaïa Print Studio — contrôles qualité et statuts (règles pures, testées).
+// Un support n'est jamais « validé » s'il contient : champ obligatoire vide, QR code sans destination vérifiée,
+// coordonnée non officielle, allégation non vérifiée, texte trop petit pour être lu, élément hors zone sûre.
+// Les informations alimentaires obligatoires manquantes BLOQUENT la validation (jamais inventées).
+// ═══════════════════════════════════════════════════════════
+
+export type Statut = "brouillon" | "a_completer" | "a_verifier" | "valide" | "pret_a_imprimer" | "archive";
+export const LIBELLES_STATUT: Record<Statut, string> = {
+  brouillon: "Brouillon", a_completer: "À compléter", a_verifier: "À vérifier", valide: "Validé", pret_a_imprimer: "Prêt à imprimer", archive: "Archivé",
+};
+
+export type Champ = { cle: string; libelle: string; valeur: string | null; obligatoire?: boolean; source?: string };
+export type Qr = { destination: string | null; verifie: boolean; libelle?: string };
+export type Element = { id: string; x: number; y: number; l: number; h: number; tailleTexteMm?: number };
+export type SupportAControler = {
+  marque: string; categorie: string; largeur: number; hauteur: number; zoneSure?: number;
+  champs: Champ[]; qr?: Qr | null; telephones?: string[]; textes?: string[]; elements?: Element[];
+  alimentaire?: boolean;
+};
+export type Anomalie = { gravite: "bloquant" | "a_verifier"; message: string };
+
+/** Numéros officiels communiqués par la fondatrice (les anciens numéros des visuels ne sont jamais repris). */
+export const TELEPHONES_OFFICIELS: Record<string, string[]> = { BSH: ["+33 7 69 76 34 97"], BSH_MEMBERS: ["+33 7 69 76 34 97"] };
+
+/** Mentions alimentaires à prévoir selon le produit (réglementation INCO) ; la liste exacte dépend du produit. */
+export const CHAMPS_ALIMENTAIRES_OBLIGATOIRES = ["denomination", "ingredients", "allergenes", "quantite_nette", "date_limite", "conservation", "lot", "coordonnees"];
+
+/** Promesses jamais reprises automatiquement depuis des visuels (à vérifier sur les fiches officielles). */
+const ALLEGATIONS = /\b(100\s*%\s*naturel|naturel(le)?s?\s+à\s+100|effet garanti|efficacité (prouvée|garantie)|longue durée|dure \d+\s*h|résultats? garantis?|sans danger|bio\b|guéri[rt]|soigne|médical)/i;
+
+export const TAILLE_TEXTE_MIN_MM = 1.6; // ≈ 6 pt : en dessous, illisible à l'impression
+
+const norm = (t: string) => t.replace(/[\s.\-()]/g, "").replace(/^0033/, "+33").replace(/^0(\d{9})$/, "+33$1");
+
+export function controler(s: SupportAControler): Anomalie[] {
+  const a: Anomalie[] = [];
+  for (const c of s.champs) if (c.obligatoire && !(c.valeur && c.valeur.trim())) a.push({ gravite: "bloquant", message: `${c.libelle} manquant(e) : à compléter (jamais inventé).` });
+  if (s.alimentaire) {
+    const presentes = new Set(s.champs.filter(c => c.valeur && c.valeur.trim()).map(c => c.cle));
+    for (const k of CHAMPS_ALIMENTAIRES_OBLIGATOIRES) if (!presentes.has(k)) a.push({ gravite: "bloquant", message: `Mention alimentaire obligatoire absente : ${k.replace(/_/g, " ")}.` });
+  }
+  if (s.qr) {
+    if (!s.qr.destination) a.push({ gravite: "bloquant", message: "QR code sans destination : aucun QR fictif n'est imprimé." });
+    else if (!s.qr.verifie) a.push({ gravite: "bloquant", message: `Destination du QR code non vérifiée (${s.qr.destination}).` });
+    else if (!/^https:\/\//.test(s.qr.destination)) a.push({ gravite: "a_verifier", message: "Le QR code ne pointe pas vers une adresse sécurisée (https)." });
+  }
+  const officiels = (TELEPHONES_OFFICIELS[s.marque] || []).map(norm);
+  for (const t of s.telephones || []) if (!officiels.includes(norm(t))) a.push({ gravite: "bloquant", message: `Numéro non officiel pour cette marque : ${t}.` });
+  for (const t of s.textes || []) if (ALLEGATIONS.test(t)) a.push({ gravite: "a_verifier", message: `Allégation à vérifier sur la fiche officielle : « ${t.match(ALLEGATIONS)![0]} ».` });
+  const zs = s.zoneSure ?? 3;
+  for (const e of s.elements || []) {
+    if (e.x < zs - 1e-6 || e.y < zs - 1e-6 || e.x + e.l > s.largeur - zs + 1e-6 || e.y + e.h > s.hauteur - zs + 1e-6) a.push({ gravite: "bloquant", message: `Élément « ${e.id} » hors de la zone sûre (risque de coupe).` });
+    if (e.tailleTexteMm != null && e.tailleTexteMm < TAILLE_TEXTE_MIN_MM) a.push({ gravite: "bloquant", message: `Texte « ${e.id} » trop petit pour être lu (${e.tailleTexteMm} mm).` });
+  }
+  return a;
+}
+
+/** Statut calculé : un support ne passe « validé » que sans aucune anomalie ; la fondatrice confirme ensuite. */
+export function statutCalcule(anomalies: Anomalie[], demande: Statut = "a_verifier"): Statut {
+  if (demande === "archive" || demande === "brouillon") return demande;
+  if (anomalies.some(x => x.gravite === "bloquant")) return "a_completer";
+  if (anomalies.length) return "a_verifier";
+  return demande === "pret_a_imprimer" ? "pret_a_imprimer" : demande === "valide" ? "valide" : "a_verifier";
+}
