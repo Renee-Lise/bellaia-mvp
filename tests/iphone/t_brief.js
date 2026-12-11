@@ -1,5 +1,5 @@
 // Bellaïa Autopilot — brief du jour. SIMULATEUR Chromium iPhone 13 (pas un iPhone réel). Données FICTIVES servies par page.route.
-// Ouverture automatique le matin (horloge fixée à 08:30 Cayenne), 10 rubriques, table illisible signalée, pas de seconde ouverture le même jour.
+// Ouverture automatique le matin (horloge fixée à 08:30 Cayenne), 11 rubriques, table illisible signalée, pas de seconde ouverture le même jour.
 const { chromium, devices } = require('playwright'); const path = require('path');
 const BASE = process.env.BASE || 'http://localhost:3160'; const MOCK = 'http://localhost:54337';
 const CAP = path.join(__dirname, '../../docs/autopilot/captures'); require('fs').mkdirSync(CAP, { recursive: true });
@@ -36,7 +36,7 @@ async function lancer(b, { stocksEnPanne = false, heure = '2026-12-11T11:30:00Z'
   let { c, p, err } = await lancer(b);
   t('le matin, le brief s\'ouvre de lui-même', await T(p, 'brief').count() === 1);
   await p.waitForSelector('[data-test="brief-resume"]'); await p.waitForTimeout(500);
-  t('10 rubriques', await p.locator('section[data-test^="brief-"]:not([data-test="brief-reglages"]):not([data-test="brief-historique"])').count() === 10);
+  t('11 rubriques (dont « Ce que Claude prend en charge »)', await p.locator('section[data-test^="brief-"]:not([data-test="brief-reglages"]):not([data-test="brief-historique"])').count() === 11 && await p.locator('section[data-test="brief-claude"]').count() === 1);
   t('résumé chiffré (rendez-vous, commandes, retards, décisions)', /2 rendez-vous, 1 commande\(s\) en cours, 2 retard\(s\), 2 décision\(s\)/.test(await T(p, 'brief-resume').innerText()));
   t('rendez-vous du jour à l\'heure de Cayenne', /11:00 — Soin visage/.test(await T(p, 'brief-rendez_vous').innerText()));
   t('stock épuisé signalé', /Bougie \(fictif\).*épuisé/.test(await T(p, 'brief-stocks').innerText()));
