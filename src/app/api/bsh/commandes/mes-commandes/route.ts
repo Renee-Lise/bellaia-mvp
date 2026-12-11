@@ -4,6 +4,7 @@
 //   (statutCommandeBsh) : jamais du navigateur. Aucun lien de paiement, identifiant SumUp ni donnée interne renvoyé.
 import { NextRequest, NextResponse } from "next/server";
 import { statutCommandeBsh, modeDepuisNotes, type PaiementLu } from "@/modules/boutique/statutsCommande";
+import { carteEnLigneBshAutorisee } from "@/modules/boutique/commandeBsh";
 
 export const dynamic = "force-dynamic";
 
@@ -32,7 +33,7 @@ export async function GET(req: NextRequest) {
   const commandes = (cmds || []).map((c: any) => {
     const mode = modeDepuisNotes(c.notes);
     const etat = statutCommandeBsh({ statutCommande: c.statut, total: c.total, mode, paiements: paiements.filter(p => p.commande_id === c.id) as PaiementLu[], maintenant });
-    return { id: c.id, reference: c.reference, total: Number(c.total), lignes: c.lignes, created_at: c.created_at, mode, ...etat };
+    return { id: c.id, reference: c.reference, total: Number(c.total), lignes: c.lignes, created_at: c.created_at, mode, ...etat, paiementPossible: etat.paiementPossible && carteEnLigneBshAutorisee() };
   });
   return NextResponse.json({ ok: true, commandes });
 }

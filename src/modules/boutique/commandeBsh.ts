@@ -23,6 +23,17 @@ export const MODES_REGLEMENT: { valeur: ModeReglement; libelle: string; detail: 
   { valeur: "au_retrait", libelle: "Au retrait", detail: "Espèces ou carte lors du retrait, après confirmation." },
 ];
 
+/** Carte en ligne pour la boutique BSH : DÉSACTIVÉE en production tant que la compatibilité des articles BSH avec les
+ *  conditions de SumUp n'a pas été vérifiée et confirmée par la fondatrice (NEXT_PUBLIC_BSH_CARTE_EN_LIGNE=1).
+ *  Lu à l'appel (navigateur et serveur) ; hors production, disponible pour les essais sur données fictives. */
+export function carteEnLigneBshAutorisee(): boolean {
+  const env = process.env.NEXT_PUBLIC_ENVIRONNEMENT || process.env.NEXT_PUBLIC_VERCEL_ENV;
+  return env !== "production" || process.env.NEXT_PUBLIC_BSH_CARTE_EN_LIGNE === "1";
+}
+export function modesDisponibles() {
+  return MODES_REGLEMENT.filter(m => m.valeur !== "carte_en_ligne" || carteEnLigneBshAutorisee());
+}
+
 export const MESSAGES_REFUS: Record<Refus["refus"], string> = {
   PANIER_VIDE: "Votre panier est vide.",
   PANIER_TROP_GRAND: "Votre panier contient trop d'articles pour une seule commande.",

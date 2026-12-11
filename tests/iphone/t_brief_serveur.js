@@ -21,7 +21,7 @@ const appel = (secret = 'secret-de-test') => fetch(BASE + '/api/cron/brief', { h
     t('table illisible signalée (stocks), jamais « 0 »', b.tables_illisibles.includes('stocks') && /illisible/.test(b.texte));
     t('rubrique sauvegardes présente (sans jeton Guardian : « aucun rapport »)', /Sauvegardes et sécurité/.test(b.texte) && /Aucun rapport de sauvegarde/.test(b.texte));
     t('objectif du mois : 1 200 € sur 3 000 € (40 %)', /40 %/.test(b.texte));
-    t('notification marquée (push non configuré = silencieux, pas d\'erreur)', !!b.notifie_le);
+    t('push non configuré : brief JAMAIS marqué « notifié » (envoi non confirmé), aucune erreur', !b.notifie_le && r1.d.notifie === false);
     const r2 = await appel();
     t('relance le même jour : aucun doublon, aucune seconde notification', r2.d.action === 'rien' && (await etat()).briefs.length === 1);
     await etat({ vider: true, reglages: { jours_fermes: { BSH: [0,1,2,3,4,5,6], ODYSSEE: [0,1,2,3,4,5,6], FOOD: [0,1,2,3,4,5,6], STUDIO: [0,1,2,3,4,5,6] } }, pannes: {} });

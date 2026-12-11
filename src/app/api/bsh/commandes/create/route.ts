@@ -8,7 +8,7 @@
 // • Les articles commandés sont retirés du panier de CETTE cliente seulement.
 import { NextRequest, NextResponse } from "next/server";
 import { envoyerPushFondatrice } from "@/lib/pushSend";
-import { verifierCommande, MESSAGES_REFUS, MODES_REGLEMENT, type ProduitPublic } from "@/modules/boutique/commandeBsh";
+import { verifierCommande, MESSAGES_REFUS, MODES_REGLEMENT, carteEnLigneBshAutorisee, type ProduitPublic } from "@/modules/boutique/commandeBsh";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -43,6 +43,7 @@ export async function POST(req: NextRequest) {
   const v = verifierCommande(body?.lignes, (produits || []) as ProduitPublic[], body?.mode_reglement);
   if ("refus" in v) return NextResponse.json({ error: MESSAGES_REFUS[v.refus], refus: v.refus, stock_id: v.stock_id ?? null }, { status: 422 });
   const mode = MODES_REGLEMENT.find(m => m.valeur === body.mode_reglement)!;
+  if (mode.valeur === "carte_en_ligne" && !carteEnLigneBshAutorisee()) return NextResponse.json({ error: "Le paiement par carte en ligne n'est pas encore ouvert pour cette boutique : choisissez le virement ou le règlement au retrait.", refus: "MODE_INDISPONIBLE" }, { status: 409 });
 
   const { data: profil } = await SB.from("profiles").select("prenom,nom").eq("id", user.id).maybeSingle();
   const clientNom = (typeof body?.client_nom === "string" && body.client_nom.trim() ? body.client_nom.trim() : [profil?.prenom, profil?.nom].filter(Boolean).join(" ")).slice(0, 80) || "Cliente BSH";

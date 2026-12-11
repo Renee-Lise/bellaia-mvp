@@ -6,6 +6,8 @@
 // Les identifiants de pages ne changent pas.
 // ═══════════════════════════════════════════════════════════
 
+import { caisseVisible } from "../caisse/visibilite";
+
 export type Section = "accueil" | "poles" | "bellaia" | "fichiers" | "compte";
 export type Lien = { page: string; libelle: string; detail: string; icone: string };
 export type Groupe = { titre: string; liens: Lien[] };
@@ -34,7 +36,7 @@ const L = (page: string, libelle: string, detail: string, icone: string): Lien =
 export const HUBS: Record<string, Hub> = {
   sig_pilotage: { id: "sig_pilotage", titre: "Pilotage", sur: "Espace de travail", section: "accueil", intro: "Décider, encaisser, suivre les ventes et les stocks.", groupes: [
     { titre: "Décisions", liens: [L("brief", "Brief du jour", "Rendez-vous, commandes, retards, décisions", "bellaia"), L("actions", "Actions requises", "Centre des actions en 5 catégories", "coche"), L("exigences", "Suivi des exigences", "Demandes de la fondatrice et preuves", "liste"), L("core_rapports", "Core · Rapports et tâches", "Rapprochement des rapports et clôtures", "automatisations")] },
-    { titre: "Finances", liens: [L("caisse", "Caisse", "Encaisser : espèces, carte, chèque ; clôture", "pilotage"), L("finances", "Finances", "Chiffre d'affaires, encaissements, retards", "pilotage"), L("compta", "Comptabilité", "Écritures et exports", "document"), L("administratif", "Documents & factures", "Devis, factures, reçus", "document"), L("workflow_erp", "Suivi des factures", "Circuit de validation", "liste"), L("reductions", "Réductions", "Codes et avantages", "etiquette")] },
+    { titre: "Finances", liens: [...(caisseVisible() ? [L("caisse", "Caisse (entraînement)", "Encaisser : espèces, carte, chèque ; clôture", "pilotage")] : []), L("courrier_fiscal", "Courrier fiscal", "Confirmation caisse et TVA, préremplie ; rien n'est envoyé", "document"), L("finances", "Finances", "Chiffre d'affaires, encaissements, retards", "pilotage"), L("compta", "Comptabilité", "Écritures et exports", "document"), L("administratif", "Documents & factures", "Devis, factures, reçus", "document"), L("workflow_erp", "Suivi des factures", "Circuit de validation", "liste"), L("reductions", "Réductions", "Codes et avantages", "etiquette")] },
     { titre: "Clientèle et ventes", liens: [L("crm", "Clientes", "Fiches clientes", "compte"), L("crm_central", "CRM central", "Vue consolidée", "poles")] },
     { titre: "Stocks et catalogue", liens: [L("stocks", "Stocks", "Seuils et alertes", "boite"), L("stock_central", "Stock central", "Mouvements", "boite"), L("catalogue_admin", "Catalogue", "Produits et prestations", "etiquette")] },
   ] },
@@ -75,7 +77,7 @@ export const POLES: { code: string; nom: string; accroche: string; adulte?: bool
 ];
 
 /** Pages propres à Signature (hubs, Import Studio, Bellaïa Play). */
-export const PAGES_SIGNATURE = ["brief", "sig_poles", "sig_fichiers", "sig_compte", "sig_pilotage", "sig_organisation", "sig_creation", "sig_automatisations", "import_studio", "jeux", "voix", "guardian", "caisse"];
+export const PAGES_SIGNATURE = ["brief", "sig_poles", "sig_fichiers", "sig_compte", "sig_pilotage", "sig_organisation", "sig_creation", "sig_automatisations", "import_studio", "jeux", "voix", "guardian", "caisse", "courrier_fiscal"];
 
 /** Toutes les pages joignables depuis la navigation Signature. */
 export function pagesJoignables(): Set<string> {

@@ -25,6 +25,7 @@ import CaptchaTurnstile from "@/components/CaptchaTurnstile";
 import { captchaActif, controleCaptcha } from "@/lib/captcha";
 import { MODES_COMMERCIAUX, calculerStatutLibelle } from "@/lib/statutCommercial";
 import { briefAOuvrir } from "@/modules/autopilot/brief";
+import { caisseVisible } from "@/modules/caisse/visibilite";
 // ═══════════════════════════════════════════════════════════
 // MARQUEUR DE VERSION — sert à vérifier que Vercel sert le bon code
 // Si ce texte apparaît sur l'écran de connexion, le build est à jour.
@@ -14760,7 +14761,7 @@ function MessagerieWrapper({ user }: any) {
 function ModuleEquipe({ nom, props, libelle }: { nom: string; props: any; libelle: string }) {
   const [Comp, setComp] = React.useState<any>(null);
   React.useEffect(() => {
-    const charge = nom === "EspaceVildor" ? import("../modules/equipe/EspaceVildor") : nom === "BellaiaDocuments" ? import("../modules/documents/BellaiaDocuments") : nom === "BellaiaLibrary" ? import("../modules/bibliotheque/BellaiaLibrary") : nom === "ValidationRapports" ? import("../modules/core/ValidationRapports") : nom === "ReductionsF" ? import("../modules/admin/ReductionsF") : nom === "Candidatures" ? import("../modules/equipe/Candidatures") : nom === "BibliothequeConsignes" ? import("../modules/equipe/BibliothequeConsignes") : nom === "Repertoire" ? import("../modules/repertoire/Repertoire") : nom === "VoiceStudio" ? import("../modules/voix/VoiceStudio") : nom === "AtelierPedagogique" ? import("../modules/editions/atelier/AtelierPedagogique") : nom === "ImportStudio" ? import("../modules/core/importStudio/ImportStudio") : nom === "CentreJeux" ? import("../modules/jeux/CentreJeux") : nom === "BellaiaVoix" ? import("../modules/assistant/BellaiaVoix") : nom === "TableauGuardian" ? import("../modules/guardian/TableauGuardian") : nom === "CaisseTactile" ? import("../modules/caisse/CaisseTactile") : nom === "BriefDuJour" ? import("../modules/autopilot/BriefDuJour") : import("../modules/equipe/AccesPermissions");
+    const charge = nom === "EspaceVildor" ? import("../modules/equipe/EspaceVildor") : nom === "BellaiaDocuments" ? import("../modules/documents/BellaiaDocuments") : nom === "BellaiaLibrary" ? import("../modules/bibliotheque/BellaiaLibrary") : nom === "ValidationRapports" ? import("../modules/core/ValidationRapports") : nom === "ReductionsF" ? import("../modules/admin/ReductionsF") : nom === "Candidatures" ? import("../modules/equipe/Candidatures") : nom === "BibliothequeConsignes" ? import("../modules/equipe/BibliothequeConsignes") : nom === "Repertoire" ? import("../modules/repertoire/Repertoire") : nom === "VoiceStudio" ? import("../modules/voix/VoiceStudio") : nom === "AtelierPedagogique" ? import("../modules/editions/atelier/AtelierPedagogique") : nom === "ImportStudio" ? import("../modules/core/importStudio/ImportStudio") : nom === "CentreJeux" ? import("../modules/jeux/CentreJeux") : nom === "BellaiaVoix" ? import("../modules/assistant/BellaiaVoix") : nom === "TableauGuardian" ? import("../modules/guardian/TableauGuardian") : nom === "CaisseTactile" ? import("../modules/caisse/CaisseTactile") : nom === "CourrierFiscal" ? import("../modules/caisse/CourrierFiscal") : nom === "BriefDuJour" ? import("../modules/autopilot/BriefDuJour") : import("../modules/equipe/AccesPermissions");
     charge.then(m => setComp(()=>m.default)).catch(rechargerSiVersionObsolete);
   }, [nom]);
   if (!Comp) return <div style={{textAlign:"center",color:"rgba(255,255,255,0.4)",padding:40}}>Chargement {libelle}…</div>;
@@ -15212,7 +15213,8 @@ export default function BellaiaApp() {
     ...(signature ? Object.fromEntries(Object.keys(HUBS_SIGNATURE).map(h => [h, <HubSignature key={h} id={h} onOuvrir={allerA} onApercu={(t: any) => { setPreview(t); setActiveUnivers(t === "hote" ? "bsh" : null); }} onDeconnexion={deconnexion}/>])) : {}),
     ...(signature ? { import_studio: <ModuleEquipe nom="ImportStudio" props={{ onPage: allerA }} libelle="d'Import Studio"/>, jeux: <ModuleEquipe nom="CentreJeux" props={{ onPage: allerA }} libelle="de Bellaïa Play"/>,
       guardian: <ModuleEquipe nom="TableauGuardian" props={{ onPage: allerA }} libelle="de Bellaïa Guardian"/>,
-      caisse: <ModuleEquipe nom="CaisseTactile" props={{}} libelle="de la caisse"/>,
+      ...(caisseVisible() ? { caisse: <ModuleEquipe nom="CaisseTactile" props={{}} libelle="de la caisse"/> } : {}),
+      courrier_fiscal: <div style={{padding:"0 14px"}}><ModuleEquipe nom="CourrierFiscal" props={{}} libelle="du courrier fiscal"/></div>,
       brief: <ModuleEquipe nom="BriefDuJour" props={{ onPage: allerA }} libelle="du brief du jour"/>,
       voix: <ModuleEquipe nom="BellaiaVoix" props={{ prenom: user.prenom || undefined, pagesConnues: [...groupes.flatMap((g: any) => (g.pages || []).map((p: any) => p[0])), ...PAGES_SIGNATURE],
         onFermer: () => setActiveF(retourVoix.current || "dashboard"),

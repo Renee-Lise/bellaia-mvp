@@ -24,4 +24,13 @@ t('virement / au retrait : pas de bouton carte', !e('BROUILLON', [], 'virement')
 t('mode lu dans les notes serveur', S.modeDepuisNotes("Commande boutique BSH · règlement : Carte bancaire en ligne") === 'carte_en_ligne' && S.modeDepuisNotes("règlement : Au retrait") === 'au_retrait' && S.modeDepuisNotes('') === 'inconnu');
 t('mode inconnu : jamais de bouton de paiement', !e('BROUILLON', [], 'inconnu').paiementPossible);
 t('total nul : jamais « payée »', e('BROUILLON', [], 'carte_en_ligne', 0).code !== 'payee');
+const C = charger(path.join(__dirname, '../../src/modules/boutique/commandeBsh.ts'));
+const sauve = { ...process.env };
+process.env.NEXT_PUBLIC_ENVIRONNEMENT = 'production'; delete process.env.NEXT_PUBLIC_BSH_CARTE_EN_LIGNE;
+t('production sans confirmation : carte en ligne BSH désactivée', !C.carteEnLigneBshAutorisee() && !C.modesDisponibles().some(m => m.valeur === 'carte_en_ligne') && C.modesDisponibles().length === 2);
+process.env.NEXT_PUBLIC_BSH_CARTE_EN_LIGNE = '1';
+t('production avec confirmation explicite : carte proposée', C.carteEnLigneBshAutorisee() && C.modesDisponibles().length === 3);
+process.env.NEXT_PUBLIC_ENVIRONNEMENT = 'preview'; delete process.env.NEXT_PUBLIC_BSH_CARTE_EN_LIGNE;
+t('hors production (essais fictifs) : carte disponible', C.carteEnLigneBshAutorisee());
+process.env = sauve;
 console.log(`statuts commande : ${ok}/${n}`); process.exit(ok === n ? 0 : 1);

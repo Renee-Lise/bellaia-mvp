@@ -17,7 +17,7 @@ import { lireAvecCatalogue } from "../catalogueEspace";
 import QuantityStepper from "../../QuantityStepper";
 import type { ProduitBSH } from "../../boutique/getProduits";
 import { normaliserStatut, LIBELLES_STATUT, couleursStatut } from "@/lib/statutCommercial";
-import { taillesDe, mentionStatut, MODES_REGLEMENT, type ModeReglement } from "@/modules/boutique/commandeBsh";
+import { taillesDe, mentionStatut, MODES_REGLEMENT, modesDisponibles, type ModeReglement } from "@/modules/boutique/commandeBsh";
 
 interface LignePanier { id: string; quantite: number; stock_id: string; stocks: ProduitBSH | null }
 type Confirmation = { reference: string; total: number; remise: number; codeReduction: string | null; mode: ModeReglement; lignes: { libelle: string; qte: number; total: number; mention: string | null }[] };
@@ -162,7 +162,7 @@ export default function PanierClient() {
                 <label style={libelle}>Téléphone (facultatif, pour le retrait ou la livraison)</label>
                 <input value={tel} onChange={e => setTel(e.target.value)} inputMode="tel" maxLength={20} style={champ} />
                 <div style={{ ...libelle, marginBottom: 6 }}>Mode de règlement</div>
-                {MODES_REGLEMENT.map(m => (
+                {modesDisponibles().map(m => (
                   <button key={m.valeur} data-test={`bsh-mode-${m.valeur}`} onClick={() => setMode(m.valeur)} aria-pressed={mode === m.valeur}
                     style={{ display: "block", width: "100%", textAlign: "left", marginBottom: 6, padding: "10px 12px", borderRadius: 3, border: `1px solid ${mode === m.valeur ? C.gold : C.borderM}`, background: mode === m.valeur ? "rgba(198,161,91,0.12)" : "transparent", color: C.cream, fontFamily: BODY, cursor: "pointer" }}>
                     <div style={{ fontSize: 13, fontWeight: 500 }}>{m.libelle}</div><div style={{ fontSize: 11, color: C.muted, marginTop: 2 }}>{m.detail}</div>

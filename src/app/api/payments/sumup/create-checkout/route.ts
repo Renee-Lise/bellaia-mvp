@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { carteEnLigneBshAutorisee } from "@/modules/boutique/commandeBsh";
 import { SUMUP_MERCHANT_CODE as SUMUP_CODE, SUMUP_API_URL, getSumupToken, getSumupUrls as getUrls } from "@/lib/sumup";
 
 // ══════════════════════════════════════════════════════════
@@ -73,6 +74,7 @@ export async function POST(req: NextRequest) {
   if (source === "panier") {
     const univers = String(body?.univers || "").toUpperCase();
     if (!["BSH", "ODYSSEE"].includes(univers)) return refus(400, "Boutique inconnue.", "UNIVERS_INVALIDE");
+    if (univers === "BSH" && !carteEnLigneBshAutorisee()) return refus(409, "Le paiement par carte en ligne n'est pas encore ouvert pour la boutique BSH.", "CARTE_BSH_NON_OUVERTE");
     const items = Array.isArray(body?.items) ? body.items : [];
     if (!items.length || items.length > 30) return refus(400, "Panier vide ou trop grand.", "PANIER_INVALIDE");
     const quantites = new Map<string, number>();
@@ -106,6 +108,7 @@ export async function POST(req: NextRequest) {
     if (!qui.id) return refus(401, "Connectez-vous pour régler votre commande.", "NON_CONNECTE");
     const { data: cmd } = await SB.from("bellaia_commandes").select("*").eq("reference", reference).maybeSingle();
     if (!cmd || (!qui.staff && cmd.created_by !== qui.id)) return refus(404, "Commande introuvable.", "COMMANDE_INTROUVABLE");
+    if (String(cmd.bu) === "BSH" && !carteEnLigneBshAutorisee()) return refus(409, "Le paiement par carte en ligne n'est pas encore ouvert pour la boutique BSH.", "CARTE_BSH_NON_OUVERTE");
     if (cmd.total_verifie === false) return refus(409, "Le montant de cette commande doit d'abord être confirmé par Bella'Studio.", "TOTAL_A_VERIFIER");
     if (["ANNULE", "ANNULEE", "LIVRE", "PAYE"].includes(String(cmd.statut || "").toUpperCase())) return refus(409, "Cette commande ne peut plus être réglée.", "COMMANDE_CLOSE");
     // Paiements déjà confirmés par SumUp (écrits par le serveur) : une commande réglée ne se paie jamais deux fois.

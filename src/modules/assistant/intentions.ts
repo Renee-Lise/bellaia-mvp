@@ -8,6 +8,7 @@
 // La reconnaissance de la voix n'est pas une authentification : seuls les droits de la session connectée comptent.
 // ═══════════════════════════════════════════════════════════
 import { questionGuardian, type QuestionGuardian } from "../../lib/guardian/evaluation";
+import { caisseVisible } from "../caisse/visibilite";
 
 export const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[’']/g, " ").replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
 /** « Bellaïa » tel que la reconnaissance le transcrit souvent (même liste que Voice Studio). */
@@ -34,7 +35,8 @@ export type NatureMemoire = "fait" | "preference" | "consigne" | "decision" | "p
 /** Écrans ouvrables par la voix (identifiants existants de l'application). L'ordre compte : le plus précis d'abord. */
 export const ECRANS: [RegExp, Cible][] = [
   [/guardian|securite|tableau de bord de (la )?securite|mes sauvegardes/, { page: "guardian", libelle: "Bellaïa Guardian" }],
-  [/\bcaisse\b|encaisser|encaissement/, { page: "caisse", libelle: "Bellaïa Caisse" }],
+  [/courrier (fiscal|de (confirmation|tva))|lettre (au |pour le )?(sie|comptable|service des impots)/, { page: "courrier_fiscal", libelle: "Courrier fiscal" }],
+  ...(caisseVisible() ? [[/\bcaisse\b|encaisser|encaissement/, { page: "caisse", libelle: "Bellaïa Caisse" }] as [RegExp, Cible]] : []),
   [/\bbrief\b.*\b(ecran|page|ouvr)|ouvr\w* (le |mon )?brief/, { page: "brief", libelle: "Brief du jour" }],
   [/bsh edit|entre deux hommes/, { page: "bsh", libelle: "BSH Edit", bshSection: "bsh_edit" }],
   [/secret stories/, { page: "bsh", libelle: "Secret Stories", bshSection: "secret_stories" }],
