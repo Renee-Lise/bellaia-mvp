@@ -5,4 +5,5 @@ drop table if exists public.caisse_sessions;
 drop function if exists public.caisse_ventes_chainer();
 drop function if exists public.caisse_ventes_inalterables();
 drop function if exists public.caisse_sessions_garde();
+drop function if exists public.caisse_peut(text);
 drop function if exists public.caisse_peut();

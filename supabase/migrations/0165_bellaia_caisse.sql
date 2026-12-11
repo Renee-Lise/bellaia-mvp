@@ -37,12 +37,13 @@ create table if not exists public.caisse_ventes (
 );
 create unique index if not exists caisse_une_annulation_par_vente on public.caisse_ventes (annule_vente_id) where annule_vente_id is not null;
 
-create or replace function public.caisse_peut() returns boolean
+-- Droit vérifié POUR LE PÔLE de la caisse (permission « caisse.utiliser » accordée pour ce pôle, ou pour « * »).
+create or replace function public.caisse_peut(p_pole text) returns boolean
 language sql stable security definer set search_path = public as $$
-  select auth.uid() is not null and (public.is_fondatrice() or public.a_permission('caisse.utiliser'));
+  select auth.uid() is not null and (public.is_fondatrice() or public.a_permission('caisse.utiliser', p_pole));
 $$;
-revoke execute on function public.caisse_peut() from public, anon;
-grant execute on function public.caisse_peut() to authenticated;
+revoke execute on function public.caisse_peut(text) from public, anon;
+grant execute on function public.caisse_peut(text) to authenticated;
 
 -- Chaînage : chaque vente porte l'empreinte de la précédente (même pôle) ; toute altération du journal devient détectable.
 create or replace function public.caisse_ventes_chainer() returns trigger
@@ -73,9 +74,9 @@ create or replace function public.caisse_cloturer(p_session uuid, p_compte integ
 language plpgsql security definer set search_path = public as $$
 declare s public.caisse_sessions%rowtype; esp bigint;
 begin
-  if not public.caisse_peut() then raise exception 'Accès refusé'; end if;
   select * into s from public.caisse_sessions where id = p_session for update;
   if not found or s.statut <> 'ouverte' then raise exception 'Session introuvable ou déjà fermée'; end if;
+  if not public.caisse_peut(s.pole) then raise exception 'Accès refusé'; end if;
   if p_compte is null or p_compte < 0 then raise exception 'Montant compté obligatoire'; end if;
   select coalesce(sum((p->>'montant_centimes')::bigint) filter (where p->>'mode' = 'especes'), 0) - coalesce((select sum(rendu_centimes) from public.caisse_ventes where session_id = s.id), 0)
     into esp from public.caisse_ventes v, jsonb_array_elements(v.paiements) p where v.session_id = s.id;
@@ -104,6 +105,7 @@ revoke update, delete, truncate on public.caisse_sessions, public.caisse_ventes 
 grant select, insert on public.caisse_sessions, public.caisse_ventes to authenticated;
 drop policy if exists caisse_sessions_acces on public.caisse_sessions;
 drop policy if exists caisse_ventes_acces on public.caisse_ventes;
-create policy caisse_sessions_acces on public.caisse_sessions for all to authenticated using (public.caisse_peut()) with check (public.caisse_peut() and ouverte_par = auth.uid());
-create policy caisse_ventes_acces on public.caisse_ventes for all to authenticated using (public.caisse_peut()) with check (public.caisse_peut());
+create policy caisse_sessions_acces on public.caisse_sessions for all to authenticated using (public.caisse_peut(pole)) with check (public.caisse_peut(pole) and ouverte_par = auth.uid());
+create policy caisse_ventes_acces on public.caisse_ventes for all to authenticated using (public.caisse_peut(pole)) with check (public.caisse_peut(pole));
+drop function if exists public.caisse_peut();  -- ancienne version sans pôle (bellaia-test du 11/12)
 comment on table public.caisse_ventes is 'Journal de caisse inaltérable (ajout seul, chaînage SHA-256). Logiciel non certifié NF525.';

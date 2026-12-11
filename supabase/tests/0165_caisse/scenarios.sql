@@ -26,4 +26,5 @@ select '14 clôture : attendu 118,50 €, compté 118,00 € → écart −0,50 
 select '15 caisse fermée : plus aucune vente', pg_temp.c165_essai(:'F', $q$insert into caisse_ventes (session_id, numero, pole, total_centimes, lignes, paiements) values ('00000000-0000-0000-0000-0000000c0001', 'C-20261211-0006', 'FOOD', 100, '[{"nom":"x","quantite":1}]', '[{"mode":"especes","montant_centimes":100}]')$q$) = 'refusé';
 select '16 une session fermée ne se rouvre pas', pg_temp.c165_essai(:'F', $q$select caisse_cloturer('00000000-0000-0000-0000-0000000c0001', 0)$q$) = 'refusé';
 select '17 la cliente ne peut pas clôturer', pg_temp.c165_essai(:'C', $q$select caisse_cloturer('00000000-0000-0000-0000-0000000c0001', 0)$q$) = 'refusé';
+select '18b la vendeuse autorisée pour FOOD ne peut pas ouvrir une caisse BSH', pg_temp.c165_essai(:'V', $q$insert into caisse_sessions (pole, fond_centimes) values ('BSH', 0)$q$) = 'refusé';
 select '18 aucun accès anonyme', not has_table_privilege('anon', 'public.caisse_ventes', 'select') and not has_table_privilege('anon', 'public.caisse_sessions', 'insert');
