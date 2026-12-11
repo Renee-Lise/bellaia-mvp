@@ -53,6 +53,7 @@ async function gerer(t, q, u, sub, corps) {
     return rep(l);
   }
   if (t === 'payments') return rep([]);
+  if (t === 'prochaine_reference') { const b = await corps(q); ETAT.ref = (ETAT.ref || 0) + 1; return { status: 200, body: `${b?.p_prefixe || 'X'}-2026-${String(ETAT.ref).padStart(4, '0')}` }; }
   return null;
 }
 module.exports = { gerer, ETAT, ID, CLIENTE };

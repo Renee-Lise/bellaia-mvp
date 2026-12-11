@@ -10,7 +10,7 @@ const jwt = sub => { const b = o => Buffer.from(JSON.stringify(o)).toString('bas
 const etatBase = async () => (await fetch(MOCK + '/rest/v1/etat_test_panier')).json();
 (async () => {
   const b = await chromium.launch(); const c = await b.newContext({ ...devices['iPhone 13'] });
-  await c.addInitScript(([tk]) => { localStorage.setItem('bellaia_token', tk); localStorage.setItem('bellaia_expiry', String(Math.floor(Date.now() / 1000) + 7000)); localStorage.setItem('bsh_age_ok', '1'); }, [jwt(CLIENTE)]);
+  await c.addInitScript(([tk]) => { localStorage.setItem('bellaia_token', tk); localStorage.setItem('bellaia_expiry', String(Math.floor(Date.now() / 1000) + 7000)); localStorage.setItem('bsh_age_verified', '1'); }, [jwt(CLIENTE)]);
   const p = await c.newPage(); const err = []; p.on('pageerror', e => err.push(String(e)));
   const T = s => p.locator(`[data-test="${s}"]`);
   await p.goto(BASE + '/bsh/espace/panier'); await p.waitForSelector('[data-test="bsh-panier-ligne"]', { timeout: 60000 });
@@ -68,6 +68,8 @@ const etatBase = async () => (await fetch(MOCK + '/rest/v1/etat_test_panier')).j
   await p.reload(); await p.waitForSelector('[data-test="bsh-panier-valider"]', { timeout: 20000 });
   await T('bsh-mode-carte_en_ligne').click(); await T('bsh-panier-valider').click(); await p.waitForSelector('[data-test="bsh-payer"]', { timeout: 20000 });
   await T('bsh-payer').click(); await p.waitForSelector('[data-test="bsh-paiement-message"]', { timeout: 20000 });
+  await p.waitForFunction(() => !/Ouverture/.test(document.querySelector('[data-test="bsh-paiement-message"]')?.textContent || 'Ouverture'), null, { timeout: 30000 }).catch(() => {});
+  console.log('   message paiement :', await T('bsh-paiement-message').innerText());
   t('carte en ligne indisponible : message honnête, commande conservée', /indisponible|injoignable/.test(await T('bsh-paiement-message').innerText()) && /reste enregistrée/.test(await T('bsh-paiement-message').innerText()));
   t('pas de défilement horizontal (390 px)', await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
   t('aucune erreur JavaScript', err.length === 0); if (err.length) console.log(err);
