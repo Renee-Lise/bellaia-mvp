@@ -7,6 +7,7 @@ import { IconeSignature, SIG } from "../signature/IconeSignature";
 import { ajouter, retirer, totaux, regler, creerVente, annuler, cloturer, repartirRendu, numeroVente, ticketTexte, LIBELLE_REGIME_TVA, type RegimeTva, centimesDe, euros, LIBELLE_MODE, MENTION_TICKET,
   type Article, type Ligne, type Paiement, type ModePaiement, type Vente } from "./regles";
 import { CAISSE_REELLE_AUTORISEE } from "@/design/premium";
+import CourrierFiscal from "./CourrierFiscal";
 import { POLES, chargerArticles, sessionOuverte, ouvrirSession, ventesSession, cloturerSession, rangDuJour, enregistrerVente, CaisseIndisponible, type Pole, type Session } from "./donnees";
 
 const uid = () => (typeof crypto !== "undefined" && (crypto as any).randomUUID ? (crypto as any).randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`);
@@ -94,6 +95,7 @@ export default function CaisseTactile() {
       <strong>MODE ENTRAÎNEMENT</strong> — {raisonEntr === "production" ? "les encaissements réels ne sont pas encore autorisés en production." : raisonEntr === "choix" ? "choisi par vous." : "la caisse n'est pas encore installée sur cette base (migration 0165)."} Aucune vente n'est enregistrée : ni stock, ni comptabilité, ni fidélité, ni chiffre d'affaires.</div>}
     {CAISSE_REELLE_AUTORISEE && <button data-test="caisse-bascule-entrainement" onClick={() => setChoixEntr(v => !v)} style={{ ...bouton(choixEntr), marginTop: 8, minHeight: 40, fontSize: 13 }}>{choixEntr ? "Quitter l'entraînement" : "Passer en mode entraînement"}</button>}
     <div style={{ marginTop: 8, fontSize: 12, color: SIG.tresDoux }}>{MENTION_TICKET}</div>
+    <details data-test="caisse-courrier" style={{ marginTop: 8 }}><summary style={{ fontSize: 13, color: SIG.or, cursor: "pointer" }}>Préparer le courrier au comptable ou au service des impôts</summary><CourrierFiscal /></details>
     {message && <div data-test="caisse-message" role="status" style={{ marginTop: 10, padding: "10px 14px", borderRadius: 12, background: SIG.nuit3, border: `1px solid ${SIG.ligneForte}`, fontSize: 14 }}>{message}</div>}
     {charge && <div style={{ marginTop: 20, color: SIG.doux }}>Chargement…</div>}
 
