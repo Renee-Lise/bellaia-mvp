@@ -14,6 +14,27 @@
 
 **Production :** migrations appliquées depuis 0128 : **0134a (02/12/2026, sur accord)** et **0129 (10/12/2026, sur GO de la fondatrice)**. Les migrations 0130 à 0159 sont préparées, non appliquées. Condition préalable : une sauvegarde complète **restaurée** avec le verdict « COMPLET » — **obtenu le 02/12/2026** (dépôt privé `bellaia-sauvegardes`, exécution 46804303025 ; détail `docs/checkpoints/sauvegarde.md`). Restent avant les migrations générales : étape 5 bis et accord de la fondatrice.
 
+## 12/12/2026 : panier BSH corrigé, moindre privilège, brief serveur (branche, non déployés)
+- **Panier BSH (A2-8)**
+  - Anomalie reproduite sur bellaia-test : le panier contenait des articles mais l'écran n'en montrait aucun (fiches lues dans la table privée `stocks`). Corrigé.
+  - Parcours complet : taille, statuts, réduction, mode de règlement, validation serveur, confirmation, paiement SumUp facultatif, historique.
+  - Tests : règles 17/17, simulateur 27/27.
+  - Statut : **testé**, non déployé.
+- **Moindre privilège (A2-9, migration 0166)**
+  - Constat en production : anon et authenticated ont tous les droits sur les 3 tables sources, TRUNCATE compris.
+  - 0166 appliquée sur bellaia-test : 12/12.
+  - Statut : **préparé**, non appliqué en production.
+- **Brief côté serveur (A2-10, migration 0167)**
+  - Route fermée sans CRON_SECRET, unicité jour/type, notification unique.
+  - Inclus : fermetures, sauvegardes, objectif du mois, historique et réglages.
+  - Tests : règles 20/20, route 11/11 ×2, 0167 8/8.
+  - Statut : **testé**, non déployé.
+- **Courrier fiscal**
+  - Prérempli sur l'appareil avec les coordonnées déjà configurées. Elles ne sont jamais lues ici : variables marquées « sensibles ».
+  - SIRET à saisir. Aucun envoi automatique.
+  - Tests : 6/6.
+- Dossier : `docs/deploiement/SOUS_LOTS_A2_8_A2_9_A2_10.md`.
+
 ## 11/12/2026 (fin d'après-midi) : A2-6 en production, caisse verrouillée, brief du jour
 - **A2-6, catalogues publics (GO de la fondatrice)**
   - 0164 v2 appliquée en production. Le public ne voit plus que les statuts Disponible, Épuisé, Sur commande et Précommande, jamais de quantité.

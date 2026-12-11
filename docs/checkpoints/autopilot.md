@@ -14,6 +14,9 @@
 ## État
 Développé et testé. **Non déployé** : il fera partie d'un prochain lot, sur GO.
 
+## Fait le 12/12
+- Brief côté serveur (A2-10) : route `/api/cron/brief`, migration 0167, réglages et historique, tests 20/20, 11/11 ×2 et 8/8.
+
 ## Reste à faire
 - Notification ou e-mail du brief : un canal à choisir, sans dépense.
 - Rubrique Guardian (sauvegardes) dans les anomalies.
