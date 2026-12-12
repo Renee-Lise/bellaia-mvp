@@ -7,6 +7,13 @@
 // ═══════════════════════════════════════════════════════════
 import { sbFoodGet, sbFoodPost, sbFoodPatch, sbFoodDelete } from "./foodApi";
 import type { Produit } from "./foodTypes";
+import { referencesSurveillees } from "../../lib/guardian/conformiteProduits";
+
+/** Guardian : aucune référence sous alerte sanitaire, rappelée ou suspendue n'est enregistrée au catalogue (ni brouillon, ni publication). */
+export function blocageGuardian(p: Partial<Produit> & Record<string, any>): string | null {
+  const f = referencesSurveillees([p.nom, (p as any).description].filter(Boolean).join(" "));
+  return f.length ? `Bellaïa Guardian : « ${f.map(x => x.nom).join(", ")} » est sous surveillance (alerte sanitaire, rappel ou vente suspendue). Enregistrement refusé en attendant la vérification réglementaire du produit exact.` : null;
+}
 
 export interface Variante {
   id: string;
@@ -97,13 +104,15 @@ export async function getProduitCatalogueParRecette(recetteId: string): Promise<
 }
 
 export async function creerProduitCatalogue(p: Partial<Produit> & { visibleClient?: boolean }): Promise<{ ok: boolean; produit?: Produit; error?: string }> {
+  const bloc = blocageGuardian(p); if (bloc) return { ok: false, error: bloc };
   const res = await sbFoodPost<any>("catalogue_produits", mapProduitToDb(p));
   if (!res.ok) return { ok: false, error: typeof res.error === "string" ? res.error : res.error?.message || "Échec de l'enregistrement." };
   const row = Array.isArray(res.data) ? res.data[0] : res.data;
   return { ok: true, produit: row ? mapProduitFromDb(row) : undefined };
 }
 
-export async function majProduitCatalogue(id: string, p: Partial<Produit> & { visibleClient?: boolean }): Promise<{ ok: boolean }> {
+export async function majProduitCatalogue(id: string, p: Partial<Produit> & { visibleClient?: boolean }): Promise<{ ok: boolean; error?: string }> {
+  const bloc = blocageGuardian(p); if (bloc) return { ok: false, error: bloc };
   return sbFoodPatch("catalogue_produits", id, mapProduitToDb(p));
 }
 
