@@ -39,7 +39,8 @@ t('archivé reste archivé', Q.statutCalcule([{ gravite: 'bloquant', message: 'x
 
 // Bibliothèques
 t('16 entreprises demandées présentes', L.BIBLIOTHEQUES.length === 18 && ['BSH', 'BSH_MEMBERS', 'BSH_EDIT', 'ODYSSEE', 'FOOD', 'SWEET_FOOD', 'VILDOR', 'EDITIONS', 'MOTIPY', 'TICOLIBRI', 'PTITLION', 'EVENTS', 'VILO', 'INVEST', 'STRUCTURE', 'STUDIO'].every(c => L.BIBLIOTHEQUES.some(b => b.code === c)));
-t('marques sans identité enregistrée : « à confirmer », jamais fusionnées', ['TICOLIBRI', 'PTITLION', 'SWEET_FOOD', 'BSH_MEMBERS', 'BSH_EDIT'].every(c => L.BIBLIOTHEQUES.find(b => b.code === c).identite === 'a_confirmer'));
+t('marques sans identité retrouvée : « à confirmer », jamais fusionnées', ['TICOLIBRI', 'PTITLION', 'SWEET_FOOD', 'BSH_EDIT'].every(c => L.BIBLIOTHEQUES.find(b => b.code === c).identite === 'a_confirmer'));
+t('BSH Members : logo officiel retrouvé (public/bsh-members-logo.png)', L.BIBLIOTHEQUES.find(b => b.code === 'BSH_MEMBERS').identite === 'enregistree');
 t('jamais de collection commune BSH / jeunesse', !L.collectionCompatible('BSH', 'MOTIPY') && !L.collectionCompatible('BSH_EDIT', 'TICODE') && L.collectionCompatible('BSH', 'VILDOR'));
 
 // Rendu et collection BSH
@@ -57,4 +58,20 @@ t('aucune allégation de performance dans la collection', col.every(s => !Q.cont
 t('aucun ancien numéro dans les dessins', col.every(s => !/0694|0594|\+594|06 9/.test(s.dessin)));
 const { pages, planche } = S.rendrePlanches(col.filter(s => s.forme !== 'rect' || s.largeur <= 85).map(s => ({ support: s, quantite: s.forme === 'rond' ? 3 : 1 })), A4, { traitsCoupe: true, fondPerdu: 0, titre: 'BSH' });
 t('planche A4 : pages SVG + mire 100 mm', pages.length >= 1 && pages[0].includes('ce trait mesure 100 mm') && planche.nonPlaces.length === 0);
+// Signature v2 (références du 12/12/2026)
+const G = charger(R('collections/bshSignature.ts'));
+const v2 = G.collectionBshSignature(), fid = G.collectionFideliteBsh(), cof = G.collectionCoffretsBsh(), tout = [...v2, ...fid, ...cof];
+t('v2 : 22 supports BSH, 9 cartes de fidélité, 7 coffrets × 8 supports', v2.length === 22 && fid.length === 9 && cof.length === 56 && G.COFFRETS.length === 7);
+t('v2 : identifiants uniques dans chaque collection (la carte 10 tampons est partagée Signature/Fidélité)', [v2, fid, cof].every(c => new Set(c.map(s => s.id)).size === c.length));
+t('v2 : aucun texte sous 1,6 mm (lisibilité)', tout.every(s => [...s.dessin.matchAll(/font-size="([0-9.]+)"/g)].every(m => Number(m[1]) >= 1.6)));
+t('v2 : aucun ancien numéro, aucun pseudonyme de réseau non vérifié', tout.every(s => !/0694|694 35|47 16 05|\+594|@bella|bella_secret_home/i.test(s.dessin)));
+t('v2 : aucune allégation reprise des références (naturel, efficacité, performance, 72 h)', tout.every(s => !/naturel|efficacit|performance|72\s*h|énergie|vitalité/i.test(s.dessin)));
+t('v2 : aucun prix affiché (prix des références non vérifiés au catalogue)', tout.every(s => !/\d+,\d\d\s*€/.test(s.dessin)));
+t('v2 : QR uniquement vers une destination vérifiée', tout.filter(s => /<path d="M[0-9.]+ [0-9.]+h/.test(s.dessin) && s.qr).every(s => s.qr.verifie));
+t('v2 : carte fidélité QR sans programme ouvert → à compléter, jamais de QR fictif', Q.statutCalcule(Q.controler(fid.find(s => s.id === 'bshs_fidelite_qr_10'))) === 'a_completer');
+t('v2 : récompense jamais imposée (champ « Votre récompense » modifiable)', fid.filter(s => /tampons|points|qr|prestation/.test(s.id)).every(s => s.dessin.includes('Votre récompense') && !s.champs.find(c => c.cle === 'recompense').obligatoire));
+t('v2 : emblème officiel ≥ 300 dpi partout (600 px)', tout.every(s => (s.elements || []).filter(e => e.imagePx === 600).every(e => e.imagePx / (e.l / 25.4) >= 300)));
+t('v2 : Secret Duo et Secret Couple signalés provisoires', G.COFFRETS.filter(c => /duo|couple/.test(c.code)).every(c => /À confirmer/.test(c.provisoire)));
+t('v2 : expédition neutre sans marque ni nature du contenu', !/Secret|BSH|intim|coffret|cadenas/i.test(v2.find(s => s.id === 'bshs_expedition').dessin));
+t('v2 : présentation commerciale à compléter tant que photo et prix ne sont pas vérifiés', cof.filter(s => /presentation/.test(s.id)).every(s => Q.statutCalcule(Q.controler(s)) === 'a_completer'));
 console.log(`print studio : ${ok}/${n}`); process.exit(ok === n ? 0 : 1);

@@ -52,7 +52,7 @@ function traitsDeCoupe(L: number, H: number, b: number): string {
   return t.join("");
 }
 
-export type OptionsRendu = { fondPerdu?: number; traitsCoupe?: boolean; contourDecoupe?: boolean; polices?: string };
+export type OptionsRendu = { fondPerdu?: number; traitsCoupe?: boolean; contourDecoupe?: boolean; polices?: string; /** remplace les chemins d'images (ex. par des données intégrées) pour un fichier autonome */ images?: Record<string, string> };
 
 /** SVG autonome d'un support. Avec traits de coupe, une marge de 8 mm entoure le fond perdu. */
 export function rendreSupport(s: Support, o: OptionsRendu = {}): string {
@@ -62,11 +62,13 @@ export function rendreSupport(s: Support, o: OptionsRendu = {}): string {
   // Le fond s'étend au fond perdu ; le dessin est découpé au fond perdu (les fonds pleins débordent, le reste non).
   const fond = s.forme === "rond" && b === 0 ? `<circle cx="${s.largeur / 2}" cy="${s.hauteur / 2}" r="${s.largeur / 2}" fill="${s.fond}"/>`
     : `<rect x="${-b}" y="${-b}" width="${s.largeur + 2 * b}" height="${s.hauteur + 2 * b}" fill="${s.fond}"/>`;
+  let dessin = s.dessin;
+  for (const [chemin, donnees] of Object.entries(o.images || {})) dessin = dessin.split(`href="${chemin}"`).join(`href="${donnees}"`);
   const decoupe = o.contourDecoupe ? `<g fill="none" stroke="#ff00ff" stroke-width="0.1" data-role="decoupe">${contour(s)}</g>` : "";
   return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${f2(W)}mm" height="${f2(H)}mm" viewBox="${f2(-m)} ${f2(-m)} ${f2(W)} ${f2(H)}">`
     + (o.polices ? `<style>${o.polices}</style>` : "")
     + `<title>${esc(s.nom)}</title><defs><clipPath id="${clip}"><rect x="${-b}" y="${-b}" width="${s.largeur + 2 * b}" height="${s.hauteur + 2 * b}"/></clipPath></defs>`
-    + `<g clip-path="url(#${clip})">${fond}${s.dessin}</g>${decoupe}${o.traitsCoupe ? traitsDeCoupe(s.largeur, s.hauteur, b) : ""}</svg>`;
+    + `<g clip-path="url(#${clip})">${fond}${dessin}</g>${decoupe}${o.traitsCoupe ? traitsDeCoupe(s.largeur, s.hauteur, b) : ""}</svg>`;
 }
 
 /** Mire de contrôle : un trait de 100 mm et un carré de 20 mm, à mesurer après impression. */
@@ -80,7 +82,7 @@ export function mire(x: number, y: number): string {
 export type CommandePlanche = { support: Support; quantite: number }[];
 
 /** Planches complètes (une chaîne SVG par page) prêtes à imprimer, avec traits de coupe facultatifs et mire. */
-export function rendrePlanches(cmd: CommandePlanche, feuille: Feuille = { largeur: 210, hauteur: 297 }, o: Partial<Options> & { traitsCoupe?: boolean; polices?: string; titre?: string } = {}): { pages: string[]; planche: Planche } {
+export function rendrePlanches(cmd: CommandePlanche, feuille: Feuille = { largeur: 210, hauteur: 297 }, o: Partial<Options> & { traitsCoupe?: boolean; polices?: string; titre?: string; images?: Record<string, string> } = {}): { pages: string[]; planche: Planche } {
   const opts: Options = { marge: o.marge ?? 10, espacement: o.espacement ?? (o.traitsCoupe ? 6 : 4), fondPerdu: o.fondPerdu ?? 0 };
   const pieces = cmd.map(c => ({ id: c.support.id, largeur: c.support.largeur, hauteur: c.support.hauteur, quantite: c.quantite }));
   // Réserve 22 mm en bas de page pour la mire et la légende.
@@ -90,7 +92,7 @@ export function rendrePlanches(cmd: CommandePlanche, feuille: Feuille = { largeu
   for (let p = 0; p < pl.pages; p++) {
     const corps = pl.placements.filter(x => x.page === p).map(x => {
       const s = parId.get(x.id)!; const b = opts.fondPerdu;
-      const inner = rendreSupport(s, { fondPerdu: b }).replace(/^<svg[^>]*>/, "").replace(/<\/svg>$/, "");
+      const inner = rendreSupport(s, { fondPerdu: b, images: o.images }).replace(/^<svg[^>]*>/, "").replace(/<\/svg>$/, "");
       const ox = x.x + b, oy = x.y + b;
       const tr = x.tourne ? `translate(${f2(ox + s.hauteur)} ${f2(oy)}) rotate(90)` : `translate(${f2(ox)} ${f2(oy)})`;
       return `<g transform="${tr}">${inner.replace(/id="ps-/g, `id="ps-${p}-${f2(x.x)}-${f2(x.y)}-`).replace(/url\(#ps-/g, `url(#ps-${p}-${f2(x.x)}-${f2(x.y)}-`)}${o.traitsCoupe ? traitsDeCoupe(s.largeur, s.hauteur, b) : ""}</g>`;

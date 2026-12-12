@@ -14,6 +14,30 @@
 
 **Production :** migrations appliquées depuis 0128 : **0134a (02/12/2026, sur accord)** et **0129 (10/12/2026, sur GO de la fondatrice)**. Les migrations 0130 à 0159 sont préparées, non appliquées. Condition préalable : une sauvegarde complète **restaurée** avec le verdict « COMPLET » — **obtenu le 02/12/2026** (dépôt privé `bellaia-sauvegardes`, exécution 46804303025 ; détail `docs/checkpoints/sauvegarde.md`). Restent avant les migrations générales : étape 5 bis et accord de la fondatrice.
 
+## 12/12/2026 (journée) : GO A2-11 exécuté, Print Studio v2 (branche)
+
+**A2-11 (migration 0168) : appliquée en production le 12/12/2026, sur GO de la fondatrice.**
+- Sauvegarde avant : run 48905891698, verdict COMPLET (232/232 tables, auth 26/26, stockage 44/44).
+- Contrôles des dépendances : aucune fonction publique n'utilise TRUNCATE ; aucune fonction appelante ne crée de déclencheur ni de clé étrangère ; aucun TRUNCATE dans le code ; aucun rôle hérité pour anon et authenticated.
+- Effet : TRUNCATE, TRIGGER et REFERENCES retirés à anon et authenticated sur tout le schéma public. Avant : TRUNCATE sur 210 tables (anon) et 240 (authenticated), plus 904 droits TRIGGER/REFERENCES. Après : 0.
+- Droits par défaut des futures tables (rôle postgres) : sécurisés. Limite : ceux du rôle supabase_admin ne sont pas modifiables avec le rôle postgres.
+- Contrôles après, en lecture seule avec annulation : droits de lecture et d'écriture inchangés (anon 843, authenticated 981). Accès cliente, partenaire et fondatrice conformes. Vues publiques des catalogues accessibles.
+- Comptes existants : il n'existe aucun compte assistante ni hôte en production, ces rôles n'ont donc pas pu être contrôlés sur un compte réel.
+- Conseiller Supabase : aucune nouvelle alerte, aucune de niveau ERROR. Erreurs d'exécution Vercel : aucune sur la dernière heure.
+- Sauvegarde après : run 48907248105, verdict COMPLET (232/232, auth 26/26, stockage 44/44).
+- Retour arrière : neutre, il ne rétablit aucun droit dangereux. Aucun test destructif n'a été fait sur les données réelles.
+- Action `a2_11_droits_dangereux` : passée à « fait », preuve enregistrée.
+
+**Print Studio v2 : sur la branche, non déployé.**
+- Collection Bella'Secret Home « Signature » refaite d'après les 6 références :
+  - 22 supports BSH ;
+  - 9 cartes de fidélité ;
+  - 7 coffrets × 8 supports = 56 supports ;
+  - soit **87 supports**.
+- La v1 (11 supports) est conservée dans l'historique.
+- Exports : SVG, PDF, PNG et PDF imprimeur (fond perdu 3 mm, repères de coupe), plus une planche A4, une galerie et un ZIP par collection.
+- Statut : contrôles techniques seulement. Ni validation graphique ni impression réelle.
+
 ## 12/12/2026 (nuit) : GO A2-8, A2-9 et A2-10 exécutés
 
 **État de chaque élément**
@@ -26,7 +50,7 @@
     - une cliente lit 0 ligne ; la fondatrice voit tout (394, 153 et 21 lignes) ;
     - aucune alerte de niveau ERROR dans les conseils de sécurité Supabase.
   - Retour arrière réécrit : il ne rend jamais TRUNCATE, TRIGGER ni REFERENCES.
-- **Sous-lot A2-11 (0168)** : préparé, testé sur bellaia-test, **non appliqué**. Il retire les droits dangereux sur tout le schéma public et sur les tables futures. Il attend un GO distinct. Les détails restent dans le dossier privé.
+- **Sous-lot A2-11 (0168)** : préparé et testé sur bellaia-test, puis **appliqué en production le 12/12 sur GO** (voir l'entrée « journée »). Il retire les droits dangereux sur tout le schéma public et sur les tables futures. Les détails restent dans le dossier privé.
 - **A2-10 (0167)** : appliquée en production.
   - Vérifications : public refusé, cliente 0 ligne, fondatrice 1 ligne de réglages (8 h).
   - `CRON_SECRET` créée sur Vercel : type « sensitive », production uniquement. La valeur n'est jamais publiée.

@@ -8,9 +8,11 @@ import { MARQUES } from "../../design/marques";
 
 export type Bibliotheque = { code: string; nom: string; rattachement: string | null; identite: "enregistree" | "a_confirmer"; jeunesse?: boolean; adulte?: boolean; phase: 1 | 2 | 3 };
 
+/** Logos officiels retrouvés dans les ressources existantes, hors du registre des palettes (recherche du 12/12/2026). */
+export const LOGOS_RETROUVES: Record<string, string> = { BSH_MEMBERS: "/bsh-members-logo.png", BSH: "/bsh-logo.png" };
 const B = (code: string, nom: string, rattachement: string | null, phase: 1 | 2 | 3): Bibliotheque => {
   const m = MARQUES[code];
-  return { code, nom, rattachement, identite: m ? "enregistree" : "a_confirmer", jeunesse: m?.jeunesse, adulte: m?.adulte, phase };
+  return { code, nom, rattachement, identite: m || LOGOS_RETROUVES[code] ? "enregistree" : "a_confirmer", jeunesse: m?.jeunesse, adulte: m?.adulte || code.startsWith("BSH"), phase };
 };
 
 export const BIBLIOTHEQUES: Bibliotheque[] = [
