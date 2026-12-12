@@ -18,6 +18,8 @@ export type SupportAControler = {
   champs: Champ[]; qr?: Qr | null; telephones?: string[]; textes?: string[]; elements?: Element[];
   alimentaire?: boolean;
 };
+import { referencesSurveillees } from "../../lib/guardian/conformiteProduits";
+
 export type Anomalie = { gravite: "bloquant" | "a_verifier"; message: string };
 
 /** Numéros officiels communiqués par la fondatrice (les anciens numéros des visuels ne sont jamais repris). */
@@ -35,6 +37,9 @@ const norm = (t: string) => t.replace(/[\s.\-()]/g, "").replace(/^0033/, "+33").
 
 export function controler(s: SupportAControler): Anomalie[] {
   const a: Anomalie[] = [];
+  // Guardian : aucune référence sous alerte sanitaire, rappelée ou suspendue ne peut figurer sur un support commercial.
+  for (const f of new Map([...(s.textes || []), ...s.champs.map(c => c.valeur || "")].flatMap(t => referencesSurveillees(t)).map(f => [f.cle, f])).values())
+    a.push({ gravite: "bloquant", message: `Référence sous surveillance Guardian (${f.nom}) : commercialisation bloquée en attendant la vérification réglementaire du produit exact.` });
   for (const c of s.champs) if (c.obligatoire && !(c.valeur && c.valeur.trim())) a.push({ gravite: "bloquant", message: `${c.libelle} manquant(e) : à compléter (jamais inventé).` });
   if (s.alimentaire) {
     const presentes = new Set(s.champs.filter(c => c.valeur && c.valeur.trim()).map(c => c.cle));

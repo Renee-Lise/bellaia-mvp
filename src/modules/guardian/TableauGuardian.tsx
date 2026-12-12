@@ -5,6 +5,8 @@ import React, { useCallback, useEffect, useState } from "react";
 import { IconeSignature, SIG } from "../signature/IconeSignature";
 import { LIBELLE_STATUT, dateFr, solutions, type Statut, type Indicateur } from "../../lib/guardian/evaluation";
 import { lireRapportGuardian, type Lecture } from "../../lib/guardian/client";
+import { SURVEILLANCE, LIBELLE_CONFORMITE, STATUTS_BLOQUANTS, syntheseConformite } from "../../lib/guardian/conformiteProduits";
+import { PREUVES_SECURITE } from "../../lib/guardian/preuves";
 
 const COULEUR: Record<Statut, string> = {
   conforme: "#9fd4ad", anomalie: "#e8c27a", echec: "#ee8e8e", controle_impossible: "#c9a8e6", non_verifie: "rgba(248,243,234,0.55)", intervention_requise: "#f0a35e",
@@ -93,6 +95,28 @@ export default function TableauGuardian({ onPage }: { onPage?: (p: string) => vo
       })}
     </>}
 
+
+    <div data-test="guardian-conformite" style={{ marginTop: 16, borderRadius: 18, background: SIG.nuit2, border: `1px solid ${SIG.ligne}` }}>
+      <div style={{ padding: "14px 16px 4px", fontFamily: SIG.serif, fontSize: 19 }}>Conformité des produits</div>
+      <div style={{ padding: "0 16px 8px", fontFamily: SIG.sans, fontSize: 12, color: SIG.tresDoux, lineHeight: 1.45 }}>Veille réglementaire et sanitaire. L'absence de rappel retrouvé ne prouve pas la conformité ; un produit bloqué n'est jamais réactivé automatiquement.</div>
+      {syntheseConformite(SURVEILLANCE, new Date().toISOString()).lignes.map(l => <div key={l.cle} data-test={`guardian-produit-${l.cle}`} style={{ padding: "12px 16px", borderTop: `1px solid ${SIG.ligne}` }}>
+        <div style={{ display: "flex", justifyContent: "space-between", gap: 10 }}>
+          <div style={{ fontFamily: SIG.sans, fontSize: 14, fontWeight: 600 }}>{l.nom}</div>
+          <span style={{ fontFamily: SIG.sans, fontSize: 12, padding: "3px 10px", borderRadius: 999, whiteSpace: "nowrap", color: STATUTS_BLOQUANTS.includes(l.statut) ? "#ee8e8e" : "#e8c27a", border: `1px solid ${STATUTS_BLOQUANTS.includes(l.statut) ? "#ee8e8e" : "#e8c27a"}55` }}>{LIBELLE_CONFORMITE[l.statut]}</span>
+        </div>
+        <div style={{ fontFamily: SIG.sans, fontSize: 12.5, color: SIG.doux, marginTop: 6 }}>Commercialisation bloquée. Informations à documenter : {l.manquants.join(", ")}.</div>
+        {l.sources.map(src => <a key={src.url} href={src.url} target="_blank" rel="noopener noreferrer" style={{ display: "block", marginTop: 6, fontFamily: SIG.sans, fontSize: 12.5, color: SIG.or, overflowWrap: "anywhere" }}>{src.autorite} ({src.nature}){src.relue === false ? " — source transmise, non relue depuis Bellaïa" : ""} ↗</a>)}
+      </div>)}
+    </div>
+
+    <div data-test="guardian-preuves" style={{ marginTop: 16, borderRadius: 18, background: SIG.nuit2, border: `1px solid ${SIG.ligne}` }}>
+      <div style={{ padding: "14px 16px 4px", fontFamily: SIG.serif, fontSize: 19 }}>Preuves des interventions de sécurité</div>
+      {PREUVES_SECURITE.map(p => <div key={p.cle} data-test={`guardian-preuve-${p.cle}`} style={{ padding: "12px 16px", borderTop: `1px solid ${SIG.ligne}`, fontFamily: SIG.sans, fontSize: 12.5, color: SIG.doux, lineHeight: 1.5 }}>
+        <div style={{ fontSize: 14, fontWeight: 600, color: SIG.ivoire }}>{p.titre} — {p.date.split("-").reverse().join("/")}</div>
+        <div><b>Autorisation :</b> {p.autorisation}</div><div><b>Exécution :</b> {p.execution}</div><div><b>Contrôle :</b> {p.controle}</div>
+        {p.liens.map(x => <a key={x.url} href={x.url} target="_blank" rel="noopener noreferrer" style={{ display: "inline-block", marginTop: 6, marginRight: 14, color: SIG.or }}>{x.libelle} ↗</a>)}
+      </div>)}
+    </div>
     <div style={{ marginTop: 16, borderRadius: 18, background: SIG.nuit2, border: `1px solid ${SIG.ligne}`, padding: "14px 16px" }}>
       <div style={{ fontFamily: SIG.serif, fontSize: 19 }}>Procédures de restauration</div>
       {PROCEDURES.map(p => <a key={p.url} href={p.url} target="_blank" rel="noopener noreferrer" style={{ display: "block", marginTop: 10, fontFamily: SIG.sans, fontSize: 13.5, color: SIG.or }}>{p.libelle} ↗</a>)}

@@ -269,7 +269,7 @@ function expedition(): Support {
 }
 
 // ── Coffrets ──
-export type Coffret = { code: string; nom: string; prefixe: string; titre: string; sous: string; theme: T; provisoire?: string; compositionVerifiee?: string | null };
+export type Coffret = { code: string; nom: string; prefixe: string; titre: string; sous: string; theme: T; provisoire?: string; compositionVerifiee?: string | null; composition?: CompositionCoffret | null };
 /** Accroches neutres (sans allégation). « Secret Duo » et « Secret Couple » : modèles graphiques provisoires distincts, un seul article au catalogue tant que ce n'est pas tranché. */
 export const COFFRETS: Coffret[] = [
   { code: "secret_elle", nom: "Secret Elle", prefixe: "Coffret", titre: "SECRET ELLE", sous: "POUR ELLE", theme: "rose" },
@@ -280,7 +280,28 @@ export const COFFRETS: Coffret[] = [
   { code: "ecrin_signature", nom: "Écrin Signature", prefixe: "Coffret", titre: "ÉCRIN SIGNATURE", sous: "EXPÉRIENCE PREMIUM", theme: "rose" },
   { code: "compose_ton_secret", nom: "Compose ton Secret", prefixe: "Compose", titre: "TON SECRET", sous: "VOTRE COFFRET, VOTRE CHOIX", theme: "or" },
 ];
-const champsCoffret = (c: Coffret): Champ[] => [{ cle: "prix", libelle: "Prix vérifié au catalogue", valeur: null, obligatoire: false }, { cle: "composition", libelle: "Composition vérifiée au catalogue", valeur: c.compositionVerifiee || null, obligatoire: false }];
+/** Composition d'un coffret : données modifiables, INDÉPENDANTES du visuel (le modèle graphique est réutilisable avec une autre composition).
+ *  Aucun prix, produit ou avantage n'est publié automatiquement : tout passe par la validation et par le contrôle Guardian. */
+export type CompositionCoffret = {
+  produits: { nom: string; reference?: string | null; quantite?: number | null; pole?: "BSH" | "VILDOR" | "FOOD" | string }[];
+  description?: string | null; photo?: string | null; prix?: string | null;
+  /** Collaboration future (ex. Vil'Dor Pâtisse) : produits alimentaires conformes, fiches recettes à l'appui. */
+  partenaire?: string | null;
+  valideePar?: string | null;
+};
+const champsCoffret = (c: Coffret): Champ[] => {
+  const k = c.composition;
+  return [
+    { cle: "produits", libelle: "Produits du coffret (remplaçables)", valeur: k?.produits?.length ? k.produits.map(p => p.nom).join(" ; ") : null, obligatoire: false },
+    { cle: "description", libelle: "Description commerciale (sans allégation)", valeur: k?.description || null, obligatoire: false },
+    { cle: "photo_coffret", libelle: "Photographie réelle", valeur: k?.photo || null, obligatoire: false },
+    { cle: "prix", libelle: "Prix vérifié au catalogue", valeur: k?.prix || null, obligatoire: false },
+    { cle: "composition", libelle: "Composition vérifiée au catalogue", valeur: c.compositionVerifiee || null, obligatoire: false },
+    { cle: "partenaire", libelle: "Partenaire (ex. Vil'Dor Pâtisse)", valeur: k?.partenaire || null, obligatoire: false },
+  ];
+};
+/** Applique une composition à un coffret sans toucher à son modèle graphique (nouvelle instance). */
+export const avecComposition = (c: Coffret, composition: CompositionCoffret): Coffret => ({ ...c, composition });
 const titreCoffret = (c: Coffret, x: number, y: number, k: number) => txt(x, y, c.prefixe, 5.6 * k, { police: SCRIPT, fill: accent(c.theme) }) + txt(x, y + 6.8 * k, c.titre, (c.titre.length > 13 ? 5 : 6.2) * k, { graisse: 600, esp: 0.15 * k, fill: accent(c.theme) });
 
 function coffretRond(c: Coffret, d = 70): Support {
@@ -344,7 +365,11 @@ function coffretMaquette(c: Coffret): Support {
 }
 
 export function supportsCoffret(c: Coffret): Support[] {
-  return [coffretRond(c), coffretRect(c), coffretSuspendu(c), carteComposition(c), coffretSceau(c), coffretCartePerso(c), coffretPresentation(c), coffretMaquette(c)];
+  const tous = [coffretRond(c), coffretRect(c), coffretSuspendu(c), carteComposition(c), coffretSceau(c), coffretCartePerso(c), coffretPresentation(c), coffretMaquette(c)];
+  // La composition accompagne CHAQUE support du coffret, pour que le contrôle Guardian s'applique partout (sceau et maquette compris).
+  const ref = champsCoffret(c);
+  for (const x of tous) for (const ch of ref) if (!x.champs.some(k => k.cle === ch.cle)) x.champs.push({ ...ch });
+  return tous;
 }
 
 export function collectionBshSignature(): Support[] {
