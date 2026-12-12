@@ -12,7 +12,7 @@ export const LIBELLES_STATUT: Record<Statut, string> = {
 
 export type Champ = { cle: string; libelle: string; valeur: string | null; obligatoire?: boolean; source?: string };
 export type Qr = { destination: string | null; verifie: boolean; libelle?: string };
-export type Element = { id: string; x: number; y: number; l: number; h: number; tailleTexteMm?: number };
+export type Element = { id: string; x: number; y: number; l: number; h: number; tailleTexteMm?: number; /** image matricielle : largeur source en pixels */ imagePx?: number };
 export type SupportAControler = {
   marque: string; categorie: string; largeur: number; hauteur: number; zoneSure?: number;
   champs: Champ[]; qr?: Qr | null; telephones?: string[]; textes?: string[]; elements?: Element[];
@@ -51,6 +51,11 @@ export function controler(s: SupportAControler): Anomalie[] {
   const zs = s.zoneSure ?? 3;
   for (const e of s.elements || []) {
     if (e.x < zs - 1e-6 || e.y < zs - 1e-6 || e.x + e.l > s.largeur - zs + 1e-6 || e.y + e.h > s.hauteur - zs + 1e-6) a.push({ gravite: "bloquant", message: `Élément « ${e.id} » hors de la zone sûre (risque de coupe).` });
+    if (e.imagePx) {
+      const dpi = Math.round(e.imagePx / (e.l / 25.4));
+      if (dpi < 150) a.push({ gravite: "bloquant", message: `Image « ${e.id} » pixellisée à cette taille (${dpi} dpi) : fournir un fichier source plus grand.` });
+      else if (dpi < 300) a.push({ gravite: "a_verifier", message: `Image « ${e.id} » à ${dpi} dpi (< 300) : acceptable en impression maison, à vérifier pour un imprimeur.` });
+    }
     if (e.tailleTexteMm != null && e.tailleTexteMm < TAILLE_TEXTE_MIN_MM) a.push({ gravite: "bloquant", message: `Texte « ${e.id} » trop petit pour être lu (${e.tailleTexteMm} mm).` });
   }
   return a;
