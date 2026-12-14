@@ -9,6 +9,7 @@
 // ═══════════════════════════════════════════════════════════
 import { questionGuardian, type QuestionGuardian } from "../../lib/guardian/evaluation";
 import { caisseVisible } from "../caisse/visibilite";
+import { estQuestionFacturation } from "../../lib/facturationVocale";
 
 export const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[’']/g, " ").replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
 /** « Bellaïa » tel que la reconnaissance le transcrit souvent (même liste que Voice Studio). */
@@ -156,6 +157,10 @@ export function comprendre(phrase: string): Intention {
   if (/^(qu as tu retenu|que sais tu de moi|ta memoire|montre (moi )?ta memoire|qu est ce que tu as retenu)/.test(s)) return { type: "memoire_liste" };
   const o = s.match(/^(?:oublie|efface de ta memoire|ne retiens plus)\s+(?:que\s+)?(.+)$/); if (o) return { type: "memoire_oubli", texte: o[1] };
   const m = memoire(s); if (m) return { type: "memoire_ajout", ...m };
+  // Facturation (15/12/2026) : questions sur les factures, devis, encaissements et récapitulatifs → lecture des documents réels
+  // (AVANT les actions sensibles : « quelles factures restent à régler ? » est une question, pas un paiement ; un ordre
+  // comme « encaisse la facture » reste une action sensible, jamais exécutée)
+  if (estQuestionFacturation(s)) return { type: "consulter", titre: "Facturation", questions: [brut], ouvrir: { page: "administratif", libelle: "Documents & factures" } };
   // Actions sensibles : jamais exécutées à la voix
   for (const [re, motif, ouvrir] of SENSIBLE) if (re.test(s) && !/\b(prepare|brouillon|montre|combien|liste)\b/.test(s)) return { type: "sensible", motif, ouvrir };
   // Centre des actions (12/12/2026) : « traite toutes les tâches que tu peux gérer… et présente-moi celles qui nécessitent
@@ -193,6 +198,7 @@ export function comprendre(phrase: string): Intention {
 export const COMMANDES: { groupe: string; exemples: string[]; etat: "disponible" | "partiel" | "a_venir"; detail: string }[] = [
   { groupe: "Ouvrir un module", exemples: ["Ouvre BSH Edit", "Ouvre Bella'Food", "Montre-moi Bellaïa Play"], etat: "disponible", detail: "Tous les écrans de la navigation, y compris BSH Edit directement." },
   { groupe: "Consulter", exemples: ["Montre-moi les missions en retard", "Retrouve mon dernier manuscrit", "Analyse mes ventes", "Prépare mon planning de la semaine"], etat: "disponible", detail: "Lecture de vos données avec vos droits, sans crédit d'IA ; une donnée absente est signalée, jamais inventée." },
+  { groupe: "Facturation", exemples: ["Quelles factures restent à régler ?", "Quel montant ai-je facturé ce mois-ci ?", "Quel montant ai-je réellement encaissé ?", "Retrouve toutes les factures Bella'Odyssée", "Prépare mon récapitulatif pour la comptabilité", "Prépare mes devis en attente"], etat: "partiel", detail: "Lecture des documents réels : préparés, émis, réglés (confirmés) et impayés distingués. La création d'une facture par la voix ouvre l'écran (pas encore de brouillon prérempli) ; aucune émission ni aucun encaissement par la voix." },
   { groupe: "Brief et compte rendu", exemples: ["Fais-moi le point", "Fais-moi un compte rendu"], etat: "disponible", detail: "Actions, retards, échéances, rendez ?vous et stocks du moment." },
   { groupe: "Préparer", exemples: ["Prépare une mission pour mon assistante : relire le tome 3", "Ajoute cette idée à Mo Ti-Péyi : un loto des fruits"], etat: "disponible", detail: "Le brouillon s'ouvre dans l'écran existant ; rien n'est enregistré sans votre validation." },
   { groupe: "Fichiers", exemples: ["Classe cette recette dans Bella'Food", "Organise mes fichiers"], etat: "partiel", detail: "Joignez le fichier dans la conversation : il est analysé par Import Studio. Enregistrement des originaux : migration 0160." },
