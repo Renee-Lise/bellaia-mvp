@@ -13,6 +13,7 @@ import React, { useState } from "react";
 import { sbInsert } from "../events/eventsAtelierLib";
 import { analyserFacture, extraireFacturePdf, doublons, type FactureAnalysee } from "./importFacturesPdf";
 import { sha256Hex } from "./factureModele";
+import { conserverOriginal } from "./originaux";
 import { euros, dateFr } from "./piecesTypes";
 
 const SA = "system-ui, -apple-system, sans-serif";
@@ -21,7 +22,7 @@ const btn = (fort = false, couleur = C.or): React.CSSProperties => ({ minHeight:
 const champ: React.CSSProperties = { background: "rgba(255,255,255,0.07)", border: `1px solid ${C.ligne}`, borderRadius: 10, padding: "8px 10px", color: "#fff", fontSize: 14, fontFamily: SA, minHeight: 40 };
 const BU = [["GENERAL", "Bella’Studio (général)"], ["BSH", "Bella'Secret Home"], ["EVENTS", "Bella'Even's"], ["FOOD", "Bella'Food"], ["ODYSSEE", "Bella'Odyssée"], ["VILO", "Vilo'Assistance"], ["EDITIONS", "Bella'Studio Éditions"], ["STRUCTURE", "Bella'Structure"], ["INVEST", "BellaInvest"]];
 
-type Element = { nom: string; sha256: string; a: FactureAnalysee; bu: string; mode: "archive" | "brouillon"; doublons: string[]; fait?: string; erreur?: string };
+type Element = { nom: string; sha256: string; octets?: Uint8Array; a: FactureAnalysee; bu: string; mode: "archive" | "brouillon"; doublons: string[]; fait?: string; erreur?: string };
 
 const devinerPole = (nom: string) => /secret|bsh/i.test(nom) ? "BSH" : /odyss/i.test(nom) ? "ODYSSEE" : /food/i.test(nom) ? "FOOD" : /even/i.test(nom) ? "EVENTS" : /vilo/i.test(nom) ? "VILO" : "GENERAL";
 
@@ -39,7 +40,7 @@ export default function ImportFacturesPdf({ pieces, onFermer }: { pieces: any[];
         const sha256 = await sha256Hex(oct);
         const { lignes, champs } = await extraireFacturePdf(oct);
         const a = analyserFacture(lignes, champs);
-        out.push({ nom: f.name, sha256, a, bu: devinerPole(f.name + " " + (a.mentionTva || "")), mode: a.numero ? "archive" : "brouillon", doublons: doublons({ sha256, numero: a.numero }, [...pieces, ...out.map(x => ({ source_table: "import_pdf_archive", source_id: x.sha256, numero: x.a.numero }))]) });
+        out.push({ nom: f.name, sha256, octets: oct, a, bu: devinerPole(f.name + " " + (a.mentionTva || "")), mode: a.numero ? "archive" : "brouillon", doublons: doublons({ sha256, numero: a.numero }, [...pieces, ...out.map(x => ({ source_table: "import_pdf_archive", source_id: x.sha256, numero: x.a.numero }))]) });
       } catch (e: any) { out.push({ nom: f.name, sha256: "", a: analyserFacture([], {}), bu: "GENERAL", mode: "brouillon", doublons: [], erreur: "Lecture impossible : " + (e?.message || e) }); }
     }
     setListe(out); setOccupe("");
@@ -61,7 +62,8 @@ export default function ImportFacturesPdf({ pieces, onFermer }: { pieces: any[];
         valide_le: archive ? new Date((x.a.date || "") + "T12:00:00").toISOString() : null,
         historique: [{ le: new Date().toISOString(), action: archive ? `Import d'une facture déjà émise (n° d'origine ${x.a.numero}) depuis ${x.nom} : aucun paiement ni écriture de caisse déduits` : `Import en brouillon depuis ${x.nom}` }],
       });
-      setListe(l => l.map((y, j) => j === i ? { ...y, fait: r?.id || "ok" } : y));
+      let conserve = ""; try { if (x.octets) { await conserverOriginal(x.sha256, x.octets); conserve = " · original conservé"; } } catch { conserve = " · original NON conservé (réessayez depuis la facture)"; }
+      setListe(l => l.map((y, j) => j === i ? { ...y, fait: (r?.id || "ok"), erreur: undefined, octets: undefined, note: conserve } as any : y));
     } catch (e: any) { setListe(l => l.map((y, j) => j === i ? { ...y, erreur: String(e?.message || e) } : y)); }
     setOccupe("");
   };
@@ -88,7 +90,7 @@ export default function ImportFacturesPdf({ pieces, onFermer }: { pieces: any[];
               </select>
               <button style={btn(true, C.ok)} data-testid="import-valider" onClick={() => importer(i)} disabled={!!occupe}>Importer</button>
             </div>}
-            {x.fait && <span style={{ color: C.ok }}>✅ Importée ({x.mode === "archive" ? "archive" : "brouillon"}). Retrouvez-la dans Documents.</span>}
+            {x.fait && <span style={{ color: C.ok }}>✅ Importée ({x.mode === "archive" ? "archive" : "brouillon"}){(x as any).note || ""}. Retrouvez-la dans Documents.</span>}
           </>}
         </div>
       ))}
