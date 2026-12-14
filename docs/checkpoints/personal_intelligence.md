@@ -25,6 +25,10 @@ Dernière mise à jour : 15/12/2026. Consigne du 15/12 interrompue à « La civi
 - Correction de la documentation Apple : « Dis Bellaïa » est possible avec les Raccourcis vocaux d'accessibilité.
 - Dossier des lots : `docs/deploiement/LOTS_15-12-2026.md` (6 lots, 0 erreur TypeScript après chacun).
 
+## Vérification du brief à 7 h (14/12, lecture seule en production)
+- Brief du 14/12 préparé à 07 h 35, heure de Cayenne, donc avant 8 h 30. 0 table illisible ; 32 décisions (correctif L2 déployé).
+- `notifie_le` vide : aucun appareil abonné aux notifications.
+
 ## Reste à faire (dans l'ordre)
 
 2. Centre des notifications commun. La table `bellaia_notifications` existe (3 lignes) mais n'a ni statut de traitement, ni priorité, ni pôle : migration à préparer.

@@ -14,6 +14,28 @@
 
 **Production :** migrations appliquées depuis 0128 : **0134a (02/12/2026, sur accord)** et **0129 (10/12/2026, sur GO de la fondatrice)**. Les migrations 0130 à 0159 sont préparées, non appliquées. Condition préalable : une sauvegarde complète **restaurée** avec le verdict « COMPLET » — **obtenu le 02/12/2026** (dépôt privé `bellaia-sauvegardes`, exécution 46804303025 ; détail `docs/checkpoints/sauvegarde.md`). Restent avant les migrations générales : étape 5 bis et accord de la fondatrice.
 
+## 14/12/2026 (après-midi) : mise en production des lots L1 à L4 (GO de la fondatrice)
+
+| Lot | Décision | Preuve |
+|---|---|---|
+| L1 Preuves de clôture | GO PRODUCTION | Recette simulateur 6/6 (preuve affichée, absence signalée) |
+| L2 Comptage des décisions | GO PRODUCTION | Brief du 14/12 généré à **07 h 35 (Cayenne)** avec le nouveau code : **32 décisions** (81 la veille), 0 table illisible |
+| L3 Print Studio v2.1 | GO PRODUCTION (atelier privé de la fondatrice) | 62/62, simulateur 15/15. Aucun support n'est validé graphiquement : 133 sur 140 ont du texte sous 7 pt |
+| L4 Guardian conformité | **GO PARTIEL** | Blocage côté application et tableau Guardian en place. **Pas de blocage serveur** (déclencheur en base à préparer : migration 0171) |
+
+- **Exécution** : `main` avancé de 3922135 à **cb55fd0**, par avance rapide et reprise des commits un par un (documentation exclue).
+- **Contrôles avant déploiement** : TypeScript 0 après chaque lot ; tests unitaires (centre des actions 25/25, brief 28/28, Print Studio 62/62, conformité 31/31, navigation 12/12, moteur 73/73, voix 40/40) ; simulateur sur le build du lot (preuves 6/6, Print Studio 15/15, brief 14/14, Guardian 13/13, portails 12/12, Food 17/17).
+- **Non-régression** : `t_exig` et `t_boutons` échouent **à l'identique sur le build de production d'avant** (tests anciens, antérieurs à l'interface Signature). Ce n'est pas une régression du lot.
+- **Vérification après déploiement** :
+  - Vercel bellaia-1.1. READY ;
+  - `/api/version` = **cb55fd0** sur le domaine de production ;
+  - aucune erreur d'exécution sur l'heure ;
+  - accueil 200 ; `/api/guardian` refusé sans authentification (401).
+- Le second projet Vercel « bellaia-mvp » est en échec sur tous les déploiements depuis le 11/12 : c'est antérieur à ce lot, à examiner.
+- **Retour arrière** : redéployer 3922135, ou annuler les commits par `git revert`. Aucune migration n'est en jeu.
+- **Notification du brief** : `notifie_le` est vide. Aucun appareil n'est abonné, donc aucune notification n'a été envoyée.
+- **L5 et L6 non déployés**. Il faut une sauvegarde complète du jour avec restauration vérifiée : `gh` n'est pas authentifié dans la session, je n'ai donc pas pu la lancer ni la contrôler.
+
 ## 14/12/2026 (suite) : BSH Edit, Print Studio v2.1, Bellaïa Identity, raccourcis iOS
 
 **BSH Edit (production, données ; aucune publication).**
