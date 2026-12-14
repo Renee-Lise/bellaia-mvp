@@ -52,3 +52,16 @@ GO de déploiement du lot « factures » (code seul, sans migration) ; réponses
 - CRM : fiche commune `bellaia_clients` 8eb688d5-4b61-47ba-a430-4bc8903e7393, avec liens de référence vers le compte cliente et la fiche hôte.
   - `bsh_hotes.profile_id` est volontairement laissé vide : le renseigner rendrait `est_hote_bsh()` vrai pour le compte cliente, ce qui modifierait ses permissions.
 - Démarches sanitaires et modèle de message : `docs/administratif/REGULARISATION_SANITAIRE_BSH.md`.
+
+## 15/12 — 0173 clôturée, F2 en cours
+- 0173 : compte rendu `docs/deploiement/MIGRATION_0173_COMPTE_RENDU.md`. Sauvegarde après migration COMPLET, confirmée par une vérification indépendante (233/233, auth 26/26, 0 écart, 0 alerte). Contrôles finaux : 0 erreur d'exécution, garde active, droit anonyme retiré, données intactes.
+- F2 (branche, non déployé) :
+  - originaux conservés en privé (`equipe-prive/administratif/originaux/<sha256>.pdf`) ;
+  - réponses vocales de facturation ;
+  - libellé « remise du jour même ».
+
+  Fiche : `docs/deploiement/LOT_FACTURATION_F2.md`.
+- Prochaine étape F2 :
+  - import Word, Excel et images (originaux conservés, reconnaissance de texte progressive gratuite) ;
+  - brouillon de facture prérempli par la voix ;
+  - liens CRM et registre.
