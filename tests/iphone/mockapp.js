@@ -29,6 +29,7 @@ const SUIVI = { id: 'suivi1', cle: 'suivi_exigences', univers: 'Core', titre: 'S
     { id: 'T2.01', b: '2', u: 'Atelier', t: 'Exigence de test absente', r: 'Oui', a: 'Non', d: 'Non', te: 'Non', de: 'Non', p: '—', re: 'Tout', pr: 3, s: 'a_faire' },
     { id: 'T6.01', b: '6', u: 'BSH', t: 'Exigence bloquée', r: 'Partiel — fichier perdu', a: 'Partiel', d: 'Non', te: 'Non', de: 'Non', p: '—', re: 'Renvoyer le fichier', pr: 1, s: 'bloque' }] },
   { type: 'rapport', nom: 'rapport_test.md', titre: 'Rapport de test', le: '2026-11-23T10:00:00Z', contenu: '# Rapport de test\n\nContenu privé fictif.' }] };
+let PROFIL_VIDE = { prenom: '', nom: '', role: 'cliente', membership_status: 'customer', age_verifi: false, date_naissance: null };
 const ECRITURES = [];
 const D = {
   catalogue_produits: CAT_FOOD, v_catalogue_food_public: [{ id: 'cp1', commandable: true }, { id: 'cp2', commandable: false }],
@@ -115,6 +116,8 @@ http.createServer(async (q, r) => {
   if (t === 'bsh_jeux_cartes' && (qs.includes('97991d2d') || qs.includes('id=eq.av'))) out = CARTES_AV.filter(c => !qs.includes('nom=eq.') || qs.includes('nom=eq.' + c.nom)).filter(c => !qs.includes('id=eq.av') || qs.includes('id=eq.' + c.id));
   if (t === 'mes_acces') out = { fondatrice: role === 'fondatrice', roles: [], permissions: role === 'assistante' ? ['food.consulter:FOOD', 'food.commandes:FOOD'] : [], hote_bsh: false };
   else if (t === 'bellaia_missions') out = (role === 'assistante' && qs.includes('assigne_a=eq.' + sub)) || (role === 'fondatrice' && process.env.MOCK_ATELIER === '1' && qs.includes('assigne_a=eq.' + UID.assistante)) ? missions : [];   // fondatrice : RLS « tout », aperçu filtré sur la personne choisie
+  // MOCK_PROFIL_VIDE=1 : profil cliente au prénom et nom vides (comme 5 comptes réels) ; PATCH mémorisé dans __ecritures.
+  else if (t === 'profiles' && process.env.MOCK_PROFIL_VIDE === '1' && role === 'cliente') { if (q.method === 'PATCH') { const b = await corps(q); ECRITURES.push({ table: 'profiles', ...b }); PROFIL_VIDE = { ...PROFIL_VIDE, ...b }; out = []; } else out = [PROFIL_VIDE]; }
   else if (t === 'profiles') out = role === 'cliente' ? [{ prenom: null, role: 'cliente', membership_status: 'customer', age_verifi: false, date_naissance: null }] : [{ prenom: null, role }];
   else if (t === 'bellaia_commandes') out = role === 'cliente' && qs.includes('created_by=eq.') ? [{ id: 'c1', reference: 'BF-DEMO-0001', bu: 'FOOD', statut: 'BROUILLON', total: 37, created_at: sem(-1) }] : role === 'fondatrice' ? [{ id: 'c1', bu: 'FOOD', total: 37, statut: 'BROUILLON', created_at: sem(-1) }] : [];
   else if (['v_dashboard_finances', 'v_dashboard_crm', 'v_stocks_critiques', 'bellaia_actions'].includes(t) && role !== 'fondatrice') out = [];

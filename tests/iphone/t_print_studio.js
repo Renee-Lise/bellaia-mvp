@@ -25,7 +25,7 @@ const jwt = sub => { const b = o => Buffer.from(JSON.stringify(o)).toString('bas
   t('fiche : statut « À compléter » tant que le champ obligatoire est vide', await T('ps-fiche').locator('[data-test="ps-statut-a_completer"]').count() >= 1);
   await T('ps-champ-produit').fill('Bougie parfumée — fiche officielle');
   await p.waitForTimeout(300);
-  t('personnalisation : le statut passe à « À vérifier » (jamais « validé » automatiquement)', await T('ps-fiche').locator('[data-test="ps-statut-a_verifier"]').count() >= 1 && await T('ps-fiche').locator('[data-test="ps-statut-valide"]').count() === 0);
+  t('personnalisation : le champ rempli disparaît des manques ; le statut reste « À compléter » tant que le texte < 5 pt n\'est pas agrandi (jamais « validé » automatiquement)', !/Produit concerné/.test(await T('ps-manquants').innerText().catch(() => '')) && /pt/.test(await T('ps-manquants').innerText().catch(() => '')) && await T('ps-fiche').locator('[data-test="ps-statut-valide"]').count() === 0);
   await p.screenshot({ path: path.join(CAP, 'print_studio_fiche.png'), fullPage: true });
   const [dl] = await Promise.all([p.waitForEvent('download'), T('ps-svg').click()]);
   t('téléchargement du SVG modifiable', /bshs_carte_informations_v2\.svg$/.test(dl.suggestedFilename()));
