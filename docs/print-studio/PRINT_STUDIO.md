@@ -72,3 +72,27 @@ Limites et décisions :
 - **Phase 2** : Vil'Dor Pâtisse, Bella'Sweet Food, Bella'Events, Vilo'Assistance, BellaInvest, Bella'Structure.
 - **Phase 3** : branchement au catalogue, aux recettes, aux commandes, à Loyalty et aux événements ; commandes vocales, avec aperçu et validation avant toute impression.
 - **Migration à préparer (bellaia-test seulement)** : colonnes `marque`, `statut_validation` et `version` sur `events_papeterie`, ou une vue dédiée.
+
+## Logo Bella'Secret Home : résolution effective (contrôle du 14/12/2026)
+
+**Sources recherchées.** Aucune version plus grande que `public/bsh-logo.png` (700 × 700 px, déposé le 23/09/2026) n'a été retrouvée. Endroits contrôlés :
+- l'historique Git de bellaia-mvp ;
+- les dépôts bsh-secret-games, BellaStudio, bellastudio-marche-, Bella-a-, Bella-a-entreprise- et Bellaia (vide) ;
+- le Drive privé ;
+- Canva (l'affiche « Bella'Secret Home » ne contient pas l'emblème).
+
+| Usage | Pixels disponibles | Largeur maximale à 300 dpi | Largeur maximale à 200 dpi |
+|---|---|---|---|
+| Emblème recadré (`print-studio/bsh-embleme-*.png`) | 600 px | 50,8 mm | 76,2 mm |
+| Logo complet (`bsh-logo.png`) | 700 px | 59,3 mm | 88,9 mm |
+
+- Tous les supports v2 respectent les 300 dpi : c'est contrôlé par les tests.
+- Pour un grand format (affiche, kakémono, boîte de plus de 9 cm), l'emblème serait sous-résolu.
+- Un agrandissement artificiel n'est **pas** une amélioration de résolution.
+
+**Brouillon vectoriel automatique (VTracer, libre et gratuit) : écarté.** La comparaison agrandie montre une postérisation des dégradés satinés et une déformation des reliefs dorés. Il n'est pas fidèle et n'est pas utilisé.
+
+**Options pour un vrai grand format :**
+1. retrouver le fichier source d'origine (outil de création, export haute définition) ;
+2. faire redessiner l'emblème en vectoriel par une personne, ce qui est une dépense soumise à l'accord de la fondatrice ;
+3. limiter l'emblème à 76 mm maximum à 200 dpi, la typographie restant vectorielle.
