@@ -1,6 +1,6 @@
 # Checkpoint : Bellaïa Personal Intelligence (Identity, CRM, notifications, voix)
 
-Dernière mise à jour : 14/12/2026. Rien de ce chantier n'est déployé.
+Dernière mise à jour : 15/12/2026. Consigne du 15/12 interrompue à « La civilité » : suite à demander. Rien de ce chantier n'est déployé.
 
 ## Fait (branche `claude/session-sdcuy0`)
 
@@ -18,9 +18,15 @@ Dernière mise à jour : 14/12/2026. Rien de ce chantier n'est déployé.
 - Mode d'emploi : `docs/assistant/RACCOURCIS_IOS.md`.
 - Réglage `heure_matin` passé à 7 en production.
 
+## Fait le 15/12/2026
+- Écran Compte → Réglages → Bellaïa Voice (`src/modules/assistant/ReglagesBellaiaVoix.tsx`) : voix, brief, notifications, appareils, 6 raccourcis. Simulateur 15/15.
+- Brief : rubrique « Nouveautés à traiter » (notifications, nouveaux comptes, demandes de devis, candidatures, paiements). Brief 30/30, simulateur 14/14.
+- Route du raccourci : brief, soir, notifications, commandes, priorités, détail d'une rubrique (`rubrique=`). Règles 24/24.
+- Correction de la documentation Apple : « Dis Bellaïa » est possible avec les Raccourcis vocaux d'accessibilité.
+- Dossier des lots : `docs/deploiement/LOTS_15-12-2026.md` (6 lots, 0 erreur TypeScript après chacun).
+
 ## Reste à faire (dans l'ordre)
 
-1. Écran « Bellaïa → Réglages vocaux » : associer, lister et révoquer les appareils ; choisir le mode discret.
 2. Centre des notifications commun. La table `bellaia_notifications` existe (3 lignes) mais n'a ni statut de traitement, ni priorité, ni pôle : migration à préparer.
 3. CRM : enrichir le Répertoire (0145) avec une fiche par personne (commandes, rendez-vous, rôles), recherche et filtres.
 4. Consentements par finalité et par canal (cases décochées, preuve, version) : migration à préparer.
