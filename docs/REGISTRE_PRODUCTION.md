@@ -23,7 +23,7 @@
 | **0170 + L6 (raccourcis iOS, Réglages Bellaïa Voice, Nouveautés du brief)** | GO RECETTE LIMITÉE (fondatrice) | bellaia-test 9/9 (portée « détail » refusée par la base, 90 jours, empreinte seule, renouvellement, révocation, aucun accès navigateur). `main` cb55fd0 → **a655a2d**, Vercel READY, `/api/version` = a655a2d, routes 401 sans jeton, 0 erreur d'exécution. Validation définitive : après la séance iPhone (`docs/assistant/SEANCE_IPHONE_L6.md`) |
 | L5 / 0169 | En attente (GO conditionnel) | Statuts de profil distincts développés (37/37) ; restent la complétion côté écran et la recette |
 
-Sauvegarde avant migration : 49291540604 (COMPLET). Sauvegarde après migration : voir ci-dessous.
+Sauvegarde avant migration : 49291540604 (COMPLET). **Sauvegarde après migration : 49348764082, COMPLET** (233/233 tables, dont la nouvelle `bellaia_appareils` ; auth 26/26 ; 733 fichiers identiques ; 375/375 règles, cohérent avec 0134 : −1 +3 ; 0 orphelin ; 0 alerte ouverte).
 
 ## 14/12/2026 (soir) : sauvegarde complète, 0171 v2, L6 durci, cahier GS-CP
 
