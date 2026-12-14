@@ -14,6 +14,12 @@
 
 **Production :** migrations appliquées depuis 0128 : **0134a (02/12/2026, sur accord)** et **0129 (10/12/2026, sur GO de la fondatrice)**. Les migrations 0130 à 0159 sont préparées, non appliquées. Condition préalable : une sauvegarde complète **restaurée** avec le verdict « COMPLET » — **obtenu le 02/12/2026** (dépôt privé `bellaia-sauvegardes`, exécution 46804303025 ; détail `docs/checkpoints/sauvegarde.md`). Restent avant les migrations générales : étape 5 bis et accord de la fondatrice.
 
+## 14/12/2026 (nuit) : correctifs de la recette iPhone, cahier GS-CP sur bellaia-test
+
+- **P0 Atelier pédagogique** (« column editions_ressources.titre does not exist ») : cause = l'écran lit les colonnes de 0159, non appliquée en production. Correctif sans migration : lecture des ressources existantes (colonnes 0109) en lecture seule, annoncée ; panne = « indisponible », jamais de zéros. Simulateur 5/5 (reproduction de l'erreur réelle), non-régression 59/59. **Lot « correctifs 1 » (atelier + salutations) prêt et testé sur `main` + lot ; déploiement en attente d'accord explicite** (poussée bloquée par la règle d'autorisation). Correction complète : GO 0159.
+- **0172 sur bellaia-test** : appliquée (2 passages, procédure privée « migrations »). Import des 117 fiches : procédure privée « gscp » (branche de travail du dépôt privé, fichier d'import privé avec corrigés).
+- **Alphabet GS-CP** : procédé de caviardage réel + illustration vectorielle originale ; pilote 6/26 (A, B, C, K, L, S), mot non extractible 6/6 ; 20 illustrations à produire après validation du style.
+
 ## 14/12/2026 (soirée) : mises en production 0134, 0171 v2, 0170 + L6 (GO de la fondatrice)
 
 | Lot | Décision | Preuve |
