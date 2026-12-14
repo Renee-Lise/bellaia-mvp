@@ -10,7 +10,7 @@
 import { classer, centreDe } from "../../lib/actionsRequises";
 export type Gravite = "info" | "attention" | "urgent";
 export type Element = { texte: string; page?: string; gravite?: Gravite };
-export type CleSection = "rendez_vous" | "commandes" | "missions" | "echeances" | "retards" | "stocks" | "anomalies" | "bellaia" | "claude" | "decisions" | "opportunites" | "sauvegardes" | "objectifs";
+export type CleSection = "nouveautes" | "rendez_vous" | "commandes" | "missions" | "echeances" | "retards" | "stocks" | "anomalies" | "bellaia" | "claude" | "decisions" | "opportunites" | "sauvegardes" | "objectifs";
 export type Section = { cle: CleSection; titre: string; icone: string; etat: "ok" | "indisponible"; elements: Element[]; manquantes?: string[] };
 export type Brief = { date: string; libelleDate: string; genereLe: string; sections: Section[]; resume: string; tablesIllisibles: string[] };
 export type Requete = { id: string; table: string; query: string };
@@ -43,22 +43,29 @@ export function requetesBrief(maintenant: Date): Requete[] {
     { id: "actions", table: "bellaia_actions", query: `select=cle,titre,univers,priorite,bloque,date_limite,decision,statut&${OUVERT_ACTION}&order=priorite.asc,date_limite.asc.nullslast&limit=200` },
     { id: "pieces", table: "bellaia_pieces", query: `select=type,numero,statut,date_echeance,total_ttc,destinataire&statut=eq.brouillon&order=date_document.desc&limit=100` },
     { id: "stocks", table: "stocks", query: `select=nom,nom_produit,univers,quantite,seuil_alerte,quantite_min,prix_vente,statut,mode_commercial&statut=eq.actif&limit=1000` },
+    // Nouveautés (15/12/2026) : notifications non lues, comptes créés depuis 24 h, demandes de devis, candidatures, paiements en attente.
+    { id: "notifications", table: "bellaia_notifications", query: `select=type,titre,created_at&lu=eq.false&order=created_at.desc&limit=50` },
+    { id: "nouveaux", table: "profiles", query: `select=id,prenom,nom,role,created_at&created_at=gte.${new Date(maintenant.getTime() - 864e5).toISOString()}&order=created_at.desc&limit=50` },
+    { id: "demandes", table: "events_demandes", query: `select=reference,type_evenement,pole,date_souhaitee,statut,created_at&statut=in.(nouvelle_demande,${encodeURIComponent('"À traiter"')})&order=created_at.desc&limit=50` },
+    { id: "candidatures_hotes", table: "bsh_hotes_candidatures", query: `select=id,statut,created_at&statut=not.in.(accepte,acceptee,refuse,refusee,archive,archivee)&limit=50` },
+    { id: "candidatures_pro", table: "bellaia_candidatures", query: `select=id,statut,type,created_at&statut=not.in.(accepte,refuse,archive)&limit=50` },
+    { id: "paiements", table: "bellaia_paiements_v2", query: `select=reference,motif,module,montant_total,montant_paye,date_echeance,statut&statut=not.in.(paye,${encodeURIComponent('"payé"')},annule,${encodeURIComponent('"annulé"')},rembourse)&order=date_echeance.asc.nullslast&limit=50` },
   ];
 }
 
 type CleBase = Exclude<CleSection, "sauvegardes" | "objectifs">;
 const TITRES: Record<CleBase, [string, string]> = {
-  rendez_vous: ["Rendez-vous du jour", "📅"], commandes: ["Commandes en cours", "🛍️"], missions: ["Missions du jour", "🧭"],
+  nouveautes: ["Nouveautés à traiter", "🔔"], rendez_vous: ["Rendez-vous du jour", "📅"], commandes: ["Commandes en cours", "🛍️"], missions: ["Missions du jour", "🧭"],
   echeances: ["Échéances des 7 prochains jours", "⏳"], retards: ["Tâches en retard", "⚠️"], stocks: ["Stocks à surveiller", "📦"],
   anomalies: ["Anomalies détectées", "🔎"], bellaia: ["Ce que Bellaïa peut préparer", "✨"], claude: ["Ce que Claude prend en charge", "🤖"], decisions: ["Décisions qui vous attendent", "✍️"],
   opportunites: ["Opportunités commerciales", "💡"],
 };
 const SOURCES: Record<CleBase, string[]> = {
-  rendez_vous: ["reservations", "agenda"], commandes: ["commandes"], missions: ["missions"], echeances: ["missions", "actions", "pieces"],
+  nouveautes: ["notifications", "nouveaux", "demandes", "candidatures_hotes", "candidatures_pro", "paiements"], rendez_vous: ["reservations", "agenda"], commandes: ["commandes"], missions: ["missions"], echeances: ["missions", "actions", "pieces"],
   retards: ["missions", "actions"], stocks: ["stocks"], anomalies: ["stocks", "commandes", "missions"], bellaia: ["commandes", "stocks", "pieces", "actions"], claude: ["actions"],
   decisions: ["actions", "pieces"], opportunites: ["pieces", "commandes", "stocks"],
 };
-const LIBELLE_TABLE: Record<string, string> = { reservations: "réservations", agenda: "agenda", commandes: "commandes", missions: "missions", actions: "actions requises", pieces: "documents commerciaux", stocks: "stocks" };
+const LIBELLE_TABLE: Record<string, string> = { notifications: "notifications", nouveaux: "nouveaux comptes", demandes: "demandes de devis", candidatures_hotes: "candidatures hôtes", candidatures_pro: "candidatures professionnelles", paiements: "paiements", reservations: "réservations", agenda: "agenda", commandes: "commandes", missions: "missions", actions: "actions requises", pieces: "documents commerciaux", stocks: "stocks" };
 
 const nomStock = (s: any) => s.nom || s.nom_produit || "Article";
 const seuilDe = (s: any) => Number(s.seuil_alerte ?? s.quantite_min ?? 0) || 0;
@@ -69,7 +76,16 @@ export function composerBrief(lignes: Lignes, maintenant: Date): Brief {
   const j = jourCayenne(maintenant), dans7 = ajouterJours(j, 7);
   const L = (id: string): any[] => (Array.isArray(lignes[id]) ? (lignes[id] as any[]) : []);
   const illisibles = Object.keys(LIBELLE_TABLE).filter(id => id in lignes && lignes[id] === null);
-  const S: Record<CleBase, Element[]> = { rendez_vous: [], commandes: [], missions: [], echeances: [], retards: [], stocks: [], anomalies: [], bellaia: [], claude: [], decisions: [], opportunites: [] };
+  const S: Record<CleBase, Element[]> = { nouveautes: [], rendez_vous: [], commandes: [], missions: [], echeances: [], retards: [], stocks: [], anomalies: [], bellaia: [], claude: [], decisions: [], opportunites: [] };
+
+  // 0. Nouveautés à traiter (une ligne par source lisible et non vide ; une source illisible est signalée, jamais « 0 »)
+  { const notif = L("notifications"), nouveaux = L("nouveaux"), dem = L("demandes"), candH = L("candidatures_hotes"), candP = L("candidatures_pro"), pai = L("paiements");
+    if (notif.length) S.nouveautes.push({ texte: `${notif.length} notification(s) non lue(s)${notif.length ? ` : ${notif.slice(0, 3).map(n => n.titre || n.type).filter(Boolean).join(", ")}` : ""}`, page: "notifications", gravite: "attention" });
+    if (nouveaux.length) S.nouveautes.push({ texte: `${nouveaux.length} nouveau(x) compte(s) depuis 24 h${nouveaux.some(x => !(String(x.prenom || "").trim() && String(x.nom || "").trim())) ? " (dont profil(s) à compléter)" : ""}`, page: "repertoire" });
+    if (dem.length) S.nouveautes.push({ texte: `${dem.length} demande(s) de devis à traiter${dem[0]?.type_evenement ? ` (${Array.from(new Set(dem.map(d => d.type_evenement).filter(Boolean))).slice(0, 3).join(", ")})` : ""}`, page: "events", gravite: "attention" });
+    if (candH.length + candP.length) S.nouveautes.push({ texte: `${candH.length + candP.length} candidature(s) en attente de décision`, page: "candidatures", gravite: "attention" });
+    if (pai.length) { const du = pai.reduce((x, p) => x + Math.max(0, (Number(p.montant_total) || 0) - (Number(p.montant_paye) || 0)), 0);
+      S.nouveautes.push({ texte: `${pai.length} paiement(s) en attente${du ? ` (${euros(du)} restant dû)` : ""}`, page: "finances", gravite: pai.some(p => p.date_echeance && String(p.date_echeance).slice(0, 10) < j) ? "urgent" : "attention" }); } }
 
   // 1. Rendez-vous et agenda du jour
   L("reservations").filter(r => !/annul/i.test(r.statut || "")).forEach(r => S.rendez_vous.push({ texte: `${heure(r.date_rdv)} — ${r.prestation || "Rendez-vous"}${r.client_nom ? " · " + r.client_nom : ""}${r.lieu ? " · " + r.lieu : ""}`, page: "calendrier" }));

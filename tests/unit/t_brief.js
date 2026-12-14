@@ -6,7 +6,7 @@ const maintenant = new Date('2026-12-11T11:30:00Z'); // 08:30 à Cayenne
 t('jour de Cayenne', B.jourCayenne(maintenant) === '2026-12-11' && B.jourCayenne(new Date('2026-12-12T02:00:00Z')) === '2026-12-11');
 t('minuit de Cayenne = 03:00 UTC', B.minuitCayenne('2026-12-11').toISOString() === '2026-12-11T03:00:00.000Z');
 const R = B.requetesBrief(maintenant);
-t('7 lectures, dont les rendez-vous du jour bornés à Cayenne', R.length === 7 && /date_rdv=gte\.2026-12-11T03:00:00\.000Z&date_rdv=lt\.2026-12-12T03:00:00\.000Z/.test(R.find(r => r.id === 'reservations').query));
+t('13 lectures (dont 6 « nouveautés »), rendez-vous du jour bornés à Cayenne', R.length === 13 && /date_rdv=gte\.2026-12-11T03:00:00\.000Z&date_rdv=lt\.2026-12-12T03:00:00\.000Z/.test(R.find(r => r.id === 'reservations').query));
 t('stocks : quantités lues pour la fondatrice seulement (table privée, jeton)', R.find(r => r.id === 'stocks').table === 'stocks');
 const L = {
   reservations: [{ prestation: 'Soin visage', client_nom: 'Cliente A', date_rdv: '2026-12-11T14:00:00Z', statut: 'confirme' }, { prestation: 'Annulé', date_rdv: '2026-12-11T15:00:00Z', statut: 'annule' }],
@@ -36,7 +36,7 @@ const L = {
 };
 const b = B.composerBrief(L, maintenant);
 const s = c => b.sections.find(x => x.cle === c);
-t('11 rubriques dans l\'ordre demandé', b.sections.map(x => x.cle).join() === 'rendez_vous,commandes,missions,echeances,retards,stocks,anomalies,bellaia,claude,decisions,opportunites');
+t('12 rubriques dans l\'ordre demandé (nouveautés en tête)', b.sections.map(x => x.cle).join() === 'nouveautes,rendez_vous,commandes,missions,echeances,retards,stocks,anomalies,bellaia,claude,decisions,opportunites');
 t('rendez-vous du jour (annulé exclu, heure de Cayenne)', s('rendez_vous').elements.length === 2 && /^11:00 — Soin visage/.test(s('rendez_vous').elements[0].texte));
 t('commande en retard de livraison = urgente et en tête', s('commandes').elements[0].gravite === 'urgent' && /C1/.test(s('commandes').elements[0].texte));
 t('missions du jour', s('missions').elements.length === 1 && /Menu du jour/.test(s('missions').elements[0].texte));
@@ -80,5 +80,11 @@ t('requête : seuls les statuts ouverts réels (a_faire, en_cours, reporte)', R.
 (async () => {
   const lu = await B.lireBrief(async (table) => { if (table === 'stocks') throw new Error('réseau'); return [{ x: 1 }]; }, maintenant);
   t('lecture en échec → null (illisible)', lu.stocks === null && Array.isArray(lu.commandes));
-  console.log(`brief : ${ok}/${n}`); process.exit(ok === n ? 0 : 1);
+  { // Nouveautés (15/12/2026)
+  const nb = B.composerBrief({ notifications: [{ titre: 'Nouvelle demande BSH Members' }, { type: 'x' }], nouveaux: [{ id: 'a', prenom: '', nom: '' }], demandes: [{ type_evenement: 'Mariage' }], candidatures_hotes: [], candidatures_pro: null, paiements: [{ montant_total: 100, montant_paye: 40, date_echeance: '2026-12-01' }] }, maintenant);
+  const nv = nb.sections.find(s => s.cle === 'nouveautes');
+  t('nouveautés : notifications non lues, comptes, devis, paiement en retard (urgent)', nv.elements.length === 4 && /2 notification/.test(nv.elements[0].texte) && /profil\(s\) à compléter/.test(nv.elements[1].texte) && /Mariage/.test(nv.elements[2].texte) && /60,00 €/.test(nv.elements[3].texte) && nv.elements[3].gravite === 'urgent');
+  t('nouveautés : table absente signalée, jamais comptée 0', (nv.manquantes || []).includes('candidatures professionnelles') && !nv.elements.some(e => /0 candidature/.test(e.texte)));
+}
+console.log(`brief : ${ok}/${n}`); process.exit(ok === n ? 0 : 1);
 })();
