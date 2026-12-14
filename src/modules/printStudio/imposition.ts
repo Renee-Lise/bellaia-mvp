@@ -70,3 +70,21 @@ export function planchesValides(pl: Planche, f: Feuille, o: Options = OPTIONS_DE
   }
   return true;
 }
+
+/**
+ * Remplit la place restante de la DERNIÈRE page en ajoutant des exemplaires des mêmes modèles (à tour de rôle),
+ * sans jamais créer de page supplémentaire. Renvoie les quantités ajustées (proposition : la fondatrice garde la main).
+ */
+export function completerDernierePage(pieces: Piece[], f: Feuille, o: Options = OPTIONS_DEFAUT, maxAjouts = 200): Piece[] {
+  let courant = pieces.map(p => ({ ...p }));
+  const pages = imposer(courant, f, o).pages; if (!pages) return courant;
+  let ajoutes = 0, progression = true;
+  while (progression && ajoutes < maxAjouts) {
+    progression = false;
+    for (let i = 0; i < courant.length && ajoutes < maxAjouts; i++) {
+      const essai = courant.map((p, j) => j === i ? { ...p, quantite: p.quantite + 1 } : p);
+      if (imposer(essai, f, o).pages === pages && imposer(essai, f, o).nonPlaces.length === 0) { courant = essai; ajoutes++; progression = true; }
+    }
+  }
+  return courant;
+}
