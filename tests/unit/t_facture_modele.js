@@ -7,9 +7,9 @@ const { PDFDocument, StandardFonts, PDFName, PDFArray, PDFRawStream, decodePDFRa
 const M = charger(path.join(__dirname, '../../src/modules/admin/factureModele.ts'));
 let ok = 0, n = 0; const t = (nom, v) => { n++; if (v) ok++; else console.log('ÉCHEC :', nom); };
 
-const base = () => ({ type: 'facture', bu: 'ODYSSEE', numero: null, date_document: '2026-12-14', date_echeance: null,
+const base = () => ({ type: 'facture', bu: 'ODYSSEE', numero: null, date_document: '2026-12-14', date_echeance: null, total_ttc: 70,
   destinataire: { nom: 'Cliente Test' }, lignes: [{ designation: 'Article', qte: 2, pu: 35 }],
-  champs: { mode_paiement: 'Lien de paiement', date_prestation: '', import: { sha256: 'x', gabarit: 'bella-facture-v1', date_emission_source: '2026-12-14' } } });
+  champs: { mode_paiement: 'Lien de paiement', date_prestation: '', import: { sha256: 'x', gabarit: 'bella-facture-v1', date_emission_source: '2026-12-14', total_source: 70, lignes_source: [{ designation: 'Article', qte: 2, pu: 35 }] } } });
 
 // 1. Contrôles avant validation
 let c = M.controlesAvantValidation(base(), '2026-12-14');
@@ -44,6 +44,7 @@ t('devis : aucun contrôle de facture', M.controlesAvantValidation({ type: 'devi
   const pn = { ...p, numero: 'TEST-0001', date_document: '2026-12-16' };
   t('refus si le fichier n\'est pas l\'original (empreinte)', await refus(pn, new Uint8Array([...source, 0]), 'empreinte'));
   t('refus si blocage sanitaire', await refus({ ...pn, champs: { ...pn.champs, blocage_sanitaire: true } }, source, 'sanitaire'));
+  t('refus si les lignes ont changé depuis l\'import', await refus({ ...pn, lignes: [{ designation: 'Article', qte: 1, pu: 35 }], total_ttc: 35 }, source, 'ont changé'));
   t('refus si pôle non prévu par le modèle', await refus({ ...pn, bu: 'FOOD' }, source, 'non prévu'));
   const sortie = await M.factureAuModeleOrigine(source, pn);
   const relu = await PDFDocument.load(sortie);

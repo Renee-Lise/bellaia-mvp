@@ -35,6 +35,8 @@ t('détection insensible à la casse et aux accents', C.referencesSurveillees('C
 const det = (x, cle) => C.referencesSurveillees(x).some(f => f.cle === cle);
 t('contournements détectés (tiret, espaces, chiffres, invisibles, cyrillique, pleine chasse)', det('Black-Horse', 'black_horse_vital_honey') && det('B l a c k  H o r s e', 'black_horse_vital_honey') && det('B1ack H0rse', 'black_horse_vital_honey') && det('Pink\u200bPussy.cat', 'pink_pussycat') && det('Р\u0456nk Pussycat', 'pink_pussycat') && det('ＲＨＩＮＯ ＣＨＯＣＯ', 'rhino_choco_vip_10x') && det('Rh1no-Choco', 'rhino_choco_vip_10x') && det('Rhino chocolat VIP 10X', 'rhino_choco_vip_10x') && det('MIEL VITAL 250 g', 'miel_vital_honey') && det('VitalHoney', 'miel_vital_honey'));
 t('aucun blocage arbitraire (Rhino seul, rhinocéros en chocolat, miel vitalité, cheval noir, chat rose)', ['Rhino en peluche', 'Rhinocéros en chocolat', 'Rhino chocolat', 'Miel vitalité des Antilles', 'Cheval noir', 'Coussin chat rose', 'Miel de Guyane', 'Black Friday', 'Horse ball', 'Peluche Rhino 10 x 20 cm', 'Bougie VIP'].every(x => C.referencesSurveillees(x).length === 0));
+t('« Pussycat » + miel/chocolat détecté même sans « Pink » (facture BSH)', det('Miel Pussycat', 'pink_pussycat') && det('Chocolat Pussycat', 'pink_pussycat') && det('Pussy Cat honey', 'pink_pussycat'));
+t('« Pussycat » seul (sans miel ni chocolat) et « Miel VIP » : pas de blocage arbitraire', C.referencesSurveillees('Peluche Pussycat').length === 0 && C.referencesSurveillees('Miel VIP').length === 0);
 t('proposition de commercialisation bloquée', !C.controlerProposition(['Rhino Choco VIP 10X'], M).autorisee);
 t('proposition sans référence surveillée non bloquée par la veille', C.controlerProposition(['Bougie parfumée'], M).autorisee);
 // Print Studio

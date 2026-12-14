@@ -56,9 +56,18 @@ export function controlesAvantValidation(p: any, aujourdhui: string): Controle[]
 }
 export const peutValider = (p: any, aujourdhui: string) => !controlesAvantValidation(p, aujourdhui).some(c => c.bloquant);
 
+/** Le PDF d'origine imprime ses lignes et son total : il n'est utilisable que si le contenu n'a pas changé. */
+export function contenuIdentiqueALaSource(p: any): boolean {
+  const imp = p?.champs?.import;
+  if (!imp || imp.total_source === undefined || !Array.isArray(imp.lignes_source)) return false;
+  const cle = (l: any) => [String(l.designation).trim(), Number(l.qte), Number(l.pu), Number(l.remise_pct) || 0].join("|");
+  const a = (p.lignes || []).map(cle), b = imp.lignes_source.map(cle);
+  return Math.abs(Number(p.total_ttc) - Number(imp.total_source)) < 0.005 && a.length === b.length && a.every((x: string, i: number) => x === b[i]);
+}
+
 export async function sha256Hex(octets: ArrayBuffer | Uint8Array): Promise<string> {
   const buf = octets instanceof Uint8Array ? octets : new Uint8Array(octets);
-  const h = await (globalThis.crypto as Crypto).subtle.digest("SHA-256", buf);
+  const h = await (globalThis.crypto as Crypto).subtle.digest("SHA-256", buf as unknown as BufferSource);
   return [...new Uint8Array(h)].map(b => b.toString(16).padStart(2, "0")).join("");
 }
 
@@ -94,6 +103,7 @@ export async function factureAuModeleOrigine(source: ArrayBuffer | Uint8Array, p
   const empreinte = await sha256Hex(source);
   if (empreinte !== imp.sha256) throw new Error("Ce fichier n'est pas le PDF d'origine de ce brouillon (empreinte différente).");
   if (!g.poles.includes(p.bu)) throw new Error(`Modèle d'origine non prévu pour le pôle ${p.bu}.`);
+  if (!contenuIdentiqueALaSource(p)) throw new Error("Les lignes ou le total ont changé depuis l'import : le modèle d'origine ne correspond plus. Utilisez le PDF Bellaïa standard.");
 
   const doc = await PDFDocument.load(source instanceof Uint8Array ? source : new Uint8Array(source));
   const page = doc.getPage(0);

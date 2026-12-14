@@ -16,6 +16,8 @@ import StudioPacks from "./StudioPacks";
 import { sbSelect, sbInsert, sbUpdate, sbDelete, sbRpc, SB_URL, SB_KEY, jeton, partagerFichier, telecharger, slug, uploadStorage, compresserImage } from "../events/eventsAtelierLib";
 import { PIECES, defPiece, STATUTS, UNITES, calculerTotaux, totalLigne, euros, dateFr, normaliserLignes, MENTION_TVA_DEFAUT, PENALITES_DEFAUT, type Ligne, type TypePiece } from "./piecesTypes";
 import { miseEnPage, pdfPiece, dessinerPage, type MiseEnPage } from "./pdfPiece";
+import { controlesAvantValidation, peutValider, factureAuModeleOrigine, contenuIdentiqueALaSource } from "./factureModele";
+import ImportFacturesPdf from "./ImportFacturesPdf";
 import { fichierPdf as fichierPdfPartage, nomFichierPdf, partagerPdf, libelleResultat, messageAccompagnement, lienEmail, copierTexte } from "@/lib/partageDocument";
 
 const SA = "system-ui, -apple-system, sans-serif";
@@ -57,6 +59,7 @@ function nouvellePiece(type: TypePiece, bu = "GENERAL", em?: any): any {
 
 export default function AdministratifF() {
   const [onglet, setOnglet] = useState<"docs" | "emetteurs" | "outils" | "packs">("docs");
+  const [importer, setImporter] = useState(false);
   const [pieces, setPieces] = useState<any[]>([]);
   const [emetteurs, setEmetteurs] = useState<any[]>([]);
   const [ouverte, setOuverte] = useState<any>(null);
@@ -102,7 +105,9 @@ export default function AdministratifF() {
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
           <button style={btn(true)} onClick={() => setChoixType(true)}>+ Nouveau document</button>
           <button style={btn(true, C.bleu)} onClick={() => setGenerer(true)}>✨ Générer depuis une commande / un devis</button>
+          <button style={btn()} data-testid="admin-importer-pdf" onClick={() => setImporter(true)}>📥 Importer des factures PDF</button>
         </div>
+        {importer && <ImportFacturesPdf pieces={pieces} onFermer={() => { setImporter(false); charger(); }} />}
         {(aFacturer.length > 0 || impayees.length > 0) && (
           <div style={{ display: "flex", flexDirection: "column", gap: 6, background: C.card, border: `1px solid ${C.ligne}`, borderRadius: 12, padding: 10 }}>
             {aFacturer.map(p => <div key={p.id} style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 13 }}><span style={{ flex: 1 }}>✅ Devis accepté à facturer : <b>{p.numero}</b> · {p.destinataire?.nom} · {euros(p.total_ttc)}</span><button style={btn()} onClick={() => ouvrir(p)}>Ouvrir</button></div>)}
@@ -234,6 +239,7 @@ function Editeur({ piece, emetteurs, toutes, onFermer, onOuvrir }: any) {
   };
 
   const valider = async () => {
+    if (!peutValider(p, aujourdhui())) { setMsg("⚠️ Validation impossible : complétez d'abord les points signalés ci-dessous."); return; }
     if (!confirm(`Valider et numéroter cette ${d.libelle.toLowerCase()} ?\nUne fois validée, son contenu ne pourra plus être modifié (correction = avoir).`)) return;
     const r = p.id && !modifie ? p : await enregistrer("Enregistré avant validation"); if (!r) return;
     try {
@@ -243,6 +249,22 @@ function Editeur({ piece, emetteurs, toutes, onFermer, onOuvrir }: any) {
     } catch (e: any) { setMsg("⚠️ " + messageErreur(e)); }
   };
 
+  const controles = COMPTABLES.includes(p.type) && !piece.numero ? controlesAvantValidation(p, aujourdhui()) : [];
+  const bloque = controles.some(c => c.bloquant);
+  const leverBlocage = () => {
+    if (!confirm("Lever le blocage sanitaire ?\nConfirmez avoir vérifié les références exactes, les lots et les alertes officielles (Guardian). Cette décision est enregistrée dans l'historique.")) return;
+    maj({ champs: { ...p.champs, blocage_sanitaire: false, blocage_leve: { le: new Date().toISOString(), par: "fondatrice" } }, historique: histo("Blocage sanitaire levé par la fondatrice (décision enregistrée)") });
+  };
+  const modeleOrigine = async (f: File) => {
+    setOccupe("Facture au modèle d'origine…");
+    try {
+      const sortie = await factureAuModeleOrigine(await f.arrayBuffer(), p);
+      const nom = nomFichierPdf(`${slug(p.numero + "-" + (p.destinataire?.nom || ""))}.pdf`);
+      telecharger(new Blob([sortie as unknown as BlobPart], { type: "application/pdf" }), nom);
+      setMsg(`✅ Facture ${p.numero} téléchargée au modèle d'origine (${nom}).`);
+    } catch (e: any) { setMsg("⚠️ " + (e?.message || e)); }
+    setOccupe("");
+  };
   const [partageFait, setPartageFait] = useState(false);
   const fichierPdf = async () => { const r = modifie ? await enregistrer() : p; if (!r) return null; return { blob: await pdfPiece(r, em), nom: `${slug((r.numero || d.libelle + "-brouillon") + "-" + (r.destinataire?.nom || ""))}.pdf`, r }; };
   const infosMsg = () => ({ type: p.type, libelle: d.libelle, numero: p.numero, destinataire: p.destinataire?.nom, montant: d.prix ? t.ttc : null, entreprise: em.nom_commercial || "", objet: p.objet });
@@ -314,7 +336,7 @@ function Editeur({ piece, emetteurs, toutes, onFermer, onOuvrir }: any) {
       {/* Actions */}
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
         {!verrou && <button style={btn(true)} onClick={() => enregistrer()} disabled={!!occupe}>💾 Enregistrer</button>}
-        {COMPTABLES.includes(p.type) && !piece.numero && <button style={btn(true, C.ok)} onClick={valider} disabled={!!occupe}>✅ Valider et numéroter</button>}
+        {COMPTABLES.includes(p.type) && !piece.numero && <button style={{ ...btn(true, C.ok), opacity: bloque ? 0.45 : 1 }} data-testid="doc-valider" onClick={valider} disabled={!!occupe || bloque}>✅ Valider et numéroter</button>}
         <button style={btn()} onClick={voir}>👁 Aperçu</button>
         <button style={btn(true, C.bleu)} data-testid="doc-partager" onClick={() => action("partager")}>📤 Partager le document (PDF)</button>
         <button style={btn()} data-testid="doc-copier" onClick={copierMessage}>📋 Copier le message</button>
@@ -330,6 +352,21 @@ function Editeur({ piece, emetteurs, toutes, onFermer, onOuvrir }: any) {
       <div data-testid="doc-aide-partage" style={{ fontSize: 12, color: C.doux, lineHeight: 1.5 }}>Envoyer le PDF par WhatsApp : « Partager le document » → WhatsApp → destinataire, puis « Copier le message » et collez-le sous le PDF. Par mail : « Partager le document » → Mail joint le PDF automatiquement. Sur ordinateur : « Télécharger le PDF », puis joignez-le. Le statut « envoyé » ne change que lorsque vous le confirmez.</div>
       <div data-testid="doc-message" style={{ fontSize: 12, color: C.texte, background: C.card, border: `1px solid ${C.ligne}`, borderRadius: 8, padding: "8px 10px", whiteSpace: "pre-wrap", userSelect: "text", WebkitUserSelect: "text" }}>{texteMessage()}</div>
       {(parent || enfants.length > 0) && <div style={{ fontSize: 12, color: C.doux }}>Lié : {parent && <span>issu de {defPiece(parent.type).libelle} {parent.numero} · </span>}{enfants.map((x: any) => `${defPiece(x.type).libelle} ${x.numero || "brouillon"}`).join(" · ")}</div>}
+
+      {controles.length > 0 && <div data-testid="doc-controles" style={{ background: `${C.or}10`, border: `1px solid ${C.or}55`, borderRadius: 12, padding: 10, display: "flex", flexDirection: "column", gap: 5 }}>
+        <span style={lbl}>Avant validation</span>
+        {controles.map(c => <div key={c.cle} style={{ fontSize: 13, color: c.bloquant ? C.rouge : C.or }}>{c.bloquant ? "⛔" : "ℹ️"} {c.message}</div>)}
+        {controles.some(c => c.cle === "date") && <button style={{ ...btn(), alignSelf: "flex-start" }} data-testid="doc-date-aujourdhui" onClick={() => maj({ date_document: aujourdhui(), historique: histo(`Date d'émission fixée au ${dateFr(aujourdhui())} (brouillon d'origine : ${dateFr(p.champs?.import?.date_emission_source)})`) })}>📅 Mettre la date d'émission à aujourd'hui</button>}
+        {p.champs?.blocage_sanitaire && <button style={{ ...btn(), alignSelf: "flex-start" }} data-testid="doc-lever-blocage" onClick={leverBlocage}>Lever le blocage sanitaire (décision de la fondatrice)</button>}
+      </div>}
+      {p.champs?.import?.gabarit && <div data-testid="doc-modele-origine" style={{ background: C.card, border: `1px solid ${C.ligne}`, borderRadius: 12, padding: 10, display: "flex", flexDirection: "column", gap: 6, fontSize: 13 }}>
+        <span style={lbl}>Modèle d'origine ({p.champs.import.fichier})</span>
+        {!piece.numero ? <span style={{ color: C.doux }}>Brouillon importé (logo, couleurs et mise en page de l'enseigne conservés dans le PDF d'origine). Après « Valider et numéroter », vous pourrez télécharger la facture définitive à ce modèle.</span>
+          : contenuIdentiqueALaSource(p) ? <>
+            <span style={{ color: C.doux }}>Sélectionnez le PDF d'origine (Fichiers ou Drive) : Bellaïa vérifie qu'il s'agit du même fichier, puis ajoute le numéro {piece.numero}, la date d'émission et les champs complétés.</span>
+            <label style={{ ...btn(true, C.ok), alignSelf: "flex-start", display: "inline-flex", alignItems: "center" }}>🎨 Facture définitive au modèle d'origine<input type="file" accept="application/pdf" data-testid="doc-modele-fichier" style={{ display: "none" }} onChange={e => { const f = e.target.files?.[0]; e.target.value = ""; if (f) modeleOrigine(f); }} /></label>
+          </> : <span style={{ color: C.or }}>Les lignes ont changé depuis l'import : utilisez « Télécharger le PDF » (modèle Bellaïa).</span>}
+      </div>}
 
       {verrou && <div style={{ fontSize: 13, color: C.or, background: `${C.or}14`, borderRadius: 10, padding: 10 }}>🔒 Document validé : seuls le statut et les notes internes se modifient. Pour corriger : « ↪ Créer à partir de ce document » → Avoir.</div>}
 
