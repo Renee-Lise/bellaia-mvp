@@ -47,4 +47,13 @@ t('audit : même téléphone signalé', audit.doublonsPotentiels.some(d => d.ids
 t('audit : âge inconnu / non vérifié', audit.ageInconnu === 2 && audit.ageNonVerifie === 2);
 t('audit : rôles', audit.parRole.cliente === 2 && audit.parRole.partenaire === 1);
 
+// Statuts de profil distincts (L5)
+{ const S = I.statutsProfil;
+  t('statuts : profil vide → incomplet, rien d\'autre inventé', JSON.stringify(S({ id: 'x', prenom: '', nom: '' })) === '["incomplet"]');
+  t('statuts : âge déclaré ≠ majorité vérifiée', S({ id: 'x', prenom: 'A', nom: 'B', date_naissance: '1990-01-01' }).includes('age_declare') && !S({ id: 'x', prenom: 'A', nom: 'B', date_naissance: '1990-01-01' }).includes('majorite_verifiee'));
+  t('statuts : majorité vérifiée seulement si age_verifi', S({ id: 'x', age_verifi: true }).includes('majorite_verifiee'));
+  t('statuts : téléphone renseigné ≠ vérifié ; e-mail vérifié si confirmé', S({ id: 'x', telephone: '0694000000', email_confirme: true }).join() .includes('telephone_renseigne') && S({ id: 'x', email_confirme: true }).includes('email_verifie'));
+  t('statuts : professionnel validé (rôle) / en attente (candidature)', S({ id: 'x', role: 'partenaire' }).includes('pro_valide') && S({ id: 'x', role: 'cliente', candidature_pro: 'en_attente' }).includes('pro_en_attente'));
+  t('statuts : suspendu en premier', S({ id: 'x', statut: 'suspendu' })[0] === 'suspendu');
+}
 console.log(`identité : ${ok}/${n}`); process.exit(ok === n ? 0 : 1);
