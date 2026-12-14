@@ -19,7 +19,7 @@ import { mesAcces, aPerm, sha256 as sha256Blob, type Acces } from "../../equipe/
 import { NIVEAUX, MATIERES, SUPPORTS, CIRCUIT, REGLES_MTP, libelleNiveau, libelleMatiere, libelleSupport, libelleStatut, cycleDe, suivantsPermis, transitionPermise, classer,
   infosManquantes, doublons, collectionsIncompletes, packsProposes, quota, droitsSource, reglesApplicables, conformiteManquante, rappels, productionsARealiser, texteListeProductions, type Statut } from "./regles";
 import { collectionInterdite, resteAFaire, cheminStockage, typeDe, type Plan } from "./importLib";
-import { lireRessources, lireIdees, lireMissions, preparer, planPour, executer, lireJournal, deposer, lien, majRessource, majIdee, creerIdee, miniature } from "./donnees";
+import { lireRessourcesTolerant, lireIdees, lireMissions, preparer, planPour, executer, lireJournal, deposer, lien, majRessource, majIdee, creerIdee, miniature } from "./donnees";
 
 const T = { fond: "#faf6ef", carte: "#fff", texte: "#1c2246", doux: "rgba(28,34,70,0.64)", ligne: "rgba(28,34,70,0.13)", or: "#a8843f", rouge: "#b4523f", vert: "#3f7d5b", bleu: "#2f5d8a", violet: "#6b4f9a" };
 const SA = "-apple-system, system-ui, sans-serif", SERIF = "Georgia, 'Iowan Old Style', serif";
@@ -72,6 +72,8 @@ export default function AtelierPedagogique({ user, onVoiceStudio, onAtelierGS }:
   const [idees, setIdees] = useState<any[] | null>(null);
   const [missions, setMissions] = useState<any[]>([]);
   const [erreur, setErreur] = useState("");
+  const [degrade, setDegrade] = useState(false);
+  const [indisponible, setIndisponible] = useState(false);
   const [majLe, setMajLe] = useState<string | null>(null);
   const [message, setMessage] = useState("");
   const uid = user?.id;
@@ -81,9 +83,15 @@ export default function AtelierPedagogique({ user, onVoiceStudio, onAtelierGS }:
     try {
       // Boîte à idées (migration 0159) absente de la base : la bibliothèque et les missions restent lisibles, l'absence est dite.
       let ideesAbsentes = false;
-      const [r, i, m] = await Promise.all([lireRessources(), lireIdees().catch(() => { ideesAbsentes = true; return [] as any[]; }), lireMissions(uid, f)]);
+      const [lu, i, m] = await Promise.all([lireRessourcesTolerant(), lireIdees().catch(() => { ideesAbsentes = true; return [] as any[]; }), lireMissions(uid, f)]);
+      const r = lu.lignes; setDegrade(lu.schema !== "complet"); setIndisponible(false);
       setRessources(r.filter(x => !collectionInterdite(x.collection))); setIdees(i); setMissions(m); setErreur(ideesAbsentes ? "Boîte à idées indisponible sur cette base (migration 0159 non installée) : les idées ne sont pas enregistrées." : ""); setMajLe(new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }));
-    } catch (e: any) { setErreur(`Lecture impossible (${String(e?.message || e).slice(0, 80)}). ${majLe ? `Dernières données affichées : ${majLe}.` : ""}`); setRessources(x => x || []); setIdees(x => x || []); }
+    } catch (e: any) {
+      // Détail technique dans la console seulement ; à l'écran : « indisponible » et dernières données connues, jamais de zéros trompeurs.
+      console.error("Atelier pédagogique : lecture impossible", e);
+      setErreur(`Bibliothèque momentanément indisponible. ${majLe ? `Dernières données affichées : ${majLe}.` : "Aucune donnée connue sur cet appareil."}`);
+      setIndisponible(true); setRessources(x => x || []); setIdees(x => x || []);
+    }
   };
   useEffect(() => { mesAcces().then(setAcces); }, []);
   useEffect(() => { if (acces) charger(); }, [acces]);
@@ -105,7 +113,9 @@ export default function AtelierPedagogique({ user, onVoiceStudio, onAtelierGS }:
       </div>
       <div style={{ padding: "14px 12px 40px", maxWidth: 860, margin: "0 auto" }}>
         {erreur && <div style={{ ...carte, borderColor: T.rouge, color: T.rouge, fontSize: 14 }} role="alert">{erreur}</div>}
-        {onglet === "accueil" && <Tableau ressources={ressources} idees={idees} missions={missions} f={f} ouvrir={setOnglet} />}
+        {degrade && <div data-testid="atelier-degrade" style={{ ...carte, borderColor: T.doux, fontSize: 13.5 }} role="status">Atelier en lecture seule sur ce serveur : la migration 0159 (circuit de production, classement, boîte à idées) n'y est pas encore installée. {ressources.length} ressource(s) existante(s) affichée(s), sans modification.</div>}
+        {onglet === "accueil" && indisponible && !majLe && <div data-testid="atelier-indisponible" style={{ ...carte, fontSize: 14 }}>Compteurs indisponibles : la lecture a échoué. Rien n'est compté à zéro par défaut.</div>}
+        {onglet === "accueil" && !(indisponible && !majLe) && <Tableau ressources={ressources} idees={idees} missions={missions} f={f} ouvrir={setOnglet} />}
         {onglet === "idees" && <Idees idees={idees} f={f} uid={uid} peutCreer={f || peut("editions.projets.collectifs") || peut("editions.fiches.creer")} recharger={charger} flash={flash} />}
         {onglet === "bibliotheque" && <Bibliotheque ressources={ressources} f={f} uid={uid} peutModifier={f || peut("editions.brouillons.modifier")} peutCreer={f || peut("editions.fiches.creer")} recharger={charger} flash={flash} onAtelierGS={onAtelierGS} />}
         {onglet === "importer" && <Importer ressources={ressources} f={f} uid={uid} peutDeposer={f || peut("editions.fiches.creer")} recharger={charger} />}
