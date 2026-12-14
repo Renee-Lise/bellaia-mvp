@@ -48,7 +48,7 @@ export const HUBS: Record<string, Hub> = {
   ] },
   sig_creation: { id: "sig_creation", titre: "Création", sur: "Espace de travail", section: "accueil", intro: "Écrire, illustrer, enregistrer et produire.", groupes: [
     { titre: "Éditions", liens: [L("editions", "Éditions & ebooks", "Registre, manuscrits, exports", "livre"), L("atelier_pedago", "Atelier pédagogique", "Fiches, idées, missions éditoriales", "creation"), L("editorial", "Éditorial", "Calendrier et contenus", "liste"), L("motipy", "Mo Ti-Péyi", "Collection et atelier de fiches", "livre")] },
-    { titre: "Studio", liens: [L("studio", "Studio de création", "Visuels et déclinaisons", "creation"), L("voice_studio", "Voice Studio", "Dictée, lecture, voix", "micro"), L("identite", "Identité visuelle", "Logos et chartes", "etoile")] },
+    { titre: "Studio", liens: [L("studio", "Studio de création", "Visuels et déclinaisons", "creation"), L("print_studio", "Print Studio", "Étiquettes, stickers, cartes, planches", "creation"), L("voice_studio", "Voice Studio", "Dictée, lecture, voix", "micro"), L("identite", "Identité visuelle", "Logos et chartes", "etoile")] },
   ] },
   sig_automatisations: { id: "sig_automatisations", titre: "Automatisations", sur: "Espace de travail", section: "accueil", intro: "Ce que Bellaïa surveille et prépare pour vous.", note: "Brief quotidien, relances et détection automatique des tâches terminées : en développement. Rien n'est envoyé ni publié sans votre accord.", groupes: [
     { titre: "Surveillance", liens: [L("brief", "Brief du jour", "Chaque matin, sans IA payante", "automatisations"), L("guardian", "Bellaïa Guardian", "Sauvegardes, restauration, sécurité", "verrou"), L("core_rapports", "Bellaïa Core", "Rapports, preuves, tâches", "automatisations"), L("notifications", "Alertes", "Ruptures, échéances, commandes", "cloche"), L("parametres", "Diagnostic", "État de l'application", "pilotage")] },
@@ -77,7 +77,7 @@ export const POLES: { code: string; nom: string; accroche: string; adulte?: bool
 ];
 
 /** Pages propres à Signature (hubs, Import Studio, Bellaïa Play). */
-export const PAGES_SIGNATURE = ["brief", "sig_poles", "sig_fichiers", "sig_compte", "sig_pilotage", "sig_organisation", "sig_creation", "sig_automatisations", "import_studio", "jeux", "voix", "guardian", "caisse", "courrier_fiscal"];
+export const PAGES_SIGNATURE = ["brief", "sig_poles", "sig_fichiers", "sig_compte", "sig_pilotage", "sig_organisation", "sig_creation", "sig_automatisations", "import_studio", "jeux", "voix", "guardian", "caisse", "courrier_fiscal", "print_studio", "atelier_papeterie"];
 
 /** Toutes les pages joignables depuis la navigation Signature. */
 export function pagesJoignables(): Set<string> {
