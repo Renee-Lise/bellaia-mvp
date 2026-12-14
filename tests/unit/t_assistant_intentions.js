@@ -43,5 +43,17 @@ t('anomalies → diagnostic', (x => x.type === 'consulter' && x.ouvrir.page === 
   r = await C.repondre(c('blabla incompréhensible zorglub'), ctx()); t('inconnu : dit honnêtement, sans inventer', r.etat === 'erreur' && /autorisation budgétaire/.test(r.texte));
   { const r = I.comprendre("Bellaïa, traite toutes les tâches que tu peux gérer à ma place et présente-moi uniquement celles qui nécessitent mon intervention.");
   t('« traite toutes les tâches… » → centre des actions (consultation, rien d\'exécuté)', r.type === 'consulter' && r.titre === 'Centre des actions' && r.ouvrir.page === 'actions' && r.questions[0] === 'Centre des actions'); }
+  { // Print Studio par la voix (14/12/2026)
+    const ps = (ph) => { const x = I.comprendre(ph); return x.type === 'ouvrir' && x.cible.page === 'print_studio' ? x.cible.brouillon.valeur : null; };
+    let v = ps('Bellaïa, prépare-moi les stickers BSH pour mes coffrets.'); t('voix → Print Studio BSH (stickers coffrets)', v && v.entreprise === 'BSH' && v.vue === 'galerie');
+    v = ps('Bellaïa, crée une planche A4 de mes étiquettes de jus de pitaya.'); t('voix → Print Studio Food, vue planche', v && v.entreprise === 'FOOD' && v.vue === 'planche');
+    v = ps('Prépare les cartes de fidélité Vil\'Dor'); t('voix → Print Studio Vil\'Dor', v && v.entreprise === 'VILDOR');
+    v = ps('Fais-moi des marque-pages pour mes livres'); t('voix → Print Studio Éditions', v && v.entreprise === 'EDITIONS');
+    v = ps('Crée les étiquettes Ti-Colibri pour les cahiers'); t('voix → Print Studio jeunesse (MOTIPY)', v && v.entreprise === 'MOTIPY');
+    v = ps('Prépare les étiquettes de mes commandes du jour'); t('commandes : signalé non relié, rien d\'automatique', v && v.commandes === true);
+    t('pas de faux positif : « ouvre la caisse »', !ps('Ouvre la caisse'));
+    const r = await C.repondre(I.comprendre('Prépare-moi les stickers BSH pour mes coffrets'), { ...ctx(), pagesConnues: [...pages, 'print_studio'] });
+    t('réponse : ouverture + rien d\'imprimé ni commandé', r.ouvrir && r.ouvrir.page === 'print_studio' && /rien n'est imprimé ni commandé/.test(r.texte));
+  }
 console.log(`RÉSULTAT : ${ok}/${n}`); process.exit(ok === n ? 0 : 1);
 })();

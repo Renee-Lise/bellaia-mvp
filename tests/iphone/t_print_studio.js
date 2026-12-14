@@ -39,6 +39,15 @@ const jwt = sub => { const b = o => Buffer.from(JSON.stringify(o)).toString('bas
   await p.screenshot({ path: path.join(CAP, 'print_studio_galerie_food.png') });
   await T('ps-ent-MOTIPY').click(); await p.waitForTimeout(300);
   t('Mo Ti-Péyi : pas d\'avertissement adulte, 8 supports', await T('ps-adulte').count() === 0 && await p.locator('[data-test^="ps-support-"]').count() === 8);
+  // Demande vocale transmise (même mécanisme que Bellaïa Voice) : Print Studio s'ouvre sur Bella'Food
+  await p.evaluate(() => sessionStorage.setItem('bellaia_print_studio_cible', JSON.stringify({ entreprise: 'FOOD', vue: 'planche', demande: 'cree une planche a4 de mes etiquettes de jus de pitaya', commandes: false })));
+  await p.reload(); await p.waitForSelector('[data-test="coque-signature"]', { timeout: 90000 }); await p.waitForTimeout(1000);
+  if (await T('brief').count()) { const f = p.locator('[data-test="brief-fermer"]'); if (await f.count()) await f.first().click(); }
+  if (!(await T('print-studio').count())) { await T('sig-espace-creation').click(); await T('sig-lien-print_studio').first().click(); }
+  await p.waitForSelector('[data-test="print-studio"]', { timeout: 30000 }); await p.waitForTimeout(600);
+  t('voix : Print Studio ouvert sur Bella\'Food avec la demande affichée', await T('ps-demande-vocale').count() === 1 && await p.locator('[data-test^="ps-support-food_"]').count() >= 1);
+  t('voix : la cible est consommée une seule fois', await p.evaluate(() => sessionStorage.getItem('bellaia_print_studio_cible')) === null);
+  await p.screenshot({ path: path.join(CAP, 'print_studio_voix_food.png') });
   t('aucune erreur JavaScript', err.length === 0); if (err.length) console.log(err.slice(0, 3));
   console.log(`print studio (simulateur iPhone 13) : ${ok}/${n}`); await b.close(); process.exit(ok === n ? 0 : 1);
 })();

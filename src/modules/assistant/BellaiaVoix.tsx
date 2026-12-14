@@ -172,7 +172,8 @@ export default function BellaiaVoix({ onFermer, onPage, pagesConnues, prenom }: 
   useEffect(() => { if (!parle) return; const i = setInterval(() => { niveau.current = window.speechSynthesis?.speaking ? 0.3 + 0.5 * Math.abs(Math.sin(Date.now() / 140)) : 0; }, 60); return () => { clearInterval(i); niveau.current = 0; }; }, [parle]);
 
   const apresReponse = (r: Reponse) => {
-    if (r.ouvrir) { onPage({ libelle: r.ouvrir.libelle, page: r.ouvrir.page, bshSection: r.ouvrir.bshSection }); return; }
+    if (r.ouvrir) { if (r.ouvrir.brouillon) { try { sessionStorage.setItem(r.ouvrir.brouillon.cle, JSON.stringify(r.ouvrir.brouillon.valeur)); } catch { /* stockage indisponible : l'écran s'ouvre sans cible */ } }
+      onPage({ libelle: r.ouvrir.libelle, page: r.ouvrir.page, bshSection: r.ouvrir.bshSection }); return; }
     if (r.controle === "fermer") { onFermer(); return; }
     if (modeRef.current === "continu" && !confRef.current && etapeRef.current !== "erreur") ecouter(); else if (etapeRef.current === "reponse") setEtape("attente");
   };

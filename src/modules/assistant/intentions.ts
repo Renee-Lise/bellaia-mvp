@@ -14,7 +14,7 @@ export const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀
 /** « Bellaïa » tel que la reconnaissance le transcrit souvent (même liste que Voice Studio). */
 export const APPEL = /^(?:ok |dis |he |eh |hey )?(?:bellaia|bella ia|bella ya|bella i a|bel aya|belaya|bellaya|bella yah?|bella)\b\s*/;
 
-export type Cible = { page: string; libelle: string; bshSection?: string };
+export type Cible = { page: string; libelle: string; bshSection?: string; brouillon?: { cle: string; valeur: unknown } };
 export type Intention =
   | { type: "ouvrir"; cible: Cible }
   | { type: "consulter"; questions: string[]; titre: string; ouvrir?: Cible }
@@ -108,6 +108,21 @@ const memoire = (s: string): { texte: string; nature: NatureMemoire } | null => 
 };
 
 /** Comprend une phrase (déjà transcrite). « Bellaïa, … » en tête est retiré. */
+export const CLE_CIBLE_PRINT_STUDIO = "bellaia_print_studio_cible";
+export type DemandePrintStudio = { entreprise: string; vue: "galerie" | "planche"; demande: string; commandes: boolean };
+/** Reconnaît une demande de supports imprimés et l'entreprise visée (texte déjà normalisé, sans accents). */
+export function demandePrintStudio(s: string): DemandePrintStudio | null {
+  const objet = /\b(stickers?|autocollants?|etiquettes?|planches?( a4)?|cartes? de (fidelite|remerciement|visite|rendez ?vous|composition)|marque ?pages?|ex ?libris|sceaux?|certificats?|print studio|supports? imprim\w*|papeterie)\b/;
+  const verbe = /\b(prepar\w*|cre\w*|fai[st]|genere\w*|ouvr\w*|imprim\w*|montre\w*)\b/;
+  if (!objet.test(s) || (!verbe.test(s) && !/print studio/.test(s))) return null;
+  const E: [RegExp, string][] = [
+    [/\b(bsh|secret|coffrets? secret|bsh members)\b/, "BSH"], [/\b(vil ?d ?or|macarons?|kontes|biscuits?|petits? fours?|gateaux?)\b/, "VILDOR"],
+    [/\b(food|jus|barquettes?|menus?( enfants?)?|pitaya|canne|groseille|mangue|desserts?|pots?)\b/, "FOOD"], [/\b(odyssee|cils|beaute|parfums?)\b/, "ODYSSEE"],
+    [/\b(colibri|p ?tit lion|mo ti ?peyi|scolaires?|ecole|cahiers?|classeurs?)\b/, "MOTIPY"], [/\b(editions?|livres?|marque ?pages?|ex ?libris|autrice)\b/, "EDITIONS"],
+  ];
+  const entreprise = (E.find(([re]) => re.test(s)) || [, "BSH"])[1] as string;
+  return { entreprise, vue: /\bplanches?\b/.test(s) ? "planche" : "galerie", demande: s, commandes: /\bcommandes?\b/.test(s) };
+}
 export function comprendre(phrase: string): Intention {
   const brut = phrase.trim();
   const s = norm(brut).replace(APPEL, "").trim();
@@ -130,6 +145,9 @@ export function comprendre(phrase: string): Intention {
   // mon intervention » → tri en 5 catégories, lecture seule ; aucune tâche n'est exécutée ni clôturée par la voix.
   if (/\btrait\w* (toutes )?(les )?taches\b|\btaches? que tu peux (gerer|traiter)\b|\bnecessit\w* mon intervention\b|\bcentre des actions\b/.test(s))
     return { type: "consulter", titre: "Centre des actions", questions: ["Centre des actions"], ouvrir: { page: "actions", libelle: "Centre des actions" } };
+  // Print Studio (14/12/2026) : « prépare-moi les stickers BSH pour mes coffrets », « crée une planche A4 de mes étiquettes de jus
+  // de pitaya »… → ouvre Print Studio sur la bonne entreprise. Rien n'est imprimé ni commandé par la voix.
+  { const ps = demandePrintStudio(s); if (ps) return { type: "ouvrir", cible: { page: "print_studio", libelle: "Print Studio", brouillon: { cle: CLE_CIBLE_PRINT_STUDIO, valeur: ps } } }; }
   // Bellaïa Guardian : sauvegardes, restauration, anomalies, interventions (lecture seule, données datées)
   if (!/^(ouvre|ouvrir|affiche|va (a|dans|sur)|emmene moi|lance|accede a)\b/.test(s)) { const q = questionGuardian(s); if (q) return { type: "guardian", question: q }; }
   // Brief et compte rendu
@@ -147,7 +165,7 @@ export function comprendre(phrase: string): Intention {
   // Consultations (moteur interne)
   if (/\bmissions?\b.*\bretard|\bretard\b/.test(s)) return { type: "consulter", titre: "Retards", questions: ["Qu'est-ce qui est en retard ?"], ouvrir: { page: "equipe", libelle: "Équipe et missions" } };
   if (/\b(dernier|derniere|mes)\s+manuscrits?\b|\bretrouve\b.*\bmanuscrit/.test(s)) return { type: "consulter", titre: "Manuscrits", questions: ["Où en sont mes manuscrits ?"], ouvrir: { page: "editions", libelle: "Éditions & ebooks" } };
-  if (/\bplanning\b|\bprogramme\b.*\bsemaine|\bsemaine\b.*\b(organise|prepare)/.test(s)) return { type: "consulter", titre: "Ma semaine", questions: ["Quels rendez-vous cette semaine ?", "Quelles échéances cette semaine ?"], ouvrir: { page: "calendrier", libelle: "Calendrier" } };
+  if (/\bplanning\b|\bprogramme\b.*\bsemaine|\bsemaine\b.*\b(organise|prepare)/.test(s)) return { type: "consulter", titre: "Ma semaine", questions: ["Quels rendez ?vous cette semaine ?", "Quelles échéances cette semaine ?"], ouvrir: { page: "calendrier", libelle: "Calendrier" } };
   if (/\b(analyse|bilan|combien)\b.*\b(ventes?|commandes?|chiffre)\b|\bmes ventes\b/.test(s)) return { type: "consulter", titre: "Ventes", questions: ["Quelles commandes ce mois ?", "Quels paiements ce mois ?"], ouvrir: { page: "finances", libelle: "Finances" } };
   // Ouverture d'un écran
   if (/^(ouvre|ouvrir|affiche|montre|va (a|dans|sur)|emmene moi|lance|accede a)\b/.test(s)) { const c = cibleDe(s); if (c) return { type: "ouvrir", cible: c }; }
@@ -158,7 +176,7 @@ export function comprendre(phrase: string): Intention {
 export const COMMANDES: { groupe: string; exemples: string[]; etat: "disponible" | "partiel" | "a_venir"; detail: string }[] = [
   { groupe: "Ouvrir un module", exemples: ["Ouvre BSH Edit", "Ouvre Bella'Food", "Montre-moi Bellaïa Play"], etat: "disponible", detail: "Tous les écrans de la navigation, y compris BSH Edit directement." },
   { groupe: "Consulter", exemples: ["Montre-moi les missions en retard", "Retrouve mon dernier manuscrit", "Analyse mes ventes", "Prépare mon planning de la semaine"], etat: "disponible", detail: "Lecture de vos données avec vos droits, sans crédit d'IA ; une donnée absente est signalée, jamais inventée." },
-  { groupe: "Brief et compte rendu", exemples: ["Fais-moi le point", "Fais-moi un compte rendu"], etat: "disponible", detail: "Actions, retards, échéances, rendez-vous et stocks du moment." },
+  { groupe: "Brief et compte rendu", exemples: ["Fais-moi le point", "Fais-moi un compte rendu"], etat: "disponible", detail: "Actions, retards, échéances, rendez ?vous et stocks du moment." },
   { groupe: "Préparer", exemples: ["Prépare une mission pour mon assistante : relire le tome 3", "Ajoute cette idée à Mo Ti-Péyi : un loto des fruits"], etat: "disponible", detail: "Le brouillon s'ouvre dans l'écran existant ; rien n'est enregistré sans votre validation." },
   { groupe: "Fichiers", exemples: ["Classe cette recette dans Bella'Food", "Organise mes fichiers"], etat: "partiel", detail: "Joignez le fichier dans la conversation : il est analysé par Import Studio. Enregistrement des originaux : migration 0160." },
   { groupe: "Mémoire", exemples: ["Retiens que je préfère les réunions le matin", "Qu'as-tu retenu ?", "Oublie que…"], etat: "disponible", detail: "Faits, préférences, consignes, décisions, propositions et hypothèses restent distincts ; consultables, corrigibles et supprimables." },

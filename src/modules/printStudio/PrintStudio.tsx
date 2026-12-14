@@ -8,7 +8,7 @@
 // écriture en base sans migration autorisée). Un contrôle technique réussi n'est JAMAIS une validation graphique,
 // ni une impression réelle.
 // ═══════════════════════════════════════════════════════════
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import "@fontsource/cormorant-garamond/400.css";
 import "@fontsource/cormorant-garamond/600.css";
 import "@fontsource/pinyon-script/400.css";
@@ -72,6 +72,10 @@ export default function PrintStudio({ onPage }: { onPage?: (p: string) => void }
   const [creations, setCreations] = useState<Creation[]>(() => (typeof window === "undefined" ? [] : lireCreations()));
   const [message, setMessage] = useState("");
   const [vue, setVue] = useState<"galerie" | "planche" | "creations">("galerie");
+  const [demandeVocale, setDemandeVocale] = useState<{ demande: string; commandes: boolean } | null>(null);
+  // Demande vocale (« prépare les stickers BSH… ») transmise par Bellaïa Voice : entreprise ciblée, rien n'est imprimé.
+  useEffect(() => { try { const v = JSON.parse(sessionStorage.getItem("bellaia_print_studio_cible") || "null"); sessionStorage.removeItem("bellaia_print_studio_cible");
+    if (v && ENTREPRISES.some(e => e.code === v.entreprise)) { choisirEnt(v.entreprise); setDemandeVocale({ demande: String(v.demande || ""), commandes: !!v.commandes }); } } catch { /* rien */ } }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const tous = useMemo(() => new Map(ENTREPRISES.flatMap(e => e.collections.flatMap(c => c.supports().map(s => [s.id, s] as const)))), []);
   const choisirEnt = (code: string) => { setEnt(code); const e = ENTREPRISES.find(x => x.code === code)!; setColCle(e.collections[0].cle); setOuvert(null); };
@@ -106,6 +110,9 @@ export default function PrintStudio({ onPage }: { onPage?: (p: string) => void }
       {(["galerie", "planche", "creations"] as const).map(v => <button key={v} data-test={`ps-vue-${v}`} onClick={() => setVue(v)} style={bouton(vue === v)}>{v === "galerie" ? "Galerie" : v === "planche" ? `Planche A4${planche.length ? ` (${planche.reduce((a, p) => a + p.q, 0)})` : ""}` : `Mes créations (${creations.length})`}</button>)}
       {onPage && <button data-test="ps-atelier" onClick={() => onPage("atelier_papeterie")} style={bouton()}>Éditeur libre (atelier papeterie)</button>}
     </div>
+    {demandeVocale && <div data-test="ps-demande-vocale" style={{ marginTop: 10, padding: "10px 12px", borderRadius: 12, border: `1px solid ${C.ligne}`, fontSize: 12.5, color: C.doux }}>
+      Demande vocale : « {demandeVocale.demande} ». Les modèles de {E.nom} sont ouverts ; choisissez les supports puis « Ajouter à la planche A4 ». Rien n'est imprimé ni commandé automatiquement.
+      {demandeVocale.commandes && <div style={{ marginTop: 6, color: C.ambre }}>La préparation automatique à partir des commandes n'est pas encore reliée : mission technique à prévoir.</div>}</div>}
     {message && <div data-test="ps-message" style={{ marginTop: 10, fontSize: 13, color: C.vert }}>{message}</div>}
 
     {vue === "galerie" && !sel && <div data-test="ps-galerie" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))", gap: 14, marginTop: 16 }}>

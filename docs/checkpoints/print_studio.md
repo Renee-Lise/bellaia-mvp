@@ -29,10 +29,16 @@
   - cadre QR de la carte de fidélité.
 - Reste à faire : phases 1 Odyssée, Food et Éditions, puis l'écran Print Studio.
 
+## État au 14/12/2026 (branche, non déployé)
+- Collections des pôles (`collections/poles.ts`) : Food 15, Vil'Dor 10, Odyssée 10, Éditions 10, Mo Ti-Péyi 8 = 53 supports. Livrées sur le Drive privé avec les 87 BSH.
+- Écran Print Studio : Accueil → Création → Print Studio (`PrintStudio.tsx`). Choix de l'entreprise, collections, fiche éditable, SVG, SVG imprimeur, planche A4, variantes enregistrées sur l'appareil.
+- Bellaïa Voice → Print Studio (`intentions.ts`, `demandePrintStudio`) : « prépare-moi les stickers BSH pour mes coffrets », « crée une planche A4 de mes étiquettes de jus de pitaya ». Ouvre l'écran sur la bonne entreprise. Rien n'est imprimé ni commandé ; la préparation à partir des commandes est signalée comme non reliée.
+- Tests : `t_print_studio` 59/59 ; `t_assistant_intentions` 40/40 ; simulateur iPhone 13 `tests/iphone/t_print_studio.js` 15/15 (simulateur, pas un iPhone réel) ; TypeScript 0 erreur.
+
 ## Blocages
 - Produits des coffrets (Miel Vital Honey, Black Horse, Rhino Choco, Pink Pussycat) absents du catalogue et des stocks. Compositions et prix non vérifiés. Conformité réglementaire à vérifier sur RappelConso, l'ANSM et la DGCCRF, inaccessibles depuis la session.
 - Adresse de retour neutre manquante. Programme Loyalty non ouvert : le QR reste désactivé.
-- Identités Ti-Colibri, P'tit Lion, BSH Edit et Sweet Food : recherche à faire (Drive, artefacts, dépôts).
+- Identités Ti-Colibri, P'tit Lion, BSH Edit et Sweet Food : recherchées (Drive, Canva, dépôts) sans résultat ; restent « à confirmer ».
 
 ## Prochaine action
 - Recherche des identités manquantes.
