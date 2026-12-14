@@ -45,3 +45,10 @@ GO de déploiement du lot « factures » (code seul, sans migration) ; réponses
   - commandes vocales facturation ;
   - liens CRM, POS, Pay, Loyalty, pilotage ;
   - modèles d'origine pour les autres pôles.
+
+## 14/12 (nuit) — Compléments de la fondatrice
+- Brouillons Odyssée / BSH : commune Cayenne, date de vente 14/12/2026, règlement prévu par lien de paiement (non encaissé), échéance à déterminer. L'adresse postale complète est laissée vide : c'est à la fondatrice de la saisir.
+- BSH : remise des produits confirmée → parcours « opération passée ». Lignes et montant inchangés. La validation reste bloquée jusqu'à la saisie de la date de remise et de la référence et du lot exacts.
+- CRM : fiche commune `bellaia_clients` 8eb688d5-4b61-47ba-a430-4bc8903e7393, avec liens de référence vers le compte cliente et la fiche hôte.
+  - `bsh_hotes.profile_id` est volontairement laissé vide : le renseigner rendrait `est_hote_bsh()` vrai pour le compte cliente, ce qui modifierait ses permissions.
+- Démarches sanitaires et modèle de message : `docs/administratif/REGULARISATION_SANITAIRE_BSH.md`.
