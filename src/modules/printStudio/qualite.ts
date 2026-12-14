@@ -16,7 +16,7 @@ export type Element = { id: string; x: number; y: number; l: number; h: number; 
 export type SupportAControler = {
   marque: string; categorie: string; largeur: number; hauteur: number; zoneSure?: number;
   champs: Champ[]; qr?: Qr | null; telephones?: string[]; textes?: string[]; elements?: Element[];
-  alimentaire?: boolean;
+  alimentaire?: boolean; dessin?: string;
 };
 export type Anomalie = { gravite: "bloquant" | "a_verifier"; message: string };
 
@@ -29,7 +29,15 @@ export const CHAMPS_ALIMENTAIRES_OBLIGATOIRES = ["denomination", "ingredients", 
 /** Promesses jamais reprises automatiquement depuis des visuels (à vérifier sur les fiches officielles). */
 const ALLEGATIONS = /\b(100\s*%\s*naturel|naturel(le)?s?\s+à\s+100|effet garanti|efficacité (prouvée|garantie)|longue durée|dure \d+\s*h|résultats? garantis?|sans danger|bio\b|guéri[rt]|soigne|médical)/i;
 
-export const TAILLE_TEXTE_MIN_MM = 1.6; // ≈ 6 pt : en dessous, illisible à l'impression
+export const PT_EN_MM = 25.4 / 72;
+export const TAILLE_TEXTE_MIN_MM = 5 * PT_EN_MM;       // 5 pt : en dessous, bloquant (illisible à l'impression)
+export const TAILLE_TEXTE_CONSEILLEE_MM = 7 * PT_EN_MM; // 7 pt : en dessous, à revoir (8 à 10 pt pour les informations importantes)
+/** Corps de texte (mm) relevés dans un dessin SVG (attributs et styles font-size). */
+export function taillesTexte(dessin: string | undefined): number[] {
+  if (!dessin) return [];
+  return [...dessin.matchAll(/font-size(?:="|:\s*)([0-9.]+)/g)].map(m => +m[1]).filter(n => n > 0);
+}
+const enPt = (mm: number) => Math.round(mm / PT_EN_MM * 10) / 10;
 
 const norm = (t: string) => t.replace(/[\s.\-()]/g, "").replace(/^0033/, "+33").replace(/^0(\d{9})$/, "+33$1");
 
@@ -57,6 +65,13 @@ export function controler(s: SupportAControler): Anomalie[] {
       else if (dpi < 300) a.push({ gravite: "a_verifier", message: `Image « ${e.id} » à ${dpi} dpi (< 300) : acceptable en impression maison, à vérifier pour un imprimeur.` });
     }
     if (e.tailleTexteMm != null && e.tailleTexteMm < TAILLE_TEXTE_MIN_MM) a.push({ gravite: "bloquant", message: `Texte « ${e.id} » trop petit pour être lu (${e.tailleTexteMm} mm).` });
+  }
+  // Lisibilité réelle : corps relevés dans le dessin (en points à la taille d'impression).
+  const tailles = taillesTexte(s.dessin);
+  if (tailles.length) {
+    const mini = Math.min(...tailles);
+    if (mini < TAILLE_TEXTE_MIN_MM - 1e-9) a.push({ gravite: "bloquant", message: `Texte à ${enPt(mini)} pt : illisible à l'impression (minimum 5 pt ; viser 7 pt, 8 à 10 pt pour les informations importantes). Recomposer ou agrandir le format.` });
+    else if (mini < TAILLE_TEXTE_CONSEILLEE_MM - 1e-9) a.push({ gravite: "a_verifier", message: `Texte à ${enPt(mini)} pt (< 7 pt) : à agrandir si le contenu et le format le permettent.` });
   }
   return a;
 }

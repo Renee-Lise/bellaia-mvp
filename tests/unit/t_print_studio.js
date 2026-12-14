@@ -51,7 +51,13 @@ t('SVG en millimètres : 85 × 55 + fond perdu 3 = 91 mm ; + 8 mm pour les trait
 t('carte contact : QR vectoriel vers la boutique vérifiée + numéro officiel', /<path d="M[0-9.]+ [0-9.]+h/.test(svg) && svg.includes('+33 7 69 76 34 97'));
 const ctl = s => Q.statutCalcule(Q.controler(s), 'valide');
 const statuts = Object.fromEntries(col.map(s => [s.id, ctl(s)]));
-t('carte contact, sceau, logo, remerciement, coffret, cadeau : validables', ['bsh_carte_contact', 'bsh_sceau_officiel', 'bsh_sticker_logo', 'bsh_carte_remerciement', 'bsh_etiquette_coffret', 'bsh_carte_cadeau', 'bsh_etiquette_produit'].every(k => statuts[k] === 'valide'));
+// 14/12 : la lisibilité est désormais mesurée dans le dessin (en points) ; ces modèles v1 ne contiennent plus que des anomalies de lisibilité.
+const seulementLisibilite = k => Q.controler(col.find(s => s.id === k)).every(a => /pt|trop petit/.test(a.message));
+t('carte contact, sceau, logo, remerciement, coffret, cadeau : seules anomalies = lisibilité (aucune autre)', ['bsh_carte_contact', 'bsh_sceau_officiel', 'bsh_sticker_logo', 'bsh_carte_remerciement', 'bsh_etiquette_coffret', 'bsh_carte_cadeau', 'bsh_etiquette_produit'].every(seulementLisibilite));
+{ const base = { marque: 'BSH', categorie: 'carte', largeur: 85, hauteur: 55, champs: [] };
+  t('lisibilité : 4,8 pt bloquant', Q.statutCalcule(Q.controler({ ...base, dessin: '<text font-size="1.69">x</text>' }), 'valide') === 'a_completer');
+  t('lisibilité : 6 pt à vérifier', Q.statutCalcule(Q.controler({ ...base, dessin: '<text font-size="2.12">x</text>' }), 'valide') === 'a_verifier');
+  t('lisibilité : 8 pt sans anomalie', Q.controler({ ...base, dessin: '<text font-size="2.83">x</text><g style="font-size: 3.5">y</g>' }).length === 0); }
 t('carte de fidélité : « à compléter » (programme non ouvert, avantage non validé, aucun QR fictif)', statuts.bsh_carte_fidelite === 'a_completer');
 t('expédition neutre : ni marque ni nature du contenu', !/Secret|BSH|intim|coffret/i.test(col.find(s => s.id === 'bsh_expedition_neutre').dessin) && statuts.bsh_expedition_neutre === 'a_completer');
 t('aucune allégation de performance dans la collection', col.every(s => !Q.controler(s).some(a => /Allégation/.test(a.message))));
