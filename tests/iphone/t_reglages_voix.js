@@ -28,7 +28,8 @@ const JETON = 'bla_' + 'Z'.repeat(43);
   const urlBrief = await T('rv-raccourci-brief').locator('code').innerText();
   t('adresse du brief : mode résumé et discret par défaut, jamais de jeton dans l\'adresse', /q=brief&mode=resume&discret=1$/.test(urlBrief) && !/bla_/.test(urlBrief));
   await T('rv-mode-complet').click(); await T('rv-discret').uncheck(); await p.waitForTimeout(200);
-  t('niveau de détail et mode discret modifient l\'adresse', /q=brief&mode=complet$/.test(await T('rv-raccourci-brief').locator('code').innerText()));
+  // Exigence renforcée le 14/12 : par raccourci, la lecture reste discrète même si l'option est décochée dans Bellaïa.
+  t('le niveau de détail modifie l\'adresse ; le mode discret y reste toujours (détails = connexion à Bellaïa)', /q=brief&mode=complet&discret=1$/.test(await T('rv-raccourci-brief').locator('code').innerText()) && /toujours discrète/.test(await T('rv-discret-raccourcis').innerText()));
   t('conversation : ouvre /voix', /\/voix$/.test(await T('rv-raccourci-conversation').locator('code').innerText()));
   t('« Dis Bellaïa » par les Raccourcis vocaux, sans écoute permanente par Bellaïa', /Raccourcis vocaux/.test(await T('rv-raccourcis').innerText()) && /n'écoute pas le micro en permanence/.test(await T('rv-raccourcis').innerText()));
   await T('rv-tester').click(); await p.waitForTimeout(1500);
