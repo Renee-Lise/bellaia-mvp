@@ -1,0 +1,41 @@
+# Lot F1 — Facturation (code seul, sans migration)
+
+- **Décision** : GO PRODUCTION de la fondatrice (14/12/2026), « code uniquement, sans migration supplémentaire ». Ce GO n'autorise pas l'émission des factures.
+- **Base** : `origin/main` f0e1071 (en production).
+- **Commits** (cherry-pick -x depuis `claude/session-sdcuy0`) :
+  - fe422db : Guardian 0171 v2, règle du code alignée sur la base (0171 v2 déjà appliquée en production) ;
+  - b2f6ed9 : facture au modèle d'origine et analyse des PDF ;
+  - a143163 : contrôles avant validation, import PDF, « Pussycat » + miel ou chocolat ;
+  - 3ade0c9 : recette simulateur ;
+  - 673361d : route serveur de validation, opération passée, registre, pôle Éditions ;
+  - 80df616 : simulateur.
+- **Migrations** : aucune. Le fichier 0171 est ajouté au dépôt pour refléter l'état déjà appliqué ; il n'est pas réexécuté.
+- **Dépendances** :
+  - `pdf-lib` et `pdfjs-dist`, déjà présents ;
+  - `/pdfjs/pdf.worker.min.mjs`, déjà servi ;
+  - table `bellaia_pieces` et fonction `bellaia_numeroter_piece` (0108), déjà en production.
+- **Contrôles serveur** : `POST /api/admin/pieces/valider` exige :
+  - une session fondatrice ;
+  - une relecture du document en base ;
+  - des champs obligatoires remplis ;
+  - aucune ligne sous surveillance Guardian, même offerte, sauf opération passée documentée ;
+  - la date réelle d'émission ;
+  - la continuité chronologique de la série.
+
+  La route appelle ensuite la numérotation existante (verrou de ligne, compteur atomique, aucun second numéro).
+- **Limite connue** : la fonction `bellaia_numeroter_piece` reste appelable directement par la session de la fondatrice, en contournant la route. Pour fermer ce contournement côté base, il faudrait une migration (proposition 0173). Elle n'est pas comprise dans ce GO.
+- **Tests** :
+  - tsc 0 ;
+  - unitaires : facture au modèle d'origine 29/29, import PDF 17/17, registre 11/11, Guardian 35/35 ;
+  - simulateur iPhone 13 :
+    - factures 21/21 ;
+    - partage 21/21 ;
+    - documents 54/54 ;
+    - Guardian 13/13 ;
+    - Print Studio 15/15 ;
+    - atelier dégradé 5/5.
+- **Risques** :
+  - un PDF scanné n'est pas lu (pas d'OCR) ;
+  - le modèle d'origine n'est disponible que pour les deux PDF « Bella » importés ;
+  - côté code, Guardian ne bloque plus « Rhino » seul, conformément à 0171 v2.
+- **Retour arrière** : « Promote to Production » du déploiement f0e1071 (`dpl_B87asch6tkyMVNpJd8jKtu4twYL7`). Aucune donnée n'est à restaurer.
