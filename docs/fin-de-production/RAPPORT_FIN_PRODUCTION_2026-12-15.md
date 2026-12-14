@@ -112,6 +112,8 @@ Règle de lecture :
 
 ## Index des 20 livrables
 
+**Dossier privé unique (Drive)** : « Bellaïa — Archives privées » → « Bellaïa — Dossier de fin de production (15-12-2026) » (déposé le 14/12, 7 documents : rapport, coûts, guide technique, guide iPhone, protocole, fiches des lots, raccourcis iOS). Les autres livrables restent dans le dépôt aux emplacements ci-dessous.
+
 | # | Livrable | Emplacement |
 |---|---|---|
 | 1 | Rapport général | ce document |

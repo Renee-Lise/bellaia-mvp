@@ -14,6 +14,14 @@
 
 **Production :** migrations appliquées depuis 0128 : **0134a (02/12/2026, sur accord)** et **0129 (10/12/2026, sur GO de la fondatrice)**. Les migrations 0130 à 0159 sont préparées, non appliquées. Condition préalable : une sauvegarde complète **restaurée** avec le verdict « COMPLET » — **obtenu le 02/12/2026** (dépôt privé `bellaia-sauvegardes`, exécution 46804303025 ; détail `docs/checkpoints/sauvegarde.md`). Restent avant les migrations générales : étape 5 bis et accord de la fondatrice.
 
+## 14/12/2026 (fin de journée) : dossier de fin de production
+
+- Rédigé dans `docs/fin-de-production/` (rapport A–I, coûts, guide technique, guide fondatrice iPhone).
+- Déposé sur le Drive privé : « Bellaïa — Archives privées » → « Bellaïa — Dossier de fin de production (15-12-2026) », 7 documents. Contenu relu après dépôt.
+- 0170 révisée (portée « detail », fenêtre de débit) : 5/5 sur bellaia-test + retour arrière. 0171 Guardian (blocage serveur) : 4/4 + retour arrière. **Aucune des deux n'est appliquée en production.**
+- Audit Supabase de production : 0 erreur ; avertissements listés dans le rapport (section I).
+- Bloquant L5/L6 : sauvegarde complète du jour avec restauration vérifiée (non lancée : déclenchement GitHub indisponible dans cette session).
+
 ## 14/12/2026 (après-midi) : mise en production des lots L1 à L4 (GO de la fondatrice)
 
 | Lot | Décision | Preuve |
