@@ -129,3 +129,25 @@ export function auditerComptes(ps: ProfilIdentite[]): AuditComptes {
     emailNonConfirme: n(p => p.email_confirme === false), ageInconnu: n(p => vide(p.date_naissance)), ageNonVerifie: n(p => !p.age_verifi), doublonsPotentiels, parRole,
   };
 }
+
+/**
+ * Statuts de profil DISTINCTS (L5, 14/12/2026) : calculés à partir des données existantes, sans migration.
+ * Un statut n'est jamais déduit d'un autre (ex. « âge déclaré » n'implique pas « majorité vérifiée ») ;
+ * « téléphone renseigné » n'est pas « téléphone vérifié » (aucune vérification par SMS n'existe : elle serait payante).
+ */
+export type StatutProfil = "incomplet" | "complet" | "email_verifie" | "telephone_renseigne" | "age_declare" | "majorite_verifiee" | "pro_en_attente" | "pro_valide" | "suspendu";
+export const LIBELLES_STATUT_PROFIL: Record<StatutProfil, string> = {
+  incomplet: "Profil à compléter", complet: "Profil complet", email_verifie: "E-mail vérifié", telephone_renseigne: "Téléphone renseigné (non vérifié)",
+  age_declare: "Âge déclaré (non vérifié)", majorite_verifiee: "Majorité vérifiée", pro_en_attente: "Professionnel en attente", pro_valide: "Professionnel validé", suspendu: "Compte suspendu",
+};
+const ROLES_PRO = ["partenaire", "assistante", "hote", "prestataire", "pro"];
+export function statutsProfil(p: ProfilIdentite & { statut?: string | null; candidature_pro?: "en_attente" | "acceptee" | "refusee" | null }, contexte: Contexte = "compte"): StatutProfil[] {
+  const s: StatutProfil[] = [];
+  if (p.statut === "suspendu") s.push("suspendu");
+  s.push(champsManquants(p, contexte).length ? "incomplet" : "complet");
+  if (p.email_confirme) s.push("email_verifie");
+  if (!vide(p.telephone)) s.push("telephone_renseigne");
+  if (p.age_verifi) s.push("majorite_verifiee"); else if (ageDeclare(p.date_naissance) !== null) s.push("age_declare");
+  if (ROLES_PRO.includes(String(p.role || ""))) s.push("pro_valide"); else if (p.candidature_pro === "en_attente") s.push("pro_en_attente");
+  return s;
+}
