@@ -1,6 +1,6 @@
 -- 0170 — Appareils associés aux Raccourcis iOS / Siri (14/12/2026). PRÉPARÉE, NON APPLIQUÉE EN PRODUCTION (GO requis).
 -- Un appareil = un jeton aléatoire montré UNE fois à la fondatrice ; seule son empreinte SHA-256 est stockée.
--- Portées en lecture seule, expiration (90 jours max), révocation. Aucune politique d'accès pour anon/authenticated :
+-- Portées en lecture seule, expiration (90 jours max), révocation, limitation du débit, détail désactivé par défaut. Aucune politique d'accès pour anon/authenticated :
 -- les routes serveur (/api/assistant/appareils et /api/assistant/raccourci) contrôlent d'abord l'identité de la
 -- fondatrice ou l'empreinte, puis lisent avec la clé de service ; la table n'est jamais exposée au navigateur.
 begin;
@@ -9,13 +9,18 @@ create table if not exists public.bellaia_appareils (
   user_id uuid not null references auth.users(id) on delete cascade,
   libelle text not null check (char_length(libelle) between 1 and 60),
   jeton_empreinte text not null unique check (jeton_empreinte ~ '^[0-9a-f]{64}$'),
-  portees text[] not null default array['brief'] check (portees <@ array['brief','notifications','actions','commandes','devis','rendez_vous','missions']::text[] and cardinality(portees) >= 1),
+  portees text[] not null default array['brief'] check (portees <@ array['brief','notifications','actions','commandes','devis','rendez_vous','missions','detail']::text[] and cardinality(portees) >= 1),
   cree_le timestamptz not null default now(),
   expire_le timestamptz not null check (expire_le <= cree_le + interval '90 days'),
   revoque_le timestamptz,
   dernier_usage timestamptz,
-  nb_usages int not null default 0
+  nb_usages int not null default 0,
+  -- Limitation du débit (15/12/2026) : fenêtre glissante simple, 30 lectures par tranche de 10 minutes et par appareil.
+  fenetre_debut timestamptz,
+  fenetre_nb int not null default 0
 );
+-- « detail » : sans cette portée, la route force le mode discret (nombres et pôles seulement). Le jeton est enregistré
+-- dans le raccourci de l'iPhone : par défaut, il ne donne donc accès à aucune donnée personnelle détaillée.
 create index if not exists bellaia_appareils_user on public.bellaia_appareils(user_id);
 alter table public.bellaia_appareils enable row level security;
 revoke all on public.bellaia_appareils from anon, authenticated;

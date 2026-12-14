@@ -9,7 +9,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { createHash } from "crypto";
-import { controlerAppareil, formeJetonValide, texteOral, texteRubrique, texteListe, porteeDe } from "@/lib/raccourcis";
+import { controlerAppareil, formeJetonValide, texteOral, texteRubrique, texteListe, porteeDe, compterDebit, discretImpose } from "@/lib/raccourcis";
 import { jourCayenne } from "@/modules/autopilot/brief";
 
 export const dynamic = "force-dynamic";
@@ -22,7 +22,7 @@ export async function GET(req: NextRequest) {
   const u = new URL(req.url);
   const q = u.searchParams.get("q") || "brief";
   const mode = u.searchParams.get("mode") === "complet" ? "complet" : "resume";
-  const discret = u.searchParams.get("discret") === "1";
+  const demandeDiscret = u.searchParams.get("discret") === "1";
   const rubrique = u.searchParams.get("rubrique");
   const portee = porteeDe(q);
   if (!portee) return reponse("Je ne connais pas cette demande.", 400);
@@ -31,11 +31,15 @@ export async function GET(req: NextRequest) {
   if (!SB_URL || !SERVICE) return reponse("Bellaïa est momentanément indisponible (configuration du serveur).", 503);
   const sb = createClient(SB_URL, SERVICE);
   const empreinte = createHash("sha256").update(jeton).digest("hex");
-  const { data: app, error: eA } = await sb.from("bellaia_appareils").select("id,user_id,libelle,portees,expire_le,revoque_le,nb_usages").eq("jeton_empreinte", empreinte).maybeSingle();
+  const { data: app, error: eA } = await sb.from("bellaia_appareils").select("id,user_id,libelle,portees,expire_le,revoque_le,nb_usages,fenetre_debut,fenetre_nb").eq("jeton_empreinte", empreinte).maybeSingle();
   if (eA) return reponse("L'association des appareils n'est pas encore activée sur le serveur.", 503);
   const c = controlerAppareil(app as any, portee);
   if (c.ok === false) { const r = c as { raison: string; statut: number }; return reponse(r.raison, r.statut); }
-  await sb.from("bellaia_appareils").update({ dernier_usage: new Date().toISOString(), nb_usages: ((app as any).nb_usages || 0) + 1 }).eq("id", (app as any).id);
+  const debit = compterDebit(app as any);
+  await sb.from("bellaia_appareils").update({ dernier_usage: new Date().toISOString(), nb_usages: ((app as any).nb_usages || 0) + 1, fenetre_debut: debit.fenetre_debut, fenetre_nb: debit.fenetre_nb }).eq("id", (app as any).id);
+  if (debit.refuse) return reponse("Trop de demandes depuis cet appareil : réessayez dans quelques minutes.", 429);
+  // Le jeton est enregistré dans le raccourci de l'iPhone : sans la portée « detail », la lecture reste discrète.
+  const discret = discretImpose((app as any).portees || [], demandeDiscret);
   const { data: profil } = await sb.from("profiles").select("prenom,role").eq("id", (app as any).user_id).maybeSingle();
   if (profil?.role !== "fondatrice") return reponse("Accès réservé à la fondatrice.", 403);
   const lire = async (table: string, f: (x: any) => any) => { const { data, error } = await f(sb.from(table)); return error ? null : (data as any[]) || []; };

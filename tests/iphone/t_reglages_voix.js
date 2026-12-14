@@ -36,7 +36,7 @@ const JETON = 'bla_' + 'Z'.repeat(43);
   t('aucun appareil au départ', /Aucun appareil associé/.test(await T('rv-appareils').innerText()));
   await T('rv-associer').click(); await p.waitForSelector('[data-test="rv-jeton"]');
   t('association : jeton affiché une seule fois, avec consigne de confidentialité', (await T('rv-jeton').innerText()).includes(JETON) && /une seule fois/.test(await T('rv-jeton').innerText()));
-  t('le jeton n\'est jamais enregistré sur l\'appareil', await p.evaluate(j => !Object.keys(localStorage).some(k => (localStorage.getItem(k) || '').includes(j)), JETON));
+  t('le jeton n\'est pas conservé par l\'application Bellaïa (il ne vit que dans les raccourcis)', await p.evaluate(j => !Object.keys(localStorage).some(k => (localStorage.getItem(k) || '').includes(j)), JETON));
   await p.screenshot({ path: path.join(CAP, 'reglages_voix.png'), fullPage: true });
   await T('rv-revoquer').first().click(); await p.waitForTimeout(500);
   t('révocation : appel DELETE et appareil affiché « révoqué »', appels.some(a => a.startsWith('DELETE')) && /révoqué le/.test(await T('rv-appareils').innerText()));

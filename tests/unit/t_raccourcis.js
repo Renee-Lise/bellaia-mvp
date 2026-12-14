@@ -39,4 +39,12 @@ t('détail d\'une rubrique', /1\. Commande de Mme Dupont/.test(R.texteRubrique(b
 t('détail discret : compte seulement', !/Dupont/.test(R.texteRubrique(brief, 'commandes', { discret: true })));
 t('liste : lecture impossible dite, jamais « rien »', /lecture impossible/.test(R.texteListe('Notifications', null)) && /rien de nouveau/.test(R.texteListe('Notifications', [])));
 t('liste discrète : nombre seulement', R.texteListe('Commandes', ['BF-1 Mme X 40 €'], { discret: true }) === 'Commandes : 1 élément. Détail disponible dans Bellaïa.');
+{ // Limitation du débit et mode discret imposé (15/12/2026)
+  const t0 = new Date('2026-12-15T12:00:00Z');
+  let d = R.compterDebit({}, t0); t('débit : première lecture ouvre une fenêtre', !d.refuse && d.fenetre_nb === 1);
+  d = R.compterDebit({ fenetre_debut: t0.toISOString(), fenetre_nb: 30 }, new Date(t0.getTime() + 60e3)); t('débit : 31e lecture en 10 min refusée', d.refuse);
+  d = R.compterDebit({ fenetre_debut: t0.toISOString(), fenetre_nb: 30 }, new Date(t0.getTime() + 11 * 60e3)); t('débit : nouvelle fenêtre après 10 min', !d.refuse && d.fenetre_nb === 1);
+  t('sans portée « detail » : discret imposé même si non demandé', R.discretImpose(['brief'], false) === true && R.discretImpose(['brief', 'detail'], false) === false && R.discretImpose(['brief', 'detail'], true) === true);
+  t('« detail » n\'est jamais ajouté par défaut', !R.porteesValides([]).includes('detail') && R.porteesValides(['detail']).includes('detail'));
+}
 console.log(`raccourcis : ${ok}/${n}`); process.exit(ok === n ? 0 : 1);

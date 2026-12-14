@@ -3,7 +3,8 @@
 // Compte → Réglages → Bellaïa Voice (15/12/2026).
 // Voix (féminine au choix, volume, vitesse, essai), brief (horaires, niveau de détail, mode discret, essai réel),
 // notifications push, appareils associés (associer, renouveler, révoquer) et les 6 raccourcis à installer.
-// • Le jeton d'appareil n'est affiché qu'UNE fois, n'est jamais enregistré sur cet appareil ni mis dans une URL.
+// • Le jeton d'appareil n'est affiché qu'UNE fois ; Bellaïa ne le conserve pas (seule l'empreinte est en base). Il est
+//   enregistré dans les raccourcis de l'iPhone (nécessaire à leur fonctionnement), d'où le mode discret imposé par défaut.
 // • Rien n'est présenté comme fonctionnel sans preuve : sans migration 0170, l'association l'indique clairement.
 // ═══════════════════════════════════════════════════════════
 import React, { useEffect, useMemo, useState } from "react";
@@ -123,7 +124,7 @@ export default function ReglagesBellaiaVoix({ onPage }: { onPage?: (p: string) =
       <button data-test="rv-associer" style={btn(true)} onClick={() => associer("iPhone")}>Associer mon iPhone</button>
       {nouveau && <div data-test="rv-jeton" style={{ ...bloc, borderColor: C.or }}>
         <b>Jeton de « {nouveau.libelle} » : affiché une seule fois.</b>
-        <div style={{ fontSize: 12, color: C.doux, margin: "6px 0" }}>Collez-le dans l'en-tête « Authorization » de chaque raccourci, précédé de « Bearer ». Ne le mettez jamais dans une adresse, un message ou un document partagé.</div>
+        <div style={{ fontSize: 12, color: C.doux, margin: "6px 0" }}>Collez-le dans l'en-tête « Authorization » de chaque raccourci (« Bearer … »). Il sera alors enregistré dans vos raccourcis sur l'iPhone : c'est nécessaire pour qu'ils fonctionnent, Bellaïa ne le conserve pas. Il ne donne accès qu'à des lectures discrètes (nombres et pôles), jamais aux noms ni aux montants. Ne le mettez jamais dans une adresse, un message ou un document partagé.</div>
         <code style={{ display: "block", wordBreak: "break-all", fontSize: 12, padding: 8, background: "#000", borderRadius: 8 }}>Bearer {nouveau.jeton}</code>
         <button style={btn(true)} onClick={() => copier(`Bearer ${nouveau.jeton}`)}>Copier</button><button style={btn()} onClick={() => setNouveau(null)}>J'ai copié le jeton : le masquer</button>
       </div>}

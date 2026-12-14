@@ -30,16 +30,20 @@ Détail d'une rubrique : ajouter `&rubrique=nouveautes`, `commandes`, `rendez_vo
 
 **Raccourcis installables directement : pas possible depuis ici.** Depuis iOS 15, un fichier `.shortcut` doit être signé par l'app Raccourcis sur un appareil Apple. Je ne peux pas produire un fichier signé : le guide ci-dessous remplace l'installation directe. Une fois le premier raccourci créé sur votre iPhone, vous pouvez le dupliquer pour les cinq autres en ne changeant que l'adresse.
 
-## Sécurité
+## Sécurité (précisée le 15/12/2026)
 
-- Le raccourci contient un **jeton d'appareil**, jamais une clé Supabase, une clé de service ou CRON_SECRET.
-- Ce jeton est créé dans Bellaïa par la fondatrice et affiché **une seule fois**. Seule son empreinte SHA-256 est conservée.
-- Le jeton est limité :
-  - en **lecture seule** : brief pour l'instant, d'autres rubriques plus tard ;
-  - à **90 jours au plus** ;
-  - **révocable** à tout moment, avec effet immédiat.
-- Le **mode discret** (`discret=1`) annonce seulement le nombre d'éléments et le pôle concerné. Aucun nom, montant ni message n'est lu. C'est le mode à utiliser sur haut-parleur ou en public.
-- Aucune action n'est exécutée depuis un raccourci : pas de paiement, d'envoi, de suppression ni de publication.
+- **Où vit le jeton.** Un raccourci qui lit Bellaïa seul, par exemple à 8 h 30, doit s'authentifier.
+  - Le jeton d'appareil est donc **enregistré dans le raccourci, sur votre iPhone** (champ d'en-tête de l'action « Obtenir le contenu de l'URL »). Il est protégé comme le reste de l'iPhone (code, Face ID) et synchronisé par iCloud si la synchronisation des raccourcis est active.
+  - **L'application Bellaïa ne le conserve pas.** Le serveur ne garde que son empreinte SHA-256.
+- **Conséquence : mode discret imposé par défaut.** Sans la portée « detail », que l'association ne donne pas, toutes les réponses se limitent à des nombres et des pôles : aucun nom, montant, message ni contenu BSH. Les détails se consultent dans Bellaïa, après connexion.
+- **Limites** :
+  - lecture seule ;
+  - jeton propre à chaque appareil ;
+  - 90 jours au plus ;
+  - révocation immédiate et renouvellement depuis Compte → Réglages → Bellaïa Voice ;
+  - **30 lectures au plus par tranche de 10 minutes** (réponse « Trop de demandes » au-delà).
+- **Transmission** : HTTPS uniquement. Le jeton passe dans un en-tête, **jamais dans l'adresse**. La route ne le journalise pas.
+- Aucune clé Supabase, clé de service ni CRON_SECRET dans un raccourci. Aucune action exécutée depuis un raccourci.
 
 ## Associer l'iPhone (après le déploiement)
 
