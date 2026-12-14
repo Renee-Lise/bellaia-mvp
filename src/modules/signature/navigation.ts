@@ -47,7 +47,7 @@ export const HUBS: Record<string, Hub> = {
     { titre: "Échanges", liens: [L("messagerie", "Messages", "Conversations", "message"), L("notifications", "Notifications", "Alertes reçues", "cloche"), L("reglages_voix", "Bellaïa Voice", "Voix, iPhone, raccourcis, brief vocal", "reglages")] },
   ] },
   sig_creation: { id: "sig_creation", titre: "Création", sur: "Espace de travail", section: "accueil", intro: "Écrire, illustrer, enregistrer et produire.", groupes: [
-    { titre: "Éditions", liens: [L("editions", "Éditions & ebooks", "Registre, manuscrits, exports", "livre"), L("atelier_pedago", "Atelier pédagogique", "Fiches, idées, missions éditoriales", "creation"), L("editorial", "Éditorial", "Calendrier et contenus", "liste"), L("motipy", "Mo Ti-Péyi", "Collection et atelier de fiches", "livre")] },
+    { titre: "Éditions", liens: [L("editions", "Éditions & ebooks", "Registre, manuscrits, exports", "livre"), L("atelier_pedago", "Atelier pédagogique", "Fiches, idées, missions éditoriales", "creation"), L("cahier_gscp", "Pédagogie GS-CP", "Mon grand cahier : fiches, activités, PDF", "livre"), L("editorial", "Éditorial", "Calendrier et contenus", "liste"), L("motipy", "Mo Ti-Péyi", "Collection et atelier de fiches", "livre")] },
     { titre: "Studio", liens: [L("studio", "Studio de création", "Visuels et déclinaisons", "creation"), L("print_studio", "Print Studio", "Étiquettes, stickers, cartes, planches", "creation"), L("voice_studio", "Voice Studio", "Dictée, lecture, voix", "micro"), L("identite", "Identité visuelle", "Logos et chartes", "etoile")] },
   ] },
   sig_automatisations: { id: "sig_automatisations", titre: "Automatisations", sur: "Espace de travail", section: "accueil", intro: "Ce que Bellaïa surveille et prépare pour vous.", note: "Brief quotidien, relances et détection automatique des tâches terminées : en développement. Rien n'est envoyé ni publié sans votre accord.", groupes: [
@@ -69,7 +69,7 @@ export const HUBS: Record<string, Hub> = {
 export const POLES: { code: string; nom: string; accroche: string; adulte?: boolean; independant?: boolean; liens: Lien[] }[] = [
   { code: "BSH", nom: "Bella'Secret Home", accroche: "Boutique, BSH Edit, Secret Games, membres", adulte: true, liens: [L("bsh", "Espace BSH", "Boutique, Edit, Games, agenda", "etoile"), L("bsh_members", "Membres", "Adhésions", "compte")] },
   { code: "ODYSSEE", nom: "Bella'Odyssée", accroche: "Prestations, réservations, clientes", liens: [L("odyssee", "Espace Odyssée", "Catalogue, agenda, fiches", "etoile")] },
-  { code: "EDITIONS", nom: "Bella'Studio Éditions", accroche: "Livres, atelier pédagogique, collections", liens: [L("editions", "Éditions & ebooks", "Registre et exports", "livre"), L("atelier_pedago", "Atelier pédagogique", "Fiches et missions", "creation"), L("motipy", "Mo Ti-Péyi", "Collection jeunesse", "livre"), L("library", "Bellaïa Library", "Ouvrages", "livre")] },
+  { code: "EDITIONS", nom: "Bella'Studio Éditions", accroche: "Livres, atelier pédagogique, collections", liens: [L("editions", "Éditions & ebooks", "Registre et exports", "livre"), L("atelier_pedago", "Atelier pédagogique", "Fiches et missions", "creation"), L("cahier_gscp", "Pédagogie GS-CP", "Mon grand cahier GS-CP", "livre"), L("motipy", "Mo Ti-Péyi", "Collection jeunesse", "livre"), L("library", "Bellaïa Library", "Ouvrages", "livre")] },
   { code: "FOOD", nom: "Bella'Food", accroche: "Recettes, menus, stocks, commandes", liens: [L("food", "Espace Food", "Pilotage, recettes, commandes", "etoile")] },
   { code: "EVENTS", nom: "Bella'Even's", accroche: "Événements et devis", liens: [L("events", "Espace Events", "Demandes, devis, planning", "etoile")] },
   { code: "VILDOR", nom: "Vil'Dor Pâtisse", accroche: "Entreprise partenaire, indépendante", independant: true, liens: [L("partenaires", "Espace partenaire", "Sans données internes Food", "etoile")] },
@@ -77,7 +77,7 @@ export const POLES: { code: string; nom: string; accroche: string; adulte?: bool
 ];
 
 /** Pages propres à Signature (hubs, Import Studio, Bellaïa Play). */
-export const PAGES_SIGNATURE = ["reglages_voix", "brief", "sig_poles", "sig_fichiers", "sig_compte", "sig_pilotage", "sig_organisation", "sig_creation", "sig_automatisations", "import_studio", "jeux", "voix", "guardian", "caisse", "courrier_fiscal", "print_studio", "atelier_papeterie"];
+export const PAGES_SIGNATURE = ["reglages_voix", "brief", "sig_poles", "sig_fichiers", "sig_compte", "sig_pilotage", "sig_organisation", "sig_creation", "sig_automatisations", "import_studio", "jeux", "voix", "guardian", "caisse", "courrier_fiscal", "print_studio", "atelier_papeterie", "cahier_gscp"];
 
 /** Toutes les pages joignables depuis la navigation Signature. */
 export function pagesJoignables(): Set<string> {
