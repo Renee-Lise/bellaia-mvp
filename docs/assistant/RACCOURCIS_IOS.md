@@ -1,18 +1,34 @@
 # Bellaïa sur iPhone sans ouvrir l'application : Raccourcis et Siri
 
-Date : 14/12/2026. Statut : **développé et testé (règles unitaires 18/18, migration 0170 testée sur bellaia-test). Non déployé.** La migration 0170 n'est pas appliquée en production, donc les raccourcis ne fonctionneront qu'après votre GO et le déploiement.
+Date : 14/12/2026, mise à jour le 15/12. Statut : **développé et testé (règles 24/24 ; écran de réglages 15/15 sur simulateur ; migration 0170 testée sur bellaia-test). Non déployé.** La migration 0170 n'est pas appliquée en production, donc les raccourcis ne fonctionneront qu'après votre GO et le déploiement.
 
-## Ce qui est possible, et ce qui ne l'est pas
+## Ce qui est possible, et ce qui ne l'est pas (corrigé le 15/12/2026)
 
-| Souhait | Avec l'application web actuelle | Ce qu'il faudrait de plus |
+**Correction.** Le 14/12, j'ai écrit à tort que « Dis Bellaïa » seul était impossible. La fonction d'accessibilité **Raccourcis vocaux** (iOS 18 ; documentation Apple : support.apple.com/fr-fr/guide/iphone/iph7f242ea2c/ios) permet de déclencher un raccourci en prononçant une expression personnalisée, sans « Dis Siri ». C'est **l'iPhone** qui reconnaît cette expression enregistrée, localement. **Bellaïa n'écoute jamais le micro en permanence.**
+
+| Souhait | Comment | Limites |
 |---|---|---|
-| « Dis Siri, Bellaïa » | **Oui.** C'est un raccourci nommé « Bellaïa ». | — |
-| « Dis Bellaïa » seul, comme mot d'éveil | **Non.** iOS réserve le mot d'éveil à Siri. | Impossible, même avec une application native. |
-| Écoute permanente en arrière-plan | **Non.** iOS ne le permet pas à une page web. | Non prévu par Apple, même en natif. |
-| Brief lu automatiquement à 8 h 30 | **Oui**, par une automatisation personnelle « Heure de la journée ». | — |
-| Lecture téléphone verrouillé ou avec écouteurs | **Oui**, Siri lit le texte du raccourci. | — |
-| Conversation continue | **Oui, au premier plan**, dans Bellaïa Voice (/voix). | Une application native pour aller plus loin. |
-| Annonces spontanées dans la journée | **Partiellement** : notification push quand l'appareil est abonné. Aucun appareil n'est abonné aujourd'hui (0). | Activer les notifications dans Bellaïa sur l'iPhone. |
+| « Dis Bellaïa » | Réglages → Accessibilité → **Raccourcis vocaux** → configurer, ajouter une action, choisir le raccourci « Bellaïa — Brief du matin » (ou un autre), puis prononcer l'expression trois fois. | Fonction de l'iPhone, en français si la langue est prise en charge. Elle doit rester activée, et sa sensibilité peut varier avec le bruit ambiant. Pas encore essayé sur votre iPhone. |
+| « Dis Siri, Bellaïa brief du matin » | Siri lance le raccourci qui porte ce nom. | Il faut prononcer le nom du raccourci. |
+| Lecture automatique à 8 h 30 | Raccourcis → Automatisation → Heure de la journée, 8:30, « Exécuter immédiatement ». | Le téléphone doit avoir du réseau. Une notification « automatisation exécutée » peut s'afficher. |
+| Téléphone verrouillé | Siri et les automatisations lisent le texte sans déverrouiller, si Siri est autorisé quand l'écran est verrouillé. | Utiliser le **mode discret** pour cette lecture. |
+| Interrompre ou approfondir | « Dis Siri, stop » interrompt la lecture. Pour une rubrique, lancer le raccourci avec `rubrique=commandes` (par exemple), ou ouvrir « Bellaïa — Conversation ». | Une fois lancée, la lecture d'un raccourci n'est pas interactive. La conversation interactive se fait dans Bellaïa Voice, au premier plan. |
+| Écoute permanente par Bellaïa | **Non.** Ni l'application web ni une application native ne peuvent écouter en continu en arrière-plan. | Les Raccourcis vocaux couvrent ce besoin sans écoute par Bellaïa. |
+
+## Les 6 raccourcis (Compte → Réglages → Bellaïa Voice affiche les adresses à copier)
+
+| Nom | Adresse (`…/api/assistant/raccourci?…`) |
+|---|---|
+| Bellaïa — Conversation | ouvre `/voix` (action « Ouvrir les URL ») |
+| Bellaïa — Brief du matin | `q=brief&mode=resume&discret=1` |
+| Bellaïa — Toutes mes notifications | `q=notifications&discret=1` |
+| Bellaïa — Nouvelles commandes | `q=commandes&discret=1` |
+| Bellaïa — Mes priorités | `q=priorites&discret=1` |
+| Bellaïa — Bilan du soir | `q=soir&mode=resume&discret=1` |
+
+Détail d'une rubrique : ajouter `&rubrique=nouveautes`, `commandes`, `rendez_vous`, `decisions`, `claude`, etc.
+
+**Raccourcis installables directement : pas possible depuis ici.** Depuis iOS 15, un fichier `.shortcut` doit être signé par l'app Raccourcis sur un appareil Apple. Je ne peux pas produire un fichier signé : le guide ci-dessous remplace l'installation directe. Une fois le premier raccourci créé sur votre iPhone, vous pouvez le dupliquer pour les cinq autres en ne changeant que l'adresse.
 
 ## Sécurité
 
@@ -27,7 +43,7 @@ Date : 14/12/2026. Statut : **développé et testé (règles unitaires 18/18, mi
 
 ## Associer l'iPhone (après le déploiement)
 
-1. Dans Bellaïa (connectée en fondatrice), l'appel `POST /api/assistant/appareils` avec `{"libelle":"iPhone","portees":["brief"],"jours":90}` renvoie le jeton. L'écran *Bellaïa → Réglages vocaux* qui fera cet appel est l'étape suivante.
+1. Dans Bellaïa : **Compte → Réglages → Bellaïa Voice → Associer mon iPhone**. Le jeton (« Bearer bla_… ») s'affiche une seule fois.
 2. Copiez le jeton. Il ne sera plus jamais réaffiché.
 
 ## Créer le raccourci « Bellaïa » (app Raccourcis)
