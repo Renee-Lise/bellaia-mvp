@@ -14,6 +14,14 @@
 
 **Production :** migrations appliquées depuis 0128 : **0134a (02/12/2026, sur accord)** et **0129 (10/12/2026, sur GO de la fondatrice)**. Les migrations 0130 à 0159 sont préparées, non appliquées. Condition préalable : une sauvegarde complète **restaurée** avec le verdict « COMPLET » — **obtenu le 02/12/2026** (dépôt privé `bellaia-sauvegardes`, exécution 46804303025 ; détail `docs/checkpoints/sauvegarde.md`). Restent avant les migrations générales : étape 5 bis et accord de la fondatrice.
 
+## 14/12/2026 (soir) : sauvegarde complète, 0171 v2, L6 durci, cahier GS-CP
+
+- **Sauvegarde COMPLÈTE lancée par Claude** : exécution 49291540604, verdict COMPLET (232/232 tables, auth 26/26, 733 fichiers identiques, 373 règles, 0 orphelin, 0 alerte).
+- **0171 v2 (Guardian, blocage dans la base)** : règle identique application/base, contournements détectés, pas de blocage arbitraire, droits corrigés. 46/46 sur bellaia-test + retour arrière. **Non appliquée** (autorisation spécifique requise).
+- **L6** : lecture toujours discrète par raccourci (détails = connexion). Paquet testé (simulateur 15/15, 15/15, 12/12, 14/14, 13/13). 0170 v3 (pas de portée « détail »). **Non déployé** : nouveau test de 0170 interrompu (confirmation de l'outil Supabase sans réponse).
+- **L5** : en production, la protection des rôles exige 0134 (non appliquée) → autorisation demandée.
+- **Mon grand cahier GS-CP** : écran, routes, 0172 (préparée), import idempotent des 117 fiches, contrôle automatique. Développé et testé (base jetable 26/26, simulateur 22/22). Rien de déployé ni de publié. Voir `docs/editions/gscp/GSCP_INTEGRATION.md`.
+
 ## 14/12/2026 (fin de journée) : dossier de fin de production
 
 - Rédigé dans `docs/fin-de-production/` (rapport A–I, coûts, guide technique, guide fondatrice iPhone).
