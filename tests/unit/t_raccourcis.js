@@ -44,7 +44,9 @@ t('liste discrète : nombre seulement', R.texteListe('Commandes', ['BF-1 Mme X 4
   let d = R.compterDebit({}, t0); t('débit : première lecture ouvre une fenêtre', !d.refuse && d.fenetre_nb === 1);
   d = R.compterDebit({ fenetre_debut: t0.toISOString(), fenetre_nb: 30 }, new Date(t0.getTime() + 60e3)); t('débit : 31e lecture en 10 min refusée', d.refuse);
   d = R.compterDebit({ fenetre_debut: t0.toISOString(), fenetre_nb: 30 }, new Date(t0.getTime() + 11 * 60e3)); t('débit : nouvelle fenêtre après 10 min', !d.refuse && d.fenetre_nb === 1);
-  t('sans portée « detail » : discret imposé même si non demandé', R.discretImpose(['brief'], false) === true && R.discretImpose(['brief', 'detail'], false) === false && R.discretImpose(['brief', 'detail'], true) === true);
-  t('« detail » n\'est jamais ajouté par défaut', !R.porteesValides([]).includes('detail') && R.porteesValides(['detail']).includes('detail'));
+  // Exigence renforcée le 14/12 (authentification nécessaire pour les détails confidentiels) : l'ancien test admettait
+  // une lecture détaillée avec la portée « detail » ; elle est désormais impossible par raccourci.
+  t('discret toujours imposé par raccourci, même avec une ancienne portée « detail »', R.discretImpose(['brief'], false) === true && R.discretImpose(['brief', 'detail'], false) === true && R.discretImpose(['brief', 'detail'], true) === true);
+  t('« detail » n\'est jamais accordée à un appareil', !R.porteesValides([]).includes('detail') && !R.porteesValides(['detail']).includes('detail') && R.porteesValides(['detail']).join() === 'brief');
 }
 console.log(`raccourcis : ${ok}/${n}`); process.exit(ok === n ? 0 : 1);

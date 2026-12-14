@@ -35,7 +35,8 @@ Détail d'une rubrique : ajouter `&rubrique=nouveautes`, `commandes`, `rendez_vo
 - **Où vit le jeton.** Un raccourci qui lit Bellaïa seul, par exemple à 8 h 30, doit s'authentifier.
   - Le jeton d'appareil est donc **enregistré dans le raccourci, sur votre iPhone** (champ d'en-tête de l'action « Obtenir le contenu de l'URL »). Il est protégé comme le reste de l'iPhone (code, Face ID) et synchronisé par iCloud si la synchronisation des raccourcis est active.
   - **L'application Bellaïa ne le conserve pas.** Le serveur ne garde que son empreinte SHA-256.
-- **Conséquence : mode discret imposé par défaut.** Sans la portée « detail », que l'association ne donne pas, toutes les réponses se limitent à des nombres et des pôles : aucun nom, montant, message ni contenu BSH. Les détails se consultent dans Bellaïa, après connexion.
+- **Conséquence : mode discret toujours imposé par raccourci (renforcé le 14/12).** Le jeton prouve seulement que la demande vient de votre iPhone, pas que c'est vous qui la faites. Toutes les réponses par raccourci se limitent donc à des nombres, des pôles et des rubriques : aucun nom, montant, message ni contenu BSH, même si on le demande. **Les détails confidentiels exigent la connexion** : ouvrez Bellaïa (identifiant et mot de passe, ou session déjà ouverte sur l'iPhone). Aucune portée « détail » ne peut être accordée à un appareil.
+- **Si l'iPhone est perdu** : révoquez l'appareil depuis un autre appareil connecté (Compte → Réglages → Bellaïa Voice) ; le raccourci cesse aussitôt de répondre.
 - **Limites** :
   - lecture seule ;
   - jeton propre à chaque appareil ;
