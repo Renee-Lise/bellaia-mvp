@@ -74,4 +74,21 @@ t('v2 : emblème officiel ≥ 300 dpi partout (600 px)', tout.every(s => (s.elem
 t('v2 : Secret Duo et Secret Couple signalés provisoires', G.COFFRETS.filter(c => /duo|couple/.test(c.code)).every(c => /À confirmer/.test(c.provisoire)));
 t('v2 : expédition neutre sans marque ni nature du contenu', !/Secret|BSH|intim|coffret|cadenas/i.test(v2.find(s => s.id === 'bshs_expedition').dessin));
 t('v2 : présentation commerciale à compléter tant que photo et prix ne sont pas vérifiés', cof.filter(s => /presentation/.test(s.id)).every(s => Q.statutCalcule(Q.controler(s)) === 'a_completer'));
+// Collections des pôles (première vague, 14/12/2026)
+const P = charger(R('collections/poles.ts'));
+const parPole = Object.fromEntries(P.COLLECTIONS_POLES.map(c => [c.code, c.supports()]));
+const tousP = Object.values(parPole).flat();
+t('pôles : Food 15, Vil\'Dor 10, Odyssée 10, Éditions 10, Mo Ti-Péyi 8', parPole.FOOD.length === 15 && parPole.VILDOR.length === 10 && parPole.ODYSSEE.length === 10 && parPole.EDITIONS.length === 10 && parPole.MOTIPY.length === 8);
+t('pôles : identifiants uniques', new Set(tousP.map(s => s.id)).size === tousP.length);
+t('pôles : aucun texte sous 1,6 mm', tousP.every(s => [...s.dessin.matchAll(/font-size="([0-9.]+)"/g)].every(m => Number(m[1]) >= 1.6)));
+t('pôles : aucun numéro de téléphone, aucun QR, aucun prix', tousP.every(s => !s.qr && !(s.telephones || []).length && !/\+?\d{2}[ .]?\d{2}[ .]\d{2}[ .]\d{2}|\d+,\d\d\s*€/.test(s.dessin)));
+const ali = tousP.filter(s => s.alimentaire);
+t('alimentaire : 14 étiquettes (9 Food, 5 Vil\'Dor), toutes « à compléter » (mentions obligatoires jamais inventées)', ali.length === 14 && ali.every(s => Q.statutCalcule(Q.controler(s)) === 'a_completer'));
+t('alimentaire : ingrédients, allergènes, DLC et conservation toujours vides (aucune donnée inventée)', ali.every(s => ['ingredients', 'allergenes', 'date_limite', 'conservation'].every(k => (s.champs.find(c => c.cle === k) || {}).valeur == null)));
+t('jus reliés aux fiches recettes réelles', parPole.FOOD.filter(s => /^food_jus_/.test(s.id)).every(s => /Fiche recette/.test(s.champs.find(c => c.cle === 'ingredients').source || '')));
+t('jus de mangue et de pitaya : absents du catalogue, vente bloquée', ['mangue', 'pitaya'].every(k => parPole.FOOD.find(s => s.id === `food_jus_${k}_33cl`).champs.some(c => c.cle === 'catalogue' && c.obligatoire)));
+t('aucune allégation de santé ni « naturel »', tousP.every(s => !/naturel|santé|vitamin|bienfait|minceur|guéri|détox/i.test(s.dessin)));
+t('jeunesse : aucune mention BSH ni adulte, aucun logo inventé', parPole.MOTIPY.every(s => !/secret|bsh|18\+|adulte/i.test(s.dessin) && !/<image /.test(s.dessin)) && P.IDENTITES_JEUNESSE.TICOLIBRI === 'a_confirmer');
+t('logos officiels ≥ 300 dpi à la taille d\'impression', tousP.every(s => (s.elements || []).filter(e => e.imagePx).every(e => e.imagePx / (e.l / 25.4) >= 300)));
+t('Éditions : QR de la carte « contenus » non activé', !parPole.EDITIONS.find(s => s.id === 'editions_carte_qr').qr);
 console.log(`print studio : ${ok}/${n}`); process.exit(ok === n ? 0 : 1);
