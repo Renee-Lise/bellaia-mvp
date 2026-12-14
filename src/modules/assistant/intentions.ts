@@ -29,6 +29,7 @@ export type Intention =
   | { type: "controle"; action: "stop" | "silence" | "parole" | "plus_lent" | "plus_vite" | "aide" | "fermer" }
   | { type: "sensible"; motif: string; ouvrir?: Cible }
   | { type: "indisponible"; quoi: string; ouvrir?: Cible }
+  | { type: "salutation"; nature: "bonjour" | "bonsoir" | "comment_vas_tu" | "merci" | "qui_es_tu" | "bonne_nuit" }
   | { type: "inconnu"; phrase: string };
 export type NatureMemoire = "fait" | "preference" | "consigne" | "decision" | "proposition" | "hypothese" | "objectif" | "projet";
 
@@ -123,10 +124,26 @@ export function demandePrintStudio(s: string): DemandePrintStudio | null {
   const entreprise = (E.find(([re]) => re.test(s)) || [, "BSH"])[1] as string;
   return { entreprise, vue: /\bplanches?\b/.test(s) ? "planche" : "galerie", demande: s, commandes: /\bcommandes?\b/.test(s) };
 }
+/** Salutations courantes, reconnues seules ou suivies d'un mot (« bonjour Bellaïa », « salut ça va »). */
+export function salutation(s: string): Intention | null {
+  if (/^(bonne nuit|a demain)\b/.test(s)) return { type: "salutation", nature: "bonne_nuit" };
+  if (/^(merci( beaucoup| bien)?|c est gentil|super merci|top merci)$/.test(s)) return { type: "salutation", nature: "merci" };
+  if (/^(qui es tu|tu es qui|presente toi|c est quoi bellaia)\b/.test(s)) return { type: "salutation", nature: "qui_es_tu" };
+  if (/^(ca va|comment (ca )?vas? tu|comment allez vous|tu vas bien|comment ca va)\b/.test(s)) return { type: "salutation", nature: "comment_vas_tu" };
+  const tete = s.match(/^(bonjour|bonsoir|salut|coucou|hello|bonne journee|bonne soiree|yo|re ?bonjour)\b\s*(.*)$/);
+  if (!tete) return null;
+  const reste = tete[2].replace(/^(bellaia|ma belle|madame)\b\s*/, "").trim();
+  if (reste && !/^(ca va|comment (ca )?vas? tu|tu vas bien|comment allez vous)\b/.test(reste)) return null; // « bonjour, ouvre BSH » : la demande prime
+  return { type: "salutation", nature: reste ? "comment_vas_tu" : /bonsoir|bonne soiree/.test(tete[1]) ? "bonsoir" : "bonjour" };
+}
 export function comprendre(phrase: string): Intention {
   const brut = phrase.trim();
   const s = norm(brut).replace(APPEL, "").trim();
   if (!s) return { type: "inconnu", phrase: brut };
+  // Salutations et politesse (recette iPhone du 14/12 : « Bonjour » restait sans réponse). Phrase seule ou en tête.
+  { const sal = salutation(s); if (sal) return sal; }
+  const sansPolitesse = s.replace(/^(bonjour|bonsoir|salut|coucou|hello)\b\s*(bellaia\s*)?/, "").trim();
+  if (sansPolitesse && sansPolitesse !== s) return comprendre(sansPolitesse);
   // Contrôle de la conversation
   if (/^(stop|arrete|tais toi|silence s il te plait|chut|attends)$/.test(s)) return { type: "controle", action: "stop" };
   if (/^(mode silencieux|ne parle plus|reponds par ecrit|sans la voix)$/.test(s)) return { type: "controle", action: "silence" };

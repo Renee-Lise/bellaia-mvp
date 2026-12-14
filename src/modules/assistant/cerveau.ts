@@ -23,7 +23,7 @@ export type Reponse = {
   texte: string; ouvrir?: Cible; propositions?: Proposition[]; confirmer?: { question: string; proposition: Proposition };
   memoire?: { ajout?: Souvenir; oubli?: string[] }; controle?: "stop" | "silence" | "parole" | "plus_lent" | "plus_vite" | "fermer"; importer?: boolean; etat?: Etape;
 };
-export type Contexte = { lire: (table: string, query: string) => Promise<any[]>; souvenirs: Souvenir[]; pagesConnues: string[]; maintenant?: Date; guardian?: () => Promise<Lecture> };
+export type Contexte = { lire: (table: string, query: string) => Promise<any[]>; souvenirs: Souvenir[]; pagesConnues: string[]; maintenant?: Date; guardian?: () => Promise<Lecture>; prenom?: string };
 
 const p = (c: Cible): Proposition => ({ libelle: `Ouvrir ${c.libelle}`, page: c.page, bshSection: c.bshSection });
 const connue = (c: Proposition | Cible | undefined, pages: string[]) => !!c && pages.includes(c.page);
@@ -99,6 +99,20 @@ export async function repondre(i: Intention, ctx: Contexte): Promise<Reponse> {
       return { texte: `C'est ${i.motif} : je ne l'exécute jamais à la voix. Faites-le depuis l'écran, où une confirmation vous sera demandée.`, propositions: i.ouvrir && connue(i.ouvrir, ctx.pagesConnues) ? [p(i.ouvrir)] : [], etat: "confirmation" };
     case "indisponible":
       return { texte: `${i.quoi} n'existe pas encore. ${i.ouvrir && connue(i.ouvrir, ctx.pagesConnues) ? `Je peux ouvrir ${i.ouvrir.libelle}.` : ""}`.trim(), propositions: i.ouvrir && connue(i.ouvrir, ctx.pagesConnues) ? [p(i.ouvrir)] : [] };
+    case "salutation": {
+      const h = Number(new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hour12: false, timeZone: "America/Cayenne" }).formatToParts(ctx.maintenant || new Date()).find(x => x.type === "hour")?.value ?? 12);
+      const prenom = ctx.prenom ? ` ${ctx.prenom}` : "";
+      const salut = h >= 18 || h < 4 ? "Bonsoir" : "Bonjour";
+      const t = {
+        bonjour: `${salut}${prenom} ! Je suis là. Voulez-vous votre brief, vos priorités ou ouvrir un espace ?`,
+        bonsoir: `Bonsoir${prenom} ! Souhaitez-vous le bilan de la journée ou vos priorités de demain ?`,
+        comment_vas_tu: `${salut}${prenom} ! Tout fonctionne de mon côté. Et vous ? Je peux vous faire le point quand vous voulez.`,
+        merci: "Avec plaisir. Je reste à votre disposition.",
+        qui_es_tu: "Je suis Bellaïa, votre assistante. Je lis vos données avec vos droits, je prépare des brouillons et j'ouvre les bons écrans ; je n'exécute jamais seule une action sensible. Dites « Que sais-tu faire ? » pour la liste.",
+        bonne_nuit: `Bonne nuit${prenom}. Votre brief sera prêt demain matin.`,
+      }[i.nature];
+      return { texte: t, propositions: i.nature === "bonjour" || i.nature === "comment_vas_tu" ? [{ libelle: "Mon brief", page: "brief" }, { libelle: "Centre des actions", page: "actions" }].filter(x => ctx.pagesConnues.includes(x.page)) : [] };
+    }
     case "inconnu": default: {
       // Dernier recours niveau 1 : le moteur interne (orientation, consultations) ; sinon on le dit.
       const r = await consulter((i as any).phrase || "", ctx.lire, ctx.maintenant || new Date(), ctx.pagesConnues).catch(() => null);

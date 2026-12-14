@@ -47,6 +47,11 @@ begin
   end if;
   -- UPDATE
   if new.id is distinct from old.id then raise exception 'Identifiant de profil non modifiable.'; end if;
+  -- Garde (14/12/2026, GO fondatrice) : la fondatrice ne peut perdre ni son rôle ni son statut depuis l'application
+  -- (même par erreur depuis son propre compte) ; seule l'administration directe de la base le permettrait.
+  if old.role = 'fondatrice' and (new.role is distinct from 'fondatrice' or new.statut is distinct from old.statut) then
+    raise exception 'Le rôle et le statut de la fondatrice ne peuvent pas être modifiés depuis l''application.';
+  end if;
   if not fondatrice then
     if not public.est_staff_bellaia() or new.id = auth.uid() then
       -- personne ne modifie ses propres privilèges ; les non-staff ne touchent à aucun champ sensible

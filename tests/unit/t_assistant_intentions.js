@@ -55,5 +55,16 @@ t('anomalies → diagnostic', (x => x.type === 'consulter' && x.ouvrir.page === 
     const r = await C.repondre(I.comprendre('Prépare-moi les stickers BSH pour mes coffrets'), { ...ctx(), pagesConnues: [...pages, 'print_studio'] });
     t('réponse : ouverture + rien d\'imprimé ni commandé', r.ouvrir && r.ouvrir.page === 'print_studio' && /rien n'est imprimé ni commandé/.test(r.texte));
   }
+  // Salutations (recette iPhone du 14/12 : « Bonjour » restait sans réponse)
+  { const k = x => I.comprendre(x);
+    t('« Bonjour » compris', k('Bonjour').type === 'salutation' && k('Bonjour Bellaïa').type === 'salutation' && k('Salut').type === 'salutation' && k('Coucou').type === 'salutation');
+    t('« Ça va ? », « Merci », « Qui es-tu ? », « Bonne nuit »', k('Ça va ?').nature === 'comment_vas_tu' && k('Merci').nature === 'merci' && k('Qui es-tu ?').nature === 'qui_es_tu' && k('Bonne nuit').nature === 'bonne_nuit');
+    t('« Bonjour, ouvre BSH Edit » : la demande prime sur la politesse', k('Bonjour, ouvre BSH Edit').type === 'ouvrir');
+    t('« Bonjour, fais-moi le point » : brief', k('Bonjour Bellaïa, fais-moi le point').type === 'brief');
+    const r = await C.repondre(k('Bonjour'), { ...ctx(), prenom: 'Renée-Lise', maintenant: new Date('2026-12-14T12:00:00Z') });
+    t('réponse personnalisée selon l\'heure de Cayenne (9 h → Bonjour)', /^Bonjour Renée-Lise !/.test(r.texte) && r.etat !== 'erreur');
+    const r2 = await C.repondre(k('Salut'), { ...ctx(), prenom: 'Renée-Lise', maintenant: new Date('2026-12-14T23:00:00Z') });
+    t('le soir (20 h à Cayenne) → Bonsoir', /^Bonsoir Renée-Lise/.test(r2.texte));
+  }
 console.log(`RÉSULTAT : ${ok}/${n}`); process.exit(ok === n ? 0 : 1);
 })();
