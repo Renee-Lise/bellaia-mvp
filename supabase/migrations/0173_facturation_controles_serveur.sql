@@ -1,4 +1,4 @@
--- 0173 — Facturation : contrôles de validation DANS la base (PROPOSÉE, NON APPLIQUÉE — GO de la fondatrice requis).
+-- 0173 — Facturation : contrôles de validation DANS la base (GO de la fondatrice du 14/12/2026, sous conditions).
 -- Objet : la route /api/admin/pieces/valider contrôle déjà avant numérotation, mais bellaia_numeroter_piece()
 -- reste appelable directement par la session de la fondatrice. Cette migration place les mêmes contrôles dans la
 -- fonction elle-même, pour les factures et factures d'acompte :
@@ -10,6 +10,9 @@
 --     (attestation, date de remise passée, référence et lot renseignés) ;
 --   • verrou consultatif par série et par année : deux validations simultanées ne peuvent ni se doubler ni
 --     casser l'ordre chronologique.
+--   • numéro écrit UNIQUEMENT par le moteur : une écriture directe de « numero » (UPDATE ou INSERT) est refusée,
+--     sauf import d'archive (source_table = 'import_pdf_archive') portant un numéro hors des séries Bellaïa ;
+--   • une validation refusée lève une exception AVANT l'incrément du compteur : aucun numéro consommé.
 -- Inchangé : numérotation PREFIXE-ANNÉE-NNNN, compteur atomique, un document déjà numéroté renvoie son numéro,
 -- inscription au suivi des factures (bellaia_factures), droits d'exécution. Aucune donnée modifiée.
 -- Guardian : la détection « Pussycat » + miel/chocolat (sans « Pink ») s'applique aussi au catalogue (triggers 0171).
@@ -78,10 +81,12 @@ begin
     on conflict (prefixe, annee) do update set dernier = public.bellaia_compteurs.dernier + 1
     returning dernier into n;
   num := pre || '-' || an || '-' || lpad(n::text, 4, '0');
+  perform set_config('bellaia.numerotation', 'on', true);
   update public.bellaia_pieces set numero = num,
     statut = case when p.type in ('facture','facture_acompte','avoir') then 'valide' else statut end,
     valide_le = case when p.type in ('facture','facture_acompte','avoir') then now() else valide_le end
   where id = p_id;
+  perform set_config('bellaia.numerotation', 'off', true);
   if p.type in ('facture','facture_acompte') then
     insert into public.bellaia_factures (reference, business_unit, source_table, client_nom, client_tel, client_email, lignes, sous_total, tva_total, total_ttc, acompte, acompte_paye, solde, statut, date_emission, date_echeance, notes)
     values (num, p.bu, 'bellaia_pieces', coalesce(p.destinataire->>'nom', ''), p.destinataire->>'telephone', p.destinataire->>'email', p.lignes,
@@ -92,5 +97,23 @@ begin
 end $$;
 revoke all on function public.bellaia_numeroter_piece(uuid) from public;
 grant execute on function public.bellaia_numeroter_piece(uuid) to authenticated;
+
+-- Garde : le numéro d'un document ne s'écrit que par bellaia_numeroter_piece (drapeau de transaction).
+create or replace function public.bellaia_pieces_garde_numero() returns trigger
+language plpgsql set search_path = public as $$
+begin
+  if (tg_op = 'INSERT' and new.numero is not null) or (tg_op = 'UPDATE' and new.numero is distinct from old.numero) then
+    if coalesce(current_setting('bellaia.numerotation', true), '') = 'on' then return new; end if;
+    if tg_op = 'INSERT' and new.source_table = 'import_pdf_archive'
+       and new.numero !~ '^(DEV|FAC|FAA|AV|BC|BA|BL|BT|BE|BDE|BEX|REC|CR)-[0-9]{4}-[0-9]{4}$' then return new; end if;
+    raise exception 'Numéro refusé : il est attribué uniquement par le moteur de numérotation (import d''archive : numéro d''origine hors séries Bellaïa).';
+  end if;
+  return new;
+end $$;
+do $$ begin
+  if not exists (select 1 from pg_trigger where tgname = 'bellaia_pieces_garde_numero') then
+    create trigger bellaia_pieces_garde_numero before insert or update on public.bellaia_pieces for each row execute function public.bellaia_pieces_garde_numero();
+  end if;
+end $$;
 
 commit;

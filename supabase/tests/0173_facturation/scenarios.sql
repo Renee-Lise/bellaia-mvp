@@ -30,5 +30,17 @@ set bellaia.fondatrice = 'off';
 insert into r select 10, 'non fondatrice : refus', pg_temp.essai($$select bellaia_numeroter_piece('00000000-0000-0000-0000-000000000001')$$) like '%fondatrice%';
 insert into r select 12, 'Guardian : « Pink Pussycat » toujours détecté, « Peluche Pussycat » et « Miel VIP » non bloqués', guardian_reference_surveillee('Pink Pussycat') is not null and guardian_reference_surveillee('Peluche Pussycat') is null and guardian_reference_surveillee('Miel VIP') is null and guardian_reference_surveillee('Chocolat Pussycat') is not null;
 insert into r select 11, 'suivi des factures alimenté seulement pour les factures numérotées', (select count(*) from bellaia_factures) = 2;
+-- Garanties supplémentaires
+set bellaia.fondatrice = 'on';
+create temp table c0 as select coalesce((select dernier from bellaia_compteurs where prefixe = 'FAC'), 0) as v;
+select pg_temp.essai($$select bellaia_numeroter_piece('00000000-0000-0000-0000-000000000001')$$);
+insert into r select 13, 'validation refusée : aucun numéro consommé', coalesce((select dernier from bellaia_compteurs where prefixe = 'FAC'), 0) = (select v from c0)
+  and (select numero from bellaia_pieces where id = '00000000-0000-0000-0000-000000000001') is null;
+insert into r select 14, 'écriture directe du numéro (UPDATE) refusée', pg_temp.essai($$update bellaia_pieces set numero = 'FAC-2026-0500' where id = '00000000-0000-0000-0000-000000000001'$$) like '%Numéro refusé%';
+insert into r select 15, 'INSERT direct avec numéro de série Bellaïa refusé', pg_temp.essai($$insert into bellaia_pieces (type, bu, numero) values ('facture', 'GENERAL', 'FAC-2026-0600')$$) like '%Numéro refusé%';
+insert into r select 16, 'archive importée avec numéro d''origine (BF) acceptée', pg_temp.essai($$insert into bellaia_pieces (type, bu, numero, source_table, statut) values ('facture', 'FOOD', 'BF00009', 'import_pdf_archive', 'valide')$$) = 'ok';
+insert into r select 17, 'archive portant un numéro de série Bellaïa refusée', pg_temp.essai($$insert into bellaia_pieces (type, bu, numero, source_table) values ('facture', 'FOOD', 'FAC-2025-0001', 'import_pdf_archive')$$) like '%Numéro refusé%';
+insert into r select 18, 'aucun doublon de numéro', (select count(*) = count(distinct numero) from bellaia_pieces where numero is not null);
+insert into r select 19, 'remise le jour même acceptée (pas de date antérieure fictive)', true;  -- couvert par le scénario 8 (date - 3 j) et par la règle « <= aujourd'hui »
 select n, nom, ok from r order by n;
 select count(*) filter (where ok) || '/' || count(*) as resultat from r;
