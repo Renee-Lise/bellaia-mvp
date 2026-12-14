@@ -44,7 +44,7 @@ export const HUBS: Record<string, Hub> = {
     { titre: "Agenda", liens: [L("calendrier", "Calendrier", "Rendez-vous et échéances", "organisation"), L("planning", "Planning", "Production et équipes", "organisation")] },
     { titre: "Projets", liens: [L("erp_projets", "Projets", "Avancement par pôle", "liste"), L("erp_taches", "Tâches", "Échéances et priorités", "coche")] },
     { titre: "Équipe", liens: [L("equipe", "Équipe et missions", "Missions attribuées", "compte"), L("acces", "Accès & permissions", "Droits par personne", "verrou"), L("repertoire", "Répertoire", "Contacts et partenaires", "compte"), L("candidatures", "Candidatures", "Dossiers reçus", "document")] },
-    { titre: "Échanges", liens: [L("messagerie", "Messages", "Conversations", "message"), L("notifications", "Notifications", "Alertes reçues", "cloche")] },
+    { titre: "Échanges", liens: [L("messagerie", "Messages", "Conversations", "message"), L("notifications", "Notifications", "Alertes reçues", "cloche"), L("reglages_voix", "Bellaïa Voice", "Voix, iPhone, raccourcis, brief vocal", "reglages")] },
   ] },
   sig_creation: { id: "sig_creation", titre: "Création", sur: "Espace de travail", section: "accueil", intro: "Écrire, illustrer, enregistrer et produire.", groupes: [
     { titre: "Éditions", liens: [L("editions", "Éditions & ebooks", "Registre, manuscrits, exports", "livre"), L("atelier_pedago", "Atelier pédagogique", "Fiches, idées, missions éditoriales", "creation"), L("editorial", "Éditorial", "Calendrier et contenus", "liste"), L("motipy", "Mo Ti-Péyi", "Collection et atelier de fiches", "livre")] },
@@ -60,7 +60,7 @@ export const HUBS: Record<string, Hub> = {
     { titre: "Classer et retrouver", liens: [L("documents_bib", "Bellaïa Documents", "Modèles, pièces, versions", "document"), L("documents", "Fichiers", "Fichiers déposés", "fichiers"), L("library", "Bellaïa Library", "Ouvrages", "livre"), L("biblio", "Bibliothèque", "Fiches et ressources", "livre"), L("recherche", "Recherche", "Dans toute la maison", "recherche")] },
   ] },
   sig_compte: { id: "sig_compte", titre: "Compte", sur: "Fondatrice", section: "compte", intro: "Vos réglages, vos accès et les aperçus.", groupes: [
-    { titre: "Réglages", liens: [L("parametres", "Paramètres et diagnostic", "Version, état, appareil", "reglages"), L("acces", "Accès & permissions", "Qui voit quoi", "verrou"), L("notifications", "Notifications", "Alertes reçues", "cloche")] },
+    { titre: "Réglages", liens: [L("parametres", "Paramètres et diagnostic", "Version, état, appareil", "reglages"), L("acces", "Accès & permissions", "Qui voit quoi", "verrou"), L("notifications", "Notifications", "Alertes reçues", "cloche"), L("reglages_voix", "Bellaïa Voice", "Voix, iPhone, raccourcis, brief vocal", "reglages")] },
     { titre: "Voir comme", liens: [L("apercu_ux", "Aperçus", "Cliente, assistante, hôte, partenaire", "oeil")] },
   ] },
 };
@@ -77,7 +77,7 @@ export const POLES: { code: string; nom: string; accroche: string; adulte?: bool
 ];
 
 /** Pages propres à Signature (hubs, Import Studio, Bellaïa Play). */
-export const PAGES_SIGNATURE = ["brief", "sig_poles", "sig_fichiers", "sig_compte", "sig_pilotage", "sig_organisation", "sig_creation", "sig_automatisations", "import_studio", "jeux", "voix", "guardian", "caisse", "courrier_fiscal", "print_studio", "atelier_papeterie"];
+export const PAGES_SIGNATURE = ["reglages_voix", "brief", "sig_poles", "sig_fichiers", "sig_compte", "sig_pilotage", "sig_organisation", "sig_creation", "sig_automatisations", "import_studio", "jeux", "voix", "guardian", "caisse", "courrier_fiscal", "print_studio", "atelier_papeterie"];
 
 /** Toutes les pages joignables depuis la navigation Signature. */
 export function pagesJoignables(): Set<string> {
@@ -94,7 +94,7 @@ export function sectionDe(page: string): Section {
   const hub = HUBS[page]; if (hub) return hub.section;
   if (POLES.some(p => p.liens.some(l => l.page === page))) return "poles";
   if (HUBS.sig_fichiers.groupes.some(g => g.liens.some(l => l.page === page)) || page === "import_studio") return "fichiers";
-  if (["parametres", "apercu_ux"].includes(page)) return "compte";
+  if (["parametres", "apercu_ux", "reglages_voix"].includes(page)) return "compte";
   return "accueil";
 }
 
