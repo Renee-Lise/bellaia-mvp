@@ -11,6 +11,7 @@
 //   la fonction concernée → SIMULATION (contrôle en base).
 // Tables : bellaia_missions, bellaia_missions_fil (migrations 0111-0112).
 // ═══════════════════════════════════════════════════════════
+import { nomAffiche } from "../../lib/identite";
 import { definirPersonneApercu } from "@/lib/apercuDroits";
 import React, { useEffect, useMemo, useState } from "react";
 import { sbSelect, sbInsert, sbUpdate, sbRpc } from "../events/eventsAtelierLib";
@@ -66,7 +67,7 @@ export default function EspaceEquipe({ user, role, apercu, voirComme }: { user?:
         setMissions(voirComme ? await sbSelect("bellaia_missions", `assigne_a=eq.${voirComme}&select=*&order=date_prevue.asc.nullslast,created_at.desc`) : []);
         // Nom de la personne vue seulement (titre « Mes missions — … ») : aucune autre information de l'équipe n'est conservée
         const eq = voirComme ? await sbRpc<any[]>("fondatrice_equipe", {}).catch(() => []) : [];
-        setMembres((eq || []).filter((m: any) => m.id === voirComme).map((m: any) => ({ id: m.id, nom: m.nom || "Sans nom", roles: "" })));
+        setMembres((eq || []).filter((m: any) => m.id === voirComme).map((m: any) => ({ id: m.id, nom: m.nom || nomAffiche({ id: m.id }), roles: "" })));
         setCharge(false); return;
       }
       const a = await mesAcces(); setAcces(a);
@@ -74,7 +75,7 @@ export default function EspaceEquipe({ user, role, apercu, voirComme }: { user?:
       setMissions(await sbSelect("bellaia_missions", "select=*&order=date_prevue.asc.nullslast,created_at.desc"));
       if (role === "fondatrice" || a.fondatrice) {
         const eq = await sbRpc<any[]>("fondatrice_equipe", {}).catch(() => []);
-        setMembres((eq || []).map((m: any) => ({ id: m.id, nom: m.nom || m.email || "Sans nom", roles: (m.roles || []).filter((r: any) => r.statut === "actif").map((r: any) => r.role).join(", ") || m.role_profil })));
+        setMembres((eq || []).map((m: any) => ({ id: m.id, nom: m.nom || m.email || nomAffiche({ id: m.id }), roles: (m.roles || []).filter((r: any) => r.statut === "actif").map((r: any) => r.role).join(", ") || m.role_profil })));
       }
     } catch (e: any) { setErreur(String(e?.message || e)); }
     setCharge(false);

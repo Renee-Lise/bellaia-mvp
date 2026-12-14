@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { evaluerMotDePasse, motDePasseCompromis, MESSAGE_COMPROMIS } from "@/lib/securiteCompte";
 import { messageAuth } from "@/lib/captcha";
 import { createClient } from "@supabase/supabase-js";
+import { validerCompletion } from "@/lib/identite";
 
 // Calcule l'âge à partir d'une date ISO "AAAA-MM-JJ"
 function calcAge(dateNaissance: string): number | null {
@@ -22,6 +23,10 @@ export async function POST(req: NextRequest) {
     if (!email || !password) {
       return NextResponse.json({ error: "Email et mot de passe requis." }, { status: 400 });
     }
+    // Identité (14/12/2026) : plus de comptes anonymes « à compléter » créés à l'inscription.
+    const ident = validerCompletion({ prenom, nom, telephone }, "compte");
+    if (!ident.ok) return NextResponse.json({ error: ident.erreurs.join(" ") }, { status: 400 });
+    const prenomOk = ident.valeurs.prenom as string, nomOk = ident.valeurs.nom as string, telOk = (ident.valeurs.telephone as string) || "";
     if (!date_naissance) {
       return NextResponse.json({ error: "Date de naissance requise." }, { status: 400 });
     }
@@ -58,9 +63,9 @@ export async function POST(req: NextRequest) {
         // Jeton anti-robot (Turnstile) : exigé par Supabase dès que le CAPTCHA y est activé.
         ...(captchaToken ? { captchaToken: String(captchaToken) } : {}),
         data: {
-          prenom: prenom ?? "",
-          nom: nom ?? "",
-          telephone: telephone ?? "",
+          prenom: prenomOk,
+          nom: nomOk,
+          telephone: telOk,
           date_naissance: date_naissance,
         },
       },
@@ -87,20 +92,15 @@ export async function POST(req: NextRequest) {
         )
       : supabaseAnon;
 
-    const majeur = age >= 18;
-
-    const { error: profileError } = await supabaseUser.from("profiles").insert({
-      id:             authData.user.id,
-      prenom:         prenom    ?? "",
-      nom:            nom       ?? "",
-      telephone:      telephone ?? "",
-      date_naissance: date_naissance,
-      role:           "cliente",
-      statut:         "actif",
-      age_verifi:     majeur,
-    });
-    if (profileError) {
-      console.error("[signup] création profil échouée:", profileError.message, "| userId:", authData.user.id);
+    // Le profil est créé par le déclencheur de base (handle_new_user) à partir des métadonnées ci-dessus.
+    // Avec une session, on complète la ligne existante (un INSERT entrait en conflit et la date de naissance se perdait).
+    // La date de naissance est DÉCLARÉE : elle ne vaut jamais vérification de la majorité (age_verifi n'est pas modifié ici).
+    const majeur = false;
+    if (token) {
+      const { error: profileError } = await supabaseUser.from("profiles")
+        .update({ prenom: prenomOk, nom: nomOk, telephone: telOk, date_naissance })
+        .eq("id", authData.user.id);
+      if (profileError) console.error("[signup] complétion du profil échouée:", profileError.message, "| userId:", authData.user.id);
     }
 
     // 3. Réponse
@@ -113,9 +113,9 @@ export async function POST(req: NextRequest) {
       user: {
         id:             authData.user.id,
         email:          authData.user.email ?? "",
-        prenom:         prenom ?? "",
-        nom:            nom ?? "",
-        telephone:      telephone ?? "",
+        prenom:         prenomOk,
+        nom:            nomOk,
+        telephone:      telOk,
         date_naissance: date_naissance,
         role:           "cliente",
         statut:         "actif",
