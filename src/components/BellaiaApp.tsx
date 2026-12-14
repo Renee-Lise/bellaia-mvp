@@ -1,5 +1,7 @@
 'use client';
 
+import { nomAffiche } from "../lib/identite";
+import CompletionProfil from "./CompletionProfil";
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import BellaiaLogo from "@/components/BellaiaLogo";
 import { droitsRequeteApercu } from "@/lib/apercuDroits";
@@ -3897,8 +3899,12 @@ async function actualiserProfilServeur(u: any): Promise<any | null> {
     const p = (await r.json())?.[0]; if (!p?.role) return null;
     // Seuls les rôles que l'application sait router sont repris ; un rôle inconnu laisse l'affichage inchangé.
     if (!["fondatrice", "assistante", "cliente", "client", "partenaire", "hote", "prestataire"].includes(p.role)) return null;
-    if (p.role === u.role && (p.prenom ?? u.prenom) === u.prenom && (p.nom ?? u.nom) === u.nom) return null;
-    const n = { ...u, role: p.role, prenom: p.prenom ?? u.prenom, nom: p.nom ?? u.nom };
+    // Bellaïa Identity : profil incomplet seulement si la BASE indique explicitement un prénom ou un nom vide
+    // (valeur inconnue ou non transmise = pas de conclusion, jamais d'identité inventée).
+    const vide = (x: any) => typeof x === "string" && !x.trim();
+    const incomplet = vide(p.prenom) || vide(p.nom);
+    if (p.role === u.role && (p.prenom ?? u.prenom) === u.prenom && (p.nom ?? u.nom) === u.nom && !!u.profil_incomplet === incomplet) return null;
+    const n = { ...u, role: p.role, prenom: p.prenom ?? u.prenom, nom: p.nom ?? u.nom, profil_incomplet: incomplet };
     localStorage.setItem("bellaia_user", JSON.stringify(n));
     return n;
   } catch { return null; }
@@ -7614,7 +7620,7 @@ function BSHF({produits,setProduits,commandes,setCommandes,clientes,setClientes,
             style={{width:"100%",background:"rgba(255,255,255,0.06)",border:"1px solid "+(BSH.line),borderRadius:8,padding:"10px 12px",color:BSH.creme,fontSize:13,fontFamily:SA}}>
             <option value="">— Aucun compte lié —</option>
             {comptesBellaia.map(c=>(
-              <option key={c.id} value={c.id}>{[c.prenom,c.nom].filter(Boolean).join(" ")||"(sans nom)"}{c.telephone?" — "+c.telephone:""}</option>
+              <option key={c.id} value={c.id}>{nomAffiche(c)}{c.telephone?" — "+c.telephone:""}</option>
             ))}
           </select>
           <div style={{fontSize:9,color:"rgba(255,255,255,0.35)",marginTop:4}}>
@@ -8359,6 +8365,7 @@ function EcranConnexion({ onConnecte }: any) {
   const inscription = async () => {
     if (!email.trim() || !password.trim()) { setErreur("Email et mot de passe requis."); return; }
     if (!dateNaissance) { setErreur("La date de naissance est obligatoire."); return; }
+    { const { validerCompletion } = await import("../lib/identite"); const v = validerCompletion({ prenom, nom, telephone }, "compte"); if (!v.ok) { setErreur(v.erreurs.join(" ")); return; } }
     { const { evaluerMotDePasse } = await import("../lib/securiteCompte"); const v = evaluerMotDePasse(password, { email }); if (!v.ok) { setErreur("Mot de passe : " + v.erreurs.join(" ")); return; } }
     if (!verifierCaptcha()) return;
     setLoading(true); setErreur(""); setSucces("");
@@ -15137,6 +15144,14 @@ export default function BellaiaApp() {
   if (recup) return RecupComp ? <RecupComp jeton={recup} onTermine={() => { setRecup(null); clearSession(); setUser(null); }}/> : <div style={{padding:40,textAlign:"center",color:B.muted}}>Chargement…</div>;
   if (!user) return <EcranConnexion onConnecte={setUser}/>;
   if (invitation && InvitComp) return <InvitComp jeton={invitation} onTermine={(ok: boolean) => { try { sessionStorage.removeItem("bellaia_invitation"); } catch {} setInvitation(null); if (ok) window.location.reload(); }}/>;
+
+  // Bellaïa Identity (14/12/2026) : un compte sans prénom ou sans nom est complété à la connexion (même identifiant,
+  // aucune donnée perdue). Jamais affiché en aperçu fondatrice (comptes simulés).
+  if (!previewDemande && user.profil_incomplet === true) {
+    let jeton = ""; try { jeton = localStorage.getItem("bellaia_token") || ""; } catch {}
+    return <CompletionProfil user={user} sbUrl={SB_URL} anonKey={SB_KEY} jeton={jeton} onDeconnexion={deconnexion}
+      onComplete={(maj: Record<string, string>) => { const n = { ...user, ...maj, profil_incomplet: false }; try { localStorage.setItem("bellaia_user", JSON.stringify(n)); } catch {} setUser(n); }}/>;
+  }
 
   const role = user.role;
   // Sécurité (19/11) : seul le rôle « fondatrice » ouvre l'espace fondatrice.

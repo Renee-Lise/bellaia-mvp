@@ -12,6 +12,7 @@
 //  • une fonction ne peut pas être créée en double ; « retirer » conserve l'historique (statut révoqué).
 // Sécurité : écritures soumises à la RLS (fondatrice seule) et journalisées en base (bellaia_journal).
 // ═══════════════════════════════════════════════════════════
+import { nomAffiche } from "../../lib/identite";
 import React, { useEffect, useMemo, useState } from "react";
 import { sbSelect } from "../events/eventsAtelierLib";
 import { C, SA, btn, champ, lbl, carte, heure } from "./equipeLib";
@@ -48,7 +49,7 @@ export default function AccesPermissions() {
 
   const ouvrir = (c: Contact) => {
     const m = membres.find(x => x.id === c.id) || null;
-    setFiche({ id: c.id, nom: [c.prenom, c.nom].filter(Boolean).join(" ") || m?.nom || "Sans nom", email: m?.email || c.email || null, role_profil: c.role_profil || m?.role_profil || null, base: m });
+    setFiche({ id: c.id, nom: [c.prenom, c.nom].filter(Boolean).join(" ") || m?.nom || nomAffiche({ id: c.id }), email: m?.email || c.email || null, role_profil: c.role_profil || m?.role_profil || null, base: m });
     setMsg(""); if (typeof window !== "undefined") window.scrollTo(0, 0);
   };
 
@@ -74,7 +75,7 @@ export default function AccesPermissions() {
         return (
           <button key={m.id} data-testid="carte-membre" data-id={m.id} onClick={() => ouvrir(contacts.find(c => c.id === m.id) || { id: m.id, compte: true, nom: m.nom, email: m.email, categories: [], poles: [], role_profil: m.role_profil })}
             style={{ ...carte, textAlign: "left", display: "flex", flexDirection: "column", gap: 4, cursor: "pointer", border: `1px solid ${C.ligne}` }}>
-            <div><b>{m.nom || "Sans nom"}</b> <span style={{ fontSize: 12, color: C.doux, wordBreak: "break-all" }}>{m.email}</span></div>
+            <div><b>{m.nom || nomAffiche({ id: m.id })}</b> <span style={{ fontSize: 12, color: C.doux, wordBreak: "break-all" }}>{m.email}</span></div>
             {[...parOrg.entries()].map(([o, f]) => <div key={o} style={{ fontSize: 13 }}><b>{o}</b> : {f.join(" · ")}</div>)}
             <div style={{ fontSize: 12, color: C.doux }}>{m.permissions.length} permission{m.permissions.length > 1 ? "s" : ""} · Modifier ›</div>
           </button>);
