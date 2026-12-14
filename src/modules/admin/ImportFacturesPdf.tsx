@@ -19,7 +19,7 @@ const SA = "system-ui, -apple-system, sans-serif";
 const C = { card: "rgba(255,255,255,0.05)", ligne: "rgba(255,255,255,0.12)", texte: "#f1ece0", doux: "rgba(241,236,224,0.6)", or: "#c9a96e", ok: "#4ade80", rouge: "#f87171" };
 const btn = (fort = false, couleur = C.or): React.CSSProperties => ({ minHeight: 40, padding: "8px 12px", borderRadius: 10, border: `1px solid ${fort ? couleur : C.ligne}`, background: fort ? `${couleur}22` : C.card, color: fort ? couleur : C.texte, fontSize: 13, fontWeight: 700, fontFamily: SA, cursor: "pointer" });
 const champ: React.CSSProperties = { background: "rgba(255,255,255,0.07)", border: `1px solid ${C.ligne}`, borderRadius: 10, padding: "8px 10px", color: "#fff", fontSize: 14, fontFamily: SA, minHeight: 40 };
-const BU = [["GENERAL", "Général"], ["BSH", "Bella'Secret Home"], ["EVENTS", "Bella'Even's"], ["FOOD", "Bella'Food"], ["ODYSSEE", "Bella'Odyssée"], ["VILO", "Vilo'Assistance"], ["STRUCTURE", "Bella'Structure"], ["INVEST", "BellaInvest"]];
+const BU = [["GENERAL", "Bella’Studio (général)"], ["BSH", "Bella'Secret Home"], ["EVENTS", "Bella'Even's"], ["FOOD", "Bella'Food"], ["ODYSSEE", "Bella'Odyssée"], ["VILO", "Vilo'Assistance"], ["EDITIONS", "Bella'Studio Éditions"], ["STRUCTURE", "Bella'Structure"], ["INVEST", "BellaInvest"]];
 
 type Element = { nom: string; sha256: string; a: FactureAnalysee; bu: string; mode: "archive" | "brouillon"; doublons: string[]; fait?: string; erreur?: string };
 
