@@ -30,7 +30,11 @@ t('Black Horse et Rhino Choco : produits rappelés', ['black_horse_vital_honey',
 t('Pink Pussycat : alerte sanitaire', s.lignes.find(l => l.cle === 'pink_pussycat').statut === 'alerte_sanitaire');
 t('sources officielles conservées, marquées non relues depuis Bellaïa', C.SURVEILLANCE.flatMap(f => f.sources).length === 4 && C.SURVEILLANCE.flatMap(f => f.sources).every(x => x.relue === false && /^https:\/\/(rappel\.conso\.gouv\.fr|www\.fda\.gov)\//.test(x.url)));
 t('aucune ancienne composition ni allégation enregistrée', C.SURVEILLANCE.every(f => f.composition === null));
-t('détection insensible à la casse et aux accents', C.referencesSurveillees('Coffret avec PINK PUSSYCAT et miel Vital Honey').length === 2 && C.referencesSurveillees('Black-Horse').length === 0 && C.referencesSurveillees('black horse').length === 1);
+t('détection insensible à la casse et aux accents', C.referencesSurveillees('Coffret avec PINK PUSSYCAT et miel Vital Honey').length === 2 && C.referencesSurveillees('black horse').length === 1);
+// Correction du 14/12 : l'ancien test exigeait que « Black-Horse » NE soit PAS détecté (contournement par tiret). Il exige désormais le blocage.
+const det = (x, cle) => C.referencesSurveillees(x).some(f => f.cle === cle);
+t('contournements détectés (tiret, espaces, chiffres, invisibles, cyrillique, pleine chasse)', det('Black-Horse', 'black_horse_vital_honey') && det('B l a c k  H o r s e', 'black_horse_vital_honey') && det('B1ack H0rse', 'black_horse_vital_honey') && det('Pink\u200bPussy.cat', 'pink_pussycat') && det('Р\u0456nk Pussycat', 'pink_pussycat') && det('ＲＨＩＮＯ ＣＨＯＣＯ', 'rhino_choco_vip_10x') && det('Rh1no-Choco', 'rhino_choco_vip_10x') && det('Rhino chocolat VIP 10X', 'rhino_choco_vip_10x') && det('MIEL VITAL 250 g', 'miel_vital_honey') && det('VitalHoney', 'miel_vital_honey'));
+t('aucun blocage arbitraire (Rhino seul, rhinocéros en chocolat, miel vitalité, cheval noir, chat rose)', ['Rhino en peluche', 'Rhinocéros en chocolat', 'Rhino chocolat', 'Miel vitalité des Antilles', 'Cheval noir', 'Coussin chat rose', 'Miel de Guyane', 'Black Friday', 'Horse ball', 'Peluche Rhino 10 x 20 cm', 'Bougie VIP'].every(x => C.referencesSurveillees(x).length === 0));
 t('proposition de commercialisation bloquée', !C.controlerProposition(['Rhino Choco VIP 10X'], M).autorisee);
 t('proposition sans référence surveillée non bloquée par la veille', C.controlerProposition(['Bougie parfumée'], M).autorisee);
 // Print Studio

@@ -96,19 +96,32 @@ export const SURVEILLANCE: FicheConformite[] = [
     decision: { statut: "vente_suspendue", par: "fondatrice", le: "2026-12-12", motif: "Même famille que des produits rappelés ; vente bloquée jusqu'à la vérification réglementaire du produit exact." } },
 ];
 
-/** Motifs de détection (noms de produits, catalogue, supports Print Studio, dictée). Insensible aux accents et à la casse. */
-const MOTIFS: [string, RegExp][] = [
-  ["black_horse_vital_honey", /black\s*horse/],
-  ["pink_pussycat", /pink\s*pussy\s*cat/],
-  ["rhino_choco_vip_10x", /rhino\b/],
-  ["miel_vital_honey", /vital\s*honey|miel\s+vital/],
+/**
+ * Détection des références surveillées (noms de produits, catalogue, supports Print Studio, dictée).
+ * RÈGLE UNIQUE, reproduite à l'identique dans la base (migration 0171, guardian_reference_surveillee) :
+ * - normalisation : formes compatibles (NFKC), accents retirés, minuscules, caractères cyrilliques ou grecs
+ *   d'apparence latine ramenés au latin, tout le reste (tirets, points, espaces invisibles) retiré ;
+ * - substitutions courantes de contournement tolérées (1 pour l ou i, 0 pour o, 3 pour e, 4 pour a) ;
+ * - pas de blocage arbitraire : « Rhino » seul, « rhinocéros en chocolat », « miel vitalité » restent autorisés.
+ */
+const HOMOGLYPHES: Record<string, string> = { "а": "a", "е": "e", "о": "o", "р": "p", "с": "c", "х": "x", "у": "y", "і": "i", "к": "k", "т": "t", "н": "h", "в": "b", "м": "m", "ѕ": "s", "ο": "o", "α": "a", "ν": "v", "ι": "i", "κ": "k", "ρ": "p", "τ": "t", "υ": "u" };
+export function normaliserGuardian(texte: string): { espace: string; compact: string } {
+  const x = (texte || "").normalize("NFKC").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+    .replace(/[\u0370-\u03ff\u0400-\u04ff]/g, ch => HOMOGLYPHES[ch] ?? ch);
+  const espace = x.replace(/[^a-z0-9]+/g, " ").trim();
+  return { espace, compact: espace.replace(/ /g, "") };
+}
+const REGLES: [string, (e: string, c: string) => boolean][] = [
+  ["black_horse_vital_honey", (_e, c) => /b[l1i][a4]ckh[o0]rs[e3]/.test(c)],
+  ["pink_pussycat", (_e, c) => /p[i1l]nkp[uv]ss[yi1]?c[a4]t/.test(c)],
+  ["rhino_choco_vip_10x", (e, c) => /rh[i1]n[o0]ch[o0]c[o0](?!l[a4]t)/.test(c) || (/(^| )rh[i1]n[o0]( |$)/.test(e) && /(^| )v[i1]p( |$)/.test(e))],
+  ["miel_vital_honey", (_e, c) => /v[i1l]t[a4]lh[o0]n[e3]y/.test(c) || /m[i1][e3]lv[i1l]t[a4]l(?![a-z])/.test(c)],
 ];
-const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 /** Fiches de surveillance concernées par un texte (nom de produit, composition de coffret, commande vocale…). */
 export function referencesSurveillees(texte: string): FicheConformite[] {
-  const t = norm(texte || "");
-  return MOTIFS.filter(([, re]) => re.test(t)).map(([cle]) => SURVEILLANCE.find(f => f.cle === cle)!);
+  const { espace, compact } = normaliserGuardian(texte);
+  return REGLES.filter(([, f]) => f(espace, compact)).map(([cle]) => SURVEILLANCE.find(f => f.cle === cle)!);
 }
 
 /** Contrôle d'une proposition de commercialisation (produit, coffret, support imprimé). */
