@@ -64,6 +64,22 @@ export async function miniature(octets: Uint8Array, type: string, largeur = 360)
 // ── Lectures ──────────────────────────────────────────────
 export const COLONNES_R = "id,collection,identifiant,type,titre,niveau,cycle,matiere,competence,thematique,type_support,statut_production,publication,sha256,octets,version,provenance,source_url,stockage_chemin,apercu_chemin,original_id,page,classement,depose_par,nom_original,note,created_at,updated_at";
 export const lireRessources = () => sbSelect<any>("editions_ressources", `select=${COLONNES_R}&statut_production=not.is.null&order=updated_at.desc&limit=2000`);
+/** Colonnes d'origine (migration 0109), présentes en production même sans 0159. */
+export const COLONNES_BASE = "id,collection,identifiant,type,niveau,version,provenance,octets,sha256,publication,stockage_chemin,note,nom_original,created_at,updated_at";
+export const schemaIncomplet = (e: unknown) => /does not exist|42703|PGRST204|column/i.test(String((e as any)?.message || e));
+/**
+ * Lecture tolérante (recette iPhone du 14/12 : « column editions_ressources.titre does not exist ») : si la migration 0159
+ * n'est pas installée sur la base, les ressources EXISTANTES sont lues avec les colonnes d'origine, en lecture seule,
+ * sans créer de colonne ni dupliquer quoi que ce soit. Le mode est signalé à l'écran ; jamais de compteur à zéro trompeur.
+ */
+export async function lireRessourcesTolerant(): Promise<{ lignes: any[]; schema: "complet" | "0109" }> {
+  try { return { lignes: await lireRessources(), schema: "complet" }; }
+  catch (e) {
+    if (!schemaIncomplet(e)) throw e;
+    const l = await sbSelect<any>("editions_ressources", `select=${COLONNES_BASE}&order=updated_at.desc&limit=2000`);
+    return { lignes: l.map(r => ({ ...r, titre: r.nom_original || r.identifiant, statut_production: null, classement: null })), schema: "0109" };
+  }
+}
 export const lireIdees = () => sbSelect<any>("editions_idees", "select=*&order=created_at.desc&limit=500");
 export const lireMissions = (uid?: string, fondatrice?: boolean) => sbSelect<any>("bellaia_missions", `select=id,titre,statut,priorite,echeance,assigne_a,details,commentaire_fondatrice,updated_at${fondatrice ? "" : `&assigne_a=eq.${uid}`}&order=echeance.asc.nullslast&limit=300`).catch(() => [] as any[]);
 
