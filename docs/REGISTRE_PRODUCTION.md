@@ -697,3 +697,21 @@ Utilisable depuis le téléphone aujourd'hui : la clôture de `go_p1` (compteur 
 ## 14/12/2026 (soir) — Lot F1 facturation DÉPLOYÉ (GO de la fondatrice, code seul)
 - main 80df616, version servie vérifiée, 0 erreur d'exécution. Contrôles de validation appliqués par la route serveur ; contournement direct de la fonction possible tant que 0173 (proposée, testée) n'est pas appliquée.
 - Données : informations légales GENERAL corrigées ; pôle Éditions ; brouillon Bella'Food BF00004 (bloqué). Aucune facture émise, aucun paiement.
+
+## 14/12/2026 (nuit) — Migration 0173 APPLIQUÉE EN PRODUCTION (GO explicite de la fondatrice)
+- **Autorisation** : GO 0173 du 14/12/2026, sous conditions.
+- **Tests** :
+  - base jetable : 19/19, plus 20 appels simultanés sur 10 factures (numéros distincts, compteur +10) ;
+  - bellaia-test : 16/16 ;
+  - retour arrière sur bellaia-test : 3/3. Il retire seulement les contrôles métier et conserve la garde du numéro, la détection Guardian et la révocation anonyme ;
+  - empreinte de la fonction identique sur bellaia-test et en production (fd15677…).
+- **Sauvegarde avant migration** : run 49383014883, COMPLET (auth 26/26, politiques 375/375, 0 orphelin).
+- **Exécution** : `apply_migration` 0173_facturation_controles_serveur. En plus du fichier testé : révocation du droit d'exécution anonyme hérité, testée d'abord sur bellaia-test.
+- **Contrôle après migration** : 7/7, en session fondatrice simulée, annulé sans trace :
+  - brouillons Odyssée, BSH et Bella'Food refusés ;
+  - aucun numéro consommé ;
+  - écriture directe du numéro refusée ;
+  - rôle anonyme sans droit ;
+  - Guardian « Pussycat » + miel ou chocolat détecté, « Miel de Guyane » non bloqué.
+- **Données** : 4 pièces, 0 numérotée, 0 compteur, 0 suivi ; 3 brouillons conservés. Catalogue : 0 produit existant concerné par l'extension Guardian.
+- **Sauvegarde après migration** : run 49421697668 (verdict ci-dessous).

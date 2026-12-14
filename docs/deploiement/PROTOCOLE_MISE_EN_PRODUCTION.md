@@ -59,6 +59,7 @@ Une fonction qui dépend du matériel ou des permissions iOS ne peut être que �
 ## 8. Graphisme, droit, commerce
 - Chartes par marque, direction Bellaïa Signature.
 - Print Studio : validation technique du fichier ≠ validation graphique ≠ validation après impression.
+- BSH World : qualité de référence Hollywood Merge et maquette BSH World transmise, avec une identité et des ressources graphiques originales.
 - RGPD, mineurs, fiscalité, paiements, informations alimentaires, conformité des produits, droits et licences.
 - Ce qui n'est pas validé juridiquement reste désactivé pour l'usage commercial concerné.
 
@@ -95,3 +96,6 @@ Les dates distinctes à tenir : autorisation, exécution, tests, déploiement, v
 Non commencé · En conception · En développement · Développé · Testé techniquement · Testé sur bellaia-test · Testé sur simulateur · Prêt pour production · Autorisé · Déployé · Accessible · En recette réelle · Opérationnel et validé · Suspendu · Bloqué.
 
 Chaque statut est daté, avec sa preuve quand c'est pertinent.
+
+
+*Reconfirmé par la fondatrice le 14/12/2026 (soir) comme référence permanente ; intégré aux règles de contrôle de Guardian (checklist de lot) et au dossier des déploiements.*

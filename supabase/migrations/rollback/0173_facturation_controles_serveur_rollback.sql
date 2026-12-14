@@ -37,5 +37,6 @@ begin
   return num;
 end $$;
 revoke all on function public.bellaia_numeroter_piece(uuid) from public;
+revoke all on function public.bellaia_numeroter_piece(uuid) from anon;   -- conservé : ne pas réintroduire le droit anonyme
 grant execute on function public.bellaia_numeroter_piece(uuid) to authenticated;
 commit;

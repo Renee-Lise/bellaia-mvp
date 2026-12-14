@@ -7,7 +7,7 @@
 --   • continuité chronologique de la série (date ≥ dernière facture numérotée de la même série et de la même année) ;
 --   • « numéro d'origine prévu » non confirmé : refus ;
 --   • Guardian : ligne sous surveillance (même offerte) ou blocage marqué → refus, sauf opération passée documentée
---     (attestation, date de remise passée, référence et lot renseignés) ;
+--     (attestation, date de remise réelle — du jour même ou antérieure, jamais future —, référence et lot renseignés) ;
 --   • verrou consultatif par série et par année : deux validations simultanées ne peuvent ni se doubler ni
 --     casser l'ordre chronologique.
 --   • numéro écrit UNIQUEMENT par le moteur : une écriture directe de « numero » (UPDATE ou INSERT) est refusée,
@@ -16,7 +16,8 @@
 -- Inchangé : numérotation PREFIXE-ANNÉE-NNNN, compteur atomique, un document déjà numéroté renvoie son numéro,
 -- inscription au suivi des factures (bellaia_factures), droits d'exécution. Aucune donnée modifiée.
 -- Guardian : la détection « Pussycat » + miel/chocolat (sans « Pink ») s'applique aussi au catalogue (triggers 0171).
--- Retour arrière : supabase/migrations/rollback/0173_facturation_controles_serveur_rollback.sql (corps 0108 et 0171 à l'identique).
+-- Retour arrière : supabase/migrations/rollback/0173_facturation_controles_serveur_rollback.sql — retire les contrôles métier
+-- (corps 0108) mais CONSERVE la garde du numéro et la détection Guardian : aucune faille réintroduite.
 begin;
 
 -- Guardian : « Pussycat » + miel / honey / chocolat détecté même sans « Pink » (règle identique au code, conformiteProduits.ts).
@@ -96,6 +97,7 @@ begin
   return num;
 end $$;
 revoke all on function public.bellaia_numeroter_piece(uuid) from public;
+revoke all on function public.bellaia_numeroter_piece(uuid) from anon;   -- droit hérité des privilèges par défaut : jamais nécessaire
 grant execute on function public.bellaia_numeroter_piece(uuid) to authenticated;
 
 -- Garde : le numéro d'un document ne s'écrit que par bellaia_numeroter_piece (drapeau de transaction).
@@ -103,7 +105,8 @@ create or replace function public.bellaia_pieces_garde_numero() returns trigger
 language plpgsql set search_path = public as $$
 begin
   if (tg_op = 'INSERT' and new.numero is not null) or (tg_op = 'UPDATE' and new.numero is distinct from old.numero) then
-    if coalesce(current_setting('bellaia.numerotation', true), '') = 'on' then return new; end if;
+    -- drapeau posé par bellaia_numeroter_piece (SECURITY DEFINER : current_user = propriétaire, jamais authenticated/anon)
+    if coalesce(current_setting('bellaia.numerotation', true), '') = 'on' and current_user not in ('authenticated', 'anon') then return new; end if;
     if tg_op = 'INSERT' and new.source_table = 'import_pdf_archive'
        and new.numero !~ '^(DEV|FAC|FAA|AV|BC|BA|BL|BT|BE|BDE|BEX|REC|CR)-[0-9]{4}-[0-9]{4}$' then return new; end if;
     raise exception 'Numéro refusé : il est attribué uniquement par le moteur de numérotation (import d''archive : numéro d''origine hors séries Bellaïa).';
