@@ -113,7 +113,7 @@ export function normaliserGuardian(texte: string): { espace: string; compact: st
 }
 const REGLES: [string, (e: string, c: string) => boolean][] = [
   ["black_horse_vital_honey", (_e, c) => /b[l1i][a4]ckh[o0]rs[e3]/.test(c)],
-  ["pink_pussycat", (_e, c) => /p[i1l]nkp[uv]ss[yi1]?c[a4]t/.test(c)],
+  ["pink_pussycat", (_e, c) => /p[i1l]nkp[uv]ss[yi1]?c[a4]t/.test(c) || (/p[uv]ss[yi1]?c[a4]t/.test(c) && /(m[i1][e3]l|h[o0]n[e3]y|ch[o0]c[o0])/.test(c))],
   ["rhino_choco_vip_10x", (e, c) => /rh[i1]n[o0]ch[o0]c[o0](?!l[a4]t)/.test(c) || (/(^| )rh[i1]n[o0]( |$)/.test(e) && /(^| )v[i1]p( |$)/.test(e))],
   ["miel_vital_honey", (_e, c) => /v[i1l]t[a4]lh[o0]n[e3]y/.test(c) || /m[i1][e3]lv[i1l]t[a4]l(?![a-z])/.test(c)],
 ];
