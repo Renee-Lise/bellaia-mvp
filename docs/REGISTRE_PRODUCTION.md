@@ -14,6 +14,17 @@
 
 **Production :** migrations appliquées depuis 0128 : **0134a (02/12/2026, sur accord)** et **0129 (10/12/2026, sur GO de la fondatrice)**. Les migrations 0130 à 0159 sont préparées, non appliquées. Condition préalable : une sauvegarde complète **restaurée** avec le verdict « COMPLET » — **obtenu le 02/12/2026** (dépôt privé `bellaia-sauvegardes`, exécution 46804303025 ; détail `docs/checkpoints/sauvegarde.md`). Restent avant les migrations générales : étape 5 bis et accord de la fondatrice.
 
+## 14/12/2026 (soirée) : mises en production 0134, 0171 v2, 0170 + L6 (GO de la fondatrice)
+
+| Lot | Décision | Preuve |
+|---|---|---|
+| **0134 protection des rôles** | GO PRODUCTION, appliquée | Tests bellaia-test 14/14 (fondatrice garde la main ; ne peut ni perdre son rôle ni être suspendue depuis l'application ; partenaires et assistantes ne changent pas leur rôle ; aucun accès aux profils d'autrui). Production : verrou INSERT+UPDATE, garde active, 14 profils et 20 permissions intacts. Retour arrière dédié : `rollback/0134_profils_privileges_rollback_apres_0134a.sql` |
+| **0171 v2 Guardian (blocage dans la base)** | GO PRODUCTION, appliquée | Avant : 0 produit existant concerné sur 561 (aucun faux positif). Après : 3 déclencheurs actifs ; « Black-Horse » refusé ; produit ordinaire et mise à jour de stock acceptés ; 0 résidu |
+| **0170 + L6 (raccourcis iOS, Réglages Bellaïa Voice, Nouveautés du brief)** | GO RECETTE LIMITÉE (fondatrice) | bellaia-test 9/9 (portée « détail » refusée par la base, 90 jours, empreinte seule, renouvellement, révocation, aucun accès navigateur). `main` cb55fd0 → **a655a2d**, Vercel READY, `/api/version` = a655a2d, routes 401 sans jeton, 0 erreur d'exécution. Validation définitive : après la séance iPhone (`docs/assistant/SEANCE_IPHONE_L6.md`) |
+| L5 / 0169 | En attente (GO conditionnel) | Statuts de profil distincts développés (37/37) ; restent la complétion côté écran et la recette |
+
+Sauvegarde avant migration : 49291540604 (COMPLET). Sauvegarde après migration : voir ci-dessous.
+
 ## 14/12/2026 (soir) : sauvegarde complète, 0171 v2, L6 durci, cahier GS-CP
 
 - **Sauvegarde COMPLÈTE lancée par Claude** : exécution 49291540604, verdict COMPLET (232/232 tables, auth 26/26, 733 fichiers identiques, 373 règles, 0 orphelin, 0 alerte).
