@@ -10,10 +10,18 @@ Aucune donnée personnelle dans ce fichier (dépôt public). Détails nominatifs
   - BSH : `811d7f67-edbb-4ff1-8610-11a8d61790aa` (20,00 €, avant remise 24,00 €, remise 4,00 €) — **blocage sanitaire** (Guardian), ne pas valider sans décision.
 - Contrôles après import : 2 imports, 0 numéroté, 0 compteur consommé.
 
-## En cours (branche)
-- Gabarit « modèle d'origine » : facture définitive produite à partir du PDF d'origine (champs remplis, mention BROUILLON retirée, date réelle), contrôle d'empreinte.
-- Import de factures PDF anciennes (extraction texte déterministe, sans IA).
-- Guardian : « Pussycat » + miel/chocolat détecté sans « Pink ».
+- Brouillons complétés : `champs.import.lignes_source` / `total_source` (le modèle d'origine n'est utilisable que si les lignes n'ont pas changé).
+- Originaux intacts sur le Drive privé (« Bellaïa — Factures importées (privé) », tailles identiques).
+
+## Branche (développé + testé, NON déployé)
+- `src/modules/admin/factureModele.ts` : contrôles avant validation ; facture définitive au modèle d'origine (numéro serveur, mention BROUILLON réellement retirée du flux de la page, date réelle d'émission, empreinte SHA-256 vérifiée, refus si lignes modifiées ou blocage sanitaire).
+- `src/modules/admin/importFacturesPdf.ts` + `ImportFacturesPdf.tsx` : import d'anciennes factures PDF sans ressaisie (archive avec n° d'origine ou brouillon ; doublons refusés ; aucun paiement, caisse ni stock).
+- `AdministratifF.tsx` : panneau « Avant validation », bouton « Valider » désactivé tant qu'un point bloque, levée du blocage sanitaire tracée, bouton « Facture définitive au modèle d'origine ».
+- Guardian (code) : « Pussycat » + miel/chocolat détecté même sans « Pink ». Équivalent SQL (0171) : non modifié, migration non autorisée.
+
+## Tests
+- `t_facture_modele` 21/21 (+2 sur vrais PDF hors dépôt) ; `t_import_factures_pdf` 17/17 (+10 sur vrais PDF) ; `t_conformite_produits` 35/35 ; tsc 0.
+- Simulateur iPhone 13 : `t_factures_import` 15/15 ; non-régression `t_partage_documents` 21/21, `t_documents` 54/54, `t_erreurs_partage` 18/19 (écart connu et antérieur : diagnostic non reçu en local).
 
 ## Blocages / décisions fondatrice
 - Série « BF » (BF00004 cité) : origine inconnue → décider avant toute validation.
@@ -22,4 +30,4 @@ Aucune donnée personnelle dans ce fichier (dépôt public). Détails nominatifs
 - Référentiel émetteur GENERAL : coquilles d'adresse ; raison sociale à aligner sur « Renée-Lise Vilosa - EI ».
 
 ## Prochaine action
-Terminer gabarit + import PDF, tests, commit, demande de GO de déploiement.
+GO de déploiement du lot « factures » (code seul, sans migration) ; réponses de la fondatrice sur la série BF, l'adresse, les dates et la décision sanitaire BSH.

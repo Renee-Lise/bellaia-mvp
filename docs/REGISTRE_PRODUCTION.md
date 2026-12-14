@@ -688,3 +688,8 @@ Utilisable depuis le téléphone aujourd'hui : la clôture de `go_p1` (compteur 
 5. Série : trancher les 6 incohérences de structure (Drive privé).
 6. Clés Stripe de test dans Vercel (Preview).
 7. Photographies Nathan et textes BSH : toujours non reçus.
+
+## 14/12/2026 — Import de deux factures PDF (module Administratif existant)
+- Production (données, sans migration) : 2 brouillons `facture` sans numéro (Odyssée 70,00 € ; BSH 20,00 € avec remise 4,00 €, **blocage sanitaire**). Aucun compteur consommé, aucun paiement, aucune écriture de caisse ou de stock. Originaux sur le Drive privé.
+- Série « BF » citée par la consigne : introuvable en base, dans le dépôt et sur le Drive connecté → validation suspendue à la décision de la fondatrice.
+- Branche : facture au modèle d'origine, contrôles avant validation, import d'anciennes factures PDF, Guardian « Pussycat ». Testé (unitaires + simulateur iPhone 13). **Non déployé.** Détails : `docs/checkpoints/factures.md`.
