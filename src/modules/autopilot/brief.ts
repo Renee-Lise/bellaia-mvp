@@ -7,7 +7,7 @@
 // Testé : tests/unit/t_brief.js
 // ═══════════════════════════════════════════════════════════
 
-import { estPersonnelle, classer, centreDe } from "../../lib/actionsRequises";
+import { classer, centreDe } from "../../lib/actionsRequises";
 export type Gravite = "info" | "attention" | "urgent";
 export type Element = { texte: string; page?: string; gravite?: Gravite };
 export type CleSection = "rendez_vous" | "commandes" | "missions" | "echeances" | "retards" | "stocks" | "anomalies" | "bellaia" | "claude" | "decisions" | "opportunites" | "sauvegardes" | "objectifs";
@@ -27,7 +27,9 @@ const heure = (v: any) => { try { return new Intl.DateTimeFormat("fr-FR", { time
 const dateCourte = (j: string) => { const [, m, d] = j.split("-"); return `${d}/${m}`; };
 const euros = (n: number) => n.toFixed(2).replace(".", ",") + " €";
 const OUVERT_MISSION = "statut=not.in.(termine,terminee,valide,validee,annule,annulee,livre,livree)";
-const OUVERT_ACTION = "statut=not.in.(resolu,resolue,clos,close,archive,archivee)";
+// Statuts réels de bellaia_actions (contrainte : a_faire, en_cours, fait, reporte). Correctif du 14/12/2026 : l'ancien filtre
+// excluait des statuts inexistants (resolu, clos…) et comptait donc les 24 actions « fait » comme décisions à prendre.
+const OUVERT_ACTION = "statut=in.(a_faire,en_cours,reporte)";
 const FINI_COMMANDE = "statut=not.in.(LIVREE,livree,TERMINEE,terminee,ANNULEE,annulee)";
 
 /** Les lectures nécessaires (exécutées en parallèle avec le jeton de la fondatrice). */
@@ -126,12 +128,11 @@ export function composerBrief(lignes: Lignes, maintenant: Date): Brief {
   if (pieces.length) S.bellaia.push({ texte: `Préremplir ${pieces.length} document(s) en brouillon pour relecture`, page: "documents" });
 
   // 9. Décisions qui vous attendent
-  actions.filter(a => a.bloque || (a.decision && String(a.decision).trim())).forEach(a => S.decisions.push({ texte: `${a.titre}${a.bloque ? " · bloquée" : ""}${a.univers ? " · " + a.univers : ""}`, page: "actions", gravite: a.bloque ? "urgent" : "attention" }));
-  // Centre des actions (5 catégories) : interventions personnelles = « Mes décisions » ; le reste est pris en charge.
-  const dejaListees = new Set(S.decisions.map(e => e.texte));
-  actions.filter(a => estPersonnelle(a)).forEach(a => {
-    const k = classer(a); const texte = `${a.titre}${a.univers ? " · " + a.univers : ""}`;
-    if (![...dejaListees].some(t => t.startsWith(a.titre))) S.decisions.push({ texte: `${texte} — ${k.suite}`, page: "actions", gravite: a.priorite === 1 ? "urgent" : "attention" });
+  // Seules les actions ouvertes classées « Mes décisions » par le Centre des actions (correctif du 14/12/2026 : le champ
+  // `decision`, obligatoire, faisait apparaître toutes les actions, y compris celles prises en charge par Claude, Bellaïa ou un tiers).
+  actions.filter(a => a.statut !== "fait" && centreDe(a) === "mes_decisions").forEach(a => {
+    const k = classer(a);
+    S.decisions.push({ texte: `${a.titre}${a.bloque ? " · bloquée" : ""}${a.univers ? " · " + a.univers : ""} — ${k.suite}`, page: "actions", gravite: a.bloque || a.priorite === 1 ? "urgent" : "attention" });
   });
   const parCentre = (c: string) => actions.filter(a => a.cle && centreDe(a) === c);
   const pourClaude = parCentre("claude"), pourBellaia = parCentre("bellaia");

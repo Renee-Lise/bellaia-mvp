@@ -14,6 +14,29 @@
 
 **Production :** migrations appliquées depuis 0128 : **0134a (02/12/2026, sur accord)** et **0129 (10/12/2026, sur GO de la fondatrice)**. Les migrations 0130 à 0159 sont préparées, non appliquées. Condition préalable : une sauvegarde complète **restaurée** avec le verdict « COMPLET » — **obtenu le 02/12/2026** (dépôt privé `bellaia-sauvegardes`, exécution 46804303025 ; détail `docs/checkpoints/sauvegarde.md`). Restent avant les migrations générales : étape 5 bis et accord de la fondatrice.
 
+## 14/12/2026 : premières exécutions réelles du brief, correctif des décisions (branche)
+
+**Brief automatique côté serveur : opérationnel en production (contrôle du 14/12 en lecture seule).**
+- 12/12 : brief du matin préparé à 8 h 45 (heure de Guyane). 13/12 : idem.
+- Une seule ligne « matin » par jour, aucun doublon (unicité jour + type en base), aucune table illisible.
+- Les 12 rubriques sont présentes.
+- Notification : `notifie_le` vide les deux jours, parce qu'aucun appareil n'est abonné (`bellaia_push_subscriptions` = 0). Aucune notification n'a été envoyée ni reçue, et rien ne la présente comme reçue.
+- Jours de fermeture : aucun n'est configuré (`jours_fermes` vide), le contrôle est donc sans objet pour l'instant.
+- **Anomalie constatée : « 81 décisions à prendre — 75 points urgents ».** Il n'y a en réalité que 56 actions ouvertes, dont 31 relèvent de la fondatrice. Deux causes :
+  1. le filtre excluait des statuts inexistants (`resolu`, `clos`…) au lieu de ne garder que les statuts ouverts réels : les 24 actions « fait » étaient comptées ;
+  2. toute action dont le champ `decision` (obligatoire) était rempli était listée comme décision, y compris celles prises en charge par Claude (14) ou par un tiers (11).
+- Correctif sur la branche, **non déployé** : `statut=in.(a_faire,en_cours,reporte)`, et seules les actions « Mes décisions » du Centre des actions sont listées. Recalcul sur les données réelles : 31 décisions. Tests brief 28/28.
+
+**Guardian : veille de conformité des produits (branche, non déployée).**
+- Surveillance de Black Horse Vital Honey, Pink Pussycat, Rhino Choco VIP 10X et du miel « Vital Honey ».
+- Sources RappelConso et FDA transmises par la fondatrice, non relues depuis Bellaïa : ces sites sont hors du réseau autorisé de la session.
+- Blocage dans Print Studio et à l'enregistrement au catalogue. Aucune de ces références n'existe en base de production, même masquée.
+- Action `bsh_alertes_sanitaires` créée, priorité 1.
+
+**Print Studio v2 BSH : livraison durable sur le Drive privé.**
+- Dossier « Bellaïa Print Studio — Bella'Secret Home V2 (privé) », dans « Bellaïa — Archives privées ».
+- Contenu : 435 fichiers (87 supports × SVG, PDF, PDF imprimeur, PNG, PNG imprimeur), répartis en 49 archives de moins de 7 Mo (limite du connecteur), plus les galeries, les planches et le rapport de contrôle.
+
 ## 12/12/2026 (journée) : GO A2-11 exécuté, Print Studio v2 (branche)
 
 **A2-11 (migration 0168) : appliquée en production le 12/12/2026, sur GO de la fondatrice.**
