@@ -1,0 +1,24 @@
+# Lot F2 — Facturation : originaux conservés dans Bellaïa (code seul, sans migration)
+
+- **Décision demandée** : GO PRODUCTION, code seul. Ce lot ne contient aucune migration et ne change aucune permission.
+- **Objectif** : générer la facture définitive au modèle d'origine sans rechercher le PDF original à chaque validation.
+- **Inclus** :
+  - **Conservation privée** des originaux dans le compartiment existant `equipe-prive`, dossier `administratif/originaux/<sha256>.pdf`.
+    - Politiques en place : lecture et dépôt réservés à la fondatrice ; les autres comptes n'accèdent qu'à `missions/<id>`.
+    - Aucune politique de modification ni de suppression : un original déposé ne peut pas être remplacé.
+  - **Facture définitive** : Bellaïa relit l'original conservé. Si un document importé avant ce lot n'a pas encore son original dans Bellaïa, la fondatrice le choisit une seule fois, puis il est conservé.
+  - **Import PDF** : l'original est conservé automatiquement au moment de l'import.
+  - **Libellés** : « date réelle de remise (aujourd'hui ou avant) ». La règle était déjà celle-là dans 0173.
+- **Exclus (à venir)** :
+  - import Word, Excel et photos, avec reconnaissance de texte progressive ;
+  - commandes vocales de facturation ;
+  - liens avec le CRM, la caisse, les paiements, la fidélité et le pilotage financier.
+- **Fichiers** : `src/modules/admin/originaux.ts` (nouveau), `AdministratifF.tsx`, `ImportFacturesPdf.tsx`.
+- **Tests** :
+  - tsc 0 ; build OK ;
+  - unitaires : facture au modèle d'origine 29/29, import PDF 17/17, registre 11/11 ;
+  - simulateur iPhone 13 : factures 21/21.
+- **Risques** :
+  - un échec de dépôt est affiché (« original NON conservé ») et ne bloque pas l'import ;
+  - une erreur réseau à la lecture n'est jamais présentée comme « original absent ».
+- **Retour arrière** : réactiver le déploiement précédent sur Vercel. Les fichiers déposés restent en place ; ils sont privés.
