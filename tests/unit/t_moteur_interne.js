@@ -14,7 +14,7 @@ const NOW = new Date(2026, 11, 9, 10, 0, 0); // mercredi 9 décembre 2026, 10 h
     ['Commandes à livrer', 'commandes'], ['Paiements en attente', 'paiements'], ['acomptes impayés', 'paiements'],
     ['Stocks en rupture', 'stocks'], ['Quels produits sont sous le seuil ?', 'stocks'],
     ['Où en sont mes manuscrits ?', 'manuscrits'], ['progression de mes ouvrages', 'manuscrits'],
-    ['Documents en brouillon', 'documents'], ['devis en attente', 'documents'],
+    ['Documents en brouillon', 'documents'], ['devis en attente', 'facturation'],   // 15/12/2026 : réponse dédiée (devis brouillon/envoyés/validés), demande de la fondatrice ; avant : liste de tous les brouillons
     ['Échéances du mois', 'echeances'], ['aide', 'aide'], ['Que peux-tu faire ?', 'aide'],
   ];
   for (const [q, s] of cas) t(`« ${q} » → ${s}`, M.comprendre(q, NOW)?.sujet === s);

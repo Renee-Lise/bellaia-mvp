@@ -11,10 +11,11 @@
 
 import { vuesCentre, estPersonnelle, classer } from "./actionsRequises";
 import { estOrientation, orienter, texteOrientation, estAccessible, type Fonctionnalite } from "./registreFonctionnalites";
-export type Sujet = "orientation" | "evenements" | "rendez_vous" | "retards" | "actions" | "commandes" | "paiements" | "stocks" | "manuscrits" | "documents" | "echeances" | "aide";
+export type Sujet = "facturation" | "orientation" | "evenements" | "rendez_vous" | "retards" | "actions" | "commandes" | "paiements" | "stocks" | "manuscrits" | "documents" | "echeances" | "aide";
 export type Periode = { debut: Date; fin: Date; libelle: string };
 export type Intention = { sujet: Sujet; periode: Periode | null; question: string };
 
+import { repondreFacturation } from "./facturationVocale";
 const sansAccent = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const jour = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
 const plusJours = (d: Date, n: number) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
@@ -34,6 +35,7 @@ export function periodeDe(q: string, maintenant: Date): Periode | null {
 }
 
 const REGLES: [Sujet, RegExp][] = [
+  ["facturation", /^(?!.*brouillons?).*(?:factur|encaiss\w* (reellement|ce mois|du mois)|reellement encaiss|devis (en attente|a relancer|en cours)|mes devis|recapitulatif|pour la compta|comptabilite)/],
   ["actions", /trait\w* (toutes )?(les )?taches|necessit\w* mon intervention/],
   ["aide", /^(aide|que (sais|peux)[- ]tu faire|que peux-tu faire|commandes? disponibles?)\b|qu'?est-ce que tu (sais|peux)/],
   ["retards", /\ben retard\b|retards?\b|non terminee?s?|pas (encore )?terminee?s?|depassee?s?/],
@@ -82,6 +84,7 @@ export function requetes(i: Intention, maintenant: Date = new Date()): Requete[]
     case "paiements": return [{ table: "bellaia_commandes", query: `select=reference,bu,client_nom,statut,total,acompte,acompte_paye,solde&solde=gt.0&statut=not.in.(ANNULEE,annulee)&order=date_commande.desc&limit=30` }];
     case "stocks": return [{ table: "stocks", query: `select=nom_produit,nom,univers,quantite,seuil_alerte,quantite_min,unite&order=quantite.asc&limit=200` }];
     case "manuscrits": return [{ table: "histoires_tomes", query: `select=titre,collection_titre,etat_editorial,publie,espace&order=updated_at.desc&limit=50` }];
+    case "facturation": return [{ table: "bellaia_pieces", query: `select=type,numero,statut,bu,date_document,date_echeance,total_ttc,destinataire,source_table&type=in.(facture,facture_acompte,avoir,devis)&order=date_document.desc&limit=1000` }];
     case "documents": return [{ table: "bellaia_pieces", query: `select=type,numero,statut,date_document,date_echeance,total_ttc,destinataire&statut=eq.brouillon&order=date_document.desc&limit=30` }];
     case "echeances": return [
       { table: "bellaia_missions", query: `select=titre,pole,echeance,statut&echeance=gte.${iso(j).slice(0, 10)}&echeance=lt.${fin.slice(0, 10)}&order=echeance.asc&limit=20` },
@@ -124,6 +127,7 @@ export function formater(i: Intention, res: ResultatTable[], maintenant: Date = 
   const liste = (titre: string, items: string[], vide: string) => items.length ? `${titre}\n• ${items.join("\n• ")}` : vide;
   let corps = "";
   switch (i.sujet) {
+    case "facturation": { const r = res.find(x => x.table === "bellaia_pieces"); corps = repondreFacturation(i.question, r ? r.lignes : null, maintenant, r?.erreur); break; }
     case "evenements": {
       const items = [
         ...L("calendar_events").map((e: any) => ({ d: e.date_debut, t: `${dateFr(e.date_debut, true)} — ${e.titre || "Sans titre"}${e.lieu ? " · " + e.lieu : ""}${e.pole ? " · " + e.pole : ""}` })),

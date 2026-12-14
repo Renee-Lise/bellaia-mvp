@@ -9,15 +9,23 @@
   - **Facture définitive** : Bellaïa relit l'original conservé. Si un document importé avant ce lot n'a pas encore son original dans Bellaïa, la fondatrice le choisit une seule fois, puis il est conservé.
   - **Import PDF** : l'original est conservé automatiquement au moment de l'import.
   - **Libellés** : « date réelle de remise (aujourd'hui ou avant) ». La règle était déjà celle-là dans 0173.
+- **Commandes de facturation, à la voix ou par écrit** : réponses tirées des documents réels.
+  - Questions couvertes : factures restant à régler, montant facturé ce mois-ci, montant réellement encaissé, factures d'un pôle ou d'un client, devis en attente, récapitulatif pour la comptabilité.
+  - Les documents préparés, émis, réglés (confirmés) et impayés sont distingués.
+  - Un ordre comme « encaisse » ou « règle » reste une action sensible, jamais exécutée.
+  - « Prépare une facture pour … » ouvre l'écran ; pas encore de brouillon prérempli.
 - **Exclus (à venir)** :
   - import Word, Excel et photos, avec reconnaissance de texte progressive ;
-  - commandes vocales de facturation ;
+  - brouillon de facture prérempli par la voix ;
   - liens avec le CRM, la caisse, les paiements, la fidélité et le pilotage financier.
-- **Fichiers** : `src/modules/admin/originaux.ts` (nouveau), `AdministratifF.tsx`, `ImportFacturesPdf.tsx`.
+- **Fichiers** :
+  - `src/modules/admin/originaux.ts`, `src/lib/facturationVocale.ts` (nouveaux) ;
+  - `AdministratifF.tsx`, `ImportFacturesPdf.tsx`, `src/lib/moteurInterne.ts`, `src/modules/assistant/intentions.ts`.
 - **Tests** :
   - tsc 0 ; build OK ;
-  - unitaires : facture au modèle d'origine 29/29, import PDF 17/17, registre 11/11 ;
-  - simulateur iPhone 13 : factures 21/21.
+  - unitaires : facture au modèle d'origine 29/29, import PDF 17/17, registre 11/11, facturation vocale 22/22, moteur interne 73/73, intentions 46/46 ;
+  - simulateur iPhone 13 : factures 21/21, voix 21/21.
+  - Test modifié et justifié : « devis en attente » obtient désormais la réponse de facturation dédiée (devis non conclus) au lieu de la liste de tous les brouillons.
 - **Risques** :
   - un échec de dépôt est affiché (« original NON conservé ») et ne bloque pas l'import ;
   - une erreur réseau à la lecture n'est jamais présentée comme « original absent ».
