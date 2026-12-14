@@ -19,6 +19,7 @@ import { miseEnPage, pdfPiece, dessinerPage, type MiseEnPage } from "./pdfPiece"
 import { controlesAvantValidation, factureAuModeleOrigine, contenuIdentiqueALaSource } from "./factureModele";
 import ImportFacturesPdf from "./ImportFacturesPdf";
 import RegistreFactures from "./RegistreFactures";
+import { lireOriginal, conserverOriginal } from "./originaux";
 import { fichierPdf as fichierPdfPartage, nomFichierPdf, partagerPdf, libelleResultat, messageAccompagnement, lienEmail, copierTexte } from "@/lib/partageDocument";
 
 const SA = "system-ui, -apple-system, sans-serif";
@@ -262,16 +263,23 @@ function Editeur({ piece, emetteurs, toutes, onFermer, onOuvrir }: any) {
   const bloque = controles.some(c => c.bloquant);
   const documenterOperation = () => {
     if (!opForm) return;
-    if (!opForm.date_remise || opForm.date_remise > aujourdhui()) { setMsg("⚠️ La date de remise doit être passée : une remise future serait une nouvelle distribution, interdite."); return; }
+    if (!opForm.date_remise || opForm.date_remise > aujourdhui()) { setMsg("⚠️ La date de remise ne peut pas être future : une remise à venir serait une nouvelle distribution, interdite."); return; }
     if (!opForm.references_lots.trim()) { setMsg("⚠️ Indiquez la référence et le lot exacts vérifiés."); return; }
-    if (!confirm("Je confirme que ces produits ont DÉJÀ été remis à la date indiquée. Cette facture documente une opération passée : aucune nouvelle vente, aucun produit réactivé. La déclaration est enregistrée dans l'historique.")) return;
+    if (!confirm("Je confirme que ces produits ont DÉJÀ été remis à la date indiquée (le jour même est accepté s'il est réel). Cette facture documente une opération passée : aucune nouvelle vente, aucun produit réactivé. La déclaration est enregistrée dans l'historique.")) return;
     maj({ champs: { ...p.champs, operation_passee: { attestation: true, date_remise: opForm.date_remise, references_lots: opForm.references_lots.trim(), le: new Date().toISOString() } }, historique: histo(`Opération passée documentée : remise du ${dateFr(opForm.date_remise)} (références et lots : ${opForm.references_lots.trim()})`) });
     setOpForm(null);
   };
-  const modeleOrigine = async (f: File) => {
+  const [demanderOriginal, setDemanderOriginal] = useState(false);
+  /** Facture définitive au modèle d'origine : l'original est relu dans Bellaïa (conservation privée) ;
+   *  il n'est demandé qu'une seule fois, puis conservé automatiquement. */
+  const modeleOrigine = async (f?: File) => {
     setOccupe("Facture au modèle d'origine…");
     try {
-      const sortie = await factureAuModeleOrigine(await f.arrayBuffer(), p);
+      const sha = p.champs?.import?.sha256;
+      let source: ArrayBuffer | null = f ? await f.arrayBuffer() : await lireOriginal(sha);
+      if (!source) { setDemanderOriginal(true); setMsg("ℹ️ Original pas encore conservé dans Bellaïa : choisissez-le une seule fois, il sera ensuite gardé en lieu sûr."); setOccupe(""); return; }
+      const sortie = await factureAuModeleOrigine(source, p);
+      if (f) { await conserverOriginal(sha, source); setDemanderOriginal(false); }
       const nom = nomFichierPdf(`${slug(p.numero + "-" + (p.destinataire?.nom || ""))}.pdf`);
       telecharger(new Blob([sortie as unknown as BlobPart], { type: "application/pdf" }), nom);
       setMsg(`✅ Facture ${p.numero} téléchargée au modèle d'origine (${nom}).`);
@@ -372,7 +380,7 @@ function Editeur({ piece, emetteurs, toutes, onFermer, onOuvrir }: any) {
         {controles.some(c => c.cle === "date") && <button style={{ ...btn(), alignSelf: "flex-start" }} data-testid="doc-date-aujourdhui" onClick={() => maj({ date_document: aujourdhui(), historique: histo(`Date d'émission fixée au ${dateFr(aujourdhui())} (brouillon d'origine : ${dateFr(p.champs?.import?.date_emission_source)})`) })}>📅 Mettre la date d'émission à aujourd'hui</button>}
         {controles.some(c => c.cle === "sanitaire") && !opForm && <button style={{ ...btn(), alignSelf: "flex-start" }} data-testid="doc-operation-passee" onClick={() => setOpForm({ date_remise: "", references_lots: "" })}>Produits déjà remis : documenter l'opération passée</button>}
         {opForm && <div data-testid="doc-operation-form" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-          <label style={{ display: "flex", flexDirection: "column", gap: 3 }}><span style={lbl}>Date de remise (passée)</span><input type="date" style={champ} max={aujourdhui()} value={opForm.date_remise} onChange={e => setOpForm({ ...opForm, date_remise: e.target.value })} /></label>
+          <label style={{ display: "flex", flexDirection: "column", gap: 3 }}><span style={lbl}>Date réelle de remise (aujourd'hui ou avant)</span><input type="date" style={champ} max={aujourdhui()} value={opForm.date_remise} onChange={e => setOpForm({ ...opForm, date_remise: e.target.value })} /></label>
           <label style={{ display: "flex", flexDirection: "column", gap: 3 }}><span style={lbl}>Référence et lot exacts vérifiés</span><input style={champ} value={opForm.references_lots} onChange={e => setOpForm({ ...opForm, references_lots: e.target.value })} placeholder="ex. réf. et n° de lot lus sur l'emballage" /></label>
           <div style={{ display: "flex", gap: 6 }}><button style={btn(true)} data-testid="doc-operation-enregistrer" onClick={documenterOperation}>Enregistrer la déclaration</button><button style={btn()} onClick={() => setOpForm(null)}>Annuler</button></div>
         </div>}
@@ -381,8 +389,9 @@ function Editeur({ piece, emetteurs, toutes, onFermer, onOuvrir }: any) {
         <span style={lbl}>Modèle d'origine ({p.champs.import.fichier})</span>
         {!piece.numero ? <span style={{ color: C.doux }}>Brouillon importé (logo, couleurs et mise en page de l'enseigne conservés dans le PDF d'origine). Après « Valider et numéroter », vous pourrez télécharger la facture définitive à ce modèle.</span>
           : contenuIdentiqueALaSource(p) ? <>
-            <span style={{ color: C.doux }}>Sélectionnez le PDF d'origine (Fichiers ou Drive) : Bellaïa vérifie qu'il s'agit du même fichier, puis ajoute le numéro {piece.numero}, la date d'émission et les champs complétés.</span>
-            <label style={{ ...btn(true, C.ok), alignSelf: "flex-start", display: "inline-flex", alignItems: "center" }}>🎨 Facture définitive au modèle d'origine<input type="file" accept="application/pdf" data-testid="doc-modele-fichier" style={{ display: "none" }} onChange={e => { const f = e.target.files?.[0]; e.target.value = ""; if (f) modeleOrigine(f); }} /></label>
+            <span style={{ color: C.doux }}>Bellaïa reprend l'original conservé (logo, couleurs, mise en page), vérifie son empreinte, puis ajoute le numéro {piece.numero}, la date d'émission et les champs complétés.</span>
+            <button style={{ ...btn(true, C.ok), alignSelf: "flex-start" }} data-testid="doc-modele-origine-btn" onClick={() => modeleOrigine()} disabled={!!occupe}>🎨 Facture définitive au modèle d'origine</button>
+            {demanderOriginal && <label style={{ ...btn(), alignSelf: "flex-start", display: "inline-flex", alignItems: "center" }}>Choisir l'original (une seule fois)<input type="file" accept="application/pdf" data-testid="doc-modele-fichier" style={{ display: "none" }} onChange={e => { const f = e.target.files?.[0]; e.target.value = ""; if (f) modeleOrigine(f); }} /></label>}
           </> : <span style={{ color: C.or }}>Les lignes ont changé depuis l'import : utilisez « Télécharger le PDF » (modèle Bellaïa).</span>}
       </div>}
 
