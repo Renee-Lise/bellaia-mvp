@@ -11,10 +11,21 @@
 // ═══════════════════════════════════════════════════════════
 import type { Brief, Section } from "../modules/autopilot/brief";
 
-export const PORTEES = ["brief", "notifications", "actions", "commandes", "devis", "rendez_vous", "missions"] as const;
+export const PORTEES = ["brief", "notifications", "actions", "commandes", "devis", "rendez_vous", "missions", "detail"] as const;
 export type Portee = typeof PORTEES[number];
 export const DUREE_MAX_JOURS = 90;
 export const PREFIXE_JETON = "bla_";
+/** Limitation du débit par appareil : 30 lectures par tranche de 10 minutes. */
+export const DEBIT_MAX = 30, FENETRE_MS = 10 * 60 * 1000;
+/** Nouvelle fenêtre de comptage ; `refuse` si la limite est atteinte dans la fenêtre en cours. */
+export function compterDebit(a: { fenetre_debut?: string | null; fenetre_nb?: number | null }, maintenant = new Date()): { refuse: boolean; fenetre_debut: string; fenetre_nb: number } {
+  const debut = a.fenetre_debut ? new Date(a.fenetre_debut).getTime() : 0;
+  if (!debut || maintenant.getTime() - debut >= FENETRE_MS) return { refuse: false, fenetre_debut: maintenant.toISOString(), fenetre_nb: 1 };
+  const nb = (a.fenetre_nb || 0) + 1;
+  return { refuse: nb > DEBIT_MAX, fenetre_debut: new Date(debut).toISOString(), fenetre_nb: nb };
+}
+/** Sans la portée « detail », la lecture est toujours discrète (le jeton vit dans le raccourci de l'iPhone). */
+export const discretImpose = (portees: string[], demandeDiscret: boolean) => demandeDiscret || !portees.includes("detail");
 
 export type Appareil = { id: string; libelle: string; portees: string[]; expire_le: string; revoque_le: string | null; cree_le?: string };
 
@@ -25,7 +36,7 @@ export const formeJetonValide = (j: string | null | undefined) => !!j && new Reg
 export function dureeBornee(jours: unknown): number {
   const n = Math.floor(Number(jours)); return Number.isFinite(n) ? Math.min(DUREE_MAX_JOURS, Math.max(1, n)) : 30;
 }
-/** Portées demandées filtrées (lecture seule ; inconnues ignorées ; « brief » par défaut). */
+/** Portées demandées filtrées (lecture seule ; inconnues ignorées ; « brief » par défaut ; « detail » seulement si demandé explicitement). */
 export function porteesValides(p: unknown): Portee[] {
   const l = (Array.isArray(p) ? p : []).map(String).filter((x): x is Portee => (PORTEES as readonly string[]).includes(x));
   return l.length ? Array.from(new Set(l)) : ["brief"];
