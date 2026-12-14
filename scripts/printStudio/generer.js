@@ -31,7 +31,8 @@ async function versFichiers(page, svg, Wmm, Hmm, base, transparent) {
 
 const IMAGES = (() => {
   const pub = f => 'data:image/png;base64,' + fs.readFileSync(path.join(__dirname, '../../public', f)).toString('base64');
-  return { '/print-studio/bsh-embleme-transparent.png': pub('print-studio/bsh-embleme-transparent.png'), '/bsh-members-logo.png': pub('bsh-members-logo.png') };
+  return { '/print-studio/bsh-embleme-transparent.png': pub('print-studio/bsh-embleme-transparent.png'), '/bsh-members-logo.png': pub('bsh-members-logo.png'),
+    '/print-studio/food-logo-600.png': pub('print-studio/food-logo-600.png'), '/print-studio/odyssee-logo-600.png': pub('print-studio/odyssee-logo-600.png'), '/print-studio/vildor-logo.png': pub('print-studio/vildor-logo.png') };
 })();
 
 /** Collections disponibles : clé → { titre, version, groupes: [{ dossier, supports, planche: [[id, quantité]] }] }. */
@@ -40,6 +41,12 @@ function collections(cle) {
     const col = B.collectionBsh();
     return { titre: "Bella'Secret Home — collection Signature (phase 1)", version: 'v1', groupes: [{ dossier: 'supports', supports: col,
       planche: [['bsh_sceau_officiel', 6], ['bsh_sticker_logo', 3], ['bsh_sticker_coeur_cadenas', 6], ['bsh_sticker_confidentialite', 3], ['bsh_etiquette_produit', 2]] }] };
+  }
+  if (cle === 'poles') {
+    const P = charger(R('collections/poles.ts'));
+    const groupes = P.COLLECTIONS_POLES.map(c => { const sup = c.supports(); const petits = sup.filter(x => x.largeur * x.hauteur <= 100 * 60).slice(0, 4);
+      return { dossier: c.code.toLowerCase(), titre: c.titre, supports: sup, planche: petits.map(x => [x.id, x.forme === 'rond' ? 6 : 2]) }; });
+    return { titre: 'Collections des pôles — première vague', version: 'v1', groupes };
   }
   const G = charger(R('collections/bshSignature.ts'));
   const groupes = [
