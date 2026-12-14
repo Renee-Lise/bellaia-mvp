@@ -24,8 +24,13 @@ export function compterDebit(a: { fenetre_debut?: string | null; fenetre_nb?: nu
   const nb = (a.fenetre_nb || 0) + 1;
   return { refuse: nb > DEBIT_MAX, fenetre_debut: new Date(debut).toISOString(), fenetre_nb: nb };
 }
-/** Sans la portée « detail », la lecture est toujours discrète (le jeton vit dans le raccourci de l'iPhone). */
-export const discretImpose = (portees: string[], demandeDiscret: boolean) => demandeDiscret || !portees.includes("detail");
+/**
+ * Lecture TOUJOURS discrète par raccourci (consigne du 14/12 : authentification nécessaire pour les détails confidentiels).
+ * Le jeton vit dans le raccourci de l'iPhone : il prouve la possession de l'appareil, pas l'identité de la personne.
+ * Noms, montants, messages et contenus BSH ne se consultent que dans Bellaïa, après connexion.
+ * Une ancienne portée « detail » éventuellement enregistrée est sans effet.
+ */
+export const discretImpose = (_portees: string[], _demandeDiscret: boolean) => true;
 
 export type Appareil = { id: string; libelle: string; portees: string[]; expire_le: string; revoque_le: string | null; cree_le?: string };
 
@@ -36,9 +41,9 @@ export const formeJetonValide = (j: string | null | undefined) => !!j && new Reg
 export function dureeBornee(jours: unknown): number {
   const n = Math.floor(Number(jours)); return Number.isFinite(n) ? Math.min(DUREE_MAX_JOURS, Math.max(1, n)) : 30;
 }
-/** Portées demandées filtrées (lecture seule ; inconnues ignorées ; « brief » par défaut ; « detail » seulement si demandé explicitement). */
+/** Portées demandées filtrées (lecture seule ; inconnues ignorées ; « brief » par défaut ; « detail » n'est JAMAIS accordée à un appareil). */
 export function porteesValides(p: unknown): Portee[] {
-  const l = (Array.isArray(p) ? p : []).map(String).filter((x): x is Portee => (PORTEES as readonly string[]).includes(x));
+  const l = (Array.isArray(p) ? p : []).map(String).filter((x): x is Portee => x !== "detail" && (PORTEES as readonly string[]).includes(x));
   return l.length ? Array.from(new Set(l)) : ["brief"];
 }
 

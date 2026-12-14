@@ -67,7 +67,7 @@ export default function ReglagesBellaiaVoix({ onPage }: { onPage?: (p: string) =
     } catch { setEssai("Lecture impossible pour le moment : rien n'est inventé."); }
   }
   const origine = typeof window !== "undefined" ? window.location.origin : "";
-  const url = (q: string | null) => q === null ? `${origine}/voix` : `${origine}/api/assistant/raccourci?q=${q}${q === "brief" || q === "soir" ? `&mode=${prefs.mode}` : ""}${prefs.discret ? "&discret=1" : ""}`;
+  const url = (q: string | null) => q === null ? `${origine}/voix` : `${origine}/api/assistant/raccourci?q=${q}${q === "brief" || q === "soir" ? `&mode=${prefs.mode}` : ""}&discret=1`;
   const copier = async (t: string) => { try { await navigator.clipboard.writeText(t); setMsg("Copié."); } catch { setMsg("Copie impossible : sélectionnez le texte et copiez-le."); } };
 
   const bloc: React.CSSProperties = { background: C.carte, border: `1px solid ${C.ligne}`, borderRadius: 16, padding: 16, marginTop: 14 };
@@ -100,7 +100,8 @@ export default function ReglagesBellaiaVoix({ onPage }: { onPage?: (p: string) =
       <h2 style={h}>Brief vocal</h2>
       <label style={lib}>Niveau de détail</label>
       <div>{(["resume", "complet"] as const).map(m => <button key={m} data-test={`rv-mode-${m}`} style={btn(prefs.mode === m)} onClick={() => setPrefs({ ...prefs, mode: m })}>{m === "resume" ? "Résumé" : "Complet"}</button>)}</div>
-      <label style={{ ...lib, display: "flex", gap: 10, alignItems: "center" }}><input data-test="rv-discret" type="checkbox" checked={prefs.discret} onChange={e => setPrefs({ ...prefs, discret: e.target.checked })} />Mode discret (nombres et pôles seulement : aucun nom, montant, message ni contenu BSH)</label>
+      <label style={{ ...lib, display: "flex", gap: 10, alignItems: "center" }}><input data-test="rv-discret" type="checkbox" checked={prefs.discret} onChange={e => setPrefs({ ...prefs, discret: e.target.checked })} />Mode discret dans Bellaïa (nombres et pôles seulement : aucun nom, montant, message ni contenu BSH)</label>
+      <div data-test="rv-discret-raccourcis" style={{ fontSize: 12, color: C.doux }}>Par raccourci iOS, Siri ou « Dis Bellaïa », la lecture est <b>toujours discrète</b> : les détails confidentiels exigent la connexion à Bellaïa.</div>
       <button data-test="rv-tester" style={btn(true)} onClick={testerBrief}>Tester le briefing</button><button style={btn()} onClick={() => synth.interrompre()}>Interrompre</button>
       {essai && <pre data-test="rv-essai" style={{ whiteSpace: "pre-wrap", fontFamily: "inherit", fontSize: 13, color: C.doux, marginTop: 10 }}>{essai}</pre>}
       <div style={{ marginTop: 12 }}><ReglagesBrief /></div>
