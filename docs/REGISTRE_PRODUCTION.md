@@ -37,6 +37,13 @@
 - Dossier « Bellaïa Print Studio — Bella'Secret Home V2 (privé) », dans « Bellaïa — Archives privées ».
 - Contenu : 435 fichiers (87 supports × SVG, PDF, PDF imprimeur, PNG, PNG imprimeur), répartis en 49 archives de moins de 7 Mo (limite du connecteur), plus les galeries, les planches et le rapport de contrôle.
 
+**Print Studio : collections des pôles, écran et voix (branche, non déployé).**
+- Collections Food (15), Vil'Dor (10), Odyssée (10), Éditions (10), Mo Ti-Péyi (8) : 53 supports, sur le Drive privé (dossier « Pôles »).
+- Étiquettes alimentaires reliées aux fiches recettes. Les mentions obligatoires (DLC, allergènes, ingrédients, valeurs nutritionnelles) restent vides et bloquent « prêt à imprimer ».
+- Jus de mangue et de pitaya signalés absents du catalogue.
+- Écran Accueil → Création → Print Studio, testé sur simulateur iPhone 13 (15/15). Pas testé sur un iPhone réel.
+- Bellaïa Voice ouvre Print Studio sur l'entreprise demandée (tests 40/40). Rien n'est imprimé ni commandé par la voix.
+
 ## 12/12/2026 (journée) : GO A2-11 exécuté, Print Studio v2 (branche)
 
 **A2-11 (migration 0168) : appliquée en production le 12/12/2026, sur GO de la fondatrice.**
