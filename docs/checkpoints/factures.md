@@ -31,3 +31,17 @@ Aucune donnée personnelle dans ce fichier (dépôt public). Détails nominatifs
 
 ## Prochaine action
 GO de déploiement du lot « factures » (code seul, sans migration) ; réponses de la fondatrice sur la série BF, l'adresse, les dates et la décision sanitaire BSH.
+
+## 14/12 soir — GO facturation (lot F1)
+- **Déployé** : lot F1 sur `main` (80df616). Version servie : 80df616. Route `/api/admin/pieces/valider` présente (405 en GET). Aucune erreur d'exécution sur 1 h. Fiche : `docs/deploiement/LOT_FACTURATION_F1.md`.
+- **Données de production** :
+  - « Mes informations légales » corrigées : Renée-Lise Vilosa — EI, Bella’Studio, adresse, Guyane, SIRET inchangé ;
+  - pôle « Bella’Studio Éditions » ajouté (logo Bella’Studio) ;
+  - brouillon Bella'Food `f3560940-8f59-438c-9937-d232d2394a74` (85 €, BF00004 prévu, validation bloquée).
+- **Proposée** : 0173 (contrôles dans la base + Guardian « Pussycat »), 12/12 sur base jetable, retour arrière identique. GO nécessaire.
+- **Registre des séries et proposition** : `docs/administratif/NUMEROTATION_FACTURES.md`.
+- **Reste (lot F2)** :
+  - Import Studio : Word, Excel, photos ; OCR progressif ;
+  - commandes vocales facturation ;
+  - liens CRM, POS, Pay, Loyalty, pilotage ;
+  - modèles d'origine pour les autres pôles.

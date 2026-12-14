@@ -693,3 +693,7 @@ Utilisable depuis le téléphone aujourd'hui : la clôture de `go_p1` (compteur 
 - Production (données, sans migration) : 2 brouillons `facture` sans numéro (Odyssée 70,00 € ; BSH 20,00 € avec remise 4,00 €, **blocage sanitaire**). Aucun compteur consommé, aucun paiement, aucune écriture de caisse ou de stock. Originaux sur le Drive privé.
 - Série « BF » citée par la consigne : introuvable en base, dans le dépôt et sur le Drive connecté → validation suspendue à la décision de la fondatrice.
 - Branche : facture au modèle d'origine, contrôles avant validation, import d'anciennes factures PDF, Guardian « Pussycat ». Testé (unitaires + simulateur iPhone 13). **Non déployé.** Détails : `docs/checkpoints/factures.md`.
+
+## 14/12/2026 (soir) — Lot F1 facturation DÉPLOYÉ (GO de la fondatrice, code seul)
+- main 80df616, version servie vérifiée, 0 erreur d'exécution. Contrôles de validation appliqués par la route serveur ; contournement direct de la fonction possible tant que 0173 (proposée, testée) n'est pas appliquée.
+- Données : informations légales GENERAL corrigées ; pôle Éditions ; brouillon Bella'Food BF00004 (bloqué). Aucune facture émise, aucun paiement.
