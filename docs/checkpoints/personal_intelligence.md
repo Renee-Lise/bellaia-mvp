@@ -42,3 +42,11 @@ Dernière mise à jour : 15/12/2026. Consigne du 15/12 interrompue à « La civi
 - GO nécessaire pour 0169, 0170 et le déploiement.
 - Aucun appareil n'est abonné aux notifications push (0).
 - Canaux SMS et WhatsApp : aucune intégration, aucun abonnement. Rien à présenter comme fonctionnel.
+
+## Point d'arrêt du 14/12 (fin d'après-midi)
+- Sauvegarde COMPLÈTE lancée par Claude : exécution 49291540604, verdict COMPLET (232/232 tables, auth 26/26, 733 fichiers, 373 règles, 0 orphelin, 0 alerte ouverte), étiquette sauvegarde-2026-12-14-1305-complete.
+- 0171 v2 : 46/46 sur bellaia-test + retour arrière vérifié (commit 1fee16f). Autorisation spécifique requise pour la production.
+- L6 : lecture toujours discrète par raccourci (ab4f0f2), tests ajustés avec justification. Paquet lot-l6 (copie de main + 9 commits) : TS 0, unitaires OK, simulateur 15/15, 15/15, 12/12, 14/14, 13/13.
+- 0170 v3 : portée « detail » retirée de la contrainte. Re-test sur bellaia-test INTERROMPU (l'outil Supabase a demandé une confirmation restée sans réponse). À refaire avant production.
+- L5 : en production, le verrou des rôles est l'ancienne version (0134 non appliquée) ; « attribution sécurisée des rôles » exige l'autorisation de 0134 (elle modifie aussi les droits du personnel sur les profils, Elsa comprise). Restent : statuts de profil, comptes fictifs des tests.
+- NEXT : re-test 0170 sur bellaia-test → appliquer 0170 en production → pousser lot-l6 sur main → vérifier la version servie ; audit bellaia-mvp (lecture seule) ; contrôle du brief.
