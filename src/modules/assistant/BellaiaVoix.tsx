@@ -194,7 +194,7 @@ export default function BellaiaVoix({ onFermer, onPage, pagesConnues, prenom }: 
       if (i.type === "importer" && derniersFichiers.current.length) {
         const f = derniersFichiers.current; const pages = f.map(x => pageAtelier(x)).filter(Boolean) as string[];
         r = { texte: `${f.length} fichier${f.length > 1 ? "s" : ""} déposé${f.length > 1 ? "s" : ""} dans Import Studio et orienté${f.length > 1 ? "s" : ""}. Pour enregistrer l'original, ouvrez l'atelier proposé.`, propositions: [...new Set(pages)].filter(p => pagesConnues.includes(p)).map(p => ({ libelle: `Ouvrir l'atelier (${p})`, page: p })).concat(pagesConnues.includes("import_studio") ? [{ libelle: "Voir Import Studio", page: "import_studio" }] : []) };
-      } else r = await repondre(i, { lire: lecteurSupabase(), souvenirs: souvRef.current, pagesConnues, guardian: () => lireRapportGuardian() });
+      } else r = await repondre(i, { lire: lecteurSupabase(), souvenirs: souvRef.current, pagesConnues, guardian: () => lireRapportGuardian(), prenom });
       if (i.type === "idee" && i.texte) { const a = analyserIdee(i.texte); deposerDansBoite(localStorage, [{ ...a, id: uid(), ajoute: new Date().toISOString(), note: "Idée dictée à Bellaïa." }]); }
     } catch { r = { texte: "Une erreur m'empêche de répondre. Rien n'a été modifié.", etat: "erreur" }; }
     // Mémoire
