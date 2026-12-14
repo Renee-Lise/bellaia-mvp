@@ -78,7 +78,7 @@ export async function composerPiece(p: any, em: any) {
   if (logo) { const h = 54, w = Math.min(120, (logo.lp / logo.hp) * h); m.ops.push({ t: "image", x: M, y: M, w, h, img: logo }); xEm = M + w + 10; }
   const nomEm = em?.nom_commercial || em?.raison_sociale || "Mon entreprise";
   m.texte(xEm, M + 13, nomEm, 13, { gras: true, couleur: col });
-  const lignesEm = [em?.raison_sociale && em.raison_sociale !== nomEm ? em.raison_sociale + (em?.forme_juridique ? " · " + em.forme_juridique : "") : em?.forme_juridique, em?.adresse, [em?.code_postal, em?.ville].filter(Boolean).join(" "), em?.telephone ? "Tél. " + em.telephone : "", em?.email, em?.siret ? "SIRET " + em.siret : ""].filter(Boolean) as string[];
+  const lignesEm = [em?.raison_sociale && em.raison_sociale !== nomEm ? em.raison_sociale + (formeEnPlus(em) ? " · " + formeEnPlus(em) : "") : em?.forme_juridique, em?.adresse, [em?.code_postal, em?.ville].filter(Boolean).join(" "), em?.telephone ? "Tél. " + em.telephone : "", em?.email, em?.siret ? "SIRET " + em.siret : ""].filter(Boolean) as string[];
   lignesEm.forEach((l, i) => m.texte(xEm, M + 27 + i * 11, l, 8.5, { couleur: gris }));
   // Titre et numéro (à droite)
   if (d.titre) {
@@ -206,8 +206,14 @@ export async function composerPiece(p: any, em: any) {
   return m;
 }
 
+/** Forme juridique seulement si elle ne figure pas déjà dans la raison sociale (« Renée-Lise Vilosa — EI »). */
+function formeEnPlus(em: any): string {
+  const f = String(em?.forme_juridique || "").trim(); const r = String(em?.raison_sociale || "");
+  return f && !new RegExp(`(^|[^A-Za-z])${f.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^A-Za-z]|$)`).test(r) ? f : "";
+}
+
 function piedDePage(m: Mise, em: any) {
-  const legal = [em?.raison_sociale || em?.nom_commercial, em?.forme_juridique, em?.siret ? "SIRET " + em.siret : "", em?.rcs_rm, [em?.adresse, em?.code_postal, em?.ville].filter(Boolean).join(" ")].filter(Boolean).join(" · ");
+  const legal = [em?.raison_sociale || em?.nom_commercial, formeEnPlus(em), em?.siret ? "SIRET " + em.siret : "", em?.rcs_rm, [em?.adresse, em?.code_postal, em?.ville].filter(Boolean).join(" ")].filter(Boolean).join(" · ");
   m.pages.forEach((ops, i) => {
     ops.push({ t: "ligne", x1: M, y1: H - 38, x2: W - M, y2: H - 38, couleur: "#dddddd", ep: 0.5 });
     if (legal) ops.push({ t: "texte", x: W / 2 - mesurer(legal, 7, false) / 2, y: H - 26, s: legal, taille: 7, gras: false, couleur: "#888888" });

@@ -16,8 +16,9 @@ import StudioPacks from "./StudioPacks";
 import { sbSelect, sbInsert, sbUpdate, sbDelete, sbRpc, SB_URL, SB_KEY, jeton, partagerFichier, telecharger, slug, uploadStorage, compresserImage } from "../events/eventsAtelierLib";
 import { PIECES, defPiece, STATUTS, UNITES, calculerTotaux, totalLigne, euros, dateFr, normaliserLignes, MENTION_TVA_DEFAUT, PENALITES_DEFAUT, type Ligne, type TypePiece } from "./piecesTypes";
 import { miseEnPage, pdfPiece, dessinerPage, type MiseEnPage } from "./pdfPiece";
-import { controlesAvantValidation, peutValider, factureAuModeleOrigine, contenuIdentiqueALaSource } from "./factureModele";
+import { controlesAvantValidation, factureAuModeleOrigine, contenuIdentiqueALaSource } from "./factureModele";
 import ImportFacturesPdf from "./ImportFacturesPdf";
+import RegistreFactures from "./RegistreFactures";
 import { fichierPdf as fichierPdfPartage, nomFichierPdf, partagerPdf, libelleResultat, messageAccompagnement, lienEmail, copierTexte } from "@/lib/partageDocument";
 
 const SA = "system-ui, -apple-system, sans-serif";
@@ -25,7 +26,7 @@ const C = { card: "rgba(255,255,255,0.05)", ligne: "rgba(255,255,255,0.12)", tex
 const champ: React.CSSProperties = { background: "rgba(255,255,255,0.07)", border: `1px solid ${C.ligne}`, borderRadius: 10, padding: "9px 10px", color: "#fff", fontSize: 14, fontFamily: SA, outline: "none", width: "100%", boxSizing: "border-box", minHeight: 40 };
 const btn = (fort = false, couleur = C.or): React.CSSProperties => ({ minHeight: 40, padding: "8px 12px", borderRadius: 10, border: `1px solid ${fort ? couleur : C.ligne}`, background: fort ? `${couleur}22` : C.card, color: fort ? couleur : C.texte, fontSize: 13, fontWeight: 700, fontFamily: SA, cursor: "pointer", whiteSpace: "nowrap" });
 const lbl: React.CSSProperties = { fontSize: 11, fontWeight: 800, color: C.doux, textTransform: "uppercase", letterSpacing: 0.4 };
-const BU = [["GENERAL", "Général"], ["BSH", "Bella'Secret Home"], ["EVENTS", "Bella'Even's"], ["FOOD", "Bella'Food"], ["ODYSSEE", "Bella'Odyssée"], ["VILO", "Vilo'Assistance"], ["STRUCTURE", "Bella'Structure"], ["INVEST", "BellaInvest"]];
+const BU = [["GENERAL", "Bella’Studio (général)"], ["BSH", "Bella'Secret Home"], ["EVENTS", "Bella'Even's"], ["FOOD", "Bella'Food"], ["ODYSSEE", "Bella'Odyssée"], ["VILO", "Vilo'Assistance"], ["EDITIONS", "Bella'Studio Éditions"], ["STRUCTURE", "Bella'Structure"], ["INVEST", "BellaInvest"]];
 const aujourdhui = () => new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10); // heure de Cayenne
 const plusJours = (d: string, n: number) => { const x = new Date(d + "T12:00:00"); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10); };
 const COMPTABLES = ["facture", "facture_acompte", "avoir"];
@@ -58,7 +59,7 @@ function nouvellePiece(type: TypePiece, bu = "GENERAL", em?: any): any {
 }
 
 export default function AdministratifF() {
-  const [onglet, setOnglet] = useState<"docs" | "emetteurs" | "outils" | "packs">("docs");
+  const [onglet, setOnglet] = useState<"docs" | "registre" | "emetteurs" | "outils" | "packs">("docs");
   const [importer, setImporter] = useState(false);
   const [pieces, setPieces] = useState<any[]>([]);
   const [emetteurs, setEmetteurs] = useState<any[]>([]);
@@ -92,6 +93,7 @@ export default function AdministratifF() {
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
         <div style={{ fontSize: 17, fontWeight: 800, flex: "1 1 100%" }}>🧾 Administratif</div>
         <button style={btn(onglet === "docs")} onClick={() => setOnglet("docs")}>📄 Documents ({pieces.length})</button>
+        <button style={btn(onglet === "registre")} data-testid="admin-onglet-registre" onClick={() => setOnglet("registre")}>📒 Registre des factures</button>
         <button style={btn(onglet === "emetteurs")} onClick={() => setOnglet("emetteurs")}>⚙️ Mes informations légales</button>
         <button style={btn(onglet === "outils")} onClick={() => setOnglet("outils")}>🗂 Outils & déclarations</button>
         <button style={btn(onglet === "packs")} onClick={() => setOnglet("packs")}>🎨 Packs administratifs</button>
@@ -99,6 +101,7 @@ export default function AdministratifF() {
       {msg && <div style={{ fontSize: 13, color: msg.startsWith("⚠️") ? C.rouge : C.ok }}>{msg}</div>}
       {onglet === "emetteurs" && <Emetteurs emetteurs={emetteurs} setEmetteurs={setEmetteurs} />}
       {onglet === "outils" && <OutilsAdministratifs />}
+      {onglet === "registre" && <RegistreFactures pieces={pieces} noms={Object.fromEntries(BU)} />}
       {onglet === "packs" && <StudioPacks />}
       {onglet === "docs" && <>
         {emetteurs.length > 0 && !emetteurs.some(e => e.siret) && <div style={{ fontSize: 12, color: C.or, background: `${C.or}14`, border: `1px solid ${C.or}44`, borderRadius: 10, padding: 10 }}>ℹ️ Complète « Mes informations légales » (SIRET, adresse, IBAN, logo) : elles apparaissent automatiquement sur tous tes documents.</div>}
@@ -239,21 +242,31 @@ function Editeur({ piece, emetteurs, toutes, onFermer, onOuvrir }: any) {
   };
 
   const valider = async () => {
-    if (!peutValider(p, aujourdhui())) { setMsg("⚠️ Validation impossible : complétez d'abord les points signalés ci-dessous."); return; }
+    if (controles.some(c => c.bloquant)) { setMsg("⚠️ Validation impossible : complétez d'abord les points signalés ci-dessous."); return; }
     if (!confirm(`Valider et numéroter cette ${d.libelle.toLowerCase()} ?\nUne fois validée, son contenu ne pourra plus être modifié (correction = avoir).`)) return;
     const r = p.id && !modifie ? p : await enregistrer("Enregistré avant validation"); if (!r) return;
     try {
-      const n = await sbRpc<string>("bellaia_numeroter_piece", { p_id: r.id });
-      const [v] = await sbUpdate("bellaia_pieces", r.id, { historique: [...(r.historique || []), { le: new Date().toISOString(), action: `Validée n° ${n}` }] });
-      onOuvrir(v); setMsg(`✅ Validée : ${n}. Elle apparaît aussi dans le suivi des paiements (Factures).`);
+      // Contrôles et numérotation CÔTÉ SERVEUR (route /api/admin/pieces/valider) : le bouton n'est qu'un raccourci.
+      const rep = await fetch("/api/admin/pieces/valider", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${await jeton()}` }, body: JSON.stringify({ id: r.id }) });
+      const j = await rep.json().catch(() => ({}));
+      if (!rep.ok) { setMsg("⚠️ " + (j.error || "Validation refusée") + (Array.isArray(j.controles) ? " — " + j.controles.map((c: any) => c.message).join(" ") : "")); return; }
+      const [v] = await sbSelect("bellaia_pieces", `select=*&id=eq.${r.id}`);
+      onOuvrir(v || { ...r, numero: j.numero }); setMsg(`✅ Validée : ${j.numero}. Statut de règlement : non réglée tant que le paiement n'est pas confirmé.`);
     } catch (e: any) { setMsg("⚠️ " + messageErreur(e)); }
   };
 
-  const controles = COMPTABLES.includes(p.type) && !piece.numero ? controlesAvantValidation(p, aujourdhui()) : [];
+  const prefixe = ({ facture: "FAC", facture_acompte: "FAA", avoir: "AV" } as any)[p.type];
+  const derniereSerie = prefixe ? toutes.filter((x: any) => x.type === p.type && String(x.numero || "").startsWith(`${prefixe}-${String(p.date_document || "").slice(0, 4)}-`)).map((x: any) => String(x.date_document)).sort().pop() || null : null;
+  const controles = COMPTABLES.includes(p.type) && !piece.numero ? controlesAvantValidation(p, aujourdhui(), derniereSerie) : [];
+  const [opForm, setOpForm] = useState<{ date_remise: string; references_lots: string } | null>(null);
   const bloque = controles.some(c => c.bloquant);
-  const leverBlocage = () => {
-    if (!confirm("Lever le blocage sanitaire ?\nConfirmez avoir vérifié les références exactes, les lots et les alertes officielles (Guardian). Cette décision est enregistrée dans l'historique.")) return;
-    maj({ champs: { ...p.champs, blocage_sanitaire: false, blocage_leve: { le: new Date().toISOString(), par: "fondatrice" } }, historique: histo("Blocage sanitaire levé par la fondatrice (décision enregistrée)") });
+  const documenterOperation = () => {
+    if (!opForm) return;
+    if (!opForm.date_remise || opForm.date_remise > aujourdhui()) { setMsg("⚠️ La date de remise doit être passée : une remise future serait une nouvelle distribution, interdite."); return; }
+    if (!opForm.references_lots.trim()) { setMsg("⚠️ Indiquez la référence et le lot exacts vérifiés."); return; }
+    if (!confirm("Je confirme que ces produits ont DÉJÀ été remis à la date indiquée. Cette facture documente une opération passée : aucune nouvelle vente, aucun produit réactivé. La déclaration est enregistrée dans l'historique.")) return;
+    maj({ champs: { ...p.champs, operation_passee: { attestation: true, date_remise: opForm.date_remise, references_lots: opForm.references_lots.trim(), le: new Date().toISOString() } }, historique: histo(`Opération passée documentée : remise du ${dateFr(opForm.date_remise)} (références et lots : ${opForm.references_lots.trim()})`) });
+    setOpForm(null);
   };
   const modeleOrigine = async (f: File) => {
     setOccupe("Facture au modèle d'origine…");
@@ -357,7 +370,12 @@ function Editeur({ piece, emetteurs, toutes, onFermer, onOuvrir }: any) {
         <span style={lbl}>Avant validation</span>
         {controles.map(c => <div key={c.cle} style={{ fontSize: 13, color: c.bloquant ? C.rouge : C.or }}>{c.bloquant ? "⛔" : "ℹ️"} {c.message}</div>)}
         {controles.some(c => c.cle === "date") && <button style={{ ...btn(), alignSelf: "flex-start" }} data-testid="doc-date-aujourdhui" onClick={() => maj({ date_document: aujourdhui(), historique: histo(`Date d'émission fixée au ${dateFr(aujourdhui())} (brouillon d'origine : ${dateFr(p.champs?.import?.date_emission_source)})`) })}>📅 Mettre la date d'émission à aujourd'hui</button>}
-        {p.champs?.blocage_sanitaire && <button style={{ ...btn(), alignSelf: "flex-start" }} data-testid="doc-lever-blocage" onClick={leverBlocage}>Lever le blocage sanitaire (décision de la fondatrice)</button>}
+        {controles.some(c => c.cle === "sanitaire") && !opForm && <button style={{ ...btn(), alignSelf: "flex-start" }} data-testid="doc-operation-passee" onClick={() => setOpForm({ date_remise: "", references_lots: "" })}>Produits déjà remis : documenter l'opération passée</button>}
+        {opForm && <div data-testid="doc-operation-form" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+          <label style={{ display: "flex", flexDirection: "column", gap: 3 }}><span style={lbl}>Date de remise (passée)</span><input type="date" style={champ} max={aujourdhui()} value={opForm.date_remise} onChange={e => setOpForm({ ...opForm, date_remise: e.target.value })} /></label>
+          <label style={{ display: "flex", flexDirection: "column", gap: 3 }}><span style={lbl}>Référence et lot exacts vérifiés</span><input style={champ} value={opForm.references_lots} onChange={e => setOpForm({ ...opForm, references_lots: e.target.value })} placeholder="ex. réf. et n° de lot lus sur l'emballage" /></label>
+          <div style={{ display: "flex", gap: 6 }}><button style={btn(true)} data-testid="doc-operation-enregistrer" onClick={documenterOperation}>Enregistrer la déclaration</button><button style={btn()} onClick={() => setOpForm(null)}>Annuler</button></div>
+        </div>}
       </div>}
       {p.champs?.import?.gabarit && <div data-testid="doc-modele-origine" style={{ background: C.card, border: `1px solid ${C.ligne}`, borderRadius: 12, padding: 10, display: "flex", flexDirection: "column", gap: 6, fontSize: 13 }}>
         <span style={lbl}>Modèle d'origine ({p.champs.import.fichier})</span>
