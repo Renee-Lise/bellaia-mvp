@@ -67,6 +67,16 @@ const sc = k => bc.sections.find(x => x.cle === k);
 t('centre → brief : décision personnelle listée avec sa prochaine étape', sc('decisions').elements.some(e => /mots créoles — Donner un nom/.test(e.texte)));
 t('centre → brief : tâche de Claude dans « Ce que Claude prend en charge »', sc('claude').elements.some(e => /Connexion Canva/.test(e.texte)) && !sc('decisions').elements.some(e => /Canva/.test(e.texte)));
 t('centre → brief : tâche d\'un tiers jamais présentée comme décision', !sc('decisions').elements.some(e => /sanitaires/.test(e.texte)));
+// Correctif du 14/12 (premier brief réel : 81 « décisions » pour 31 réelles)
+const bd = B.composerBrief({ commandes: [], missions: [], pieces: [], stocks: [], reservations: [], agenda: [], actions: [
+  { cle: 'vdp_sanitaire', titre: 'Déclarations sanitaires', statut: 'a_faire', priorite: 2, decision: 'Faire vérifier auprès des services de l\'État', bloque: 'Publication' },
+  { cle: 'canva_connexion', titre: 'Connexion Canva', statut: 'a_faire', priorite: 2, decision: 'Texte obligatoire' },
+  { cle: 'creole_relecture', titre: 'Validation des mots créoles', statut: 'fait', priorite: 2, decision: 'Désigner la personne' },
+] }, maintenant);
+const sd = k => bd.sections.find(x => x.cle === k);
+t('champ « decision » rempli : une tâche de tiers ou de Claude n\'est pas une décision', !sd('decisions').elements.some(e => /sanitaires|Canva/.test(e.texte)));
+t('action « fait » jamais listée comme décision', !sd('decisions').elements.some(e => /créoles/.test(e.texte)));
+t('requête : seuls les statuts ouverts réels (a_faire, en_cours, reporte)', R.find(r => r.id === 'actions').query.includes('statut=in.(a_faire,en_cours,reporte)'));
 (async () => {
   const lu = await B.lireBrief(async (table) => { if (table === 'stocks') throw new Error('réseau'); return [{ x: 1 }]; }, maintenant);
   t('lecture en échec → null (illisible)', lu.stocks === null && Array.isArray(lu.commandes));
