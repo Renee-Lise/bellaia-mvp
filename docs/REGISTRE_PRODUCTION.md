@@ -714,4 +714,4 @@ Utilisable depuis le téléphone aujourd'hui : la clôture de `go_p1` (compteur 
   - rôle anonyme sans droit ;
   - Guardian « Pussycat » + miel ou chocolat détecté, « Miel de Guyane » non bloqué.
 - **Données** : 4 pièces, 0 numérotée, 0 compteur, 0 suivi ; 3 brouillons conservés. Catalogue : 0 produit existant concerné par l'extension Guardian.
-- **Sauvegarde après migration** : run 49421697668 (verdict ci-dessous).
+- **Sauvegarde après migration** : run 49421697668 — COMPLET (auth 26/26, politiques 375/375, 0 orphelin).
