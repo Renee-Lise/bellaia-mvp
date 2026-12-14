@@ -17,7 +17,7 @@
 ## 14/12/2026 (nuit) : correctifs de la recette iPhone, cahier GS-CP sur bellaia-test
 
 - **P0 Atelier pédagogique** (« column editions_ressources.titre does not exist ») : cause = l'écran lit les colonnes de 0159, non appliquée en production. Correctif sans migration : lecture des ressources existantes (colonnes 0109) en lecture seule, annoncée ; panne = « indisponible », jamais de zéros. Simulateur 5/5 (reproduction de l'erreur réelle), non-régression 59/59. **Lot « correctifs 1 » (atelier + salutations) prêt et testé sur `main` + lot ; déploiement en attente d'accord explicite** (poussée bloquée par la règle d'autorisation). Correction complète : GO 0159.
-- **0172 sur bellaia-test** : appliquée (2 passages, procédure privée « migrations »). Import des 117 fiches : procédure privée « gscp » (branche de travail du dépôt privé, fichier d'import privé avec corrigés).
+- **0172 sur bellaia-test** : appliquée (2 passages, procédure privée « migrations »). Import des 117 fiches : procédure privée « gscp » (exécution 49359113066) — 2 passages OK, **117 fiches (117 identifiants distincts, toutes en brouillon), 200 exercices, 200 corrigés, collection en brouillon** ; corrigés illisibles depuis le navigateur (authenticated/anon : non/non). Fichiers PDF pas encore déposés dans le compartiment privé de test.
 - **Alphabet GS-CP** : procédé de caviardage réel + illustration vectorielle originale ; pilote 6/26 (A, B, C, K, L, S), mot non extractible 6/6 ; 20 illustrations à produire après validation du style.
 
 ## 14/12/2026 (soirée) : mises en production 0134, 0171 v2, 0170 + L6 (GO de la fondatrice)
