@@ -14,6 +14,46 @@
 
 **Production :** migrations appliquées depuis 0128 : **0134a (02/12/2026, sur accord)** et **0129 (10/12/2026, sur GO de la fondatrice)**. Les migrations 0130 à 0159 sont préparées, non appliquées. Condition préalable : une sauvegarde complète **restaurée** avec le verdict « COMPLET » — **obtenu le 02/12/2026** (dépôt privé `bellaia-sauvegardes`, exécution 46804303025 ; détail `docs/checkpoints/sauvegarde.md`). Restent avant les migrations générales : étape 5 bis et accord de la fondatrice.
 
+## 14/12/2026 (suite) : BSH Edit, Print Studio v2.1, Bellaïa Identity, raccourcis iOS
+
+**BSH Edit (production, données ; aucune publication).**
+- Nouvelle autonome 18+ importée en brouillon privé, œuvre distincte et non rattachée à la saga. Identifiant `247422b4-81b2-4e1b-9d6d-16a557de8715`. Statut brouillon, `prive = true`, adulte.
+- Chapitres reçus : 1 à 9 et 11 à 13, soit 10 592 mots.
+- Chapitre 11 : la version longue est retenue, la version courte reste dans l'historique (version 1).
+- Chapitres 12 et 13 : versions reçues. Les versions longues ont été annoncées mais pas transmises.
+- **Chapitre 10 non transmis** : emplacement vide, rien n'a été écrit à la place de l'autrice.
+- Texte conservé hors du dépôt (base uniquement).
+
+**Print Studio v2.1 (branche) : préimpression.**
+- PDF aux dimensions exactes avec TrimBox (format fini) et BleedBox (fond perdu 3 mm). Exemples : sceau 82 × 82 mm, coupe 60 mm ; carte 107 × 77 mm, coupe 85 × 55 mm.
+- PNG à 300 dpi inscrit dans le fichier.
+- Stickers ronds : fond perdu circulaire et tracé de coupe circulaire. Fichier de découpe séparé par planche, en SVG magenta.
+- Dernière planche complétée : la page 2 de Signature passe de 4 à 13 stickers.
+- Lisibilité mesurée en points : bloquant sous 5 pt, à revoir sous 7 pt. **133 supports sur 140 ont du texte sous 7 pt (4,5 à 6 pt)** : refonte V3 nécessaire.
+- Échantillon déposé sur le Drive privé, dossier « v2.1 — contrôle préimpression ».
+
+**Bellaïa Identity (branche ; audit de production en lecture seule).**
+- 14 comptes, tous avec un profil : 6 complets, 5 sans prénom, 6 sans nom, 7 sans téléphone, 13 sans date de naissance, 1 e-mail non confirmé.
+- Comptes incomplets : uniquement des rôles cliente. La fondatrice et les 2 partenaires sont complets.
+- Causes :
+  1. l'inscription acceptait un prénom et un nom vides ;
+  2. le déclencheur `handle_new_user` ne recopiait pas la date de naissance (8 dates saisies perdues) ;
+  3. l'insertion de profil de la route d'inscription entrait en conflit avec le déclencheur.
+- Correctifs sur la branche :
+  - prénom et nom exigés à l'inscription, téléphone au format international (outre-mer reconnu) ;
+  - mise à jour du profil au lieu d'une insertion ;
+  - écran de complétion à la connexion, avec le même identifiant et aucune donnée perdue ;
+  - affichage « Profil à compléter · #identifiant ».
+- Une date de naissance déclarée ne vaut jamais vérification de majorité.
+- **0169 préparée** (déclencheur, plus rattrapage tracé des 8 dates). Testée sur bellaia-test, retour arrière compris. **Non appliquée.**
+- Tests : 31/31 unitaires et 10/10 sur simulateur iPhone 13.
+
+**Brief et raccourcis iOS.**
+- Réglage de production `heure_matin` passé de 8 à 7 (14/12, 03 h 56 UTC), pour que le brief soit prêt à 8 h 30. Il se modifie dans les Réglages du brief.
+- Routes `/api/assistant/appareils` et `/api/assistant/raccourci` (branche) : jeton d'appareil affiché une fois, empreinte seule stockée, lecture seule, 90 jours au plus, révocable.
+- **0170 préparée**, testée sur bellaia-test avec retour arrière. **Non appliquée.**
+- Mode d'emploi : `docs/assistant/RACCOURCIS_IOS.md`. Aucun test sur iPhone physique.
+
 ## 14/12/2026 : premières exécutions réelles du brief, correctif des décisions (branche)
 
 **Brief automatique côté serveur : opérationnel en production (contrôle du 14/12 en lecture seule).**
