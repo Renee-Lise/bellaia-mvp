@@ -33,4 +33,10 @@ t('discret : aucun nom ni montant, seulement les comptes', !/Dupont|45 €/.test
 x = R.texteOral(brief, { maintenant: now, perime: true }); t('brief de la veille signalé comme tel', /pas encore prêt/.test(x));
 t('annonce discrète : nature + pôle, sans détail', R.annonceEvenement({ categorie: 'commande', pole: "Bella'Food", prenom: 'Renée-Lise' }) === "Renée-Lise, vous avez reçu une nouvelle commande (Bella'Food). Ouvrez Bellaïa pour le détail.");
 
+t('six raccourcis distincts', R.RACCOURCIS.length === 6 && R.RACCOURCIS.map(r => r.nom).join('|') === 'Bellaïa — Conversation|Bellaïa — Brief du matin|Bellaïa — Toutes mes notifications|Bellaïa — Nouvelles commandes|Bellaïa — Mes priorités|Bellaïa — Bilan du soir');
+t('portées : priorités → actions, soir → brief, inconnue → null', R.porteeDe('priorites') === 'actions' && R.porteeDe('soir') === 'brief' && R.porteeDe('commandes') === 'commandes' && R.porteeDe('supprimer') === null);
+t('détail d\'une rubrique', /1\. Commande de Mme Dupont/.test(R.texteRubrique(brief, 'commandes')) && /indisponibles/.test(R.texteRubrique(brief, 'stocks')));
+t('détail discret : compte seulement', !/Dupont/.test(R.texteRubrique(brief, 'commandes', { discret: true })));
+t('liste : lecture impossible dite, jamais « rien »', /lecture impossible/.test(R.texteListe('Notifications', null)) && /rien de nouveau/.test(R.texteListe('Notifications', [])));
+t('liste discrète : nombre seulement', R.texteListe('Commandes', ['BF-1 Mme X 40 €'], { discret: true }) === 'Commandes : 1 élément. Détail disponible dans Bellaïa.');
 console.log(`raccourcis : ${ok}/${n}`); process.exit(ok === n ? 0 : 1);

@@ -49,7 +49,7 @@ export function heureParlee(d: Date): string {
 const salutation = (d: Date) => { const h = new Date(d.getTime() + DECALAGE).getUTCHours(); return h < 18 ? "Bonjour" : "Bonsoir"; };
 
 /** Sections qui portent des détails sensibles : en mode discret, seul leur nombre est annoncé. */
-const SENSIBLES = new Set(["rendez_vous", "commandes", "decisions", "retards", "echeances", "missions", "opportunites"]);
+const SENSIBLES = new Set(["nouveautes", "rendez_vous", "commandes", "decisions", "retards", "echeances", "missions", "opportunites"]);
 const nombre = (n: number, s: string, p = s + "s") => `${n} ${n > 1 ? p : s}`;
 
 /**
@@ -85,4 +85,37 @@ export function annonceEvenement(e: { categorie: string; pole?: string | null; p
   const quoi = libelles[e.categorie] || "un nouvel événement";
   const pole = e.pole ? ` (${e.pole})` : "";
   return `${e.prenom ? e.prenom + ", vous avez reçu" : "Vous avez reçu"} ${quoi}${pole}.${discret ? " Ouvrez Bellaïa pour le détail." : ""}`;
+}
+
+/** Les six raccourcis proposés : nom affiché, demande envoyée à la route, portée exigée. */
+export const RACCOURCIS: { cle: string; nom: string; q: string | null; portee: Portee | null; description: string }[] = [
+  { cle: "conversation", nom: "Bellaïa — Conversation", q: null, portee: null, description: "Ouvre Bellaïa Voice (/voix) pour parler avec Bellaïa, au premier plan." },
+  { cle: "brief", nom: "Bellaïa — Brief du matin", q: "brief", portee: "brief", description: "Lit le brief du jour (préparé vers 7 h, ou à la demande)." },
+  { cle: "notifications", nom: "Bellaïa — Toutes mes notifications", q: "notifications", portee: "notifications", description: "Lit les notifications non lues." },
+  { cle: "commandes", nom: "Bellaïa — Nouvelles commandes", q: "commandes", portee: "commandes", description: "Lit les commandes en cours, les plus récentes d'abord." },
+  { cle: "priorites", nom: "Bellaïa — Mes priorités", q: "priorites", portee: "actions", description: "Lit les décisions urgentes ou bloquées." },
+  { cle: "soir", nom: "Bellaïa — Bilan du soir", q: "soir", portee: "brief", description: "Lit le récapitulatif du soir s'il est activé." },
+];
+/** Portée exigée par une demande de la route (« priorites » relève des actions, « soir » du brief). */
+export function porteeDe(q: string): Portee | null {
+  const r = RACCOURCIS.find(x => x.q === q); return r ? r.portee : (PORTEES as readonly string[]).includes(q) ? (q as Portee) : null;
+}
+
+/** Détail d'une seule rubrique du brief (« Bellaïa, dis-m'en plus sur les commandes »). */
+export function texteRubrique(b: Brief, cle: string, o: { discret?: boolean } = {}): string {
+  const s = (b.sections as Section[]).find(x => x.cle === cle);
+  if (!s) return "Je ne connais pas cette rubrique du brief.";
+  if (s.etat === "indisponible") return `${s.titre} : données indisponibles pour le moment.`;
+  if (!s.elements.length) return `${s.titre} : rien à signaler.`;
+  if (o.discret && SENSIBLES.has(s.cle)) return `${s.titre} : ${nombre(s.elements.length, "élément")}. Détail disponible dans Bellaïa.`;
+  return `${s.titre} :\n` + s.elements.map((e, i) => `${i + 1}. ${e.texte.replace(/\s+/g, " ").trim()}`).join("\n");
+}
+
+/** Liste générique lue à voix haute ; discret = nombre seulement. Lecture impossible = dite telle quelle. */
+export function texteListe(titre: string, lignes: string[] | null, o: { discret?: boolean; vide?: string; max?: number } = {}): string {
+  if (lignes === null) return `${titre} : lecture impossible pour le moment. Rien n'est inventé ; réessayez plus tard.`;
+  if (!lignes.length) return o.vide || `${titre} : rien de nouveau.`;
+  if (o.discret) return `${titre} : ${nombre(lignes.length, "élément")}. Détail disponible dans Bellaïa.`;
+  const max = o.max ?? 8; const l = lignes.slice(0, max);
+  return `${titre} : ${nombre(lignes.length, "élément")}.\n` + l.map((x, i) => `${i + 1}. ${x}`).join("\n") + (lignes.length > max ? `\nEt ${nombre(lignes.length - max, "autre")}.` : "");
 }
