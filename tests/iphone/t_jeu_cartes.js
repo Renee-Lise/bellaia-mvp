@@ -13,7 +13,8 @@ const jwt = sub => { const b = o => Buffer.from(JSON.stringify(o)).toString('bas
   const cliquer = (p, re) => p.evaluate(src => { const r = new RegExp(src); const e = [...document.querySelectorAll('button')].find(x => r.test((x.textContent || '').trim())); if (e) { e.scrollIntoView(); e.click(); return true; } return false; }, re.source);
   const { p, err, ecritures } = await page('fondatrice'); const texte = () => p.evaluate(() => document.body.innerText);
   await p.waitForSelector('text=Centre de direction', { timeout: 90000 });
-  await cliquer(p, /^📚\s*Éditions$/); await p.waitForTimeout(1200); await cliquer(p, /^Mo Ti-Péyi$/); await p.waitForTimeout(2000);
+  // Navigation Signature (déc. 2026) : Mo Ti-Péyi s'ouvre par son identifiant de page (l'ancien bouton « 📚 Éditions » n'existe plus).
+  await p.evaluate(() => localStorage.setItem('bellaia-nav', JSON.stringify({ 'f:fondatrice': { v: 'motipy', t: Date.now() } }))); await p.reload({ waitUntil: 'networkidle' }); await p.addStyleTag({ content: 'nextjs-portal{display:none!important}' }); await p.waitForTimeout(2500);
   ok('01 onglet « Jeu de cartes (prototype) » présent dans Mo Ti-Péyi', await cliquer(p, /Jeu de cartes \(prototype\)$/));
   await p.waitForSelector('[aria-label="Plateau"]', { timeout: 60000 }); await p.waitForTimeout(500);
   ok('02 bandeau « Prototype … non visible des familles »', /Prototype/.test(await texte()) && /Non visible des familles/.test(await texte()));
@@ -52,6 +53,15 @@ const jwt = sub => { const b = o => Buffer.from(JSON.stringify(o)).toString('bas
   ok('12 cartes adaptées au niveau : pas de flèches en CP', t === 0);
   const tailles = await p.evaluate(() => [...document.querySelectorAll('[aria-label="Cartes disponibles"] button')].map(x => x.getBoundingClientRect()).every(r => r.width >= 44 && r.height >= 44));
   ok('13 cartes tactiles ≥ 44 px', tailles);
+  const illus = await p.evaluate(() => document.querySelectorAll('[aria-label="Cartes disponibles"] svg[data-carte]').length);
+  ok('13b cartes illustrées de la série 1 (plus d\'émojis) dans les boutons et le plateau', illus >= 3 && await p.locator('[aria-label="Plateau"] svg[aria-label="Ti-Colibri"]').count() === 1 && !/🐦|🛖|🪵/.test(await p.locator('[aria-label="Plateau"]').innerText()));
+  await p.click('[data-test="motipy-vue-cartes"]'); await p.waitForSelector('[data-test="motipy-galerie"]');
+  ok('13c galerie : 14 cartes + dos ; avancement « 14 cartes créées · objectif 960 » ; familles à créer signalées', await p.locator('[data-test="motipy-cartes"] svg[data-carte]').count() === 14 && /14 cartes créées · objectif 960/.test(await p.locator('[data-test="motipy-avancement"]').innerText()) && (await p.locator('[data-test="motipy-avancement"]').innerText()).split('À créer').length === 4);
+  await p.screenshot({ path: `${out}/jeu_galerie_cartes.png` });
+  const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 20000 }), p.click('[data-test="motipy-planche"]')]);
+  const chemin = `${out}/planche_motipy.pdf`; await dl.saveAs(chemin); const octets = require('fs').readFileSync(chemin);
+  ok('13d planche A4 téléchargée depuis l\'écran : vrai PDF de 4 pages', dl.suggestedFilename() === 'MoTiPeyi_cartes_serie1_A4.pdf' && octets.slice(0, 5).toString() === '%PDF-' && (await require('pdf-lib').PDFDocument.load(octets)).getPageCount() === 4);
+  await p.click('[data-test="motipy-vue-jouer"]');
   ok('14 aucune écriture en base ou dans le stockage', ecritures.length === 0);
   ok('15 fondatrice : aucune erreur JavaScript', err.length === 0);
   const c = await page('cliente');
