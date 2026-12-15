@@ -1,4 +1,6 @@
 // P0 iPhone : « Erreur capturée — Script error. (fichier: ?:?) » en appuyant sur Partager.
+// Lancement : JOURNAL_SERVEUR=<journal de next start> node tests/iphone/t_erreurs_partage.js — les incidents partent par envoi
+// en arrière-plan (sendBeacon), invisible pour l'écouteur de requêtes du navigateur : sans ce journal, un faux échec apparaît (constat du 15/12).
 // SIMULATEUR Chromium iPhone 13 (PAS un iPhone réel ; la feuille de partage d'iOS n'existe pas dans Chromium).
 // Reproduction fidèle de la cause : un script servi par une AUTRE origine lève une erreur ; le navigateur la masque
 // en « Script error. » sans fichier, exactement comme les scripts injectés par Safari. Le menu Partager est simulé

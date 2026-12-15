@@ -175,7 +175,9 @@ export function comprendre(phrase: string): Intention {
   for (const [re, motif, ouvrir] of SENSIBLE) if (re.test(s) && !/\b(prepare|brouillon|montre|combien|liste)\b/.test(s)) return { type: "sensible", motif, ouvrir };
   // Centre des actions (12/12/2026) : « traite toutes les tâches que tu peux gérer… et présente-moi celles qui nécessitent
   // mon intervention » → tri en 5 catégories, lecture seule ; aucune tâche n'est exécutée ni clôturée par la voix.
-  if (/\btrait\w* (toutes )?(les )?taches\b|\btaches? que tu peux (gerer|traiter)\b|\bnecessit\w* mon intervention\b|\bcentre des actions\b/.test(s))
+  // (15/12) « nécessitent mon intervention » seul reste une question Guardian (opérations + actions requises) ;
+  // le Centre des actions répond quand on lui demande de TRIER/TRAITER les tâches.
+  if (/\btrait\w* (toutes )?(les )?taches\b|\btaches? que tu peux (gerer|traiter)\b|\bcentre des actions\b/.test(s))
     return { type: "consulter", titre: "Centre des actions", questions: ["Centre des actions"], ouvrir: { page: "actions", libelle: "Centre des actions" } };
   // Print Studio (14/12/2026) : « prépare-moi les stickers BSH pour mes coffrets », « crée une planche A4 de mes étiquettes de jus
   // de pitaya »… → ouvre Print Studio sur la bonne entreprise. Rien n'est imprimé ni commandé par la voix.
