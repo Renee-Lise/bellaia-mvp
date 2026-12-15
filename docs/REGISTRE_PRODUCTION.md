@@ -14,6 +14,16 @@
 
 **Production :** migrations appliquées depuis 0128 : **0134a (02/12/2026, sur accord)** et **0129 (10/12/2026, sur GO de la fondatrice)**. Les migrations 0130 à 0159 sont préparées, non appliquées. Condition préalable : une sauvegarde complète **restaurée** avec le verdict « COMPLET » — **obtenu le 02/12/2026** (dépôt privé `bellaia-sauvegardes`, exécution 46804303025 ; détail `docs/checkpoints/sauvegarde.md`). Restent avant les migrations générales : étape 5 bis et accord de la fondatrice.
 
+## 15/12/2026 (après F3) : priorité 1, livrables Identity / CRM / notifications / voix (branche, non déployés)
+
+| Livrable | Statut | Preuves |
+|---|---|---|
+| Voix : conversation continue (détaille, continue, répète, commence par…, et les stocks ?), fil de 10 min sur l'écran seulement ; « non compris » ≠ panne, sans message de budget | **Testé (unitaires + simulateur)** | conversation 42/42, intentions 46/46 ; simulateur 11/11 ; non-régression voix 21/21, Signature 23/23, facture vocale 6/6 |
+| CRM : onglet 360° (documents émis/réglés/reste, brouillons à part, commandes, rendez-vous, rôles liés), aucune fusion, « à vérifier » si nom seul | **Testé (unitaires + simulateur)** | 21/21 ; simulateur 12/12 |
+| Centre universel des notifications (alertes, devis, candidatures, paiements non encaissés, comptes à compléter), priorité et pôle avec motif, « lue » seulement si le serveur confirme | **Testé (unitaires + simulateur)**, sans migration | 22/22 ; simulateur 15/15 |
+| Lot P1-A (les trois ci-dessus) | **Prêt, GO demandé** (code seul) | `docs/deploiement/LOT_P1A.md` ; paquet `lot-p1a` (main + 4 commits), tsc 0 |
+| Identity L5 + 0169 | Prêt, **validation distincte requise** (lot P1-B) | 0169 testée sur bellaia-test avec retour arrière |
+
 ## 14/12/2026 (nuit) : correctifs de la recette iPhone, cahier GS-CP sur bellaia-test
 
 - **P0 Atelier pédagogique** (« column editions_ressources.titre does not exist ») : cause = l'écran lit les colonnes de 0159, non appliquée en production. Correctif sans migration : lecture des ressources existantes (colonnes 0109) en lecture seule, annoncée ; panne = « indisponible », jamais de zéros. Simulateur 5/5 (reproduction de l'erreur réelle), non-régression 59/59. **Lot « correctifs 1 » (atelier + salutations) prêt et testé sur `main` + lot ; déploiement en attente d'accord explicite** (poussée bloquée par la règle d'autorisation). Correction complète : GO 0159.
