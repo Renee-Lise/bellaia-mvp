@@ -14,6 +14,19 @@
 
 **Production :** migrations appliquées depuis 0128 : **0134a (02/12/2026, sur accord)** et **0129 (10/12/2026, sur GO de la fondatrice)**. Les migrations 0130 à 0159 sont préparées, non appliquées. Condition préalable : une sauvegarde complète **restaurée** avec le verdict « COMPLET » — **obtenu le 02/12/2026** (dépôt privé `bellaia-sauvegardes`, exécution 46804303025 ; détail `docs/checkpoints/sauvegarde.md`). Restent avant les migrations générales : étape 5 bis et accord de la fondatrice.
 
+## 15/12/2026 (après-midi) : mises en production P1-A, D1, 0174, 0169 (GO de la fondatrice)
+
+| Élément | Décision | Exécution et preuves |
+|---|---|---|
+| Sauvegarde avant 0174 | — | exécution 49519492757 : **COMPLET** (233/233 tables, auth 26/26, 0 orphelin, 375/375 politiques ; erreurs de restauration toutes attendues) |
+| **P1-A** (conversation contextuelle, CRM 360°, centre des notifications) + **D1** (liaison Identity–CRM–Documents, statuts, écran iPhone) | GO PRODUCTION (code) | `main` 3aff650 → **097e54b**, `/api/version` = 097e54b, 0 erreur d'exécution. Paquet : tsc 0, 14 suites unitaires, build, 9 suites simulateur vertes. Correctif avant poussée : la route `/api/admin/clients` dépendait d'un module GS-CP non déployé (rendue autonome). Retour arrière : dpl_6XKUgiqfER3w9NX2KPWiwYzwPoxU (F3) |
+| Route `/api/admin/clients` en conditions réelles | Vérification demandée par la fondatrice | Droits de lecture de la fondatrice vérifiés en production (fiche, compte lié, comptes clients, documents) ; clé serveur présente (nom seulement). **Appel réel authentifié : en attente de la première utilisation** par la fondatrice ; preuve par la trace anonyme `[admin/clients] coordonnees` (noms de champs seulement) dans le journal Vercel (conservé 1 h) |
+| **D1 complément** : fiche CRM modifiée → brouillons liés complétés, divergence confirmée, émis intacts | GO D1 (même périmètre, demandé au point 4) | `main` → **62c5794**, servi, 0 erreur. Coordonnées 34/34, CRM 18/18, Documents 17/17, factures 21/21, notifications 15/15 |
+| **0174** garde de statut comptable | GO conditionnel | Appliquée. Contrôle annulé 8/8 : brouillon→validé/payé refusés, insertion « validé » sans numéro refusée, enregistrement normal accepté, numéro manuel refusé (0173), moteur 0173 → FAC + « valide », numérotée→brouillon refusé, coordonnées d'une facture émise figées (0108). Empreinte des 4 documents identique avant/après, 0 compteur créé, fonction de numérotation inchangée (fd1567…), 0 résidu |
+| Sauvegarde après 0174 (= avant 0169) | — | exécution 49534254200 : **COMPLET** (233/233, 26/26, 0 orphelin, 375/375) |
+| **0169 v2** Identity | GO conditionnel | Ajout testé : date de naissance d'un âge VÉRIFIÉ modifiable par la fondatrice seule. bellaia-test (annulé) : inscription fidèle (âge non vérifié), garde, rôle « fondatrice » impossible, auto-déclaration de majorité sans effet, retour arrière avec verrou 0134 conservé. Production : empreintes identifiants/rôles/statuts/âge vérifié/adhésion **identiques**, noms et téléphones identiques, **8 dates déclarées rattrapées et tracées** (13 → 5 sans date, aucune inventée), âge vérifié inchangé (1), trace illisible par l'application |
+| Sauvegarde après 0169 | — | exécution 49536994305 (en cours au moment de l'écriture) |
+
 ## 15/12/2026 (soir) : liaison Identity ↔ CRM ↔ Documents & factures (recette iPhone de la fondatrice)
 
 | Élément | Statut | Preuves |
