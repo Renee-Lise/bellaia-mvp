@@ -18,3 +18,11 @@
 - **Livrables** (`docs/jeux/captures/motipy_serie1/`) : `planche_motipy.pdf` et captures.
 - **Écart connu** : la tuile « 0/960 Cartes » du tableau Mo Ti-Péyi compte les fiches de `bellaia_documents`, pas les cartes de la série 1. Correction de libellé proposée : « 14 créées (série 1) · objectif 960 ».
 - **Prochaine action** : livrables suivants, à savoir l'atelier pédagogique, les PDF et illustrations des collections, Ti-Code Péyi et BSH.
+
+## 15/12/2026 (soir) — Mo Ti-Péyi série 2 + compteur à 6 étapes (branche)
+- Moteur `motipyJeu.ts` : 4 nouvelles mécaniques. **Reculer** (sans se retourner), **demi-tour**, **si fruit**, **répète jusqu'au carbet** (boucle conditionnelle, arrêt sûr si la boucle ne fait pas avancer).
+- 3 défis CP en brouillon (cp-4 à cp-6). La limite de cartes de chacun oblige à utiliser la nouvelle carte, ce que les tests prouvent.
+- 4 cartes S2 avec dessins vectoriels originaux. Total : **18 cartes**, sans doublon de commande.
+- Compteur en 6 étapes : créées 18, illustrées 18, intégrées 18, testées 18, **validées 0**, **publiées 0**. Ces deux dernières ne bougent que sur décision de la fondatrice.
+- Tableau de bord Mo Ti-Péyi : la tuile « 0/960 » compte désormais les cartes du jeu. Les fiches en base sont affichées à part.
+- Tests : moteur 31/31, cartes 18/18, catalogue 12/12, simulateur t_jeu_cartes 22/22. Planche A4 : 2 recto + 2 verso.

@@ -17,7 +17,11 @@ export type Carte =
   | { t: "avancer" } | { t: "gauche" } | { t: "droite" }   // Déplacements (CP)
   | { t: "ramasser" }                             // Actions
   | { t: "repeter"; n: number; corps: Carte[] }   // Boucles
-  | { t: "si_obstacle"; alors: Carte[]; sinon: Carte[] }; // Conditions
+  | { t: "si_obstacle"; alors: Carte[]; sinon: Carte[] } // Conditions
+  // Série 2 (15/12/2026) : marche arrière, demi-tour, condition sur la case, boucle « jusqu'au carbet »
+  | { t: "reculer" } | { t: "demi_tour" }
+  | { t: "si_fruit"; alors: Carte[] }
+  | { t: "jusqu_arrivee"; corps: Carte[] };
 export type Defi = {
   id: string; niveau: Niveau; titre: string; consigne: string;
   taille: { l: number; h: number }; depart: Pos; dir: Dir; arrivee: Pos;
@@ -37,7 +41,7 @@ export const MAX_PAS = 200;
 
 /** Nombre de cartes posées (une boucle compte 1 + son contenu, comme sur la table). */
 export function compterCartes(p: Carte[]): number {
-  return p.reduce((n, c) => n + 1 + (c.t === "repeter" ? compterCartes(c.corps) : c.t === "si_obstacle" ? compterCartes(c.alors) + compterCartes(c.sinon) : 0), 0);
+  return p.reduce((n, c) => n + 1 + (c.t === "repeter" || c.t === "jusqu_arrivee" ? compterCartes(c.corps) : c.t === "si_obstacle" ? compterCartes(c.alors) + compterCartes(c.sinon) : c.t === "si_fruit" ? compterCartes(c.alors) : 0), 0);
 }
 
 export function executer(defi: Defi, programme: Carte[]): Resultat {
@@ -50,11 +54,11 @@ export function executer(defi: Defi, programme: Carte[]): Resultat {
   const devant = (): Pos => ({ x: e.pos.x + VECT[e.dir].x, y: e.pos.y + VECT[e.dir].y });
   const bloque = (p: Pos) => obst.has(cle(p)) || p.x < 0 || p.y < 0 || p.x >= defi.taille.l || p.y >= defi.taille.h;
   let erreur: Resultat | null = null;
-  const bouger = (d: Dir) => {
+  const bouger = (d: Dir, garderDir?: Dir) => {
     const v = VECT[d]; const n = { x: e.pos.x + v.x, y: e.pos.y + v.y };
     if (n.x < 0 || n.y < 0 || n.x >= defi.taille.l || n.y >= defi.taille.h) { erreur = fin("hors_plateau", "Ti-Colibri sort du plateau."); return; }
     if (obst.has(cle(n))) { erreur = fin("obstacle", "Ti-Colibri se cogne contre un obstacle."); return; }
-    e = { ...e, pos: n, dir: d, pas: e.pas + 1 };
+    e = { ...e, pos: n, dir: garderDir || d, pas: e.pas + 1 };
     trace.push({ ...e, pos: { ...e.pos }, fruits: [...e.fruits] });
   };
   const jouer = (liste: Carte[]) => {
@@ -73,6 +77,17 @@ export function executer(defi: Defi, programme: Carte[]): Resultat {
         }
         case "repeter": for (let i = 0; i < Math.max(0, Math.min(c.n, 10)); i++) jouer(c.corps); break;
         case "si_obstacle": jouer(bloque(devant()) ? c.alors : c.sinon); break;
+        case "reculer": bouger(DROITE[DROITE[e.dir]], e.dir); break;   // recule d'une case sans se retourner
+        case "demi_tour": e = { ...e, dir: DROITE[DROITE[e.dir]], pas: e.pas + 1 }; trace.push({ ...e, pos: { ...e.pos }, fruits: [...e.fruits] }); break;
+        case "si_fruit": { const k = cle(e.pos); if (fruitsDefi.has(k) && !e.fruits.includes(k)) jouer(c.alors); break; }
+        case "jusqu_arrivee": {
+          let tours = 0;
+          while (!erreur && !(e.pos.x === defi.arrivee.x && e.pos.y === defi.arrivee.y)) {
+            if (++tours > 50 || !c.corps.length) { erreur = fin("trop_long", "La boucle ne mène pas au carbet."); break; }
+            const avant = e.pas; jouer(c.corps); if (e.pas === avant) { erreur = fin("trop_long", "La boucle ne fait pas avancer Ti-Colibri."); break; }
+          }
+          break;
+        }
       }
     }
   };
@@ -88,7 +103,7 @@ export function solutionMinimale(defi: Defi): Carte[] | null {
   const simples: Carte[] = [];
   for (const t of defi.cartes) {
     if (t === "fleche") (["N", "E", "S", "O"] as Dir[]).forEach(d => simples.push({ t: "fleche", d }));
-    else if (t === "avancer" || t === "gauche" || t === "droite" || t === "ramasser") simples.push({ t } as Carte);
+    else if (t === "avancer" || t === "gauche" || t === "droite" || t === "ramasser" || t === "reculer" || t === "demi_tour") simples.push({ t } as Carte);
   }
   const fruits = (defi.fruits || []).map(cle);
   type Noeud = { pos: Pos; dir: Dir; f: string[]; prog: Carte[] };
@@ -102,6 +117,9 @@ export function solutionMinimale(defi: Defi): Carte[] | null {
       let pos = n.pos, dir = n.dir, f = n.f;
       if (c.t === "fleche" || c.t === "avancer") { const d = c.t === "fleche" ? c.d : dir; const p = { x: pos.x + VECT[d].x, y: pos.y + VECT[d].y };
         if (p.x < 0 || p.y < 0 || p.x >= defi.taille.l || p.y >= defi.taille.h || obst.has(cle(p))) continue; pos = p; dir = d; }
+      else if (c.t === "reculer") { const d = DROITE[DROITE[dir]]; const p = { x: pos.x + VECT[d].x, y: pos.y + VECT[d].y };
+        if (p.x < 0 || p.y < 0 || p.x >= defi.taille.l || p.y >= defi.taille.h || obst.has(cle(p))) continue; pos = p; }
+      else if (c.t === "demi_tour") dir = DROITE[DROITE[dir]];
       else if (c.t === "gauche") dir = GAUCHE[dir]; else if (c.t === "droite") dir = DROITE[dir];
       else if (c.t === "ramasser") { const k = cle(pos); if (!fruits.includes(k) || f.includes(k)) continue; f = [...f, k].sort(); }
       const k = `${cle(pos)}|${dir}|${f.join(";")}`; if (vus.has(k)) continue; vus.add(k);
@@ -136,6 +154,10 @@ export const DEFIS: Defi[] = [
   { id: "cp-1", niveau: "CP", titre: "Avancer et tourner", consigne: "Ti-Colibri regarde vers la droite. Utilise avancer et tourner.", taille: { l: 4, h: 4 }, depart: { x: 0, y: 0 }, dir: "E", arrivee: { x: 3, y: 3 }, cartes: ["avancer", "gauche", "droite"], maxCartes: 8 },
   { id: "cp-2", niveau: "CP", titre: "La grande boucle", consigne: "Répète pour faire le tour de la mare.", taille: { l: 5, h: 5 }, depart: { x: 0, y: 4 }, dir: "N", arrivee: { x: 4, y: 4 }, obstacles: [{ x: 1, y: 1 }, { x: 1, y: 2 }, { x: 1, y: 3 }, { x: 1, y: 4 }, { x: 2, y: 1 }, { x: 3, y: 1 }, { x: 2, y: 2 }, { x: 2, y: 3 }, { x: 2, y: 4 }, { x: 3, y: 2 }, { x: 3, y: 3 }, { x: 3, y: 4 }], cartes: ["avancer", "gauche", "droite", "repeter"], maxCartes: 9 },
   { id: "cp-3", niveau: "CP", titre: "Si un obstacle…", consigne: "Avance tout droit ; s'il y a un obstacle, tourne.", taille: { l: 5, h: 3 }, depart: { x: 0, y: 0 }, dir: "E", arrivee: { x: 4, y: 2 }, cartes: ["avancer", "gauche", "droite", "repeter", "si_obstacle"], maxCartes: 8 },
+  // Série 2 (brouillons, 15/12/2026) — chaque défi exige la nouvelle carte (la limite de cartes empêche de la contourner)
+  { id: "cp-4", niveau: "CP", titre: "Marche arrière", consigne: "Ti-Colibri regarde le mur. Ramène-le au carbet sans te retourner.", taille: { l: 4, h: 1 }, depart: { x: 3, y: 0 }, dir: "E", arrivee: { x: 0, y: 0 }, cartes: ["avancer", "gauche", "droite", "reculer", "demi_tour"], maxCartes: 3 },
+  { id: "cp-5", niveau: "CP", titre: "Jusqu'au carbet", consigne: "Avec deux cartes seulement : avance jusqu'à ce que Ti-Colibri arrive.", taille: { l: 6, h: 1 }, depart: { x: 0, y: 0 }, dir: "E", arrivee: { x: 5, y: 0 }, cartes: ["avancer", "jusqu_arrivee"], maxCartes: 2 },
+  { id: "cp-6", niveau: "CP", titre: "Les fruits du chemin", consigne: "Sur le chemin, ramasse chaque fruit… seulement s'il y en a un.", taille: { l: 6, h: 1 }, depart: { x: 0, y: 0 }, dir: "E", arrivee: { x: 5, y: 0 }, fruits: [{ x: 1, y: 0 }, { x: 3, y: 0 }, { x: 4, y: 0 }], cartes: ["avancer", "ramasser", "jusqu_arrivee", "si_fruit"], maxCartes: 4 },
 ];
 
-export const LIBELLES: Record<string, string> = { fleche: "Flèche", avancer: "Avancer", gauche: "Tourner à gauche", droite: "Tourner à droite", ramasser: "Ramasser", repeter: "Répéter", si_obstacle: "Si obstacle" };
+export const LIBELLES: Record<string, string> = { fleche: "Flèche", avancer: "Avancer", gauche: "Tourner à gauche", droite: "Tourner à droite", ramasser: "Ramasser", repeter: "Répéter", si_obstacle: "Si obstacle", reculer: "Reculer", demi_tour: "Demi-tour", si_fruit: "Si fruit", jusqu_arrivee: "Répète jusqu'au carbet" };
