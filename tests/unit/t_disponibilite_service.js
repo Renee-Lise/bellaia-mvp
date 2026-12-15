@@ -43,4 +43,13 @@ t('25 Guardian : 3 pannes de base en 15 min → PROPOSITION d\'incident généra
 t('26 Guardian : 3 défaillances des paiements → proposition de fermer les paiements seulement', (() => { const p = D.propositionGuardian([1, 2, 3].map(i => ({ type: 'fonction_defaillante', module: 'paiements', le: `2026-12-16T14:5${i}:00Z` })), M); return p && p.changement.portee === 'fonction' && p.changement.cible === 'paiements'; })());
 t('27 Guardian : signaux anciens (> 15 min) ignorés', D.propositionGuardian([1, 2, 3].map(i => ({ type: 'base_indisponible', le: `2026-12-16T13:0${i}:00Z` })), M) === null);
 t('28 résumé lisible', D.resume(pole, M) === 'pôles : BSH' && D.resume(C(), M) === 'Application ouverte');
+const RT = charger(path.join(__dirname, '../../src/lib/disponibiliteRoutes.ts'));
+t('29 routes : webhooks de paiement, tâches planifiées, version et connexion = essentiels', ['/api/payments/sumup/webhook', '/api/webhooks/sumup', '/api/paiement/stripe-webhook', '/api/cron/brief', '/api/version', '/api/auth/login', '/api/payments/sumup/verify-status'].every(c => RT.classerChemin(c, 'POST').essentiel));
+t('30 routes : commande BSH = commandes + pôle BSH ; création de paiement = paiements', (() => { const a = RT.classerChemin('/api/bsh/commandes/create', 'POST'), b = RT.classerChemin('/api/payments/sumup/create-checkout', 'POST'); return a.fonction === 'commandes' && a.pole === 'BSH' && !a.lecture && b.fonction === 'paiements' && !b.essentiel; })());
+t('31 routes : inscription = inscriptions ; GET = lecture', RT.classerChemin('/api/auth/signup', 'POST').fonction === 'inscriptions' && RT.classerChemin('/api/bsh/parties/etat', 'GET').lecture);
+const html = RT.pageMaintenanceHTML(D.decider(gen, q()));
+t('32 page de secours : message officiel, signature, aucune heure inventée', html.includes('Nous préparons quelque chose de meilleur.') && html.includes('L&#39;excellence se construit') && !/Réouverture prévue/.test(html));
+t('33 page de secours : texte personnalisé échappé (aucune injection)', !RT.pageMaintenanceHTML({ titre: 'x', texte: '<script>alert(1)</script>', reouverture: null, signature: 's', situation: 'incident' }).includes('<script>alert'));
+t('34 page de secours : aucune information interne (pas d\'URL de base, de clé ni de pile d\'erreur)', !/supabase|apikey|stack|Error:/i.test(html));
+t('35 page de secours : réouverture affichée seulement si définie', /Réouverture prévue/.test(RT.pageMaintenanceHTML(D.decider(prog, q({ maintenant: new Date('2026-12-17T03:00:00Z') })))));
 console.log(`t_disponibilite_service : ${ok}/${n}`); if (ok !== n) process.exit(1);
