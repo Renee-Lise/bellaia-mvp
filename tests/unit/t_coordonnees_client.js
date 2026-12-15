@@ -53,4 +53,19 @@ t('recherche : fiches + comptes sans fiche ; compte lié non dupliqué', q.lengt
 t('recherche sans accents ni casse', K.chercherClients('elodie', fiches, comptes)[0].cle === 'compte:u7');
 t('recherche par téléphone (4 chiffres)', K.chercherClients('5555', fiches, comptes)[0].client_crm === 'c9');
 t('saisie trop courte : rien', K.chercherClients('m', fiches, comptes).length === 0);
+// Propagation d'une fiche CRM modifiée vers les brouillons liés
+{
+  const cAdr = K.coordonneesDepuis({ crm: { ...crm, telephone: null }, adresses: [{ type: 'facturation', ligne1: '5 rue Neuve', code_postal: '97300', commune: 'Cayenne' }], profil: { id: 'u1', prenom: 'Lise', nom: 'MARTIN', telephone: '0694 00 00 01' }, emailCompte: 'lise@exemple.test' });
+  const pcs = [
+    { id: 'p1', type: 'facture', numero: null, statut: 'brouillon', objet: 'Atelier', destinataire: { nom: 'Lise MARTIN', ville: 'Cayenne', client_crm: 'c1', telephone: '0694 00 00 01', email: 'lise@exemple.test' } },
+    { id: 'p2', type: 'facture', numero: null, statut: 'brouillon', destinataire: { nom: 'Lise MARTIN', client_crm: 'c1', adresse: '9 ancienne rue' } },
+    { id: 'p3', type: 'facture', numero: 'FAC-2026-0002', statut: 'valide', destinataire: { nom: 'Lise MARTIN', client_crm: 'c1' } },
+    { id: 'p4', type: 'facture', numero: null, statut: 'brouillon', destinataire: { nom: 'Autre', client_crm: 'c2' } },
+  ];
+  const plan = K.planPropagation(pcs, cAdr, M);
+  t('propagation : adresse et code postal ajoutés au brouillon vide', plan.aCompleter.find(x => x.id === 'p1').remplis.join() === 'adresse,code_postal' && plan.aCompleter.find(x => x.id === 'p1').destinataire.code_postal === '97300');
+  t('propagation : adresse différente → divergence à confirmer, jamais remplacée', plan.divergences.length === 1 && plan.divergences[0].id === 'p2' && plan.divergences[0].differents[0].champ === 'adresse' && plan.aCompleter.find(x => x.id === 'p2').destinataire.adresse === '9 ancienne rue');
+  t('propagation : facture émise jamais modifiée', plan.figes === 1 && !plan.aCompleter.some(x => x.id === 'p3'));
+  t('propagation : brouillon d\'une autre cliente ignoré', !plan.aCompleter.some(x => x.id === 'p4') && !plan.divergences.some(x => x.id === 'p4'));
+}
 console.log(`${ok}/${n}`); process.exit(ok === n ? 0 : 1);
