@@ -126,3 +126,27 @@ export function chercherClients(q: string, fiches: SourcesCoord["crm"][], compte
   }
   return out.sort((a, b) => a.rang - b.rang || a.libelle.localeCompare(b.libelle, "fr")).slice(0, max).map(({ rang, ...c }) => c);
 }
+
+// ─── Propagation d'une fiche modifiée vers les brouillons liés (15/12/2026) ───
+export type PlanPropagation = {
+  aCompleter: { id: string; libelle: string; destinataire: any; trace: any; remplis: ChampDest[] }[];
+  divergences: { id: string; libelle: string; differents: ResultatPreremplissage["differents"] }[];
+  figes: number;
+};
+const LIB_TYPE: Record<string, string> = { facture: "Facture", facture_acompte: "Facture d'acompte", avoir: "Avoir", devis: "Devis", recu: "Reçu", bon_commande: "Bon de commande", bon_livraison: "Bon de livraison" };
+/**
+ * Après modification d'une fiche CRM : les champs VIDES des brouillons liés sont complétés automatiquement ;
+ * une valeur différente n'est jamais remplacée sans confirmation ; les documents émis ne sont pas touchés.
+ */
+export function planPropagation(pieces: any[], c: Coordonnees, maintenant: Date): PlanPropagation {
+  const plan: PlanPropagation = { aCompleter: [], divergences: [], figes: 0 };
+  for (const p of pieces || []) {
+    if (!p || (c.client_crm && p.destinataire?.client_crm !== c.client_crm)) continue;
+    if (estFige(p)) { plan.figes++; continue; }
+    const libelle = `${LIB_TYPE[p.type] || p.type} ${p.numero || "brouillon"}${p.objet ? " · " + p.objet : ""}`;
+    const r = preremplir(p, c, maintenant, false);
+    if (r.remplis.length) plan.aCompleter.push({ id: p.id, libelle, destinataire: r.destinataire, trace: r.trace, remplis: r.remplis });
+    if (r.differents.length) plan.divergences.push({ id: p.id, libelle, differents: r.differents });
+  }
+  return plan;
+}

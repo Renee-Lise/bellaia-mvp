@@ -42,6 +42,26 @@ const CLI = { id: 'c0000000-0000-0000-0000-000000000001', reference: 'CLI-TEST-1
   const bt = await p.locator('[data-test="crm360-actualiser"]').boundingBox(); t('bouton Actualiser : zone tactile ≥ 44 px', bt && bt.height >= 44);
   const sw = await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1); t('aucun débordement horizontal', sw);
   await p.screenshot({ path: path.join(CAP, 'crm360_02_panne.png'), fullPage: true });
+  // Propagation : fiche modifiée → brouillons liés complétés ; divergence = confirmation ; émis jamais touchés
+  const patchesP = []; p.on('dialog', d => d.accept());
+  await c.route('**/api/admin/clients', r => json(r, { coordonnees: { valeurs: { nom: 'Camille Fictive', telephone: '0694 00 00 01', email: 'camille@exemple.test', adresse: '5 rue Neuve', code_postal: '97300', ville: 'Cayenne' }, origine: {}, manquants: [], client_crm: CLI.id, profil_id: CLI.preferences.liens.profil_cliente }, illisibles: [] }));
+  await c.route('**/rest/v1/bellaia_pieces**', r => { const u = decodeURIComponent(r.request().url()), m = r.request().method();
+    if (m === 'PATCH') { patchesP.push({ u, corps: JSON.parse(r.request().postData() || '{}') }); return json(r, [{}]); }
+    if (/numero=is\.null/.test(u)) return json(r, [
+      { id: 'd1', type: 'facture', numero: null, statut: 'brouillon', objet: 'Atelier', destinataire: { nom: 'Camille Fictive', client_crm: CLI.id }, champs: {}, historique: [] },
+      { id: 'd2', type: 'devis', numero: null, statut: 'brouillon', destinataire: { nom: 'Camille Fictive', client_crm: CLI.id, telephone: '0694 99 99 99' }, champs: {}, historique: [] }]);
+    return r.fallback(); });
+  await p.tap('[data-test="crm-onglet-infos"]'); await p.getByText('✏ Modifier').first().tap(); await p.getByText('✅ Enregistrer').first().tap();
+  await p.waitForSelector('[data-test="crm-propagation"]', { timeout: 10000 });
+  const pr = await p.locator('[data-test="crm-propagation"]').innerText();
+  t('fiche modifiée : 2 brouillons complétés automatiquement (champs vides)', /2 brouillons complétés/.test(pr) && patchesP.length === 2 && patchesP.find(x => /id=eq\.d1/.test(x.u)).corps.destinataire.code_postal === '97300');
+  t('divergence de téléphone : conservée et soumise à confirmation', /Téléphone : brouillon « 0694 99 99 99 », fiche « 0694 00 00 01 »/.test(pr) && patchesP.find(x => /id=eq\.d2/.test(x.u)).corps.destinataire.telephone === '0694 99 99 99');
+  await p.tap('[data-test="crm-remplacer"]'); await p.waitForTimeout(800);
+  t('remplacement seulement après confirmation explicite', patchesP.length === 3 && patchesP[2].corps.destinataire.telephone === '0694 00 00 01' && /confirmé/.test(JSON.stringify(patchesP[2].corps.historique)));
+  t('requête limitée aux brouillons non numérotés de cette fiche', patchesP.every(x => /id=eq\.d[12]/.test(x.u)));
+  await p.screenshot({ path: path.join(CAP, 'crm360_04_propagation.png') });
+  await p.tap('[data-test="crm-onglet-vue360"]');
+
   // Créer une facture directement depuis la fiche : Documents & factures s'ouvre sur un brouillon lié à l'identifiant CRM
   const appels = [];
   await c.route('**/api/admin/clients', r => { const corps = JSON.parse(r.request().postData() || '{}'); appels.push(corps);

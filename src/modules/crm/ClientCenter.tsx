@@ -16,6 +16,9 @@ import {
   ajouterAdresse, ajouterContact, getHistoriqueClient,
 } from "./crmApi";
 import Fiche360 from "./Fiche360";
+import { planPropagation, preremplir, LIBELLE_CHAMP, type PlanPropagation } from "../admin/coordonneesClient";
+import { lireCoordonnees } from "../admin/RechercheClient";
+import { sbSelect, sbUpdate } from "../events/eventsAtelierLib";
 
 // ── Design tokens locaux (pas de dépendance sur core/) ─────
 const SA  = "system-ui, -apple-system, sans-serif";
@@ -93,6 +96,34 @@ function FicheClient({
       .finally(() => setLoading(false));
   }, [clientId]);
 
+  // Propagation vers les brouillons liés (15/12/2026) : champs vides complétés ; divergences confirmées une par une ;
+  // documents émis jamais modifiés. Aucune fusion, aucun changement de rôle ou de permission.
+  const [propag, setPropag] = useState<{ plan: PlanPropagation | null; message: string } | null>(null);
+  const piecesLiees = (id: string) => sbSelect("bellaia_pieces", `select=id,type,numero,statut,objet,destinataire,champs,historique&destinataire->>client_crm=eq.${id}&numero=is.null&statut=eq.brouillon&limit=200`);
+  const propager = useCallback(async (id: string) => {
+    try {
+      const [{ coordonnees }, pcs] = await Promise.all([lireCoordonnees(id, null), piecesLiees(id)]);
+      const plan = planPropagation(pcs, coordonnees, new Date());
+      let faits = 0;
+      for (const x of plan.aCompleter) {
+        const p = pcs.find((y: any) => y.id === x.id);
+        await sbUpdate("bellaia_pieces", x.id, { destinataire: x.destinataire, champs: { ...(p?.champs || {}), coordonnees_client: x.trace }, historique: [...(p?.historique || []), { le: new Date().toISOString(), action: `Coordonnées complétées depuis la fiche CRM modifiée : ${x.remplis.map(k => LIBELLE_CHAMP[k].toLowerCase()).join(", ")}` }] });
+        faits++;
+      }
+      setPropag({ plan, message: faits ? `✅ ${faits} brouillon${faits > 1 ? "s" : ""} complété${faits > 1 ? "s" : ""} avec les nouvelles coordonnées.` : plan.divergences.length ? "" : "Aucun brouillon lié à compléter." });
+    } catch (e: any) { setPropag({ plan: null, message: `⚠️ Brouillons non mis à jour (${e?.message || e}). Ils se compléteront à leur ouverture.` }); }
+  }, []);
+  const remplacerDansBrouillon = useCallback(async (pieceId: string) => {
+    if (!client || !confirm("Remplacer dans ce brouillon les coordonnées différentes par celles de la fiche ?")) return;
+    try {
+      const [{ coordonnees }, pcs] = await Promise.all([lireCoordonnees(client.id, null), piecesLiees(client.id)]);
+      const p = pcs.find((y: any) => y.id === pieceId); if (!p) return;
+      const r = preremplir(p, coordonnees, new Date(), true);
+      await sbUpdate("bellaia_pieces", p.id, { destinataire: r.destinataire, champs: { ...(p.champs || {}), coordonnees_client: r.trace }, historique: [...(p.historique || []), { le: new Date().toISOString(), action: "Coordonnées remplacées par celles de la fiche CRM (confirmé par la fondatrice)" }] });
+      setPropag(x => x && x.plan ? { plan: { ...x.plan, divergences: x.plan.divergences.filter(d => d.id !== pieceId) }, message: "✅ Brouillon mis à jour (confirmé)." } : x);
+    } catch (e: any) { setPropag(x => ({ plan: x?.plan || null, message: `⚠️ Remplacement impossible (${e?.message || e}).` })); }
+  }, [client]);
+
   const sauvegarder = useCallback(async () => {
     if (!form.nom?.trim() || !client) return;
     setSaving(true);
@@ -100,13 +131,15 @@ function FicheClient({
     setClient(c => c ? { ...c, ...form } as Client : null);
     setEditing(false);
     setSaving(false);
-  }, [client, form]);
+    propager(client.id);
+  }, [client, form, propager]);
 
   const validerAdresse = useCallback(async () => {
     if (!newAddr.ligne1?.trim() || !client) return;
     await ajouterAdresse({ ...newAddr as Adresse, clientId: client.id });
     setShowAddr(false);
     setNewAddr({ type:"domicile", pays:"France" });
+    propager(client.id);
     // Recharger
     const cli = await getClient(client.id);
     if (cli) setClient(cli);
@@ -169,6 +202,18 @@ function FicheClient({
           </button>
         ) : null}
       </div>
+
+      {propag && (propag.message || (propag.plan?.divergences.length || 0) > 0) && (
+        <div data-test="crm-propagation" style={{ background:"rgba(96,165,250,0.08)", border:"1px solid rgba(96,165,250,0.35)", borderRadius:12, padding:10, fontSize:13, color:"#f5f0e8", display:"flex", flexDirection:"column", gap:6, fontFamily:SA }}>
+          {propag.message && <span>{propag.message}</span>}
+          {propag.plan?.divergences.map(d => (
+            <div key={d.id} data-test="crm-divergence" style={{ display:"flex", flexDirection:"column", gap:4, borderTop:"1px solid rgba(255,255,255,0.08)", paddingTop:6 }}>
+              <span><b>{d.libelle}</b> : coordonnées différentes de la fiche, conservées en attendant votre confirmation.</span>
+              {d.differents.map(x => <span key={x.champ} style={{ color:"rgba(245,240,232,0.75)" }}>{LIBELLE_CHAMP[x.champ]} : brouillon « {x.document} », fiche « {x.fiche} »</span>)}
+              <button data-test="crm-remplacer" onClick={() => remplacerDansBrouillon(d.id)} style={{ alignSelf:"flex-start", minHeight:44, background:"rgba(201,169,110,0.14)", border:"1px solid rgba(201,169,110,0.45)", borderRadius:10, padding:"6px 12px", color:"#f5f0e8", fontSize:13, fontWeight:700 }}>Remplacer par la fiche</button>
+            </div>))}
+          {(propag.plan?.figes || 0) > 0 && <span style={{ color:"rgba(245,240,232,0.6)" }}>Documents émis : inchangés.</span>}
+        </div>)}
 
       {/* Documents depuis la fiche (15/12/2026) : brouillon prérempli avec les coordonnées de la fiche et du compte lié */}
       <div data-test="crm-creer-documents" style={{ display:"flex", gap:6, flexWrap:"wrap" }}>
