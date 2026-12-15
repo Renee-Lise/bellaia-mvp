@@ -51,6 +51,14 @@ const ONGLETS = [
 
 type Onglet = typeof ONGLETS[number]["id"];
 
+/** Ouvre Documents & factures sur un brouillon lié à la fiche (identifiant unique) ; coordonnées complétées à l'ouverture. */
+export const CLE_DOCUMENT_DEPUIS_FICHE = "bellaia_brouillon_piece";
+function creerDocumentDepuisFiche(client: Client, type: string) {
+  const liens = (client.preferences as any)?.liens || {};
+  try { sessionStorage.setItem(CLE_DOCUMENT_DEPUIS_FICHE, JSON.stringify({ depuis: "fiche", type, client_crm: client.id, profil_client: liens.profil_cliente || null, nom: [client.prenom, client.nom].filter(Boolean).join(" ") || client.societe || "" })); } catch { /* stockage indisponible */ }
+  window.dispatchEvent(new CustomEvent("bellaia:aller", { detail: { page: "administratif" } }));
+}
+
 // ══════════════════════════════════════════════════════════
 // COMPOSANT : Fiche client détaillée
 // ══════════════════════════════════════════════════════════
@@ -160,6 +168,13 @@ function FicheClient({
             💬 WhatsApp
           </button>
         ) : null}
+      </div>
+
+      {/* Documents depuis la fiche (15/12/2026) : brouillon prérempli avec les coordonnées de la fiche et du compte lié */}
+      <div data-test="crm-creer-documents" style={{ display:"flex", gap:6, flexWrap:"wrap" }}>
+        {([["facture","🧾 Créer une facture"],["devis","📄 Créer un devis"],["recu","🧾 Reçu"],["bon_livraison","📦 Bon de livraison"]] as const).map(([type, lib]) => (
+          <button key={type} data-test={`crm-creer-${type}`} onClick={() => creerDocumentDepuisFiche(client, type)}
+            style={{ minHeight:44, background:"rgba(201,169,110,0.14)", border:"1px solid rgba(201,169,110,0.45)", borderRadius:10, padding:"6px 12px", color:"#f5f0e8", cursor:"pointer", fontSize:13, fontWeight:700, fontFamily:SA }}>{lib}</button>))}
       </div>
 
       {/* Carte identité */}

@@ -93,7 +93,7 @@ export async function composerPiece(p: any, em: any) {
   // Destinataire
   const titreDest = p.type === "bordereau_expedition" ? "Destinataire (livrer à)" : p.type === "bon_achat" ? "" : "Destinataire";
   if (titreDest && (dest.nom || dest.societe || dest.adresse)) {
-    const lignesD = [dest.societe, dest.adresse, [dest.code_postal, dest.ville].filter(Boolean).join(" "), dest.telephone ? "Tél. " + dest.telephone : "", dest.email].filter(Boolean) as string[];
+    const lignesD = [dest.societe, dest.siret ? "SIRET " + dest.siret : "", dest.adresse, [dest.code_postal, dest.ville].filter(Boolean).join(" "), dest.telephone ? "Tél. " + dest.telephone : "", dest.email].filter(Boolean) as string[];
     const hBox = 30 + lignesD.length * 11; const xB = W - M - 240;
     m.rect(xB, m.y, 240, hBox, { trait: "#dddddd", ep: 0.8 });
     m.texte(xB + 10, m.y + 13, titreDest.toUpperCase(), 7.5, { gras: true, couleur: gris });

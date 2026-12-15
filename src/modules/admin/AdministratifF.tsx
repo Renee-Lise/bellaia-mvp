@@ -21,13 +21,18 @@ import ImportFacturesPdf from "./ImportFacturesPdf";
 import RegistreFactures from "./RegistreFactures";
 import { lireOriginal, conserverOriginal } from "./originaux";
 import { construireBrouillon, CLE_BROUILLON_PIECE } from "./demandeFacture";
+import { preremplir, estFige, statutsPermis, statutAffiche, statutAEnregistrer, CHAMPS_DEST, LIBELLE_CHAMP, type ChampDest } from "./coordonneesClient";
+import RechercheClient, { lireCoordonnees } from "./RechercheClient";
 import { fichierPdf as fichierPdfPartage, nomFichierPdf, partagerPdf, libelleResultat, messageAccompagnement, lienEmail, copierTexte } from "@/lib/partageDocument";
 
 const SA = "system-ui, -apple-system, sans-serif";
-const C = { card: "rgba(255,255,255,0.05)", ligne: "rgba(255,255,255,0.12)", texte: "#f1ece0", doux: "rgba(241,236,224,0.6)", or: "#c9a96e", ok: "#4ade80", rouge: "#f87171", bleu: "#60a5fa" };
-const champ: React.CSSProperties = { background: "rgba(255,255,255,0.07)", border: `1px solid ${C.ligne}`, borderRadius: 10, padding: "9px 10px", color: "#fff", fontSize: 14, fontFamily: SA, outline: "none", width: "100%", boxSizing: "border-box", minHeight: 40 };
+const C = { card: "rgba(255,255,255,0.05)", ligne: "rgba(255,255,255,0.12)", texte: "#f1ece0", doux: "rgba(241,236,224,0.78)", or: "#c9a96e", ok: "#4ade80", rouge: "#f87171", bleu: "#60a5fa" };
+// Champs lisibles en mode sombre (recette iPhone du 15/12) : fond plein, bordure visible, 16 px (pas de zoom iOS),
+// icônes de date claires (colorScheme), largeur minimale nulle pour que Date et Échéance ne se chevauchent plus.
+const champ: React.CSSProperties = { background: "#1f1b27", border: "1px solid rgba(255,255,255,0.24)", borderRadius: 10, padding: "10px 12px", color: "#fff", fontSize: 16, fontFamily: SA, outline: "none", width: "100%", minWidth: 0, maxWidth: "100%", boxSizing: "border-box", minHeight: 44, colorScheme: "dark", WebkitAppearance: "none", appearance: "none", display: "block" } as React.CSSProperties;
+const STYLE_CHAMPS = `.adm-doc input::placeholder,.adm-doc textarea::placeholder{color:rgba(241,236,224,0.6)}.adm-doc input:disabled,.adm-doc select:disabled,.adm-doc textarea:disabled{opacity:1;-webkit-text-fill-color:rgba(241,236,224,0.85);color:rgba(241,236,224,0.85);background:#17141d}.adm-doc input:focus,.adm-doc select:focus,.adm-doc textarea:focus{border-color:#c9a96e!important;box-shadow:0 0 0 2px rgba(201,169,110,0.25)}.adm-doc input[type=date]{min-height:44px;line-height:22px}.adm-doc input[type=date]::-webkit-date-and-time-value{text-align:left}`;
 const btn = (fort = false, couleur = C.or): React.CSSProperties => ({ minHeight: 40, padding: "8px 12px", borderRadius: 10, border: `1px solid ${fort ? couleur : C.ligne}`, background: fort ? `${couleur}22` : C.card, color: fort ? couleur : C.texte, fontSize: 13, fontWeight: 700, fontFamily: SA, cursor: "pointer", whiteSpace: "nowrap" });
-const lbl: React.CSSProperties = { fontSize: 11, fontWeight: 800, color: C.doux, textTransform: "uppercase", letterSpacing: 0.4 };
+const lbl: React.CSSProperties = { fontSize: 11.5, fontWeight: 800, color: C.doux, textTransform: "uppercase", letterSpacing: 0.4 };
 const BU = [["GENERAL", "Bella’Studio (général)"], ["BSH", "Bella'Secret Home"], ["EVENTS", "Bella'Even's"], ["FOOD", "Bella'Food"], ["ODYSSEE", "Bella'Odyssée"], ["VILO", "Vilo'Assistance"], ["EDITIONS", "Bella'Studio Éditions"], ["STRUCTURE", "Bella'Structure"], ["INVEST", "BellaInvest"]];
 const aujourdhui = () => new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10); // heure de Cayenne
 const plusJours = (d: string, n: number) => { const x = new Date(d + "T12:00:00"); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10); };
@@ -79,7 +84,12 @@ export default function AdministratifF() {
       setPieces(p); setEmetteurs(e); setMsg("");
       // Brouillon demandé à la voix (« prépare une facture pour … ») : préparé sur les données réelles, jamais enregistré seul.
       let demande: any = null; try { const v = sessionStorage.getItem(CLE_BROUILLON_PIECE); if (v) { demande = JSON.parse(v); sessionStorage.removeItem(CLE_BROUILLON_PIECE); } } catch { /* rien */ }
-      if (demande) {
+      if (demande?.depuis === "fiche") {
+        // Depuis une fiche cliente (CRM) : brouillon lié à son identifiant unique ; l'éditeur complète les coordonnées.
+        const em0 = fusionEm(e, demande.bu || "GENERAL");
+        const base = nouvellePiece(PIECES.some(x => x.id === demande.type) ? demande.type : "facture", demande.bu || "GENERAL", em0);
+        ouvrir({ ...base, destinataire: { nom: demande.nom || "", client_crm: demande.client_crm || undefined, profil_client: demande.profil_client || undefined }, historique: [{ le: new Date().toISOString(), action: "Créé depuis la fiche cliente (CRM)" }] });
+      } else if (demande) {
         const notes: string[] = [];
         const crm = await sbSelect("bellaia_clients", "select=id,nom,prenom,preferences&limit=2000").catch(() => { notes.push("CRM momentanément illisible : la cliente n'a été cherchée que dans vos documents"); return []; });
         const cat = await sbSelect("catalogue_produits", "select=nom,prix,prix_promotion&limit=2000").catch(() => { notes.push("catalogue momentanément illisible : aucun prix repris du catalogue"); return []; });
@@ -135,7 +145,7 @@ export default function AdministratifF() {
         </div>
         {charge && <div style={{ fontSize: 13, color: C.doux }}>Chargement…</div>}
         {!charge && liste.length === 0 && <div style={{ fontSize: 14, color: C.doux, textAlign: "center", padding: 24 }}>Aucun document. Crée-en un ou génère-le depuis une commande.</div>}
-        {liste.map(p => { const d = defPiece(p.type); const s = STATUTS[p.statut] || STATUTS.brouillon; return (
+        {liste.map(p => { const d = defPiece(p.type); const s = STATUTS[statutAffiche(p).cle] || STATUTS.brouillon; return (
           <button key={p.id} onClick={() => ouvrir(p)} style={{ textAlign: "left", background: C.card, border: `1px solid ${C.ligne}`, borderLeft: `4px solid ${s[1]}`, borderRadius: 12, padding: "10px 12px", color: C.texte, cursor: "pointer", fontFamily: SA, display: "flex", gap: 10, alignItems: "center" }}>
             <span style={{ fontSize: 22 }}>{d.ico}</span>
             <span style={{ flex: 1, minWidth: 0 }}>
@@ -227,12 +237,30 @@ function Editeur({ piece, emetteurs, toutes, onFermer, onOuvrir }: any) {
   const majDest = (k: string, v: any) => maj({ destinataire: { ...p.destinataire, [k]: v } });
   const majLigne = (i: number, patch: any) => maj({ lignes: p.lignes.map((l: Ligne, j: number) => (j === i ? { ...l, ...patch } : l)) });
   const t = calculerTotaux(p.lignes || [], p.remise_pct);
-  const clients = useMemo(() => { const m = new Map<string, any>(); toutes.forEach((x: any) => { if (x.destinataire?.nom) m.set(x.destinataire.nom, x.destinataire); }); return [...m.values()]; }, [toutes]);
+  // Coordonnées liées (Identity ↔ CRM ↔ Documents) : champs vides complétés depuis la fiche CRM et le compte client lié.
+  const figeDest = verrou || estFige(piece);
+  const [coord, setCoord] = useState<{ remplis: ChampDest[]; manquants: ChampDest[]; differents: { champ: ChampDest; document: string; fiche: string }[]; illisibles: string[]; source?: { client_crm?: string | null; profil_id?: string | null } } | null>(null);
+  const appliquerCoordonnees = async (client_crm: string | null | undefined, profil_id: string | null | undefined, remplacer: boolean, base?: any) => {
+    try {
+      const { coordonnees, illisibles } = await lireCoordonnees(client_crm, profil_id);
+      const cible = base || p;
+      const r = preremplir(cible, coordonnees, new Date(), remplacer);
+      setCoord({ remplis: r.remplis, manquants: r.manquants, differents: r.differents, illisibles, source: { client_crm, profil_id } });
+      if (r.trace && (r.remplis.length || remplacer || r.destinataire.client_crm !== cible.destinataire?.client_crm || r.destinataire.profil_client !== cible.destinataire?.profil_client)) {
+        setP((x: any) => ({ ...x, destinataire: r.destinataire, champs: { ...(x.champs || {}), coordonnees_client: r.trace } })); setModifie(true);
+      }
+    } catch (e: any) { setCoord({ remplis: [], manquants: [], differents: [], illisibles: [`coordonnées (${e.message})`] }); }
+  };
+  useEffect(() => {
+    const dd = piece.destinataire || {};
+    if (!figeDest && (dd.client_crm || dd.profil_client) && CHAMPS_DEST.some(k => !String(dd[k] || "").trim())) appliquerCoordonnees(dd.client_crm, dd.profil_client, false, piece);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const pourEnvoi = (x: any) => {
     const tt = calculerTotaux(x.lignes || [], x.remise_pct);
     const { id, created_at, updated_at, numero, valide_le, ...reste } = x;
-    return { ...reste, emetteur: { nom_commercial: em.nom_commercial, raison_sociale: em.raison_sociale, siret: em.siret }, total_ht: d.prix ? tt.ht : 0, total_tva: d.prix ? tt.tva : 0, total_ttc: d.prix ? tt.ttc : x.type === "recu" ? Number(x.champs?.montant) || 0 : x.type === "bon_achat" ? Number(x.champs?.valeur) || 0 : 0 };
+    return { ...reste, statut: statutAEnregistrer(x), emetteur: { nom_commercial: em.nom_commercial, raison_sociale: em.raison_sociale, siret: em.siret }, total_ht: d.prix ? tt.ht : 0, total_tva: d.prix ? tt.tva : 0, total_ttc: d.prix ? tt.ttc : x.type === "recu" ? Number(x.champs?.montant) || 0 : x.type === "bon_achat" ? Number(x.champs?.valeur) || 0 : 0 };
   };
   const histo = (action: string) => [...(p.historique || []), { le: new Date().toISOString(), action }];
 
@@ -241,7 +269,7 @@ function Editeur({ piece, emetteurs, toutes, onFermer, onOuvrir }: any) {
     try {
       let r: any;
       if (p.id) {
-        const corps = verrou ? { statut: p.statut, notes: p.notes, historique: histo(action) } : { ...pourEnvoi(p), historique: histo(action) };
+        const corps = verrou ? { statut: statutAEnregistrer(p), notes: p.notes, historique: histo(action) } : { ...pourEnvoi(p), historique: histo(action) };
         [r] = await sbUpdate("bellaia_pieces", p.id, corps);
       } else {
         [r] = await sbInsert("bellaia_pieces", { ...pourEnvoi(p), historique: histo(action === "Modifié" ? "Créé" : action) });
@@ -352,13 +380,15 @@ function Editeur({ piece, emetteurs, toutes, onFermer, onOuvrir }: any) {
   const enfants = toutes.filter((x: any) => x.parent_id && x.parent_id === p.id);
   const parent = toutes.find((x: any) => x.id === p.parent_id);
 
+  const sa = statutAffiche(p);
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 10, fontFamily: SA, color: C.texte }}>
+    <div className="adm-doc" data-testid="doc-editeur" style={{ display: "flex", flexDirection: "column", gap: 10, fontFamily: SA, color: C.texte, paddingBottom: "calc(120px + env(safe-area-inset-bottom))" /* le micro flottant ne masque plus le dernier champ */ }}>
+      <style>{STYLE_CHAMPS}</style>
       <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
         <button style={btn()} onClick={fermer}>← Retour</button>
         <div style={{ flex: 1, minWidth: 160 }}>
           <div style={{ fontSize: 16, fontWeight: 800 }}>{d.ico} {d.libelle} · {p.numero || (COMPTABLES.includes(p.type) ? "brouillon (numéro à la validation)" : "nouveau")}</div>
-          <div style={{ fontSize: 12, color: (STATUTS[p.statut] || STATUTS.brouillon)[1] }}>{(STATUTS[p.statut] || STATUTS.brouillon)[0]}{verrou ? " · 🔒 verrouillée" : ""}{modifie ? " · modifications non enregistrées" : ""}</div>
+          <div data-testid="doc-statut-affiche" style={{ fontSize: 12.5, color: (STATUTS[sa.cle] || STATUTS.brouillon)[1] }}>{(STATUTS[sa.cle] || STATUTS.brouillon)[0]}{COMPTABLES.includes(p.type) && !piece.numero ? " (non numérotée)" : ""}{verrou ? " · 🔒 verrouillée" : ""}{modifie ? " · modifications non enregistrées" : ""}</div>
         </div>
       </div>
       {msg && <div style={{ fontSize: 13, color: msg.startsWith("⚠️") ? C.rouge : C.ok }}>{msg}</div>}
@@ -414,20 +444,35 @@ function Editeur({ piece, emetteurs, toutes, onFermer, onOuvrir }: any) {
       {verrou && <div style={{ fontSize: 13, color: C.or, background: `${C.or}14`, borderRadius: 10, padding: 10 }}>🔒 Document validé : seuls le statut et les notes internes se modifient. Pour corriger : « ↪ Créer à partir de ce document » → Avoir.</div>}
 
       {/* Statut + pôle + dates */}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 8 }}>
-        <label style={{ display: "flex", flexDirection: "column", gap: 3 }}><span style={lbl}>Statut</span><select style={champ} value={p.statut} onChange={e => { setP((x: any) => ({ ...x, statut: e.target.value })); setModifie(true); }}>{Object.entries(STATUTS).map(([v, [l]]) => <option key={v} value={v}>{l}</option>)}</select></label>
-        <label style={{ display: "flex", flexDirection: "column", gap: 3 }}><span style={lbl}>Pôle émetteur</span><select style={champ} disabled={verrou} value={p.bu} onChange={e => maj({ bu: e.target.value })}>{BU.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
-        <label style={{ display: "flex", flexDirection: "column", gap: 3 }}><span style={lbl}>Date</span><input type="date" style={champ} disabled={verrou} value={p.date_document || ""} onChange={e => maj({ date_document: e.target.value })} /></label>
-        {["facture", "facture_acompte"].includes(p.type) && <label style={{ display: "flex", flexDirection: "column", gap: 3 }}><span style={lbl}>Échéance</span><input type="date" style={champ} disabled={verrou} value={p.date_echeance || ""} onChange={e => maj({ date_echeance: e.target.value })} /></label>}
+      {sa.anomalie && <div data-testid="doc-statut-anomalie" style={{ fontSize: 13, color: C.or, background: `${C.or}14`, borderRadius: 10, padding: 10 }}>ℹ️ Statut enregistré « {(STATUTS[p.statut] || [p.statut])[0]} » incohérent : une facture n'est validée qu'avec son numéro, attribué par le serveur. Elle est traitée comme brouillon et sera corrigée à l'enregistrement.</div>}
+      <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)", gap: 8 }}>
+        <label style={{ display: "flex", flexDirection: "column", gap: 3, minWidth: 0 }}><span style={lbl}>Statut</span><select style={champ} data-testid="doc-statut" value={sa.cle} onChange={e => { setP((x: any) => ({ ...x, statut: e.target.value })); setModifie(true); }}>{statutsPermis({ ...p, numero: piece.numero }).map(v => <option key={v} value={v}>{(STATUTS[v] || [v])[0]}</option>)}</select>
+          {COMPTABLES.includes(p.type) && !piece.numero && <span style={{ fontSize: 11.5, color: C.doux }}>« Validé » s'obtient uniquement par « Valider et numéroter ».</span>}</label>
+        <label style={{ display: "flex", flexDirection: "column", gap: 3, minWidth: 0 }}><span style={lbl}>Pôle émetteur</span><select style={champ} disabled={verrou} value={p.bu} onChange={e => maj({ bu: e.target.value })}>{BU.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+      </div>
+      <div data-testid="doc-dates" style={{ display: "grid", gridTemplateColumns: ["facture", "facture_acompte"].includes(p.type) ? "minmax(0,1fr) minmax(0,1fr)" : "minmax(0,1fr)", gap: 8 }}>
+        <label style={{ display: "flex", flexDirection: "column", gap: 3, minWidth: 0 }}><span style={lbl}>Date</span><input type="date" data-testid="doc-date" style={champ} disabled={verrou} value={p.date_document || ""} onChange={e => maj({ date_document: e.target.value })} /></label>
+        {["facture", "facture_acompte"].includes(p.type) && <label style={{ display: "flex", flexDirection: "column", gap: 3, minWidth: 0 }}><span style={lbl}>Échéance</span><input type="date" data-testid="doc-echeance" style={champ} disabled={verrou} value={p.date_echeance || ""} onChange={e => maj({ date_echeance: e.target.value })} /></label>}
       </div>
 
       {/* Destinataire */}
       <div style={{ background: C.card, border: `1px solid ${C.ligne}`, borderRadius: 12, padding: 10, display: "flex", flexDirection: "column", gap: 6 }}>
-        <span style={lbl}>{p.type === "bon_achat" ? "Client (acheteur)" : "Destinataire"}</span>
-        <input style={champ} list="admin-clients" disabled={verrou} placeholder="Nom" value={p.destinataire?.nom || ""} onChange={e => { const c = clients.find((x: any) => x.nom === e.target.value); maj({ destinataire: c ? { ...c } : { ...p.destinataire, nom: e.target.value } }); }} />
-        <datalist id="admin-clients">{clients.map((c: any) => <option key={c.nom} value={c.nom} />)}</datalist>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 6 }}>
-          {([["societe", "Société (facultatif)"], ["telephone", "Téléphone"], ["email", "E-mail"], ["adresse", "Adresse"], ["code_postal", "Code postal"], ["ville", "Ville"]] as const).map(([k, l]) => <input key={k} style={champ} disabled={verrou} placeholder={l} value={p.destinataire?.[k] || ""} onChange={e => majDest(k, e.target.value)} />)}
+        <span style={lbl}>{p.type === "bon_achat" ? "Client (acheteur)" : "Destinataire"}{p.destinataire?.client_crm ? " · lié à la fiche CRM" : p.destinataire?.profil_client ? " · lié au compte client" : ""}</span>
+        <RechercheClient valeur={p.destinataire?.nom || ""} desactive={figeDest} style={champ} onSaisie={v => majDest("nom", v)} onChoix={c => appliquerCoordonnees(c.client_crm, c.profil_id, true)} />
+        {figeDest && <div data-testid="dest-fige" style={{ fontSize: 12.5, color: C.doux }}>🔒 Coordonnées figées à l'émission : elles ne changent plus, même si la fiche ou le compte de la cliente est modifié ensuite.</div>}
+        {!figeDest && coord && (coord.remplis.length > 0 || coord.manquants.length > 0 || coord.differents.length > 0 || coord.illisibles.length > 0) && <div data-testid="dest-coordonnees" style={{ fontSize: 13, background: `${C.bleu}12`, border: `1px solid ${C.bleu}44`, borderRadius: 10, padding: 10, display: "flex", flexDirection: "column", gap: 4 }}>
+          {coord.remplis.length > 0 && <span>✅ Repris de la fiche et du compte : {coord.remplis.map(k => LIBELLE_CHAMP[k].toLowerCase()).join(", ")}. {modifie ? "Pensez à enregistrer." : ""}</span>}
+          {coord.manquants.length > 0 && <span style={{ color: C.or }}>À compléter (absent de la fiche et du compte) : {coord.manquants.map(k => LIBELLE_CHAMP[k].toLowerCase()).join(", ")}.</span>}
+          {coord.differents.map(x => <span key={x.champ} style={{ color: C.doux }}>{LIBELLE_CHAMP[x.champ]} : document « {x.document} », fiche « {x.fiche} » (conservé tel quel).</span>)}
+          {coord.differents.length > 0 && <button style={{ ...btn(), alignSelf: "flex-start" }} data-testid="dest-utiliser-fiche" onClick={() => appliquerCoordonnees(coord.source?.client_crm, coord.source?.profil_id, true)}>Utiliser les coordonnées de la fiche</button>}
+          {coord.illisibles.length > 0 && <span style={{ color: C.rouge }}>Lecture impossible : {coord.illisibles.join(", ")}. Les champs concernés restent à vérifier.</span>}
+        </div>}
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,160px),1fr))", gap: 6 }}>
+          {([["societe", "Société (si professionnel)"], ...(String(p.destinataire?.societe || "").trim() ? [["siret", "SIRET (14 chiffres)"]] : []), ["telephone", "Téléphone"], ["email", "E-mail"], ["adresse", "Adresse de facturation"], ["code_postal", "Code postal"], ["ville", "Commune"]] as [ChampDest, string][]).map(([k, l]) => {
+            const aCompleter = !!coord?.manquants.includes(k) && !String(p.destinataire?.[k] || "").trim();
+            return <label key={k} style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}><span style={{ ...lbl, fontSize: 10.5, color: aCompleter ? C.or : C.doux }}>{l}{aCompleter ? " · à compléter" : ""}</span>
+              <input data-testid={`dest-${k}`} style={{ ...champ, ...(aCompleter ? { borderColor: C.or } : {}) }} disabled={figeDest} inputMode={k === "telephone" ? "tel" : k === "code_postal" || k === "siret" ? "numeric" : k === "email" ? "email" : undefined} placeholder={aCompleter ? "À compléter" : l} value={p.destinataire?.[k] || ""} onChange={e => majDest(k, e.target.value)} /></label>;
+          })}
         </div>
       </div>
 
