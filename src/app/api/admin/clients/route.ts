@@ -52,7 +52,10 @@ export async function POST(req: NextRequest) {
       if (adm) { try { const { data } = await adm.auth.admin.getUserById(idProfil); emailCompte = data?.user?.email || null; } catch { illisibles.push("e-mail du compte"); } }
       else illisibles.push("e-mail du compte");
     }
-    return NextResponse.json({ coordonnees: coordonneesDepuis({ crm, adresses, profil, emailCompte }), illisibles }, { headers: SANS_CACHE });
+    const coordonnees = coordonneesDepuis({ crm, adresses, profil, emailCompte });
+    // Preuve de fonctionnement en production SANS donnée personnelle : noms de champs uniquement (ni valeur, ni identifiant).
+    console.info("[admin/clients] coordonnees", JSON.stringify({ trouves: Object.keys(coordonnees.valeurs), manquants: coordonnees.manquants, compte_lie: !!idProfil, illisibles }));
+    return NextResponse.json({ coordonnees, illisibles }, { headers: SANS_CACHE });
   }
   return NextResponse.json({ error: "Action inconnue." }, { status: 400, headers: SANS_CACHE });
 }
