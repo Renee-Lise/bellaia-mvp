@@ -729,3 +729,17 @@ Utilisable depuis le téléphone aujourd'hui : la clôture de `go_p1` (compteur 
 - **À faire par la fondatrice (iPhone réel)** :
   - « Quelles factures restent à régler ? » ;
   - choisir une seule fois chaque original lors de la première facture définitive.
+
+## 15/12/2026 — Lot F3 facturation DÉPLOYÉ (GO « lot de facturation, code uniquement »)
+- **Commit** : main 3aff650.
+  - Brouillon de devis ou de facture préparé à la voix : cliente retrouvée sans fusion, prix dicté ou catalogue unique, seules les informations manquantes demandées, rien d'émis ;
+  - import Word et Excel natif, original conservé dans son format.
+- **Tests avant dépôt** :
+  - tsc 0 ;
+  - 9 suites unitaires vertes ;
+  - simulateur iPhone 13 : facture vocale 6/6, import Word 4/4, factures 21/21, voix 21/21, partage 21/21, documents 54/54, Guardian 13/13.
+- **Vérifications après dépôt** :
+  - version servie 3aff650 ;
+  - aucune erreur d'exécution sur 1 h ;
+  - aucune migration, aucun changement de droits.
+- **Retour arrière** : dpl_AHwe1rkzGqWsvKJ5EWoQ2i8TxGsU (8e03b68).
