@@ -10,6 +10,7 @@
 import { questionGuardian, type QuestionGuardian } from "../../lib/guardian/evaluation";
 import { caisseVisible } from "../caisse/visibilite";
 import { estQuestionFacturation } from "../../lib/facturationVocale";
+import { analyserDemande, CLE_BROUILLON_PIECE } from "../admin/demandeFacture";
 
 export const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[’']/g, " ").replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
 /** « Bellaïa » tel que la reconnaissance le transcrit souvent (même liste que Voice Studio). */
@@ -161,6 +162,8 @@ export function comprendre(phrase: string): Intention {
   // (AVANT les actions sensibles : « quelles factures restent à régler ? » est une question, pas un paiement ; un ordre
   // comme « encaisse la facture » reste une action sensible, jamais exécutée)
   if (estQuestionFacturation(s)) return { type: "consulter", titre: "Facturation", questions: [brut], ouvrir: { page: "administratif", libelle: "Documents & factures" } };
+  // Préparation d'un devis ou d'une facture (15/12/2026) : brouillon prérempli dans Documents & factures ; rien n'est émis.
+  { const df = analyserDemande(brut); if (df) return { type: "ouvrir", cible: { page: "administratif", libelle: "Documents & factures", brouillon: { cle: CLE_BROUILLON_PIECE, valeur: df } } }; }
   // Actions sensibles : jamais exécutées à la voix
   for (const [re, motif, ouvrir] of SENSIBLE) if (re.test(s) && !/\b(prepare|brouillon|montre|combien|liste)\b/.test(s)) return { type: "sensible", motif, ouvrir };
   // Centre des actions (12/12/2026) : « traite toutes les tâches que tu peux gérer… et présente-moi celles qui nécessitent
@@ -198,7 +201,7 @@ export function comprendre(phrase: string): Intention {
 export const COMMANDES: { groupe: string; exemples: string[]; etat: "disponible" | "partiel" | "a_venir"; detail: string }[] = [
   { groupe: "Ouvrir un module", exemples: ["Ouvre BSH Edit", "Ouvre Bella'Food", "Montre-moi Bellaïa Play"], etat: "disponible", detail: "Tous les écrans de la navigation, y compris BSH Edit directement." },
   { groupe: "Consulter", exemples: ["Montre-moi les missions en retard", "Retrouve mon dernier manuscrit", "Analyse mes ventes", "Prépare mon planning de la semaine"], etat: "disponible", detail: "Lecture de vos données avec vos droits, sans crédit d'IA ; une donnée absente est signalée, jamais inventée." },
-  { groupe: "Facturation", exemples: ["Quelles factures restent à régler ?", "Quel montant ai-je facturé ce mois-ci ?", "Quel montant ai-je réellement encaissé ?", "Retrouve toutes les factures Bella'Odyssée", "Prépare mon récapitulatif pour la comptabilité", "Prépare mes devis en attente"], etat: "partiel", detail: "Lecture des documents réels : préparés, émis, réglés (confirmés) et impayés distingués. La création d'une facture par la voix ouvre l'écran (pas encore de brouillon prérempli) ; aucune émission ni aucun encaissement par la voix." },
+  { groupe: "Facturation", exemples: ["Prépare une facture pour Audélise avec deux crèmes ADEUS à 35 € l'unité", "Quelles factures restent à régler ?", "Quel montant ai-je facturé ce mois-ci ?", "Quel montant ai-je réellement encaissé ?", "Retrouve toutes les factures Bella'Odyssée", "Prépare mon récapitulatif pour la comptabilité", "Prépare mes devis en attente"], etat: "partiel", detail: "Lecture des documents réels : préparés, émis, réglés (confirmés) et impayés distingués. La création d'une facture par la voix ouvre l'écran (pas encore de brouillon prérempli) ; aucune émission ni aucun encaissement par la voix." },
   { groupe: "Brief et compte rendu", exemples: ["Fais-moi le point", "Fais-moi un compte rendu"], etat: "disponible", detail: "Actions, retards, échéances, rendez ?vous et stocks du moment." },
   { groupe: "Préparer", exemples: ["Prépare une mission pour mon assistante : relire le tome 3", "Ajoute cette idée à Mo Ti-Péyi : un loto des fruits"], etat: "disponible", detail: "Le brouillon s'ouvre dans l'écran existant ; rien n'est enregistré sans votre validation." },
   { groupe: "Fichiers", exemples: ["Classe cette recette dans Bella'Food", "Organise mes fichiers"], etat: "partiel", detail: "Joignez le fichier dans la conversation : il est analysé par Import Studio. Enregistrement des originaux : migration 0160." },

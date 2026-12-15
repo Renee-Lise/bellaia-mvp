@@ -20,6 +20,7 @@ import { controlesAvantValidation, factureAuModeleOrigine, contenuIdentiqueALaSo
 import ImportFacturesPdf from "./ImportFacturesPdf";
 import RegistreFactures from "./RegistreFactures";
 import { lireOriginal, conserverOriginal } from "./originaux";
+import { construireBrouillon, CLE_BROUILLON_PIECE } from "./demandeFacture";
 import { fichierPdf as fichierPdfPartage, nomFichierPdf, partagerPdf, libelleResultat, messageAccompagnement, lienEmail, copierTexte } from "@/lib/partageDocument";
 
 const SA = "system-ui, -apple-system, sans-serif";
@@ -76,6 +77,15 @@ export default function AdministratifF() {
     try {
       const [p, e] = await Promise.all([sbSelect("bellaia_pieces", "select=*&order=date_document.desc,created_at.desc&limit=500"), sbSelect("bellaia_emetteurs", "select=*")]);
       setPieces(p); setEmetteurs(e); setMsg("");
+      // Brouillon demandé à la voix (« prépare une facture pour … ») : préparé sur les données réelles, jamais enregistré seul.
+      let demande: any = null; try { const v = sessionStorage.getItem(CLE_BROUILLON_PIECE); if (v) { demande = JSON.parse(v); sessionStorage.removeItem(CLE_BROUILLON_PIECE); } } catch { /* rien */ }
+      if (demande) {
+        const notes: string[] = [];
+        const crm = await sbSelect("bellaia_clients", "select=id,nom,prenom,preferences&limit=2000").catch(() => { notes.push("CRM momentanément illisible : la cliente n'a été cherchée que dans vos documents"); return []; });
+        const cat = await sbSelect("catalogue_produits", "select=nom,prix,prix_promotion&limit=2000").catch(() => { notes.push("catalogue momentanément illisible : aucun prix repris du catalogue"); return []; });
+        const b = construireBrouillon(demande, p, crm, cat, aujourdhui());
+        ouvrir({ ...b.piece, champs: { ...b.piece.champs, preparation_vocale: { ...b.piece.champs.preparation_vocale, manquants: [...b.manquants, ...notes], resume: b.resume } } });
+      }
     } catch (er: any) { setMsg("⚠️ " + messageErreur(er)); }
     setCharge(false);
   };
@@ -109,7 +119,7 @@ export default function AdministratifF() {
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
           <button style={btn(true)} onClick={() => setChoixType(true)}>+ Nouveau document</button>
           <button style={btn(true, C.bleu)} onClick={() => setGenerer(true)}>✨ Générer depuis une commande / un devis</button>
-          <button style={btn()} data-testid="admin-importer-pdf" onClick={() => setImporter(true)}>📥 Importer des factures PDF</button>
+          <button style={btn()} data-testid="admin-importer-pdf" onClick={() => setImporter(true)}>📥 Importer des documents (PDF, Word, Excel)</button>
         </div>
         {importer && <ImportFacturesPdf pieces={pieces} onFermer={() => { setImporter(false); charger(); }} />}
         {(aFacturer.length > 0 || impayees.length > 0) && (
@@ -374,6 +384,12 @@ function Editeur({ piece, emetteurs, toutes, onFermer, onOuvrir }: any) {
       <div data-testid="doc-message" style={{ fontSize: 12, color: C.texte, background: C.card, border: `1px solid ${C.ligne}`, borderRadius: 8, padding: "8px 10px", whiteSpace: "pre-wrap", userSelect: "text", WebkitUserSelect: "text" }}>{texteMessage()}</div>
       {(parent || enfants.length > 0) && <div style={{ fontSize: 12, color: C.doux }}>Lié : {parent && <span>issu de {defPiece(parent.type).libelle} {parent.numero} · </span>}{enfants.map((x: any) => `${defPiece(x.type).libelle} ${x.numero || "brouillon"}`).join(" · ")}</div>}
 
+      {!p.id && p.champs?.preparation_vocale?.resume && <div data-testid="doc-preparation-vocale" style={{ background: `${C.bleu}14`, border: `1px solid ${C.bleu}55`, borderRadius: 12, padding: 10, display: "flex", flexDirection: "column", gap: 4, fontSize: 13 }}>
+        <span style={lbl}>Préparé par Bellaïa</span>
+        <span>{p.champs.preparation_vocale.resume}</span>
+        {(p.champs.preparation_vocale.manquants || []).length > 0 && <span style={{ color: C.or }}>À compléter : {p.champs.preparation_vocale.manquants.join(" · ")}.</span>}
+        <span style={{ color: C.doux }}>Vérifiez puis « Enregistrer ». Rien n'est émis ni envoyé sans votre validation.</span>
+      </div>}
       {controles.length > 0 && <div data-testid="doc-controles" style={{ background: `${C.or}10`, border: `1px solid ${C.or}55`, borderRadius: 12, padding: 10, display: "flex", flexDirection: "column", gap: 5 }}>
         <span style={lbl}>Avant validation</span>
         {controles.map(c => <div key={c.cle} style={{ fontSize: 13, color: c.bloquant ? C.rouge : C.or }}>{c.bloquant ? "⛔" : "ℹ️"} {c.message}</div>)}

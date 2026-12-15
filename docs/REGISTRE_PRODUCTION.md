@@ -14,6 +14,131 @@
 
 **Production :** migrations appliquées depuis 0128 : **0134a (02/12/2026, sur accord)** et **0129 (10/12/2026, sur GO de la fondatrice)**. Les migrations 0130 à 0159 sont préparées, non appliquées. Condition préalable : une sauvegarde complète **restaurée** avec le verdict « COMPLET » — **obtenu le 02/12/2026** (dépôt privé `bellaia-sauvegardes`, exécution 46804303025 ; détail `docs/checkpoints/sauvegarde.md`). Restent avant les migrations générales : étape 5 bis et accord de la fondatrice.
 
+## 14/12/2026 (nuit) : correctifs de la recette iPhone, cahier GS-CP sur bellaia-test
+
+- **P0 Atelier pédagogique** (« column editions_ressources.titre does not exist ») : cause = l'écran lit les colonnes de 0159, non appliquée en production. Correctif sans migration : lecture des ressources existantes (colonnes 0109) en lecture seule, annoncée ; panne = « indisponible », jamais de zéros. Simulateur 5/5 (reproduction de l'erreur réelle), non-régression 59/59. **Lot « correctifs 1 » (atelier + salutations) prêt et testé sur `main` + lot ; déploiement en attente d'accord explicite** (poussée bloquée par la règle d'autorisation). Correction complète : GO 0159.
+- **0172 sur bellaia-test** : appliquée (2 passages, procédure privée « migrations »). Import des 117 fiches : procédure privée « gscp » (exécution 49359113066) — 2 passages OK, **117 fiches (117 identifiants distincts, toutes en brouillon), 200 exercices, 200 corrigés, collection en brouillon** ; corrigés illisibles depuis le navigateur (authenticated/anon : non/non). Fichiers PDF pas encore déposés dans le compartiment privé de test.
+- **Alphabet GS-CP** : procédé de caviardage réel + illustration vectorielle originale ; pilote 6/26 (A, B, C, K, L, S), mot non extractible 6/6 ; 20 illustrations à produire après validation du style.
+
+## 14/12/2026 (soirée) : mises en production 0134, 0171 v2, 0170 + L6 (GO de la fondatrice)
+
+| Lot | Décision | Preuve |
+|---|---|---|
+| **0134 protection des rôles** | GO PRODUCTION, appliquée | Tests bellaia-test 14/14 (fondatrice garde la main ; ne peut ni perdre son rôle ni être suspendue depuis l'application ; partenaires et assistantes ne changent pas leur rôle ; aucun accès aux profils d'autrui). Production : verrou INSERT+UPDATE, garde active, 14 profils et 20 permissions intacts. Retour arrière dédié : `rollback/0134_profils_privileges_rollback_apres_0134a.sql` |
+| **0171 v2 Guardian (blocage dans la base)** | GO PRODUCTION, appliquée | Avant : 0 produit existant concerné sur 561 (aucun faux positif). Après : 3 déclencheurs actifs ; « Black-Horse » refusé ; produit ordinaire et mise à jour de stock acceptés ; 0 résidu |
+| **0170 + L6 (raccourcis iOS, Réglages Bellaïa Voice, Nouveautés du brief)** | GO RECETTE LIMITÉE (fondatrice) | bellaia-test 9/9 (portée « détail » refusée par la base, 90 jours, empreinte seule, renouvellement, révocation, aucun accès navigateur). `main` cb55fd0 → **a655a2d**, Vercel READY, `/api/version` = a655a2d, routes 401 sans jeton, 0 erreur d'exécution. Validation définitive : après la séance iPhone (`docs/assistant/SEANCE_IPHONE_L6.md`) |
+| L5 / 0169 | En attente (GO conditionnel) | Statuts de profil distincts développés (37/37) ; restent la complétion côté écran et la recette |
+
+Sauvegarde avant migration : 49291540604 (COMPLET). **Sauvegarde après migration : 49348764082, COMPLET** (233/233 tables, dont la nouvelle `bellaia_appareils` ; auth 26/26 ; 733 fichiers identiques ; 375/375 règles, cohérent avec 0134 : −1 +3 ; 0 orphelin ; 0 alerte ouverte).
+
+## 14/12/2026 (soir) : sauvegarde complète, 0171 v2, L6 durci, cahier GS-CP
+
+- **Sauvegarde COMPLÈTE lancée par Claude** : exécution 49291540604, verdict COMPLET (232/232 tables, auth 26/26, 733 fichiers identiques, 373 règles, 0 orphelin, 0 alerte).
+- **0171 v2 (Guardian, blocage dans la base)** : règle identique application/base, contournements détectés, pas de blocage arbitraire, droits corrigés. 46/46 sur bellaia-test + retour arrière. **Non appliquée** (autorisation spécifique requise).
+- **L6** : lecture toujours discrète par raccourci (détails = connexion). Paquet testé (simulateur 15/15, 15/15, 12/12, 14/14, 13/13). 0170 v3 (pas de portée « détail »). **Non déployé** : nouveau test de 0170 interrompu (confirmation de l'outil Supabase sans réponse).
+- **L5** : en production, la protection des rôles exige 0134 (non appliquée) → autorisation demandée.
+- **Mon grand cahier GS-CP** : écran, routes, 0172 (préparée), import idempotent des 117 fiches, contrôle automatique. Développé et testé (base jetable 26/26, simulateur 22/22). Rien de déployé ni de publié. Voir `docs/editions/gscp/GSCP_INTEGRATION.md`.
+
+## 14/12/2026 (fin de journée) : dossier de fin de production
+
+- Rédigé dans `docs/fin-de-production/` (rapport A–I, coûts, guide technique, guide fondatrice iPhone).
+- Déposé sur le Drive privé : « Bellaïa — Archives privées » → « Bellaïa — Dossier de fin de production (15-12-2026) », 7 documents. Contenu relu après dépôt.
+- 0170 révisée (portée « detail », fenêtre de débit) : 5/5 sur bellaia-test + retour arrière. 0171 Guardian (blocage serveur) : 4/4 + retour arrière. **Aucune des deux n'est appliquée en production.**
+- Audit Supabase de production : 0 erreur ; avertissements listés dans le rapport (section I).
+- Bloquant L5/L6 : sauvegarde complète du jour avec restauration vérifiée (non lancée : déclenchement GitHub indisponible dans cette session).
+
+## 14/12/2026 (après-midi) : mise en production des lots L1 à L4 (GO de la fondatrice)
+
+| Lot | Décision | Preuve |
+|---|---|---|
+| L1 Preuves de clôture | GO PRODUCTION | Recette simulateur 6/6 (preuve affichée, absence signalée) |
+| L2 Comptage des décisions | GO PRODUCTION | Brief du 14/12 généré à **07 h 35 (Cayenne)** avec le nouveau code : **32 décisions** (81 la veille), 0 table illisible |
+| L3 Print Studio v2.1 | GO PRODUCTION (atelier privé de la fondatrice) | 62/62, simulateur 15/15. Aucun support n'est validé graphiquement : 133 sur 140 ont du texte sous 7 pt |
+| L4 Guardian conformité | **GO PARTIEL** | Blocage côté application et tableau Guardian en place. **Pas de blocage serveur** (déclencheur en base à préparer : migration 0171) |
+
+- **Exécution** : `main` avancé de 3922135 à **cb55fd0**, par avance rapide et reprise des commits un par un (documentation exclue).
+- **Contrôles avant déploiement** : TypeScript 0 après chaque lot ; tests unitaires (centre des actions 25/25, brief 28/28, Print Studio 62/62, conformité 31/31, navigation 12/12, moteur 73/73, voix 40/40) ; simulateur sur le build du lot (preuves 6/6, Print Studio 15/15, brief 14/14, Guardian 13/13, portails 12/12, Food 17/17).
+- **Non-régression** : `t_exig` et `t_boutons` échouent **à l'identique sur le build de production d'avant** (tests anciens, antérieurs à l'interface Signature). Ce n'est pas une régression du lot.
+- **Vérification après déploiement** :
+  - Vercel bellaia-1.1. READY ;
+  - `/api/version` = **cb55fd0** sur le domaine de production ;
+  - aucune erreur d'exécution sur l'heure ;
+  - accueil 200 ; `/api/guardian` refusé sans authentification (401).
+- Le second projet Vercel « bellaia-mvp » est en échec sur tous les déploiements depuis le 11/12 : c'est antérieur à ce lot, à examiner.
+- **Retour arrière** : redéployer 3922135, ou annuler les commits par `git revert`. Aucune migration n'est en jeu.
+- **Notification du brief** : `notifie_le` est vide. Aucun appareil n'est abonné, donc aucune notification n'a été envoyée.
+- **L5 et L6 non déployés**. Il faut une sauvegarde complète du jour avec restauration vérifiée : `gh` n'est pas authentifié dans la session, je n'ai donc pas pu la lancer ni la contrôler.
+
+## 14/12/2026 (suite) : BSH Edit, Print Studio v2.1, Bellaïa Identity, raccourcis iOS
+
+**BSH Edit (production, données ; aucune publication).**
+- Nouvelle autonome 18+ importée en brouillon privé, œuvre distincte et non rattachée à la saga. Identifiant `247422b4-81b2-4e1b-9d6d-16a557de8715`. Statut brouillon, `prive = true`, adulte.
+- Chapitres reçus : 1 à 9 et 11 à 13, soit 10 592 mots.
+- Chapitre 11 : la version longue est retenue, la version courte reste dans l'historique (version 1).
+- Chapitres 12 et 13 : versions reçues. Les versions longues ont été annoncées mais pas transmises.
+- **Chapitre 10 non transmis** : emplacement vide, rien n'a été écrit à la place de l'autrice.
+- Texte conservé hors du dépôt (base uniquement).
+
+**Print Studio v2.1 (branche) : préimpression.**
+- PDF aux dimensions exactes avec TrimBox (format fini) et BleedBox (fond perdu 3 mm). Exemples : sceau 82 × 82 mm, coupe 60 mm ; carte 107 × 77 mm, coupe 85 × 55 mm.
+- PNG à 300 dpi inscrit dans le fichier.
+- Stickers ronds : fond perdu circulaire et tracé de coupe circulaire. Fichier de découpe séparé par planche, en SVG magenta.
+- Dernière planche complétée : la page 2 de Signature passe de 4 à 13 stickers.
+- Lisibilité mesurée en points : bloquant sous 5 pt, à revoir sous 7 pt. **133 supports sur 140 ont du texte sous 7 pt (4,5 à 6 pt)** : refonte V3 nécessaire.
+- Échantillon déposé sur le Drive privé, dossier « v2.1 — contrôle préimpression ».
+
+**Bellaïa Identity (branche ; audit de production en lecture seule).**
+- 14 comptes, tous avec un profil : 6 complets, 5 sans prénom, 6 sans nom, 7 sans téléphone, 13 sans date de naissance, 1 e-mail non confirmé.
+- Comptes incomplets : uniquement des rôles cliente. La fondatrice et les 2 partenaires sont complets.
+- Causes :
+  1. l'inscription acceptait un prénom et un nom vides ;
+  2. le déclencheur `handle_new_user` ne recopiait pas la date de naissance (8 dates saisies perdues) ;
+  3. l'insertion de profil de la route d'inscription entrait en conflit avec le déclencheur.
+- Correctifs sur la branche :
+  - prénom et nom exigés à l'inscription, téléphone au format international (outre-mer reconnu) ;
+  - mise à jour du profil au lieu d'une insertion ;
+  - écran de complétion à la connexion, avec le même identifiant et aucune donnée perdue ;
+  - affichage « Profil à compléter · #identifiant ».
+- Une date de naissance déclarée ne vaut jamais vérification de majorité.
+- **0169 préparée** (déclencheur, plus rattrapage tracé des 8 dates). Testée sur bellaia-test, retour arrière compris. **Non appliquée.**
+- Tests : 31/31 unitaires et 10/10 sur simulateur iPhone 13.
+
+**Brief et raccourcis iOS.**
+- Réglage de production `heure_matin` passé de 8 à 7 (14/12, 03 h 56 UTC), pour que le brief soit prêt à 8 h 30. Il se modifie dans les Réglages du brief.
+- Routes `/api/assistant/appareils` et `/api/assistant/raccourci` (branche) : jeton d'appareil affiché une fois, empreinte seule stockée, lecture seule, 90 jours au plus, révocable.
+- **0170 préparée**, testée sur bellaia-test avec retour arrière. **Non appliquée.**
+- Mode d'emploi : `docs/assistant/RACCOURCIS_IOS.md`. Aucun test sur iPhone physique.
+
+## 14/12/2026 : premières exécutions réelles du brief, correctif des décisions (branche)
+
+**Brief automatique côté serveur : opérationnel en production (contrôle du 14/12 en lecture seule).**
+- 12/12 : brief du matin préparé à 8 h 45 (heure de Guyane). 13/12 : idem.
+- Une seule ligne « matin » par jour, aucun doublon (unicité jour + type en base), aucune table illisible.
+- Les 12 rubriques sont présentes.
+- Notification : `notifie_le` vide les deux jours, parce qu'aucun appareil n'est abonné (`bellaia_push_subscriptions` = 0). Aucune notification n'a été envoyée ni reçue, et rien ne la présente comme reçue.
+- Jours de fermeture : aucun n'est configuré (`jours_fermes` vide), le contrôle est donc sans objet pour l'instant.
+- **Anomalie constatée : « 81 décisions à prendre — 75 points urgents ».** Il n'y a en réalité que 56 actions ouvertes, dont 31 relèvent de la fondatrice. Deux causes :
+  1. le filtre excluait des statuts inexistants (`resolu`, `clos`…) au lieu de ne garder que les statuts ouverts réels : les 24 actions « fait » étaient comptées ;
+  2. toute action dont le champ `decision` (obligatoire) était rempli était listée comme décision, y compris celles prises en charge par Claude (14) ou par un tiers (11).
+- Correctif sur la branche, **non déployé** : `statut=in.(a_faire,en_cours,reporte)`, et seules les actions « Mes décisions » du Centre des actions sont listées. Recalcul sur les données réelles : 31 décisions. Tests brief 28/28.
+
+**Guardian : veille de conformité des produits (branche, non déployée).**
+- Surveillance de Black Horse Vital Honey, Pink Pussycat, Rhino Choco VIP 10X et du miel « Vital Honey ».
+- Sources RappelConso et FDA transmises par la fondatrice, non relues depuis Bellaïa : ces sites sont hors du réseau autorisé de la session.
+- Blocage dans Print Studio et à l'enregistrement au catalogue. Aucune de ces références n'existe en base de production, même masquée.
+- Action `bsh_alertes_sanitaires` créée, priorité 1.
+
+**Print Studio v2 BSH : livraison durable sur le Drive privé.**
+- Dossier « Bellaïa Print Studio — Bella'Secret Home V2 (privé) », dans « Bellaïa — Archives privées ».
+- Contenu : 435 fichiers (87 supports × SVG, PDF, PDF imprimeur, PNG, PNG imprimeur), répartis en 49 archives de moins de 7 Mo (limite du connecteur), plus les galeries, les planches et le rapport de contrôle.
+
+**Print Studio : collections des pôles, écran et voix (branche, non déployé).**
+- Collections Food (15), Vil'Dor (10), Odyssée (10), Éditions (10), Mo Ti-Péyi (8) : 53 supports, sur le Drive privé (dossier « Pôles »).
+- Étiquettes alimentaires reliées aux fiches recettes. Les mentions obligatoires (DLC, allergènes, ingrédients, valeurs nutritionnelles) restent vides et bloquent « prêt à imprimer ».
+- Jus de mangue et de pitaya signalés absents du catalogue.
+- Écran Accueil → Création → Print Studio, testé sur simulateur iPhone 13 (15/15). Pas testé sur un iPhone réel.
+- Bellaïa Voice ouvre Print Studio sur l'entreprise demandée (tests 40/40). Rien n'est imprimé ni commandé par la voix.
+
 ## 12/12/2026 (journée) : GO A2-11 exécuté, Print Studio v2 (branche)
 
 **A2-11 (migration 0168) : appliquée en production le 12/12/2026, sur GO de la fondatrice.**
@@ -69,7 +194,27 @@
 - **Caisse (A2-7)** : masquée en production (navigation, voix, chargement).
 - **Courrier fiscal** : page dédiée, accessible par Pilotage › Finances › Courrier fiscal.
 
-**Déploiement** : `main` avance rapidement jusqu'à a75185c (déploiement `dpl_B8xHwDi4ELd4gTSLBuNMm3HimYRo`).
+**Déploiements**
+- `main` avance rapidement jusqu'à a75185c : déploiement `dpl_B8xHwDi4ELd4gTSLBuNMm3HimYRo`, READY.
+  - Vérifications : `/api/version` renvoie a75185c ; `/api/cron/brief` et `/api/cron/occasions` refusent sans secret (401) ; aucune erreur d'exécution.
+  - Sauvegarde après déploiement : exécution 48888651416, verdict COMPLET (tables 232/232, auth 26/26, règles de stockage 44/44).
+- Puis jusqu'à 3922135 : déploiement `dpl_Dt41khuv4vKx59cp8MEv2npsTNKt`, READY (vérifié à 23 h 03 UTC), pour le Centre des actions relié au brief et à la voix.
+  - Vérifications : `/api/version` renvoie 3922135 ; `/api/cron/brief` refuse sans secret (401) ; aucune erreur d'exécution.
+
+**Centre des actions : revue du 12/12/2026**
+- Les 55 actions ouvertes ont été relues.
+- `typescript_lots` est clôturée avec preuve : 0 erreur TypeScript en production ; la preuve est inscrite dans l'historique de l'action.
+- Trois décisions ont été créées :
+  - `a2_11_droits_dangereux` ;
+  - `vercel_usage_commercial` ;
+  - `bsh_carte_sumup`.
+- Motifs mis à jour : panier premium, régime fiscal (courrier prêt), test SumUp, notifications iPhone, fichiers inutilisés.
+- Brief : nouvelle rubrique « Ce que Claude prend en charge » ; « Décisions » liste les interventions personnelles du centre.
+- Commande vocale « traite toutes les tâches… » : affiche seulement les interventions de la fondatrice ; le reste est chiffré par catégorie. Rien n'est exécuté ni clôturé automatiquement.
+- Bug corrigé : la consultation vocale des actions listait aussi les actions terminées (filtre sur des statuts inexistants).
+- Tests :
+  - unitaires : centre 21/21, moteur interne 73/73, intentions 32/32, brief 25/25 ;
+  - simulateur : brief 14/14, configuration déployée 7/7, sans IA 8/8, voix 21/21, Signature 23/23.
 
 **Tests**
 - Unitaires :
@@ -543,3 +688,44 @@ Utilisable depuis le téléphone aujourd'hui : la clôture de `go_p1` (compteur 
 5. Série : trancher les 6 incohérences de structure (Drive privé).
 6. Clés Stripe de test dans Vercel (Preview).
 7. Photographies Nathan et textes BSH : toujours non reçus.
+
+## 14/12/2026 — Import de deux factures PDF (module Administratif existant)
+- Production (données, sans migration) : 2 brouillons `facture` sans numéro (Odyssée 70,00 € ; BSH 20,00 € avec remise 4,00 €, **blocage sanitaire**). Aucun compteur consommé, aucun paiement, aucune écriture de caisse ou de stock. Originaux sur le Drive privé.
+- Série « BF » citée par la consigne : introuvable en base, dans le dépôt et sur le Drive connecté → validation suspendue à la décision de la fondatrice.
+- Branche : facture au modèle d'origine, contrôles avant validation, import d'anciennes factures PDF, Guardian « Pussycat ». Testé (unitaires + simulateur iPhone 13). **Non déployé.** Détails : `docs/checkpoints/factures.md`.
+
+## 14/12/2026 (soir) — Lot F1 facturation DÉPLOYÉ (GO de la fondatrice, code seul)
+- main 80df616, version servie vérifiée, 0 erreur d'exécution. Contrôles de validation appliqués par la route serveur ; contournement direct de la fonction possible tant que 0173 (proposée, testée) n'est pas appliquée.
+- Données : informations légales GENERAL corrigées ; pôle Éditions ; brouillon Bella'Food BF00004 (bloqué). Aucune facture émise, aucun paiement.
+
+## 14/12/2026 (nuit) — Migration 0173 APPLIQUÉE EN PRODUCTION (GO explicite de la fondatrice)
+- **Autorisation** : GO 0173 du 14/12/2026, sous conditions.
+- **Tests** :
+  - base jetable : 19/19, plus 20 appels simultanés sur 10 factures (numéros distincts, compteur +10) ;
+  - bellaia-test : 16/16 ;
+  - retour arrière sur bellaia-test : 3/3. Il retire seulement les contrôles métier et conserve la garde du numéro, la détection Guardian et la révocation anonyme ;
+  - empreinte de la fonction identique sur bellaia-test et en production (fd15677…).
+- **Sauvegarde avant migration** : run 49383014883, COMPLET (auth 26/26, politiques 375/375, 0 orphelin).
+- **Exécution** : `apply_migration` 0173_facturation_controles_serveur. En plus du fichier testé : révocation du droit d'exécution anonyme hérité, testée d'abord sur bellaia-test.
+- **Contrôle après migration** : 7/7, en session fondatrice simulée, annulé sans trace :
+  - brouillons Odyssée, BSH et Bella'Food refusés ;
+  - aucun numéro consommé ;
+  - écriture directe du numéro refusée ;
+  - rôle anonyme sans droit ;
+  - Guardian « Pussycat » + miel ou chocolat détecté, « Miel de Guyane » non bloqué.
+- **Données** : 4 pièces, 0 numérotée, 0 compteur, 0 suivi ; 3 brouillons conservés. Catalogue : 0 produit existant concerné par l'extension Guardian.
+- **Sauvegarde après migration** : run 49421697668 — COMPLET (auth 26/26, politiques 375/375, 0 orphelin).
+
+## 15/12/2026 — Lot F2 facturation DÉPLOYÉ (GO de la fondatrice, code seul)
+- **Commits** : main 8e03b68.
+  - Originaux conservés en privé (`equipe-prive/administratif/originaux`) ;
+  - réponses vocales et écrites de facturation ;
+  - fichiers 0173 versés au dépôt (migration déjà appliquée).
+- **Tests avant dépôt** :
+  - tsc 0 ;
+  - unitaires 29/29, 17/17, 11/11, 22/22, 73/73, 46/46, 35/35 ;
+  - simulateur iPhone 13 : factures 21/21, voix 21/21, partage 21/21, documents 54/54, Guardian 13/13.
+- **Vérifications après dépôt** : version servie 8e03b68 ; aucune erreur d'exécution sur 1 h. Aucune migration, aucun changement de droits.
+- **À faire par la fondatrice (iPhone réel)** :
+  - « Quelles factures restent à régler ? » ;
+  - choisir une seule fois chaque original lors de la première facture définitive.

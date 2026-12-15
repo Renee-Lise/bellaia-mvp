@@ -32,6 +32,12 @@ Ce fichier est la **source unique des règles de travail**. Les détails restent
 - Bien distinguer **développé, testé (simulateur ou base isolée), validé, déployé, opérationnel**. Un test sur simulateur n'est jamais un test sur appareil réel.
 - La production est la branche `main` (déployée). Le travail se fait sur la branche de session et **n'est pas en production** tant qu'il n'est pas fusionné et déployé.
 
+## Mise en production (protocole officiel du 15/12/2026)
+- Référence : `docs/deploiement/PROTOCOLE_MISE_EN_PRODUCTION.md`.
+- Un lot = une fiche (commits, migrations, dépendances, risques, tests, retour arrière). Décisions : GO PRODUCTION / GO RECETTE LIMITÉE / GO PARTIEL / NO GO.
+- Rien n'est « déployé » tant que la version attendue n'est pas servie. Une autorisation n'est jamais une preuve d'exécution.
+- Quatre niveaux de test iPhone : navigateur, simulateur, Safari sur iPhone physique, application sur l'écran d'accueil.
+
 ## Architecture (repères)
 - Next.js 15, React 19 et TypeScript (`strict: false`). 0 erreur TypeScript sur la branche de travail **et en production** depuis le déploiement a75185c du 12/12/2026.
 - Supabase : production en PostgreSQL 17, organisation sur l'offre **gratuite**. Les migrations sont numérotées dans `supabase/migrations`, avec leur retour arrière dans `rollback/`.

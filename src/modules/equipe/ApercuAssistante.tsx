@@ -8,6 +8,7 @@
 // Rappelle aussi, pour vérification, ce qu'une assistante NE voit PAS
 // (contrôlé en base le 18/11 : 0 ligne visible).
 // ═══════════════════════════════════════════════════════════
+import { nomAffiche } from "../../lib/identite";
 import React, { useEffect, useState } from "react";
 import { sbRpc } from "../events/eventsAtelierLib";
 import { C, SA, btn, champ, lbl, carte } from "./equipeLib";
@@ -34,7 +35,7 @@ export default function ApercuAssistante({ user }: { user: any }) {
     sbRpc<any[]>("fondatrice_equipe", {}).then(eq => {
       // Permissions ACTIVES de chaque personne, au format de mes_acces (« permission:univers ») : l'aperçu n'utilise jamais celles de la fondatrice
       const actives = (m: any) => (m.permissions || []).filter((p: any) => !p.expire_le || new Date(p.expire_le) > new Date()).map((p: any) => `${p.permission}:${p.univers || "*"}`);
-      const l = (eq || []).map((m: any) => ({ id: m.id, nom: m.nom || m.email || "Sans nom", prenom: String(m.nom || "").split(" ")[0] || null, permissions: actives(m), roles: (m.roles || []).filter((r: any) => r.statut === "actif").map((r: any) => r.role) }));
+      const l = (eq || []).map((m: any) => ({ id: m.id, nom: m.nom || m.email || nomAffiche({ id: m.id }), prenom: String(m.nom || "").split(" ")[0] || null, permissions: actives(m), roles: (m.roles || []).filter((r: any) => r.statut === "actif").map((r: any) => r.role) }));
       setMembres(l);
       const assistante = l.find(m => m.roles.includes("assistante"));
       if (assistante) setVoirComme(assistante.id);

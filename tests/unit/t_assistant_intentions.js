@@ -15,7 +15,8 @@ t('compte rendu → brief', c('Fais-moi un compte rendu').type === 'brief' && c(
 t('mission pour l\'assistante avec son objet', (x => x.type === 'mission' && /relire le tome 3/.test(x.texte))(c('Prépare une mission pour mon assistante : relire le tome 3')));
 t('idée à Mo Ti-Péyi', (x => x.type === 'idee' && x.pole === 'mo ti peyi' && /loto/.test(x.texte))(c('Ajoute cette idée à Mo Ti-Péyi : un loto des fruits')));
 t('classer une recette → Import Studio', c('Classe cette recette dans Bella\'Food').type === 'importer');
-t('devis : annoncé non disponible, écran proposé', (x => x.type === 'indisponible' && x.ouvrir.page === 'administratif')(c('Prépare un devis')));
+// 15/12/2026 : la préparation par la voix existe désormais (demande de la fondatrice) → brouillon dans Documents & factures, rien d'émis.
+t('devis : brouillon ouvert dans Documents & factures (rien d\'émis)', (x => x.type === 'ouvrir' && x.cible.page === 'administratif' && x.cible.brouillon && x.cible.brouillon.valeur.type === 'devis')(c('Prépare un devis')));
 t('créneaux : non disponible (0131)', (x => x.type === 'indisponible' && /0131/.test(x.quoi))(c('Montre-moi les créneaux disponibles')));
 t('paiement : jamais exécuté', c('Paie la facture du fournisseur').type === 'sensible');
 t('publication : jamais exécutée', c('Publie le post sur Instagram').type === 'sensible');
