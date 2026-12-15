@@ -41,7 +41,9 @@ async function scenario(b, cible, fiches) {
   await s.p.waitForSelector('[data-test="rdv-date"]', { timeout: 60000 });
   t('rendez-vous prérempli (date, heure, objet, lieu)', (await s.p.inputValue('[data-test="rdv-date"]')) === demain && (await s.p.inputValue('[data-test="rdv-heure"]')) === '10:30' && (await s.p.inputValue('[data-test="rdv-objet"]')) === 'Essayage');
   t('rien enregistré avant le geste', s.posts.length === 0);
-  await s.p.tap('[data-test="rdv-enregistrer"]'); await s.p.waitForSelector('[data-test="actions-message"]', { timeout: 8000 });
+  const dlg = []; s.p.on('dialog', d => { dlg.push(d.message()); d.accept(); });
+  await s.p.tap('[data-test="rdv-enregistrer"]'); await s.p.waitForFunction(() => /enregistré dans le calendrier/.test(document.querySelector('[data-test="actions-message"]')?.textContent || ''), null, { timeout: 8000 });
+  t('confirmation explicite avant la création', dlg.length === 1 && /Aucun message ne sera envoyé/.test(dlg[0]));
   t('enregistré après le geste : repère CRM, heure de Cayenne', s.posts.length === 1 && s.posts[0].description.includes('[crm:' + C1.id + ']') && s.posts[0].date_debut === new Date(`${demain}T10:30:00-03:00`).toISOString());
   await s.p.screenshot({ path: path.join(CAP, 'voix_fiche_02_rdv.png') });
   t('aucune erreur JavaScript (rendez-vous)', s.err.length === 0); await s.c.close();
