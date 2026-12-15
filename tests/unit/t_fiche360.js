@@ -11,10 +11,10 @@ t('même nom : prénom différent → non', !F.memeNom(P, 'Paul Martin-Doré'));
 t('même nom : nom seul partiel → non', !F.memeNom(P, 'Élise Martin'));
 t('fragment sûr : pas d\'injection dans le filtre', F.fragmentSur("Doré),id.eq.x(") === 'Dore' && F.fragmentSur('O\'Neil*') === 'Neil');
 const req = F.requetes360(P);
-t('5 lectures : documents, commandes, rendez-vous, compte, fiche hôte', req.map(r => r.id).join() === 'pieces,commandes,rendez_vous,profil,hote');
+t('6 lectures : documents, commandes, rendez-vous, agenda (repère CRM exact), compte, fiche hôte', req.map(r => r.id).join() === 'pieces,commandes,rendez_vous,agenda,profil,hote' && /crm%3Ac1/.test(req[3].query));
 t('documents : lien CRM explicite inclus', /destinataire->>client_crm\.eq\.c1/.test(req[0].query));
-t('fiche hôte : colonnes minimales (pas de notes internes)', !/notes_internes|identite|telephone/.test(req[4].query));
-t('personne sans nom ni contact : seule la lecture exacte par identifiant subsiste', (r => r.length === 1 && r[0].id === 'pieces' && !/ilike/.test(r[0].query))(F.requetes360({ id: 'x', nom: '' })));
+t('fiche hôte : colonnes minimales (pas de notes internes)', !/notes_internes|identite|telephone/.test(req[5].query));
+t('personne sans nom ni contact : seule la lecture exacte par identifiant subsiste', (r => r.length === 2 && r[0].id === 'pieces' && !/ilike/.test(r[0].query) && r[1].id === 'agenda')(F.requetes360({ id: 'x', nom: '' })));
 const lignes = {
   pieces: [
     { type: 'facture', numero: 'FAC-2026-0001', statut: 'paye', total_ttc: 70, destinataire: { nom: 'X', client_crm: 'c1' } },
@@ -34,6 +34,8 @@ t('documents : lien > nom > contact, homonyme exclu', niv === 'FAC-2026-0001:lie
 t('émis 85 € (70 + 20 − 5), réglé 70 € (statut payé seul), reste 15 €', v.documents.emis === 85 && v.documents.regle === 70 && v.documents.resteARegler === 15);
 t('préparés (non numérotés) 85 € distincts des émis', v.documents.prepares === 85);
 t('devis en attente : 1', v.documents.devisEnAttente === 1);
+t('brouillons non numérotés comptés : 1', v.documents.brouillons === 1);
+t('devis en brouillon (jamais envoyé) : pas « en attente de réponse »', F.vue360(P, { ...lignes, pieces: [...lignes.pieces, { type: 'devis', numero: null, statut: 'brouillon', total_ttc: 10, destinataire: { client_crm: 'c1' } }] }, new Date('2026-12-15T12:00:00Z')).documents.devisEnAttente === 1);
 t('commandes : 2 rapprochées (nom, téléphone), 1 en cours, total 42 €', v.commandes.liste.length === 2 && v.commandes.enCours === 1 && v.commandes.total === 42);
 t('rendez-vous : compte lié + courriel ; 1 à venir, 1 passé', v.rendezVous.liste.length === 2 && v.rendezVous.liste[0].niveau === 'lien' && v.rendezVous.aVenir === 1 && v.rendezVous.passes === 1);
 t('rôles : compte client et fiche hôte, sans fusion', v.roles.length === 2 && /client · actif/.test(v.roles[0].detail) && /candidat/.test(v.roles[1].detail));

@@ -49,3 +49,10 @@ Dernière mise à jour : 15/12/2026 (après-midi). **En production : P1-A (097e5
 
 - Aucun technique.
 - Production : GO de la fondatrice requis (P1-A code seul ; P1-B avec 0169).
+
+## 15/12/2026 — Actions depuis la fiche cliente (branche, non déployé)
+- Fichiers : `src/modules/crm/actionsFiche.ts` (règles pures), `ActionsFiche.tsx` (écran), `fiche360.ts` (source agenda `[crm:<id>]`, compteur de brouillons, devis en brouillon exclus de « en attente de réponse »), `Fiche360.tsx` (panneau intégré, rechargement discret), `ClientCenter.tsx` (bouton « Créer une commande » = bon de commande).
+- Fonctions : actions en attente (reste à régler, devis envoyés, brouillons, rendez-vous, commandes, fiche à compléter) ; message préparé (relance, devis, confirmation RDV, remerciement) copié / WhatsApp texte seul / Mail, **jamais envoyé automatiquement** ; rendez-vous inscrit dans `calendar_events` (heure de Cayenne, repère CRM, sans `client_id` hérité) ; fidélité affichée « pas encore activé » (aucune table de points en base, aucun solde inventé).
+- Tests : t_actions_fiche 16/16, t_fiche360 23/23, t_coordonnees_client 34/34, tsc 0, build OK, simulateur iPhone 13 t_crm_360 26/26 (capture `docs/crm/captures/crm360_05_actions.png`).
+- Déploiement : nouveau périmètre → lot + GO requis (aucune migration).
+- Prochaine action : commandes vocales intermodules (« prépare une relance pour X », « programme un rendez-vous avec X »).

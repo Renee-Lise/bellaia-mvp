@@ -22,7 +22,8 @@ const CLI = { id: 'c0000000-0000-0000-0000-000000000001', reference: 'CLI-TEST-1
   await c.route('**/rest/v1/bellaia_commandes**', r => json(r, [{ id: 'k1', reference: 'CMD-77', bu: 'FOOD', client_nom: 'Autre nom', client_tel: '+594 694 00 00 01', statut: 'EN_PREPARATION', total: 18, date_commande: '2026-12-14' }]));
   await c.route('**/rest/v1/reservations**', r => panneRdv ? r.fulfill({ status: 503, body: '' }) : json(r, [{ id: 'r1', client_id: CLI.preferences.liens.profil_cliente, client_nom: '?', prestation: 'Atelier pâtisserie', date_rdv: new Date(Date.now() + 5 * 864e5).toISOString(), statut: 'confirme' }]));
   await c.route('**/rest/v1/profiles?**', r => /id=eq\.u000/.test(r.request().url()) ? json(r, [{ id: CLI.preferences.liens.profil_cliente, role: 'client', statut: 'actif' }]) : r.fallback());
-  const p = await c.newPage(); const err = []; p.on('pageerror', e => err.push(String(e)));
+  const posts = []; await c.route('**/rest/v1/calendar_events**', r => { if (r.request().method() === 'POST') { const corps = JSON.parse(r.request().postData() || '{}'); posts.push(corps); return json(r, [{ id: 'ev1', ...corps }]); } return json(r, []); });
+  const p = await c.newPage(); const err = []; p.on('pageerror', e => err.push(String(e))); const toutes = []; p.on('request', q => toutes.push(q.url()));
   await p.goto(BASE + '/');
   await p.getByText('Fictive', { exact: false }).first().waitFor({ timeout: 60000 }); await p.getByText('Fictive', { exact: false }).first().tap();
   await p.getByTestId ? null : null; await p.waitForSelector('[data-test="crm-onglet-vue360"]', { timeout: 20000 });
@@ -37,6 +38,26 @@ const CLI = { id: 'c0000000-0000-0000-0000-000000000001', reference: 'CLI-TEST-1
   t('rôle « Compte client · actif » affiché sans fusion', /client · actif/.test(await p.locator('[data-test="crm360-roles"]').innerText()));
   t('requête documents : lien CRM explicite', urls.some(u => decodeURIComponent(u).includes('destinataire->>client_crm.eq.' + CLI.id)));
   await p.screenshot({ path: path.join(CAP, 'crm360_01_fiche.png'), fullPage: true });
+  // Actions depuis la fiche : en attente, message préparé (jamais envoyé seul), rendez-vous, fidélité honnête
+  const cles = await p.locator('[data-test="action-attente"]').evaluateAll(l => l.map(e => e.getAttribute('data-cle')));
+  t('actions en attente : reste à régler en tête, puis brouillon (devis non envoyé), rendez-vous, commande, fiche à compléter', cles[0] === 'reste' && !cles.includes('devis') && ['brouillons', 'rdv', 'commandes', 'coordonnees'].every(k => cles.includes(k)));
+  await p.tap('[data-test="action-attente"][data-cle="reste"]'); await p.waitForSelector('[data-test="message-texte"]');
+  const txt = await p.locator('[data-test="message-texte"]').inputValue();
+  t('relance préparée avec le montant réel (30,00 €) et le prénom', /30,00/.test(txt) && /Camille/.test(txt));
+  const wa = await p.locator('[data-test="message-whatsapp"]').getAttribute('href'), ml = await p.locator('[data-test="message-mail"]').getAttribute('href');
+  t('WhatsApp : numéro Guyane +594, texte seul ; Mail : adresse de la fiche', /^https:\/\/wa\.me\/594694000001\?text=/.test(wa) && /^mailto:camille(@|%40)exemple\.test\?/.test(ml));
+  t('rien n\'est envoyé automatiquement (aucune requête d\'envoi)', !toutes.some(u => /wa\.me|mailto|whatsapp|\/api\/(notif|envoi|messag)/.test(u)) && /Rien n'est envoyé automatiquement/.test(await p.locator('[data-test="message-fiche"]').innerText()));
+  await p.tap('[data-test="rdv-programmer"]'); await p.tap('[data-test="rdv-enregistrer"]');
+  t('rendez-vous incomplet : refusé avec les champs manquants, rien enregistré', /Date à indiquer/.test(await p.locator('[data-test="rdv-erreurs"]').innerText()) && posts.length === 0);
+  const demain = new Date(Date.now() + 3 * 864e5 - 3 * 36e5).toISOString().slice(0, 10);
+  await p.fill('[data-test="rdv-date"]', demain); await p.fill('[data-test="rdv-heure"]', '10:30'); await p.fill('[data-test="rdv-objet"]', 'Dégustation'); await p.fill('[data-test="rdv-lieu"]', 'Atelier');
+  await p.tap('[data-test="rdv-enregistrer"]'); await p.waitForSelector('[data-test="actions-message"]', { timeout: 8000 });
+  const ev = posts[0] || {};
+  t('rendez-vous enregistré : heure de Cayenne, repère CRM, fondatrice, aucun client_id hérité', posts.length === 1 && ev.date_debut === new Date(`${demain}T10:30:00-03:00`).toISOString() && ev.description.includes('[crm:' + CLI.id + ']') && ev.fondatrice_id === F && !('client_id' in ev) && ev.statut === 'planifié');
+  t('fidélité : « pas encore activé », aucun solde inventé', /pas encore activé/.test(await p.locator('[data-test="fidelite-fiche"]').innerText()) && !/\d+\s*points?/.test(await p.locator('[data-test="fidelite-fiche"]').innerText()));
+  const petits = await p.locator('[data-test="actions-fiche"] button').evaluateAll(l => l.filter(e => e.getBoundingClientRect().height < 44).length);
+  t('actions : boutons ≥ 44 px, aucun débordement', petits === 0 && await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
+  await p.locator('[data-test="actions-fiche"]').screenshot({ path: path.join(CAP, 'crm360_05_actions.png') });
   panneRdv = true; await p.tap('[data-test="crm360-actualiser"]'); await p.waitForSelector('[data-test="crm360-rdv"][data-etat="indisponible"]', { timeout: 15000 });
   t('panne des rendez-vous : « lecture impossible », tuile « — », jamais 0', /Lecture impossible/.test(await p.locator('[data-test="crm360-rdv"]').innerText()) && /—\s*Rendez-vous à venir/.test((await p.locator('[data-test="crm360-tuiles"]').innerText()).replace(/\n/g, ' ')));
   const bt = await p.locator('[data-test="crm360-actualiser"]').boundingBox(); t('bouton Actualiser : zone tactile ≥ 44 px', bt && bt.height >= 44);

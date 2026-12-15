@@ -16,6 +16,7 @@ import {
   ajouterAdresse, ajouterContact, getHistoriqueClient,
 } from "./crmApi";
 import Fiche360 from "./Fiche360";
+import ActionsFiche from "./ActionsFiche";
 import { planPropagation, preremplir, LIBELLE_CHAMP, type PlanPropagation } from "../admin/coordonneesClient";
 import { lireCoordonnees } from "../admin/RechercheClient";
 import { sbSelect, sbUpdate } from "../events/eventsAtelierLib";
@@ -217,7 +218,7 @@ function FicheClient({
 
       {/* Documents depuis la fiche (15/12/2026) : brouillon prérempli avec les coordonnées de la fiche et du compte lié */}
       <div data-test="crm-creer-documents" style={{ display:"flex", gap:6, flexWrap:"wrap" }}>
-        {([["facture","🧾 Créer une facture"],["devis","📄 Créer un devis"],["recu","🧾 Reçu"],["bon_livraison","📦 Bon de livraison"]] as const).map(([type, lib]) => (
+        {([["facture","🧾 Créer une facture"],["devis","📄 Créer un devis"],["bon_commande","🛒 Créer une commande"],["recu","🧾 Reçu"],["bon_livraison","📦 Bon de livraison"]] as const).map(([type, lib]) => (
           <button key={type} data-test={`crm-creer-${type}`} onClick={() => creerDocumentDepuisFiche(client, type)}
             style={{ minHeight:44, background:"rgba(201,169,110,0.14)", border:"1px solid rgba(201,169,110,0.45)", borderRadius:10, padding:"6px 12px", color:"#f5f0e8", cursor:"pointer", fontSize:13, fontWeight:700, fontFamily:SA }}>{lib}</button>))}
       </div>
@@ -296,7 +297,7 @@ function FicheClient({
       </div>
 
       {/* ── Onglet 360° (lecture seule : documents, commandes, rendez-vous, rôles liés) ── */}
-      {onglet === "vue360" && <Fiche360 personne={client as any} />}
+      {onglet === "vue360" && <Fiche360 personne={client as any} onOnglet={o => setOnglet(o as Onglet)} onDocuments={() => window.dispatchEvent(new CustomEvent("bellaia:aller", { detail: { page: "administratif" } }))} />}
 
       {/* ── Onglet Infos ── */}
       {onglet === "infos" && !editing && (

@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { lecteurSupabase } from "../../lib/moteurInterne";
 import { lire360, vue360, LIBELLE_NIVEAU, type PersonneCRM, type Vue360, type Trouve } from "./fiche360";
+import ActionsFiche from "./ActionsFiche";
 
 const SA = "system-ui, -apple-system, sans-serif";
 const euros = (n: number) => n.toFixed(2).replace(".", ",") + " €";
@@ -24,11 +25,11 @@ function Bloc({ titre, etat, vide, test, children }: { titre: string; etat: "ok"
 }
 const ligneStyle: React.CSSProperties = { display: "flex", gap: 8, alignItems: "center", justifyContent: "space-between", padding: "7px 0", borderTop: "1px solid rgba(255,255,255,0.06)", fontSize: 12 };
 
-export default function Fiche360({ personne, lire }: { personne: PersonneCRM; lire?: (t: string, q: string) => Promise<any[]> }) {
+export default function Fiche360({ personne, lire, onOnglet, onDocuments }: { personne: PersonneCRM; lire?: (t: string, q: string) => Promise<any[]>; onOnglet?: (o: string) => void; onDocuments?: () => void }) {
   const [v, setV] = useState<Vue360 | null>(null); const [lu, setLu] = useState<Date | null>(null);
-  const charger = () => { setV(null); lire360(personne, lire || lecteurSupabase()).then(l => { setV(vue360(personne, l, new Date())); setLu(new Date()); }); };
+  const charger = (discret?: any) => { if (discret !== true) setV(null); lire360(personne, lire || lecteurSupabase()).then(l => { setV(vue360(personne, l, new Date())); setLu(new Date()); }); };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(charger, [personne.id]);
+  useEffect(() => charger(), [personne.id]);
   if (!v) return <div data-test="crm360-chargement" style={{ fontSize: 12, color: "rgba(255,255,255,0.5)", padding: 12, fontFamily: SA }}>Lecture des documents, commandes et rendez-vous…</div>;
   const tuiles = [
     { l: "Émis", val: v.documents.etat === "ok" ? euros(v.documents.emis) : "—" },
@@ -50,6 +51,8 @@ export default function Fiche360({ personne, lire }: { personne: PersonneCRM; li
       </div>
       {v.documents.prepares !== 0 && v.documents.etat === "ok" && <div style={{ fontSize: 11.5, color: "rgba(255,255,255,0.6)" }}>Préparé, pas encore émis : {euros(v.documents.prepares)} (brouillons, non comptés dans « émis »).</div>}
       {v.aVerifier > 0 && <div data-test="crm360-a-verifier" style={{ fontSize: 11.5, color: "#fb923c" }}>{v.aVerifier} élément{v.aVerifier > 1 ? "s" : ""} retrouvé{v.aVerifier > 1 ? "s" : ""} seulement par le nom : à vérifier avant d'en tenir compte. Rien n'est fusionné automatiquement.</div>}
+
+      <ActionsFiche fiche={personne as any} vue={v} onOnglet={onOnglet} onDocuments={onDocuments} onRdvCree={() => charger(true)} />
 
       <Bloc titre="Comptes et rôles liés" etat="ok" vide={!v.roles.length} test="crm360-roles">
         {v.roles.map(r => <div key={r.libelle} style={ligneStyle}><span>{r.libelle}</span><span style={{ color: r.etat === "indisponible" ? "#fb923c" : "rgba(255,255,255,0.7)" }}>{r.detail}</span></div>)}
@@ -78,7 +81,7 @@ export default function Fiche360({ personne, lire }: { personne: PersonneCRM; li
       </Bloc>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 10.5, color: "rgba(255,255,255,0.45)" }}>
         <span data-test="crm360-lu">Lu à {lu?.toLocaleTimeString("fr-FR", { timeZone: "America/Cayenne", hour: "2-digit", minute: "2-digit" })} (heure de Cayenne), lecture seule.</span>
-        <button data-test="crm360-actualiser" onClick={charger} style={{ minHeight: 44, padding: "0 12px", borderRadius: 10, border: "1px solid rgba(255,255,255,0.15)", background: "transparent", color: "#fff", fontSize: 12 }}>Actualiser</button>
+        <button data-test="crm360-actualiser" onClick={() => charger()} style={{ minHeight: 44, padding: "0 12px", borderRadius: 10, border: "1px solid rgba(255,255,255,0.15)", background: "transparent", color: "#fff", fontSize: 12 }}>Actualiser</button>
       </div>
     </div>
   );
