@@ -2,7 +2,7 @@
 // 9 cartes de 63 × 88 mm par page, traits de coupe, impression à 100 %. Vectoriel (pdf-lib), mêmes chemins que l'écran.
 // Fonctionne dans le navigateur (bouton « Planche A4 ») et en script. Tests : tests/unit/t_motipy_cartes.js
 import { PDFDocument, StandardFonts, rgb, LineCapStyle, type PDFPage, type PDFFont } from "pdf-lib";
-import { CARTES_SERIE1, ICONES, familleDe, couperLignes, type CarteSerie } from "./cartesSerie1";
+import { CARTES, ICONES, familleDe, couperLignes, serieDe, type CarteSerie } from "./cartesSerie1";
 
 const MM = 72 / 25.4;
 export const CARTE_MM = { l: 63, h: 88 };
@@ -44,7 +44,7 @@ function dessinerRecto(p: PDFPage, c: CarteSerie, x0: number, yHaut: number, P: 
   if (c.nombre) { p.drawCircle({ x: X(500), y: Y(210), size: 66 * S, color: hex(f.couleur), borderColor: rgb(1, 1, 1), borderWidth: 10 * S }); texteCentre(p, `×${c.nombre}`, X(500), Y(234), 64 * S, P.g, rgb(1, 1, 1)); }
   texteCentre(p, c.titre, X(315), Y(660), 52 * S, P.g, hex(f.fonce));
   couperLignes(c.consigne, 26).slice(0, 3).forEach((l, k) => texteCentre(p, l, X(315), Y(716 + k * 42), 31 * S, P.n, rgb(0.17, 0.17, 0.17)));
-  p.drawText("Mo Ti-Péyi · Série 1", { x: X(58), y: Y(836), size: 22 * S, font: P.n, color: hex(f.fonce) });
+  p.drawText(`Mo Ti-Péyi · Série ${serieDe(c)}`, { x: X(58), y: Y(836), size: 22 * S, font: P.n, color: hex(f.fonce) });
   p.drawText(c.id, { x: X(572) - P.n.widthOfTextAtSize(c.id, 22 * S), y: Y(836), size: 22 * S, font: P.n, color: hex(f.fonce) });
 }
 
@@ -81,15 +81,15 @@ export function emplacements(verso = false): { x: number; y: number }[] {
   return r;
 }
 
-export async function genererPlanche(cartes: CarteSerie[] = CARTES_SERIE1, { verso = true } = {}): Promise<Uint8Array> {
+export async function genererPlanche(cartes: CarteSerie[] = CARTES, { verso = true } = {}): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
-  doc.setTitle("Mo Ti-Péyi — cartes de programmation, série 1"); doc.setAuthor("Bella'Studio"); doc.setCreator("Bellaïa"); doc.setProducer("Bellaïa (pdf-lib)");
+  doc.setTitle("Mo Ti-Péyi — cartes de programmation, séries 1 et 2"); doc.setAuthor("Bella'Studio"); doc.setCreator("Bellaïa"); doc.setProducer("Bellaïa (pdf-lib)");
   const P: Polices = { n: await doc.embedFont(StandardFonts.Helvetica), g: await doc.embedFont(StandardFonts.HelveticaBold) };
   const pages = Math.ceil(cartes.length / 9);
   for (let i = 0; i < pages; i++) {
     const lot = cartes.slice(i * 9, i * 9 + 9);
     const r = doc.addPage([A4.l, A4.h]);
-    r.drawText(`Mo Ti-Péyi · Série 1 · planche ${i + 1}/${pages} (recto) · imprimer à 100 %, sans ajustement à la page`, { x: OX, y: A4.h - 22, size: 8, font: P.n, color: rgb(0.4, 0.4, 0.4) });
+    r.drawText(`Mo Ti-Péyi · cartes de programmation · planche ${i + 1}/${pages} (recto) · imprimer à 100 %, sans ajustement à la page`, { x: OX, y: A4.h - 22, size: 8, font: P.n, color: rgb(0.4, 0.4, 0.4) });
     const pos = emplacements(false); lot.forEach((c, k) => dessinerRecto(r, c, pos[k].x, pos[k].y, P)); traitsDeCoupe(r);
     if (verso) { const v = doc.addPage([A4.l, A4.h]);
       v.drawText(`Verso de la planche ${i + 1}/${pages} · recto verso, retournement bord long`, { x: OX, y: A4.h - 22, size: 8, font: P.n, color: rgb(0.4, 0.4, 0.4) });

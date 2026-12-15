@@ -6,7 +6,7 @@
 // Dessins : originaux, vectoriels (chemins SVG dans un carré 0–100), réutilisés tels quels dans le PDF.
 // Tests : tests/unit/t_motipy_cartes.js
 // ═══════════════════════════════════════════════════════════
-import type { Carte, Dir, Niveau } from "../../lib/motipyJeu";
+import { DEFIS, type Carte, type Dir, type Niveau } from "../../lib/motipyJeu";
 
 export type CleFamille = "deplacements" | "actions" | "nature" | "conditions" | "boucles" | "debogage" | "evenements" | "recompenses";
 export type Famille = { cle: CleFamille; nom: string; couleur: string; fonce: string; clair: string; etat: "serie1" | "a_creer"; note: string };
@@ -28,7 +28,7 @@ export type CarteSerie = {
   /** Commande du moteur ; null pour une carte d'outil (loupe de débogage) qui ne se pose pas dans le programme. */
   moteur: Carte | null;
 };
-export type CleIcone = "fleche" | "avancer" | "tourner_g" | "tourner_d" | "panier" | "boucle" | "condition" | "loupe";
+export type CleIcone = "fleche" | "avancer" | "tourner_g" | "tourner_d" | "panier" | "boucle" | "condition" | "loupe" | "demi_tour" | "condition_fruit" | "boucle_carbet";
 
 const ROT: Record<Dir, number> = { E: 0, S: 90, O: 180, N: 270 };
 const NOM_DIR: Record<Dir, string> = { N: "en haut", E: "à droite", S: "en bas", O: "à gauche" };
@@ -46,6 +46,17 @@ export const CARTES_SERIE1: CarteSerie[] = [
   { id: "S1-DEB-01", famille: "debogage", titre: "La loupe", consigne: "Montre la carte fausse, puis remplace-la.", niveaux: ["GS", "CP"], icone: "loupe", moteur: null },
 ];
 
+/** Série 2 (15/12/2026) : nouvelles notions du CP, chacune exigée par un défi (cp-4, cp-5, cp-6). */
+export const CARTES_SERIE2: CarteSerie[] = [
+  { id: "S2-DEP-01", famille: "deplacements", titre: "Recule", consigne: "Ti-Colibri recule d'une case sans se retourner.", niveaux: ["CP"], icone: "avancer", rotation: 180, moteur: { t: "reculer" } },
+  { id: "S2-DEP-02", famille: "deplacements", titre: "Demi-tour", consigne: "Ti-Colibri se retourne sur place.", niveaux: ["CP"], icone: "demi_tour", moteur: { t: "demi_tour" } },
+  { id: "S2-CON-01", famille: "conditions", titre: "Si fruit…", consigne: "Un fruit sur la case ? Alors ramasse-le.", niveaux: ["CP"], icone: "condition_fruit", moteur: { t: "si_fruit", alors: [{ t: "ramasser" }] } },
+  { id: "S2-BOU-01", famille: "boucles", titre: "Jusqu'au carbet", consigne: "Répète les cartes dessous jusqu'à l'arrivée.", niveaux: ["CP"], icone: "boucle_carbet", moteur: { t: "jusqu_arrivee", corps: [] } },
+];
+/** Toutes les cartes créées (séries 1 et 2). */
+export const CARTES: CarteSerie[] = [...CARTES_SERIE1, ...CARTES_SERIE2];
+export const serieDe = (c: CarteSerie) => (c.id.startsWith("S2") ? 2 : 1);
+
 /** Chemins SVG (carré 0–100, centré sur 50,50). Mêmes données pour l'écran et le PDF. */
 export const ICONES: Record<CleIcone, { traits: string[]; pleins: string[]; clairs?: string[] }> = {
   fleche: { pleins: ["M14 40 L56 40 L56 20 L88 50 L56 80 L56 60 L14 60 Z"], traits: [] },
@@ -56,18 +67,39 @@ export const ICONES: Record<CleIcone, { traits: string[]; pleins: string[]; clai
   boucle: { pleins: ["M74 8 L92 28 L68 34 Z", "M26 92 L8 72 L32 66 Z"], traits: ["M80 30 C70 14 50 10 34 18 C18 26 12 44 16 58", "M20 70 C30 86 50 90 66 82 C82 74 88 56 84 42"] },
   condition: { pleins: ["M50 8 L82 40 L50 72 L18 40 Z"], traits: ["M50 72 L50 92", "M18 40 L4 40 L4 60", "M82 40 L96 40 L96 60"] },
   loupe: { pleins: [], traits: ["M42 14 A28 28 0 1 0 42.01 14 Z", "M62 62 L88 88"] },
+  demi_tour: { pleins: ["M14 56 L34 34 L54 56 Z"], traits: ["M34 52 L34 70 C34 90 74 90 74 70 L74 20"] },
+  condition_fruit: { pleins: ["M50 8 L86 44 L50 80 L14 44 Z"], traits: [], clairs: ["M50 30 C62 30 66 40 64 48 C62 58 54 62 46 60 C38 58 34 50 36 42 C38 34 44 30 50 30 Z"] },
+  boucle_carbet: { pleins: ["M74 8 L92 28 L68 34 Z", "M26 92 L8 72 L32 66 Z", "M36 56 L50 40 L64 56 Z", "M41 56 L59 56 L59 68 L41 68 Z"], traits: ["M80 30 C70 14 50 10 34 18 C18 26 12 44 16 58", "M20 70 C30 86 50 90 66 82 C82 74 88 56 84 42"] },
 };
 
 export const familleDe = (c: CleFamille) => FAMILLES.find(f => f.cle === c)!;
 
-/** Compteurs honnêtes : cartes réellement créées / objectif, par famille. */
-export function avancement(cartes: CarteSerie[] = CARTES_SERIE1) {
-  return FAMILLES.map(f => ({ cle: f.cle, nom: f.nom, creees: cartes.filter(c => c.famille === f.cle).length, objectif: OBJECTIF_PAR_FAMILLE, etat: f.etat }));
+/** Commandes du moteur couvertes par des tests automatisés (t_motipy_jeu, t_jeu_cartes). Mis à jour à chaque série. */
+export const TYPES_TESTES = new Set(["fleche", "avancer", "gauche", "droite", "ramasser", "repeter", "si_obstacle", "reculer", "demi_tour", "si_fruit", "jusqu_arrivee", "loupe"]);
+/** Validées et publiées : décision de la fondatrice uniquement (identifiants ajoutés ici après sa validation). */
+export const VALIDEES = new Set<string>(); export const PUBLIEES = new Set<string>();
+export type Etapes = { creee: true; illustree: boolean; integree: boolean; testee: boolean; validee: boolean; publiee: boolean };
+export function etapesDe(c: CarteSerie): Etapes {
+  const t = c.moteur ? c.moteur.t : "loupe";
+  const illustree = !!ICONES[c.icone];
+  const integree = c.moteur ? DEFIS.some(d => d.cartes.includes(c.moteur!.t)) : DEFIS.some(d => !!d.debogage);
+  return { creee: true, illustree, integree, testee: integree && TYPES_TESTES.has(t), validee: VALIDEES.has(c.id), publiee: PUBLIEES.has(c.id) };
+}
+export const ETAPES: (keyof Etapes)[] = ["creee", "illustree", "integree", "testee", "validee", "publiee"];
+export const LIBELLE_ETAPE: Record<keyof Etapes, string> = { creee: "Créées", illustree: "Illustrées", integree: "Intégrées au jeu", testee: "Testées", validee: "Validées", publiee: "Publiées" };
+/** Compteurs honnêtes par famille : chaque étape compte séparément (aucune carte n'est « validée » sans la fondatrice). */
+export function avancement(cartes: CarteSerie[] = CARTES) {
+  return FAMILLES.map(f => { const l = cartes.filter(c => c.famille === f.cle).map(etapesDe);
+    return { cle: f.cle, nom: f.nom, creees: l.length, objectif: OBJECTIF_PAR_FAMILLE, etat: l.length ? "en_cours" as const : f.etat,
+      etapes: Object.fromEntries(ETAPES.map(e => [e, l.filter(x => x[e]).length])) as Record<keyof Etapes, number> }; });
+}
+export function totaux(cartes: CarteSerie[] = CARTES) {
+  const l = cartes.map(etapesDe); return Object.fromEntries(ETAPES.map(e => [e, l.filter(x => x[e]).length])) as Record<keyof Etapes, number>;
 }
 
 /** Carte de la série correspondant à une commande du moteur (pour afficher la vraie carte pendant le jeu). */
 export function carteDe(c: Carte): CarteSerie | null {
-  return CARTES_SERIE1.find(x => x.moteur && x.moteur.t === c.t && (c.t !== "fleche" || (x.moteur as any).d === c.d) && (c.t !== "repeter" || (x.moteur as any).n === c.n)) || null;
+  return CARTES.find(x => x.moteur && x.moteur.t === c.t && (c.t !== "fleche" || (x.moteur as any).d === c.d) && (c.t !== "repeter" || (x.moteur as any).n === c.n)) || null;
 }
 
 /** Coupe un texte en lignes d'au plus `max` caractères (mots entiers). */

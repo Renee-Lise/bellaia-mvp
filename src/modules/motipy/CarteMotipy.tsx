@@ -1,7 +1,7 @@
 // Mo Ti-Péyi — rendu vectoriel d'une carte de la série 1 (format carte à jouer 63 × 88 mm, viewBox 630 × 880).
 // `mini` : pastille de jeu (couleur + dessin, sans texte) pour les boutons tactiles. Données : ./cartesSerie1.ts
 import React from "react";
-import { ICONES, familleDe, couperLignes, type CarteSerie } from "./cartesSerie1";
+import { ICONES, familleDe, couperLignes, serieDe, type CarteSerie } from "./cartesSerie1";
 
 const POLICE = "'Baloo 2', 'Nunito', system-ui, -apple-system, sans-serif";
 
@@ -45,7 +45,7 @@ export default function CarteMotipy({ carte, largeur = 189, mini = false }: { ca
       {carte.nombre && <g><circle cx="500" cy="210" r="66" fill={f.couleur} stroke="#fff" strokeWidth="10" /><text x="500" y="234" textAnchor="middle" fontSize="72" fontWeight="800" fill="#fff" fontFamily={POLICE}>×{carte.nombre}</text></g>}
       <text x="315" y="660" textAnchor="middle" fontSize="56" fontWeight="800" fill={f.fonce} fontFamily={POLICE}>{carte.titre}</text>
       {lignes.slice(0, 3).map((l, k) => <text key={k} x="315" y={716 + k * 42} textAnchor="middle" fontSize="33" fill="#2b2b2b" fontFamily={POLICE}>{l}</text>)}
-      <text x="58" y="836" fontSize="22" fill={f.fonce} opacity=".8" fontFamily={POLICE}>Mo Ti-Péyi · Série 1</text>
+      <text x="58" y="836" fontSize="22" fill={f.fonce} opacity=".8" fontFamily={POLICE}>Mo Ti-Péyi · Série {serieDe(carte)}</text>
       <text x="572" y="836" textAnchor="end" fontSize="22" fill={f.fonce} opacity=".8" fontFamily={POLICE}>{carte.id}</text>
     </svg>
   );

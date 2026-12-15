@@ -49,6 +49,17 @@ const jwt = sub => { const b = o => Buffer.from(JSON.stringify(o)).toString('bas
   await cliquer(p, /^3\. Si un obstacle…$/); await p.waitForTimeout(300);
   await p.getByRole('button', { name: 'Répéter 7 fois' }).click(); await p.getByRole('button', { name: 'Si obstacle tourner à droite sinon avancer' }).click();
   ok('11 CP : « répéter 7 × si obstacle » → réussi', /Bravo/.test(await jouer()));
+  // Série 2 : reculer, répéter jusqu'au carbet, si fruit
+  await cliquer(p, /^4\. Marche arrière$/); await p.waitForTimeout(300);
+  for (let i = 0; i < 3; i++) await p.getByRole('button', { name: 'Reculer', exact: true }).click();
+  ok('11b CP série 2 : « recule » ×3 → Ti-Colibri arrive sans se retourner', /Bravo/.test(await jouer()));
+  await cliquer(p, /^5\. Jusqu'au carbet$/); await p.waitForTimeout(300);
+  await p.getByRole('button', { name: "Répéter jusqu'au carbet" }).click(); await p.getByRole('button', { name: 'Avancer', exact: true }).click();
+  ok('11c CP série 2 : « répète jusqu\'au carbet (avance) », 2 cartes → réussi', /Bravo/.test(await jouer()));
+  await cliquer(p, /^6\. Les fruits du chemin$/); await p.waitForTimeout(300);
+  await p.getByRole('button', { name: "Répéter jusqu'au carbet" }).click(); await p.getByRole('button', { name: 'Si fruit ramasser' }).click(); await p.getByRole('button', { name: 'Avancer', exact: true }).click();
+  ok('11d CP série 2 : « jusqu\'au carbet (si fruit → ramasse ; avance) » → 3 fruits, réussi', /Bravo/.test(await jouer()));
+  await p.screenshot({ path: `${out}/jeu_cp_serie2.png`, fullPage: true });
   const t = await p.locator('button', { hasText: 'Flèche' }).count();
   ok('12 cartes adaptées au niveau : pas de flèches en CP', t === 0);
   const tailles = await p.evaluate(() => [...document.querySelectorAll('[aria-label="Cartes disponibles"] button')].map(x => x.getBoundingClientRect()).every(r => r.width >= 44 && r.height >= 44));
@@ -56,7 +67,7 @@ const jwt = sub => { const b = o => Buffer.from(JSON.stringify(o)).toString('bas
   const illus = await p.evaluate(() => document.querySelectorAll('[aria-label="Cartes disponibles"] svg[data-carte]').length);
   ok('13b cartes illustrées de la série 1 (plus d\'émojis) dans les boutons et le plateau', illus >= 3 && await p.locator('[aria-label="Plateau"] svg[aria-label="Ti-Colibri"]').count() === 1 && !/🐦|🛖|🪵/.test(await p.locator('[aria-label="Plateau"]').innerText()));
   await p.click('[data-test="motipy-vue-cartes"]'); await p.waitForSelector('[data-test="motipy-galerie"]');
-  ok('13c galerie : 14 cartes + dos ; avancement « 14 cartes créées · objectif 960 » ; familles à créer signalées', await p.locator('[data-test="motipy-cartes"] svg[data-carte]').count() === 14 && /14 cartes créées · objectif 960/.test(await p.locator('[data-test="motipy-avancement"]').innerText()) && (await p.locator('[data-test="motipy-avancement"]').innerText()).split('À créer').length === 4);
+  ok('13c galerie : 18 cartes + dos ; avancement « 18 cartes créées · objectif 960 » et 6 étapes ; familles à créer signalées', await p.locator('[data-test="motipy-cartes"] svg[data-carte]').count() === 18 && (await p.locator('[data-test="motipy-etapes"] [data-etape]').count()) === 6 && /18 cartes créées · objectif 960/.test(await p.locator('[data-test="motipy-avancement"]').innerText()) && (await p.locator('[data-test="motipy-avancement"]').innerText()).split('À créer').length === 4);
   await p.screenshot({ path: `${out}/jeu_galerie_cartes.png` });
   const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 20000 }), p.click('[data-test="motipy-planche"]')]);
   const chemin = `${out}/planche_motipy.pdf`; await dl.saveAs(chemin); const octets = require('fs').readFileSync(chemin);

@@ -5,6 +5,7 @@
 // src/modules/motipy/MoTiPeyiF.tsx
 // ═══════════════════════════════════════════════════════════
 import React, { useState, useEffect, useMemo } from "react";
+import { totaux as totauxJeu, ETAPES as ETAPES_JEU, LIBELLE_ETAPE as LIB_ETAPE_JEU } from "./cartesSerie1";
 
 const SA = "system-ui, -apple-system, sans-serif";
 const FS = "Georgia, 'Times New Roman', serif";
@@ -289,10 +290,12 @@ h1{color:#22c55e;font-size:18px;border-bottom:2px solid #22c55e;padding-bottom:6
       </div>
 
       {/* KPI */}
-      <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr 1fr", gap:6 }}>
+      <div data-test="motipy-kpi" style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit, minmax(64px, 1fr))", gap:6 }}>
         {[
-          {l:"Cartes",   v:`${stats.totalCartes}/960`, col:"#fff"},
-          {l:"Validées", v:stats.validees,             col:CM.acc},
+          // Cartes du JEU (séries illustrées, cartesSerie1.ts) — distinctes des fiches produits enregistrées en base
+          {l:"Cartes créées", v:`${totauxJeu().creee}/960`, col:"#fff"},
+          {l:"Testées",       v:totauxJeu().testee,         col:CM.accL},
+          {l:"Validées",      v:totauxJeu().validee,        col:CM.acc},
           {l:"Commandes",v:stats.commandes,            col:CM.or},
           {l:"CA",       v:fmtPrix(stats.ca),          col:CM.accL},
         ].map(k=>(
@@ -435,10 +438,14 @@ h1{color:#22c55e;font-size:18px;border-bottom:2px solid #22c55e;padding-bottom:6
               Avancement du projet Mo Ti-Péyi
             </div>
             <div style={{ fontSize:12, color:"#fff", marginBottom:3 }}>
-              {stats.totalCartes} cartes créées sur 960 prévues ({Math.round(stats.totalCartes/960*100)}%)
+              {totauxJeu().creee} cartes du jeu créées sur 960 prévues ({Math.round(totauxJeu().creee/960*100)}%)
+            </div>
+            <div data-test="motipy-etapes-tableau" style={{ fontSize:11, color:"rgba(255,255,255,0.65)", marginBottom:6 }}>
+              {ETAPES_JEU.map(e => `${LIB_ETAPE_JEU[e]} : ${totauxJeu()[e]}`).join(" · ")} — « Validées » et « Publiées » sur votre seule décision.
+              {" "}Fiches enregistrées en base : {stats.totalCartes} (dont {stats.validees} validées).
             </div>
             <div style={{ height:6, background:"rgba(255,255,255,0.08)", borderRadius:3, marginBottom:12 }}>
-              <div style={{ height:6, width:`${Math.round(stats.totalCartes/960*100)}%`,
+              <div style={{ height:6, width:`${Math.round(totauxJeu().creee/960*100)}%`,
                 background:CM.acc, borderRadius:3 }}/>
             </div>
             {FAMILLES.map(f=>{

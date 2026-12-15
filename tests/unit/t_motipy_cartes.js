@@ -4,11 +4,11 @@ const C = charger(path.join(__dirname, '../../src/modules/motipy/cartesSerie1.ts
 const P = charger(path.join(__dirname, '../../src/modules/motipy/plancheCartes.ts'));
 const J = charger(path.join(__dirname, '../../src/lib/motipyJeu.ts'));
 let ok = 0, n = 0; const t = (nom, v) => { n++; if (v) ok++; console.log(v ? '✅' : '❌', nom); };
-const S = C.CARTES_SERIE1;
-t('14 cartes créées, identifiants uniques', S.length === 14 && new Set(S.map(c => c.id)).size === 14);
+const S = C.CARTES;
+t('18 cartes créées (série 1 : 14, série 2 : 4), identifiants uniques', S.length === 18 && C.CARTES_SERIE1.length === 14 && C.CARTES_SERIE2.length === 4 && new Set(S.map(c => c.id)).size === 18);
 t('8 familles ; seules les familles de programmation sont créées (Nature, Événements, Récompenses : à créer, 0 carte)', C.FAMILLES.length === 8 && ['nature', 'evenements', 'recompenses'].every(k => C.FAMILLES.find(f => f.cle === k).etat === 'a_creer' && !S.some(c => c.famille === k)));
 const av = C.avancement();
-t('avancement honnête : créées / objectif 120 par famille (total 14 / 960)', av.reduce((x, f) => x + f.creees, 0) === 14 && av.reduce((x, f) => x + f.objectif, 0) === 960);
+t('avancement honnête : créées / objectif 120 par famille (total 18 / 960)', av.reduce((x, f) => x + f.creees, 0) === 18 && av.reduce((x, f) => x + f.objectif, 0) === 960);
 t('chaque carte jouable correspond à une commande du moteur', S.filter(c => c.moteur).every(c => Object.keys(J.LIBELLES).includes(c.moteur.t)));
 t('toutes les commandes du moteur ont leur carte (flèches N/E/S/O, avancer, tourner, ramasser, répéter, si obstacle)', ['N', 'E', 'S', 'O'].every(d => C.carteDe({ t: 'fleche', d })) && ['avancer', 'gauche', 'droite', 'ramasser'].every(x => C.carteDe({ t: x })) && C.carteDe({ t: 'repeter', n: 3, corps: [] }).nombre === 3 && C.carteDe({ t: 'si_obstacle', alors: [], sinon: [] }));
 t('niveaux cohérents avec les défis (flèches en maternelle, avancer/tourner au CP)', C.carteDe({ t: 'fleche', d: 'N' }).niveaux.includes('PS') && C.carteDe({ t: 'avancer' }).niveaux.join() === 'CP');
@@ -16,12 +16,17 @@ t('cartes du défi CP « si obstacle » : la carte jouée réussit le défi', ((
 t('chaque icône existe', S.every(c => C.ICONES[c.icone] && (C.ICONES[c.icone].pleins.length + C.ICONES[c.icone].traits.length) > 0));
 t('rotation d\'un chemin : flèche vers le haut = pointe en (50, 12)', /50\.00 12\.00/.test(P.tournerChemin('M14 40 L56 40 L56 20 L88 50 L56 80 L56 60 L14 60 Z', 270)));
 t('consignes ≤ 3 lignes sur la carte', S.every(c => C.couperLignes(c.consigne, 26).length <= 3));
+const tt = C.totaux();
+t('compteur à 6 étapes : 18 créées, 18 illustrées, 18 intégrées, 18 testées, 0 validée, 0 publiée', tt.creee === 18 && tt.illustree === 18 && tt.integree === 18 && tt.testee === 18 && tt.validee === 0 && tt.publiee === 0);
+t('aucune carte validée ni publiée sans la fondatrice', S.every(c => !C.etapesDe(c).validee && !C.etapesDe(c).publiee));
+t('série 2 : chaque nouvelle carte est exigée par un défi CP', ['reculer', 'demi_tour', 'si_fruit', 'jusqu_arrivee'].every(x => J.DEFIS.some(d => d.niveau === 'CP' && d.cartes.includes(x))));
+t('pas de doublon de commande entre cartes (hors répétitions numérotées)', (() => { const k = S.filter(c => c.moteur).map(c => c.moteur.t + (c.moteur.d || '') + (c.moteur.n || '')); return new Set(k).size === k.length; })());
 t('verso en miroir horizontal (recto verso bord long)', (() => { const r = P.emplacements(false), v = P.emplacements(true); return r[0].x === v[2].x && r[0].y === v[2].y && r[4].x === v[4].x; })());
 (async () => {
   const { PDFDocument } = require('pdf-lib');
   const pdf = await P.genererPlanche(); const doc = await PDFDocument.load(pdf);
-  t('PDF : 2 planches recto + 2 verso, format A4', doc.getPageCount() === 4 && Math.round(doc.getPage(0).getWidth()) === 595 && Math.round(doc.getPage(0).getHeight()) === 842);
-  t('PDF : titre et métadonnées sans donnée personnelle', /série 1/i.test(doc.getTitle()) && doc.getAuthor() === "Bella'Studio");
+  t('PDF : 2 planches recto + 2 verso (18 cartes), format A4', doc.getPageCount() === 4 && Math.round(doc.getPage(0).getWidth()) === 595 && Math.round(doc.getPage(0).getHeight()) === 842);
+  t('PDF : titre et métadonnées sans donnée personnelle', /cartes de programmation/.test(doc.getTitle()) && doc.getAuthor() === "Bella'Studio");
   const sans = await PDFDocument.load(await P.genererPlanche(S.slice(0, 9), { verso: false }));
   t('9 cartes sans verso : 1 page', sans.getPageCount() === 1);
   if (process.env.SORTIE) require('fs').writeFileSync(process.env.SORTIE, pdf);

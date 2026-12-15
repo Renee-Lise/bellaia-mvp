@@ -2,7 +2,7 @@
 // Mo Ti-Péyi — galerie des cartes de la série 1 : cartes en grand, avancement honnête par famille, planche A4 (PDF) à imprimer.
 import React, { useState } from "react";
 import CarteMotipy, { DosCarte } from "./CarteMotipy";
-import { CARTES_SERIE1, FAMILLES, avancement } from "./cartesSerie1";
+import { CARTES, FAMILLES, avancement, totaux, ETAPES, LIBELLE_ETAPE } from "./cartesSerie1";
 
 const SA = "system-ui, -apple-system, sans-serif";
 
@@ -11,7 +11,7 @@ export default function GalerieCartes() {
   const [msg, setMsg] = useState("");
   const [enCours, setEnCours] = useState(false);
   const av = avancement();
-  const cartes = CARTES_SERIE1.filter(c => famille === "toutes" || c.famille === famille);
+  const cartes = CARTES.filter(c => famille === "toutes" || c.famille === famille);
   const planche = async () => {
     setEnCours(true); setMsg("");
     try {
@@ -20,7 +20,7 @@ export default function GalerieCartes() {
       const url = URL.createObjectURL(new Blob([pdf as BlobPart], { type: "application/pdf" }));
       const a = document.createElement("a"); a.href = url; a.download = "MoTiPeyi_cartes_serie1_A4.pdf"; document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 30000);
-      setMsg(`✅ Planche A4 prête : ${Math.ceil(CARTES_SERIE1.length / 9)} recto + verso. Imprimer à 100 %, recto verso bord long.`);
+      setMsg(`✅ Planche A4 prête : ${Math.ceil(CARTES.length / 9)} recto + verso. Imprimer à 100 %, recto verso bord long.`);
     } catch (e: any) { setMsg(`⚠️ PDF impossible ici (${e?.message || e}). Rien n'a été perdu.`); }
     setEnCours(false);
   };
@@ -34,11 +34,15 @@ export default function GalerieCartes() {
 
       <section data-test="motipy-avancement" style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 12, padding: 12 }}>
         <div style={{ fontSize: 13, fontWeight: 800, color: "#c9a96e", marginBottom: 8 }}>Avancement : {av.reduce((x, f) => x + f.creees, 0)} cartes créées · objectif {av.reduce((x, f) => x + f.objectif, 0)}</div>
+        {(() => { const tt = totaux(); return <div data-test="motipy-etapes" style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0,1fr))", gap: 6, marginBottom: 10 }}>
+          {ETAPES.map(e => <div key={e} data-etape={e} style={{ background: "rgba(0,0,0,0.25)", borderRadius: 10, padding: "6px 4px", textAlign: "center" }}><div style={{ fontSize: 16, fontWeight: 800, color: tt[e] ? "#f5f0e8" : "#fb923c" }}>{tt[e]}</div><div style={{ fontSize: 10.5, color: "rgba(245,240,232,0.6)" }}>{LIBELLE_ETAPE[e]}</div></div>)}
+        </div>; })()}
+        <div style={{ fontSize: 11, color: "rgba(245,240,232,0.6)", marginBottom: 8 }}>« Validées » et « Publiées » ne bougent que sur votre décision : aucune carte n'est validée automatiquement.</div>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gap: 6 }}>
           {av.map(f => { const fam = FAMILLES.find(x => x.cle === f.cle)!; return (
             <button key={f.cle} data-famille={f.cle} onClick={() => setFamille(famille === f.cle ? "toutes" : f.cle)} style={{ textAlign: "left", minHeight: 48, padding: "6px 8px", borderRadius: 10, border: `2px solid ${famille === f.cle ? fam.couleur : "transparent"}`, background: "rgba(0,0,0,0.25)", color: "#f5f0e8", fontFamily: SA, cursor: "pointer" }}>
               <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12.5, fontWeight: 700 }}><span style={{ width: 10, height: 10, borderRadius: 5, background: fam.couleur, flex: "none" }} />{f.nom}</div>
-              <div style={{ fontSize: 11.5, color: f.etat === "a_creer" ? "#fb923c" : "rgba(245,240,232,0.7)" }}>{f.etat === "a_creer" ? "À créer : contenus à valider" : `${f.creees} / ${f.objectif}`}</div>
+              <div style={{ fontSize: 11.5, color: f.etat === "a_creer" ? "#fb923c" : "rgba(245,240,232,0.7)" }}>{f.etat === "a_creer" ? "À créer : contenus à valider" : `${f.creees} / ${f.objectif} · testées ${f.etapes.testee}`}</div>
             </button>); })}
         </div>
       </section>
