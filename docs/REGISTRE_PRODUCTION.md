@@ -908,3 +908,11 @@ Branche `claude/session-sdcuy0`. Aucune migration, aucun déploiement, aucune d�
 - Tests : moteur 46/46 ; simulateur 25/25.
 
 Aucune migration. Aucun déploiement. Les cartes et les fiches restent privées tant que la validation éditoriale et graphique n'est pas faite.
+
+## 15/12/2026 (nuit) — Direction artistique réaliste (branche, rien de publié)
+- Les 26 pictogrammes de l'alphabet sont refusés par la fondatrice et archivés.
+- 6 pilotes réalistes ont été générés avec Canva (quota inclus).
+- Charte et registre des sources : `docs/editions/direction_artistique/`.
+- Contrôle 300 dpi ajouté au script de pose des images.
+- Hôtes `media.canva.com` et `export-download.canva.com` autorisés dans l'environnement personnel, avec l'accord de la fondatrice à l'invite.
+- Blocage : le téléchargement des originaux en haute définition a été refusé par le mode automatique. À débloquer par la fondatrice.

@@ -68,3 +68,23 @@ Ces fichiers viennent de l'archive fournie par la fondatrice. À redéposer si l
 - Consigne de l'exercice 3 des fiches 001 à 026 : « Trouve la première lettre du mot » pourrait devenir « … du mot de l'image ». Proposition seulement, non appliquée.
 - Validation graphique des 26 illustrations et de la cursive par la fondatrice. Publication : **non** (aperçu privé uniquement).
 - 0172 (cahiers pédagogiques) : toujours en attente d'un GO distinct.
+
+## 15/12/2026 (nuit, suite) — Refonte de la direction artistique (décision de la fondatrice)
+- Les 26 pictogrammes vectoriels sont **refusés**. Ils sont archivés dans `scripts/pedago/archives/illustrations_alphabet_vectorielles_REFUSEES/`, et le zip 04 du Drive est renommé « ARCHIVE REFUSÉE ».
+- Charte et registre : `docs/editions/direction_artistique/`.
+- **6 pilotes réalistes** générés avec Canva (quota inclus, sans dépense) : ananas, banane, citron, iguane, tortue charbonnière, zèbre. Originaux de 2048 à 2496 px dans le compte Canva ; page Canva DAHd1m8OeXc.
+- Archives Drive fouillées : **aucune illustration réaliste validée** n'existe dans les anciens travaux.
+- Hôtes ajoutés à l'environnement, avec l'accord de la fondatrice à l'invite : `media.canva.com`, `export-download.canva.com`.
+- Les banques de photos libres (Wikimedia Commons, Openverse) restent bloquées par le réseau ; leur ajout n'a pas été demandé.
+- **Blocage** : le téléchargement du PDF exporté depuis Canva (pleine définition) a été refusé par le mode automatique de la session. Seuls des aperçus de 200 px sont disponibles ici.
+- Nouveau script `scripts/pedago/illustrer_fiche_realiste.py` :
+  - caviardage réel du mot et pose d'une image détourée ;
+  - **refus automatique sous 300 dpi effectifs** (testé : les aperçus sont refusés, de 185 à 240 dpi) ;
+  - option `--epreuve` pour une épreuve écran filigranée.
+- Épreuves écran faites pour les fiches 001, 002, 003, 009, 020 et 026, non imprimables.
+- Proposition : agrandir le cadre d'image de l'exercice 3 (aujourd'hui environ 21 mm) en refaisant la mise en page des fiches alphabet. Cela demande une validation, car ce serait une modification du gabarit.
+- **Prochaines étapes, après validation des pilotes** :
+  - récupérer les originaux en haute définition ;
+  - produire les 20 autres images ;
+  - générer les fiches v3 (contrôle 300 dpi) ;
+  - appliquer la charte aux pièces des jeux : l'agouti, la tortue et la crique des jeux sont aujourd'hui vectoriels et doivent devenir réalistes.

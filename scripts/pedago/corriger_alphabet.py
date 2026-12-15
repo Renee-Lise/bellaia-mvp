@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# OBSOLÈTE (15/12/2026) : pictogrammes vectoriels refusés par la fondatrice. Utiliser illustrer_fiche_realiste.py.
 """Correction des fiches alphabet 001-026 du cahier GS-CP (exercice 3, « Trouve la première lettre du mot ») — 14/12/2026.
 Le mot écrit en toutes lettres donnait la réponse à un enfant de GS. Pour chaque fiche dont l'illustration originale existe
 (scripts/pedago/illustrations_alphabet/<LETTRE>_<mot>.svg) :
@@ -10,7 +11,7 @@ Usage (PyMuPDF requis, outil local) : python3 corriger_alphabet.py <fiches A4> <
 import json, sys, os, unicodedata, glob
 import pymupdf
 dossier, catalogue, sortie = sys.argv[1:4]
-ILL = os.path.join(os.path.dirname(os.path.abspath(__file__)), "illustrations_alphabet")
+ILL = os.path.join(os.path.dirname(os.path.abspath(__file__)), "archives", "illustrations_alphabet_vectorielles_REFUSEES")  # style refusé le 15/12/2026 : archive seulement
 dessins = {os.path.basename(f)[0]: f for f in glob.glob(os.path.join(ILL, "*.svg"))}
 sans = lambda s: unicodedata.normalize("NFD", str(s)).encode("ascii", "ignore").decode().upper()
 cat = json.load(open(catalogue, encoding="utf-8")); os.makedirs(sortie, exist_ok=True); rapport = []

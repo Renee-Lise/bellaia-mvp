@@ -1,0 +1,12 @@
+{
+ "outil": "Canva generate-image",
+ "date": "2026-12-15",
+ "consignes": {
+  "A_ananas": "Photorealistic studio photograph of one whole ripe pineapple with its green crown of leaves, natural textures and true-to-life colours, accurate proportions, centred, isolated on a pure white background, soft even lighting, sharp focus, high detail, no text, no letters, no labels, no face, no cartoon style",
+  "B_banane": "Photorealistic studio photograph of a single ripe yellow banana, natural peel texture with a few small brown freckles, true-to-life colours, accurate proportions, centred, isolated on a pure white background, soft even lighting, sharp focus, high detail, no text, no letters, no labels, no face, no cartoon style",
+  "C_citron": "Photorealistic studio photograph of one whole fresh yellow lemon with a small green leaf, natural dimpled peel texture, true-to-life colours, accurate proportions, centred, isolated on a pure white background, soft even lighting, sharp focus, high detail, no text, no letters, no labels, no face, no cartoon style",
+  "I_iguane": "Photorealistic wildlife photograph of a green iguana (Iguana iguana), full body seen from the side including the long striped tail, dorsal spines, dewlap and scaly skin texture, anatomically correct proportions, natural green colours, isolated on a pure white background, soft even lighting, sharp focus, high detail, no text, no letters, no cartoon style",
+  "T_tortue": "Photorealistic wildlife photograph of a red-footed tortoise (Chelonoidis carbonarius, found in French Guiana), full body three-quarter side view, domed dark shell with yellow-centred scutes, red-orange scales on the legs and head, anatomically correct proportions, natural textures and colours, isolated on a pure white background, soft even lighting, sharp focus, high detail, no text, no letters, no cartoon style",
+  "Z_zebre": "Photorealistic wildlife photograph of a plains zebra standing, full body side view, accurate black and white stripe pattern, upright mane, anatomically correct proportions, natural colours and fur texture, isolated on a pure white background, soft even lighting, sharp focus, high detail, no text, no letters, no cartoon style"
+ }
+}
