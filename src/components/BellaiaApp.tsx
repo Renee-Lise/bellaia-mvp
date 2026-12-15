@@ -5645,7 +5645,9 @@ function NotificationsF({ user }: any) {
 
   return (
     <div style={{display:"flex",flexDirection:"column",gap:12}}>
-      <div style={{background:"rgba(201,168,76,0.06)",border:"1px solid rgba(201,168,76,0.25)",borderRadius:12,padding:12}}>
+      {/* Centre universel (15/12/2026) : fondatrice — alertes, demandes, candidatures, paiements, nouveaux comptes, par priorité et pôle */}
+      {user?.role === "fondatrice" && <CentreNotifWrapper userId={user.id}/>}
+      {user?.role !== "fondatrice" && <div style={{background:"rgba(201,168,76,0.06)",border:"1px solid rgba(201,168,76,0.25)",borderRadius:12,padding:12}}>
         <div style={{fontSize:13,fontWeight:800,color:B.cream,marginBottom:6}}>🔔 Alertes reçues {alertes.filter(a=>!a.lu).length>0 && <span style={{fontSize:11,color:B.warning}}>· {alertes.filter(a=>!a.lu).length} non lue(s)</span>}</div>
         {alertes.length===0 ? <div style={{fontSize:12,color:B.muted}}>Aucune alerte pour le moment. Les nouvelles commandes, demandes et rendez-vous apparaîtront ici.</div>
           : alertes.slice(0,20).map(a => <div key={a.id} style={{display:"flex",gap:8,alignItems:"flex-start",padding:"8px 0",borderTop:"1px solid rgba(255,255,255,0.06)",opacity:a.lu?0.55:1}}>
@@ -5656,10 +5658,10 @@ function NotificationsF({ user }: any) {
               </div>
               {!a.lu && <button onClick={()=>alerteLue(a)} style={{minHeight:36,background:"none",border:"1px solid rgba(255,255,255,0.15)",borderRadius:8,color:B.cream,fontSize:11,padding:"4px 10px",cursor:"pointer"}}>Lu</button>}
             </div>)}
-      </div>
+      </div>}
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
         <div>
-          <SH t="Notifications" s="Alertes internes — Email / WhatsApp / SMS en Phase 2"/>
+          <SH t="Messages aux clientes" s="Notifications envoyées par Bellaïa — e-mail, WhatsApp et SMS : phase 2 (pas encore branchés)"/>
           {nbNonLues>0 && <span style={{fontSize:10,background:"rgba(201,168,76,0.2)",color:B.warning,borderRadius:99,padding:"2px 10px",fontWeight:700}}>{nbNonLues} à envoyer</span>}
         </div>
         <Btn sm v="gold" onClick={()=>{setForm({canal:"interne",type:"autre"});setModal(true);}}>+ Créer</Btn>
@@ -14720,6 +14722,14 @@ function WorkflowERPWrapper({ user }: any) {
 }
 
 
+// ── Centre universel des notifications (chargé à la demande)
+function CentreNotifWrapper({ userId }: { userId: string }) {
+  const [Comp, setComp] = React.useState<any>(null);
+  React.useEffect(() => { import("../modules/notifications/CentreNotifications").then(m => setComp(() => m.default)).catch(e => rechargerSiVersionObsolete(e, "CentreNotifications")); }, []);
+  if (!Comp) return <div style={{textAlign:"center",color:"rgba(255,255,255,0.4)",padding:24}}>Chargement des notifications…</div>;
+  return <Comp userId={userId}/>;
+}
+
 // ── Wrapper CRM Central (crm module)
 function CRMWrapper({ user }: any) {
   const [Comp, setComp] = React.useState<any>(null);
@@ -14964,6 +14974,8 @@ export default function BellaiaApp() {
   // Relecture du badge quand un écran modifie des actions (ex. clôture validée dans Core › Rapports et tâches).
   const [majActions, setMajActions] = useState(0);
   useEffect(() => { const f = () => setMajActions(n => n + 1); window.addEventListener("bellaia:actions-maj", f); return () => window.removeEventListener("bellaia:actions-maj", f); }, []);
+  // Navigation demandée par un module chargé à la demande (centre des notifications…) : identifiant de page interne seulement
+  useEffect(() => { const f = (e: any) => { const id = String(e?.detail?.page || ""); if (/^[a-z_]{2,40}$/.test(id)) allerA(id); }; window.addEventListener("bellaia:aller", f); return () => window.removeEventListener("bellaia:aller", f); });
   useEffect(() => {
     if (roleNav !== "fondatrice") return;
     let vivant = true;
