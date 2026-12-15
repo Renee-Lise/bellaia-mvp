@@ -120,4 +120,37 @@ $$;
 revoke all on function public.bellaia_consentement_actif(uuid, text, text) from public, anon;
 grant execute on function public.bellaia_consentement_actif(uuid, text, text) to authenticated;
 
+
+-- Nature (GO du 15/12/2026) : notification de SERVICE (par défaut, y compris toutes les notifications existantes)
+-- ou communication COMMERCIALE. Une communication commerciale exige un consentement en vigueur pour la finalité
+-- « informations_commerciales » et le MÊME canal, vérifié à la création ET au moment de l'envoi (retrait immédiat).
+alter table public.bellaia_notifications add column if not exists nature text not null default 'service';
+do $$ begin
+  alter table public.bellaia_notifications add constraint bellaia_notifications_nature_chk check (nature in ('service','commerciale'));
+exception when duplicate_object then null; end $$;
+
+create or replace function public.bellaia_notifications_garde_commerciale()
+returns trigger language plpgsql security definer set search_path to 'public' as $$
+declare verifier boolean := false; accorde boolean;
+begin
+  if new.nature = 'commerciale' then
+    if tg_op = 'INSERT' then verifier := true;
+    elsif old.nature is distinct from 'commerciale' or new.canal is distinct from old.canal or (new.etat = 'envoyee' and old.etat is distinct from 'envoyee') then verifier := true;
+    end if;
+  end if;
+  if verifier then
+    select c.accorde into accorde from public.bellaia_consentements c
+      where c.user_id = new.user_id and c.finalite = 'informations_commerciales' and c.canal = new.canal
+      order by c.cree_le desc, c.id desc limit 1;
+    if not coalesce(accorde, false) then
+      raise exception 'Communication commerciale refusée : aucun consentement en vigueur pour le canal « % ».', new.canal;
+    end if;
+  end if;
+  return new;
+end $$;
+revoke all on function public.bellaia_notifications_garde_commerciale() from public, anon, authenticated;
+drop trigger if exists bellaia_notifications_garde_commerciale on public.bellaia_notifications;
+create trigger bellaia_notifications_garde_commerciale before insert or update on public.bellaia_notifications
+  for each row execute function public.bellaia_notifications_garde_commerciale();
+
 commit;
