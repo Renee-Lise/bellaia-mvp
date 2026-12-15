@@ -21,7 +21,7 @@ const jwt = sub => { const b = o => Buffer.from(JSON.stringify(o)).toString('bas
   t('brouillon ouvert automatiquement dans Documents & factures', !!vu);
   const txt = vu ? await vu.innerText() : '';
   t('résumé : 2 × Crèmes ADEUS à 35 €, total 70 €', /2 × Crèmes ADEUS à 35,00 €/.test(txt) && /70,00 €/.test(txt));
-  t('cliente retrouvée avec son adresse (aucune ressaisie demandée pour l\'adresse)', !/Adresse de facturation/.test(txt) && (await p.getByPlaceholder('Ville').inputValue()) === 'Cayenne');
+  t('cliente retrouvée avec son adresse (aucune ressaisie demandée pour l\'adresse)', !/Adresse de facturation/.test(txt) && (await p.getByTestId('dest-ville').inputValue()) === 'Cayenne'); // 15/12 : identifiant stable (libellé « Commune »)
   t('seules les informations manquantes sont demandées (date de vente)', /Date de la vente/.test(txt));
   t('rien n\'est émis : statut brouillon, mention explicite', /Rien n'est émis/.test(txt));
   if (D) await p.screenshot({ path: `${D}/fv01_brouillon_vocal.png`, fullPage: true });
