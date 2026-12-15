@@ -45,6 +45,9 @@ export async function repondre(i: Intention, ctx: Contexte): Promise<Reponse> {
       if (!connue(i.cible, ctx.pagesConnues)) return { texte: `${i.cible.libelle} n'est pas encore dans cette version de l'application.`, etat: "erreur" };
       if (i.cible.page === "print_studio" && i.cible.brouillon) { const v = i.cible.brouillon.valeur as { entreprise: string; vue: string; commandes: boolean };
         return { texte: `J'ouvre Print Studio sur ${v.entreprise === "BSH" ? "Bella'Secret Home" : v.entreprise}. Choisissez les modèles${v.vue === "planche" ? " puis ajoutez-les à la planche A4" : ""} : rien n'est imprimé ni commandé automatiquement.${v.commandes ? " La préparation à partir des commandes n'est pas encore reliée." : ""}`, ouvrir: i.cible, etat: "action" }; }
+      if (i.cible.page === "administratif" && i.cible.brouillon) { const d = i.cible.brouillon.valeur as { type: string; client: string | null; lignes: { designation: string; qte: number; pu: number | null }[] };
+        const lignes = d.lignes.map(l => `${l.qte} × ${l.designation}${l.pu !== null ? ` à ${l.pu.toFixed(2).replace(".", ",")} €` : ""}`).join(", ");
+        return { texte: `Je prépare un brouillon de ${d.type}${d.client ? ` pour ${d.client}` : ""}${lignes ? ` : ${lignes}` : ""}. Je retrouve la fiche et les prix, puis je vous indique uniquement ce qui manque. Rien n'est émis ni envoyé.`, ouvrir: i.cible, etat: "action" }; }
       return { texte: `J'ouvre ${i.cible.libelle}.`, ouvrir: i.cible, etat: "action" };
     case "consulter": {
       if (!i.questions.length) return { texte: `${i.titre} : j'ouvre l'écran correspondant.`, ouvrir: connue(i.ouvrir, ctx.pagesConnues) ? i.ouvrir : undefined };
