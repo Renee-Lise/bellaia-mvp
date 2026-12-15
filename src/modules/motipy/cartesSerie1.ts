@@ -28,7 +28,7 @@ export type CarteSerie = {
   /** Commande du moteur ; null pour une carte d'outil (loupe de débogage) qui ne se pose pas dans le programme. */
   moteur: Carte | null;
 };
-export type CleIcone = "fleche" | "avancer" | "tourner_g" | "tourner_d" | "panier" | "boucle" | "condition" | "loupe" | "demi_tour" | "condition_fruit" | "boucle_carbet";
+export type CleIcone = "fleche" | "avancer" | "tourner_g" | "tourner_d" | "panier" | "boucle" | "condition" | "loupe" | "demi_tour" | "condition_fruit" | "boucle_carbet" | "saut" | "sablier" | "condition_animal" | "condition_eau";
 
 const ROT: Record<Dir, number> = { E: 0, S: 90, O: 180, N: 270 };
 const NOM_DIR: Record<Dir, string> = { N: "en haut", E: "à droite", S: "en bas", O: "à gauche" };
@@ -54,8 +54,16 @@ export const CARTES_SERIE2: CarteSerie[] = [
   { id: "S2-BOU-01", famille: "boucles", titre: "Jusqu'au carbet", consigne: "Répète les cartes dessous jusqu'à l'arrivée.", niveaux: ["CP"], icone: "boucle_carbet", moteur: { t: "jusqu_arrivee", corps: [] } },
 ];
 /** Toutes les cartes créées (séries 1 et 2). */
-export const CARTES: CarteSerie[] = [...CARTES_SERIE1, ...CARTES_SERIE2];
-export const serieDe = (c: CarteSerie) => (c.id.startsWith("S2") ? 2 : 1);
+/** Série 3 (15/12/2026) : nature guyanaise — crique, animaux de passage, conditions ; exigées par cp-7 à cp-10. */
+export const CARTES_SERIE3: CarteSerie[] = [
+  { id: "S3-DEP-01", famille: "deplacements", titre: "Saute la crique", consigne: "Crique devant ? Ti-Colibri saute par-dessus.", niveaux: ["CP"], icone: "saut", moteur: { t: "sauter" } },
+  { id: "S3-ACT-01", famille: "actions", titre: "Attends", consigne: "Ti-Colibri reste sur place : l'animal passe.", niveaux: ["CP"], icone: "sablier", moteur: { t: "attendre" } },
+  { id: "S3-CON-01", famille: "conditions", titre: "Si un animal…", consigne: "Un animal devant ? Alors attends. Sinon : avance.", niveaux: ["CP"], icone: "condition_animal", moteur: { t: "si_animal", alors: [{ t: "attendre" }], sinon: [{ t: "avancer" }] } },
+  { id: "S3-CON-02", famille: "conditions", titre: "Si la crique…", consigne: "La crique devant ? Alors saute. Sinon : avance.", niveaux: ["CP"], icone: "condition_eau", moteur: { t: "si_eau", alors: [{ t: "sauter" }], sinon: [{ t: "avancer" }] } },
+];
+
+export const CARTES: CarteSerie[] = [...CARTES_SERIE1, ...CARTES_SERIE2, ...CARTES_SERIE3];
+export const serieDe = (c: CarteSerie) => (c.id.startsWith("S3") ? 3 : c.id.startsWith("S2") ? 2 : 1);
 
 /** Chemins SVG (carré 0–100, centré sur 50,50). Mêmes données pour l'écran et le PDF. */
 export const ICONES: Record<CleIcone, { traits: string[]; pleins: string[]; clairs?: string[] }> = {
@@ -69,13 +77,17 @@ export const ICONES: Record<CleIcone, { traits: string[]; pleins: string[]; clai
   loupe: { pleins: [], traits: ["M42 14 A28 28 0 1 0 42.01 14 Z", "M62 62 L88 88"] },
   demi_tour: { pleins: ["M14 56 L34 34 L54 56 Z"], traits: ["M34 52 L34 70 C34 90 74 90 74 70 L74 20"] },
   condition_fruit: { pleins: ["M50 8 L86 44 L50 80 L14 44 Z"], traits: [], clairs: ["M50 30 C62 30 66 40 64 48 C62 58 54 62 46 60 C38 58 34 50 36 42 C38 34 44 30 50 30 Z"] },
+  saut: { pleins: ["M78 50 L94 66 L74 70 Z"], traits: ["M10 72 C22 22 62 16 84 60", "M24 90 C32 84 40 96 48 90 C56 84 64 96 72 90"] },
+  sablier: { pleins: ["M24 8 L76 8 L76 16 L24 16 Z", "M24 84 L76 84 L76 92 L24 92 Z", "M36 28 L64 28 L50 44 Z", "M50 62 L66 78 L34 78 Z"], traits: ["M30 16 C30 38 46 42 46 50 C46 58 30 62 30 84", "M70 16 C70 38 54 42 54 50 C54 58 70 62 70 84"] },
+  condition_animal: { pleins: ["M50 8 L86 44 L50 80 L14 44 Z"], traits: [], clairs: ["M50 44 C60 44 64 54 58 60 C54 64 46 64 42 60 C36 54 40 44 50 44 Z", "M34 38 a5 5 0 1 0 10 0 a5 5 0 1 0 -10 0 Z", "M45 31 a5 5 0 1 0 10 0 a5 5 0 1 0 -10 0 Z", "M56 38 a5 5 0 1 0 10 0 a5 5 0 1 0 -10 0 Z"] },
+  condition_eau: { pleins: ["M50 8 L86 44 L50 80 L14 44 Z"], traits: [], clairs: ["M50 24 C58 36 64 44 64 52 C64 60 58 66 50 66 C42 66 36 60 36 52 C36 44 42 36 50 24 Z"] },
   boucle_carbet: { pleins: ["M74 8 L92 28 L68 34 Z", "M26 92 L8 72 L32 66 Z", "M36 56 L50 40 L64 56 Z", "M41 56 L59 56 L59 68 L41 68 Z"], traits: ["M80 30 C70 14 50 10 34 18 C18 26 12 44 16 58", "M20 70 C30 86 50 90 66 82 C82 74 88 56 84 42"] },
 };
 
 export const familleDe = (c: CleFamille) => FAMILLES.find(f => f.cle === c)!;
 
 /** Commandes du moteur couvertes par des tests automatisés (t_motipy_jeu, t_jeu_cartes). Mis à jour à chaque série. */
-export const TYPES_TESTES = new Set(["fleche", "avancer", "gauche", "droite", "ramasser", "repeter", "si_obstacle", "reculer", "demi_tour", "si_fruit", "jusqu_arrivee", "loupe"]);
+export const TYPES_TESTES = new Set(["fleche", "avancer", "gauche", "droite", "ramasser", "repeter", "si_obstacle", "reculer", "demi_tour", "si_fruit", "jusqu_arrivee", "loupe", "sauter", "attendre", "si_animal", "si_eau"]);
 /** Validées et publiées : décision de la fondatrice uniquement (identifiants ajoutés ici après sa validation). */
 export const VALIDEES = new Set<string>(); export const PUBLIEES = new Set<string>();
 export type Etapes = { creee: true; illustree: boolean; integree: boolean; testee: boolean; validee: boolean; publiee: boolean };

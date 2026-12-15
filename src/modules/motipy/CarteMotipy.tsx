@@ -94,3 +94,18 @@ export const PieceFruit = ({ taille = 40 }: { taille?: number }) => piece(taille
   <path d="M-10 -14 C -4 -20 6 -20 10 -16" stroke="#fff" strokeWidth="4" strokeLinecap="round" opacity=".6" fill="none" />
   <path d="M-2 -26 C -2 -34 2 -38 6 -40" stroke="#5c3b1e" strokeWidth="3" fill="none" strokeLinecap="round" />
   <path d="M4 -36 C 16 -44 28 -38 30 -30 C 20 -26 10 -28 4 -36 Z" fill="#3a9157" /></g>);
+// Série 3 (15/12/2026) : crique et animaux de passage (dessins originaux)
+export const PieceEau = ({ taille = 40 }: { taille?: number }) => piece(taille, "Crique : à sauter", <g>
+  <rect x="-46" y="-46" width="92" height="92" rx="16" fill="#5fb3e0" />
+  {[-20, 0, 20].map(y => <path key={y} d={`M-36 ${y} c8 -8 16 8 24 0 c8 -8 16 8 24 0 c8 -8 16 8 24 0`} fill="none" stroke="#e6f6ff" strokeWidth="4" strokeLinecap="round" />)}</g>);
+export const PieceAnimal = ({ taille = 40, nom = "" }: { taille?: number; nom?: string }) => /tortue/i.test(nom)
+  ? piece(taille, `Animal de passage : ${nom}`, <g>
+    <path d="M30 6 C40 -2 48 2 46 10 C44 16 36 16 30 14 Z" fill="#a7c86a" stroke="#4f6b2a" strokeWidth="3" />
+    <path d="M-26 20 l-6 14 l12 0 l4 -12 M18 20 l6 14 l12 0 l-4 -12" fill="#a7c86a" stroke="#4f6b2a" strokeWidth="3" strokeLinejoin="round" />
+    <path d="M-40 20 C-40 -18 -18 -34 0 -34 C18 -34 40 -18 40 20 Z" fill="#7a5a2e" stroke="#3e2a12" strokeWidth="3" />
+    <path d="M0 -30 L0 20 M-28 -6 L-12 6 L-12 20 M28 -6 L12 6 L12 20 M-12 6 L12 6" fill="none" stroke="#e7b83a" strokeWidth="3" /></g>)
+  : piece(taille, `Animal de passage : ${nom || "agouti"}`, <g>
+    <path d="M-40 14 C-40 -14 -10 -26 14 -20 C28 -16 36 -6 38 4 C40 14 30 22 14 22 L-30 22 C-36 22 -40 20 -40 14 Z" fill="#b5713a" stroke="#5c3b1e" strokeWidth="3" />
+    <path d="M24 -16 C26 -30 36 -30 34 -16 Z" fill="#b5713a" stroke="#5c3b1e" strokeWidth="3" />
+    <circle cx="28" cy="-6" r="3.5" fill="#1d1208" /><circle cx="40" cy="4" r="3" fill="#1d1208" />
+    <path d="M-28 22 l-2 14 M-14 22 l0 14 M10 22 l2 14 M22 20 l4 14" stroke="#5c3b1e" strokeWidth="4" strokeLinecap="round" /></g>);
