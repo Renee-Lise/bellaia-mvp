@@ -48,3 +48,10 @@ Dernière mise à jour : 15/12/2026. Ordre fixé par la fondatrice : Identity, C
 - Tests : t_actions_fiche 16/16, t_fiche360 23/23, t_coordonnees_client 34/34, tsc 0, build OK, simulateur iPhone 13 t_crm_360 26/26 (capture `docs/crm/captures/crm360_05_actions.png`).
 - Déploiement : nouveau périmètre → lot + GO requis (aucune migration).
 - Prochaine action : commandes vocales intermodules (« prépare une relance pour X », « programme un rendez-vous avec X »).
+
+## 15/12/2026 — Commandes vocales intermodules « fiche cliente » (branche, non déployé)
+- Fichiers : `src/modules/crm/voixFiche.ts` (analyse pure : message, rendez-vous, ouverture de fiche ; dates/heures de Cayenne ; correspondance de fiches sans fusion), `assistant/intentions.ts` (branchement avant les actions sensibles + groupe d'aide « Fiche cliente »), `assistant/cerveau.ts` (réponse parlée), `crm/ClientCenter.tsx` (réception : fiche unique ouverte, homonymes → choix, inconnue → signalée, rien créé), `Fiche360.tsx` / `ActionsFiche.tsx` (préremplissage + bandeau « rien envoyé ni enregistré »).
+- Exemples : « prépare un message de relance pour Camille », « programme un rendez-vous avec Camille demain à 10 h 30 pour un essayage », « ouvre la fiche d'Audélise », « actions en attente pour Audélise ».
+- « Envoie un message à … » reste une action non exécutée par la voix.
+- Tests : t_voix_fiche 26/26 ; non-régression t_assistant_intentions 46/46, t_conversation 42/42, t_guardian 53/53, t_facturation_vocale 22/22, t_demande_facture 17/17, t_voix 113/113, t_voix_espace 29/29, t_moteur_interne 73/73 ; tsc 0 ; build OK ; simulateur iPhone 13 t_voix_fiche 13/13 et t_crm_360 26/26 (captures `docs/crm/captures/voix_fiche_0*.png`).
+- Prochaine action : brief vocal quotidien (actions en attente des fiches), puis livrables visuels jeux/éditions.

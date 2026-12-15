@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { lecteurSupabase } from "../../lib/moteurInterne";
 import { lire360, vue360, LIBELLE_NIVEAU, type PersonneCRM, type Vue360, type Trouve } from "./fiche360";
 import ActionsFiche from "./ActionsFiche";
+import type { DemandeFiche } from "./voixFiche";
 
 const SA = "system-ui, -apple-system, sans-serif";
 const euros = (n: number) => n.toFixed(2).replace(".", ",") + " €";
@@ -25,7 +26,7 @@ function Bloc({ titre, etat, vide, test, children }: { titre: string; etat: "ok"
 }
 const ligneStyle: React.CSSProperties = { display: "flex", gap: 8, alignItems: "center", justifyContent: "space-between", padding: "7px 0", borderTop: "1px solid rgba(255,255,255,0.06)", fontSize: 12 };
 
-export default function Fiche360({ personne, lire, onOnglet, onDocuments }: { personne: PersonneCRM; lire?: (t: string, q: string) => Promise<any[]>; onOnglet?: (o: string) => void; onDocuments?: () => void }) {
+export default function Fiche360({ personne, lire, onOnglet, onDocuments, initial }: { personne: PersonneCRM; lire?: (t: string, q: string) => Promise<any[]>; onOnglet?: (o: string) => void; onDocuments?: () => void; initial?: DemandeFiche | null }) {
   const [v, setV] = useState<Vue360 | null>(null); const [lu, setLu] = useState<Date | null>(null);
   const charger = (discret?: any) => { if (discret !== true) setV(null); lire360(personne, lire || lecteurSupabase()).then(l => { setV(vue360(personne, l, new Date())); setLu(new Date()); }); };
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -52,7 +53,7 @@ export default function Fiche360({ personne, lire, onOnglet, onDocuments }: { pe
       {v.documents.prepares !== 0 && v.documents.etat === "ok" && <div style={{ fontSize: 11.5, color: "rgba(255,255,255,0.6)" }}>Préparé, pas encore émis : {euros(v.documents.prepares)} (brouillons, non comptés dans « émis »).</div>}
       {v.aVerifier > 0 && <div data-test="crm360-a-verifier" style={{ fontSize: 11.5, color: "#fb923c" }}>{v.aVerifier} élément{v.aVerifier > 1 ? "s" : ""} retrouvé{v.aVerifier > 1 ? "s" : ""} seulement par le nom : à vérifier avant d'en tenir compte. Rien n'est fusionné automatiquement.</div>}
 
-      <ActionsFiche fiche={personne as any} vue={v} onOnglet={onOnglet} onDocuments={onDocuments} onRdvCree={() => charger(true)} />
+      <ActionsFiche fiche={personne as any} vue={v} initial={initial} onOnglet={onOnglet} onDocuments={onDocuments} onRdvCree={() => charger(true)} />
 
       <Bloc titre="Comptes et rôles liés" etat="ok" vide={!v.roles.length} test="crm360-roles">
         {v.roles.map(r => <div key={r.libelle} style={ligneStyle}><span>{r.libelle}</span><span style={{ color: r.etat === "indisponible" ? "#fb923c" : "rgba(255,255,255,0.7)" }}>{r.detail}</span></div>)}

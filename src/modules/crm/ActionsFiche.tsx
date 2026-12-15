@@ -1,7 +1,8 @@
 // CRM : actions depuis la fiche cliente (actions en attente, message, rendez-vous, fidélité). Règles : ./actionsFiche.ts
 // Tests : tests/unit/t_actions_fiche.js, tests/iphone/t_crm_360.js
 "use client";
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
+import type { DemandeFiche } from "./voixFiche";
 import { sbInsert } from "../events/eventsAtelierLib";
 import type { Vue360 } from "./fiche360";
 import { actionsEnAttente, modelesDisponibles, texteMessage, lienWhatsApp, lienMail, brouillonRdv, nomComplet, LIBELLE_MODELE, type CleModele, type FicheMin } from "./actionsFiche";
@@ -12,16 +13,21 @@ const bouton = (fort = false): React.CSSProperties => ({ minHeight: 44, padding:
 const bloc: React.CSSProperties = { background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 12, padding: 12, display: "flex", flexDirection: "column", gap: 8 };
 const POLES = [["", "Pôle (facultatif)"], ["FOOD", "Bella'Food"], ["EVENTS", "Événements"], ["BSH", "BSH"], ["ODYSSEE", "Odyssée"], ["GENERAL", "Général"]];
 
-type Props = { fiche: FicheMin; vue: Vue360 | null; onOnglet?: (o: string) => void; onDocuments?: () => void; onRdvCree?: () => void };
+type Props = { fiche: FicheMin; vue: Vue360 | null; onOnglet?: (o: string) => void; onDocuments?: () => void; onRdvCree?: () => void; initial?: DemandeFiche | null };
 
-export default function ActionsFiche({ fiche, vue, onOnglet, onDocuments, onRdvCree }: Props) {
+export default function ActionsFiche({ fiche, vue, onOnglet, onDocuments, onRdvCree, initial }: Props) {
   const maintenant = new Date();
   const actions = actionsEnAttente(fiche, vue, maintenant);
   const modeles = modelesDisponibles(vue, maintenant);
-  const [modele, setModele] = useState<CleModele | null>(null);
-  const [texte, setTexte] = useState("");
+  // Préparation demandée à la voix : préremplie ici, jamais envoyée ni enregistrée sans un geste de la fondatrice.
+  const modeleVoix = initial?.action === "message" ? initial.modele || null : null;
+  const [modele, setModele] = useState<CleModele | null>(modeleVoix);
+  const [texte, setTexte] = useState(() => modeleVoix ? texteMessage(modeleVoix, fiche, vue, maintenant) : "");
   const [msg, setMsg] = useState("");
-  const [rdv, setRdv] = useState<{ date: string; heure: string; duree_min: number; objet: string; lieu: string; pole: string } | null>(null);
+  const [rdv, setRdv] = useState<{ date: string; heure: string; duree_min: number; objet: string; lieu: string; pole: string } | null>(initial?.action === "rdv" && initial.rdv ? { ...initial.rdv } : null);
+  const [voix, setVoix] = useState(!!initial && initial.action !== "fiche");
+  const refMsg = useRef<HTMLElement>(null), refRdv = useRef<HTMLElement>(null);
+  useEffect(() => { const el = initial?.action === "message" ? refMsg.current : initial?.action === "rdv" ? refRdv.current : null; try { el?.scrollIntoView({ block: "start" }); } catch { /* rien */ } }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [erreursRdv, setErreursRdv] = useState<string[]>([]);
   const choisir = (m: CleModele) => { setModele(m); setTexte(texteMessage(m, fiche, vue, maintenant)); setMsg(""); };
   const copier = async () => { try { await navigator.clipboard.writeText(texte); setMsg("✅ Message copié : collez-le dans WhatsApp, SMS ou Mail."); } catch { setMsg("⚠️ Copie impossible ici : sélectionnez le texte ci-dessus."); } };
@@ -42,6 +48,10 @@ export default function ActionsFiche({ fiche, vue, onOnglet, onDocuments, onRdvC
   };
   return (
     <div data-test="actions-fiche" style={{ display: "flex", flexDirection: "column", gap: 10, fontFamily: SA, color: "#f5f0e8" }}>
+      {voix && <div data-test="voix-prepare" style={{ ...bloc, borderColor: "rgba(201,169,110,0.5)", background: "rgba(201,169,110,0.1)", fontSize: 13 }}>
+        🎙 Préparé à la voix pour {nomComplet(fiche) || "cette fiche"} : {initial?.action === "message" ? (modeleVoix ? "relisez le message ci-dessous, puis copiez-le ou ouvrez WhatsApp ou Mail." : "choisissez le modèle de message.") : `vérifiez le rendez-vous${initial?.manquants?.length ? ` (à compléter : ${initial.manquants.join(", ")})` : ""}, puis enregistrez-le.`} Rien n'a été envoyé ni enregistré.
+        <button onClick={() => setVoix(false)} style={{ ...bouton(), alignSelf: "flex-start" }}>Compris</button>
+      </div>}
       <section data-test="actions-en-attente" style={bloc}>
         <div style={{ fontSize: 12.5, fontWeight: 700, color: "#c9a96e" }}>Actions en attente ({actions.length})</div>
         {actions.length === 0 && <div style={{ fontSize: 13, color: "rgba(245,240,232,0.7)" }}>Rien en attente pour {nomComplet(fiche) || "cette fiche"} dans les données lues.</div>}
@@ -51,7 +61,7 @@ export default function ActionsFiche({ fiche, vue, onOnglet, onDocuments, onRdvC
           </button>))}
       </section>
 
-      <section data-test="message-fiche" style={bloc}>
+      <section ref={refMsg as any} data-test="message-fiche" style={bloc}>
         <div style={{ fontSize: 12.5, fontWeight: 700, color: "#c9a96e" }}>Préparer un message</div>
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>{modeles.map(m => <button key={m} data-test={`modele-${m}`} onClick={() => choisir(m)} style={bouton(modele === m)}>{LIBELLE_MODELE[m]}</button>)}</div>
         {modele && <>
@@ -65,7 +75,7 @@ export default function ActionsFiche({ fiche, vue, onOnglet, onDocuments, onRdvC
         </>}
       </section>
 
-      <section data-test="rdv-fiche" style={bloc}>
+      <section ref={refRdv as any} data-test="rdv-fiche" style={bloc}>
         <div style={{ fontSize: 12.5, fontWeight: 700, color: "#c9a96e" }}>Rendez-vous</div>
         {!rdv ? <button data-test="rdv-programmer" onClick={() => setRdv({ date: "", heure: "", duree_min: 60, objet: "", lieu: "", pole: "" })} style={{ ...bouton(true), alignSelf: "flex-start" }}>📅 Programmer un rendez-vous</button> : <>
           <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)", gap: 8 }}>

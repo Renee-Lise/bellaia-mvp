@@ -1,0 +1,58 @@
+// Commandes vocales depuis la fiche cliente : analyse pure (aucun envoi, aucun enregistrement). Données fictives.
+require('./charger_ts');
+const V = require('../../src/modules/crm/voixFiche.ts');
+let ok = 0, n = 0; const t = (nom, v) => { n++; if (v) ok++; console.log(v ? '✅' : '❌', nom); };
+const M = new Date('2026-12-15T15:00:00Z'); // mardi 15/12, 12 h à Cayenne
+const a = q => V.analyserDemandeFiche(q, M);
+let r = a('Bellaïa, prépare un message de relance pour Camille Fictive');
+t('relance : message, nom, modèle relance', r && r.action === 'message' && r.nom === 'Camille Fictive' && r.modele === 'relance_paiement');
+r = a('Prépare un message pour Camille pour confirmer son rendez-vous');
+t('confirmation : nom coupé avant « pour confirmer »', r && r.nom === 'Camille' && r.modele === 'confirmation_rdv');
+r = a('Rédige un remerciement à Madame Élise Martin-Doré');
+t('remerciement : civilité retirée, accents et tiret conservés', r && r.nom === 'Élise Martin-Doré' && r.modele === 'remerciement');
+r = a('Prépare un message pour Camille');
+t('message sans objet : modèle à choisir (null), pas inventé', r && r.action === 'message' && r.modele === null);
+t('« prépare une facture pour X avec … » laissé au module Documents', a('Prépare une facture pour Audélise avec deux crèmes à 35 €') === null);
+t('« envoie un message à X » : pas reconnu ici (envoi = action sensible)', a('Envoie un message à Camille') === null);
+r = a('Programme un rendez-vous avec Camille Fictive demain à 10 h 30 pour un essayage');
+t('rendez-vous : nom, date de Cayenne (demain), heure, objet', r && r.action === 'rdv' && r.nom === 'Camille Fictive' && r.rdv.date === '2026-12-16' && r.rdv.heure === '10:30' && r.rdv.objet === 'Essayage' && r.manquants.length === 0);
+r = a('Prends rendez-vous avec Audélise vendredi à 3 heures de l\'après-midi pour une dégustation à l\'atelier');
+t('vendredi = 18/12 ; 15:00 ; lieu atelier', r && r.rdv.date === '2026-12-18' && r.rdv.heure === '15:00' && r.rdv.objet === 'Dégustation' && /atelier/i.test(r.rdv.lieu));
+r = a('Planifie un rdv avec Camille le 4 janvier à midi');
+t('« le 4 janvier » sans année → 2027 ; midi', r && r.rdv.date === '2027-01-04' && r.rdv.heure === '12:00' && r.manquants.includes('objet'));
+r = a('Programme un rendez-vous avec Camille');
+t('sans date ni heure ni objet : champs manquants signalés, rien inventé', r && r.rdv.date === '' && r.rdv.heure === '' && r.manquants.join() === 'date,heure,objet');
+r = a('Fixe un rendez-vous avec Camille le 31/02');
+t('date impossible (31/02) : refusée', r && r.rdv.date === '');
+r = a('Programme un rendez-vous avec Camille cet après-midi à 16 h pendant deux heures');
+t('aujourd\'hui + 16:00 + 120 min ; « après-midi » ≠ midi', r && r.rdv.date === '2026-12-15' && r.rdv.heure === '16:00' && r.rdv.duree_min === 120);
+r = a('Ouvre la fiche de Camille Fictive');
+t('ouverture de fiche', r && r.action === 'fiche' && r.nom === 'Camille Fictive');
+r = a('Quelles sont les actions en attente pour Audélise ?');
+t('actions en attente pour X → fiche', r && r.action === 'fiche' && r.nom === 'Audélise');
+t('« ouvre ma fiche » : pas de nom → rien', a('Ouvre ma fiche') === null);
+t('phrase sans rapport → null', a('Quel temps fait-il ?') === null);
+const F = [{ prenom: 'Camille', nom: 'Fictive' }, { prenom: 'Camille', nom: 'Autre' }, { prenom: 'Élise', nom: 'Martin-Doré' }];
+t('correspondance unique', V.fichesCorrespondantes('Camille Fictive', F).length === 1);
+t('homonymes de prénom : 2 fiches (choix demandé, aucune fusion)', V.fichesCorrespondantes('Camille', F).length === 2);
+t('accents et tirets ignorés', V.fichesCorrespondantes('elise martin dore', F).length === 1);
+t('nom inconnu : aucune fiche', V.fichesCorrespondantes('Zoé', F).length === 0);
+// Branchement dans l'assistant (intentions + réponse parlée)
+const path = require('path'); const { charger } = require('./charger_ts');
+const I = charger(path.join(__dirname, '../../src/modules/assistant/intentions.ts'));
+const C = charger(path.join(__dirname, '../../src/modules/assistant/cerveau.ts'));
+(async () => {
+  let i = I.comprendre('Bellaïa, prépare un message de relance pour Camille Fictive');
+  t('assistant : ouvre le CRM central avec la cible vocale', i.type === 'ouvrir' && i.cible.page === 'crm_central' && i.cible.brouillon.cle === V.CLE_CIBLE_FICHE && i.cible.brouillon.valeur.nom === 'Camille Fictive');
+  let r = await C.repondre(i, { lire: async () => [], souvenirs: [], pagesConnues: ['crm_central'], maintenant: M });
+  t('réponse parlée : préparé, jamais envoyé automatiquement', r.ouvrir && /Rien n'est envoyé automatiquement/.test(r.texte));
+  i = I.comprendre('Programme un rendez-vous avec Camille');
+  r = await C.repondre(i, { lire: async () => [], souvenirs: [], pagesConnues: ['crm_central'], maintenant: M });
+  t('rendez-vous incomplet : la réponse dit ce qui manque et que rien n\'est enregistré', /il manque : date, heure, objet/.test(r.texte) && /rien n'est enregistré sans vous/.test(r.texte));
+  i = I.comprendre('Prépare une facture pour Audélise avec deux crèmes ADEUS à 35 €');
+  t('non-régression : facture vocale toujours vers Documents', i.type === 'ouvrir' && i.cible.page === 'administratif');
+  i = I.comprendre('Envoie un message à Camille');
+  t('« envoie un message » : jamais exécuté (action sensible ou indisponible)', i.type !== 'ouvrir' || i.cible.page !== 'crm_central');
+  t('aide vocale : groupe « Fiche cliente » listé', I.COMMANDES.some(g => g.groupe === 'Fiche cliente'));
+  console.log(`${ok}/${n}`); process.exit(ok === n ? 0 : 1);
+})();

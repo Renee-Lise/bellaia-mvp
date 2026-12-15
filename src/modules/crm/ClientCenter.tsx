@@ -16,7 +16,7 @@ import {
   ajouterAdresse, ajouterContact, getHistoriqueClient,
 } from "./crmApi";
 import Fiche360 from "./Fiche360";
-import ActionsFiche from "./ActionsFiche";
+import { CLE_CIBLE_FICHE, fichesCorrespondantes, type DemandeFiche } from "./voixFiche";
 import { planPropagation, preremplir, LIBELLE_CHAMP, type PlanPropagation } from "../admin/coordonneesClient";
 import { lireCoordonnees } from "../admin/RechercheClient";
 import { sbSelect, sbUpdate } from "../events/eventsAtelierLib";
@@ -69,14 +69,16 @@ function creerDocumentDepuisFiche(client: Client, type: string) {
 function FicheClient({
   clientId,
   onBack,
+  cible,
 }: {
   clientId: string;
   onBack: () => void;
+  cible?: DemandeFiche | null;
 }) {
   const [client,     setClient]     = useState<Client | null>(null);
   const [historique, setHistorique] = useState<EntreeHistorique[]>([]);
   const [loading,    setLoading]    = useState(true);
-  const [onglet,     setOnglet]     = useState<Onglet>("infos");
+  const [onglet,     setOnglet]     = useState<Onglet>(cible ? "vue360" : "infos");
   const [editing,    setEditing]    = useState(false);
   const [form,       setForm]       = useState<Partial<Client>>({});
   const [saving,     setSaving]     = useState(false);
@@ -297,7 +299,7 @@ function FicheClient({
       </div>
 
       {/* ── Onglet 360° (lecture seule : documents, commandes, rendez-vous, rôles liés) ── */}
-      {onglet === "vue360" && <Fiche360 personne={client as any} onOnglet={o => setOnglet(o as Onglet)} onDocuments={() => window.dispatchEvent(new CustomEvent("bellaia:aller", { detail: { page: "administratif" } }))} />}
+      {onglet === "vue360" && <Fiche360 personne={client as any} initial={cible || null} onOnglet={o => setOnglet(o as Onglet)} onDocuments={() => window.dispatchEvent(new CustomEvent("bellaia:aller", { detail: { page: "administratif" } }))} />}
 
       {/* ── Onglet Infos ── */}
       {onglet === "infos" && !editing && (
@@ -637,12 +639,24 @@ export default function ClientCenter() {
   const [modal,    setModal]    = useState(false);
   const [form,     setForm]     = useState<typeof FORM0>({ ...FORM0 });
   const [saving,   setSaving]   = useState(false);
+  // Commande vocale (« prépare un message de relance pour X », « programme un rendez-vous avec X… ») : fiche retrouvée
+  // par le nom ; en cas d'homonymes ou d'absence, la fondatrice choisit. Rien n'est créé, fusionné, envoyé ni enregistré.
+  const [cible,    setCible]    = useState<DemandeFiche | null>(null);
+  const [avisVoix, setAvisVoix] = useState("");
 
   useEffect(() => {
     getClients().then(res => {
       setClients(res.clients);
       setSource(res.source);
       setLoading(false);
+      let d: DemandeFiche | null = null;
+      try { const v = sessionStorage.getItem(CLE_CIBLE_FICHE); if (v) { d = JSON.parse(v); sessionStorage.removeItem(CLE_CIBLE_FICHE); } } catch { /* stockage indisponible */ }
+      if (d?.nom) {
+        const m = fichesCorrespondantes(d.nom, res.clients);
+        setCible(d);
+        if (m.length === 1) setDetail(m[0].id);
+        else { setSearch(d.nom); setAvisVoix(m.length ? `${m.length} fiches correspondent à « ${d.nom} » : choisissez la bonne.` : `Aucune fiche « ${d.nom} » dans le CRM${res.source !== "supabase" ? " (liste locale : connexion indisponible)" : ""}. Vérifiez l'orthographe ; rien n'a été créé.`); }
+      }
     }).catch(() => setLoading(false));
   }, []);
 
@@ -669,11 +683,15 @@ export default function ClientCenter() {
   }, [form]);
 
   if (detail) {
-    return <FicheClient clientId={detail} onBack={() => setDetail(null)}/>;
+    return <FicheClient clientId={detail} cible={cible} onBack={() => { setDetail(null); setCible(null); setAvisVoix(""); }}/>;
   }
 
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:12, fontFamily:SA }}>
+      {avisVoix && <div data-test="crm-avis-voix" style={{ background:"rgba(201,169,110,0.12)", border:"1px solid rgba(201,169,110,0.45)", borderRadius:10, padding:"10px 12px", fontSize:13, color:"#f5f0e8" }}>
+        🎙 {avisVoix}{cible?.action !== "fiche" && cible ? " Le message ou le rendez-vous préparé s'ouvrira sur la fiche choisie." : ""}
+        <button onClick={() => { setAvisVoix(""); setCible(null); setSearch(""); }} style={{ marginLeft:8, minHeight:44, background:"transparent", border:"none", color:CLR.or, fontWeight:700, fontFamily:SA, cursor:"pointer" }}>Annuler</button>
+      </div>}
       {/* En-tête */}
       <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center" }}>
         <div>
