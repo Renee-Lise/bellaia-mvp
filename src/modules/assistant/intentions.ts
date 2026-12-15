@@ -12,6 +12,7 @@ import { questionGuardian, type QuestionGuardian } from "../../lib/guardian/eval
 import { caisseVisible } from "../caisse/visibilite";
 import { estQuestionFacturation } from "../../lib/facturationVocale";
 import { analyserDemande, CLE_BROUILLON_PIECE } from "../admin/demandeFacture";
+import { analyserDemandeFiche, CLE_CIBLE_FICHE } from "../crm/voixFiche";
 
 export const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[’']/g, " ").replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
 /** « Bellaïa » tel que la reconnaissance le transcrit souvent (même liste que Voice Studio). */
@@ -171,6 +172,9 @@ export function comprendre(phrase: string): Intention {
   if (estQuestionFacturation(s)) return { type: "consulter", titre: "Facturation", questions: [brut], ouvrir: { page: "administratif", libelle: "Documents & factures" } };
   // Préparation d'un devis ou d'une facture (15/12/2026) : brouillon prérempli dans Documents & factures ; rien n'est émis.
   { const df = analyserDemande(brut); if (df) return { type: "ouvrir", cible: { page: "administratif", libelle: "Documents & factures", brouillon: { cle: CLE_BROUILLON_PIECE, valeur: df } } }; }
+  // Fiche cliente (15/12/2026) : « prépare un message de relance pour X », « programme un rendez-vous avec X demain à 10 h »,
+  // « ouvre la fiche de X » → fiche 360° avec le message ou le rendez-vous PRÉPARÉ. Rien n'est envoyé ni enregistré par la voix.
+  { const fd = analyserDemandeFiche(brut, new Date()); if (fd) return { type: "ouvrir", cible: { page: "crm_central", libelle: fd.action === "message" ? `la fiche de ${fd.nom} (message préparé, non envoyé)` : fd.action === "rdv" ? `la fiche de ${fd.nom} (rendez-vous à vérifier${fd.manquants?.length ? ` ; à compléter : ${fd.manquants.join(", ")}` : ""})` : `la fiche de ${fd.nom}`, brouillon: { cle: CLE_CIBLE_FICHE, valeur: fd } } }; }
   // Actions sensibles : jamais exécutées à la voix
   for (const [re, motif, ouvrir] of SENSIBLE) if (re.test(s) && !/\b(prepare|brouillon|montre|combien|liste)\b/.test(s)) return { type: "sensible", motif, ouvrir };
   // Centre des actions (12/12/2026) : « traite toutes les tâches que tu peux gérer… et présente-moi celles qui nécessitent
@@ -218,5 +222,6 @@ export const COMMANDES: { groupe: string; exemples: string[]; etat: "disponible"
   { groupe: "Sécurité et sauvegardes (Guardian)", exemples: ["Est-ce que mes données sont sauvegardées ?", "Quand a eu lieu la dernière sauvegarde ?", "Est-ce que la restauration fonctionne ?", "Y a-t-il des anomalies techniques ?", "Est-ce que mes entreprises sont correctement protégées ?", "Quelles opérations nécessitent mon intervention ?"], etat: "disponible", detail: "Réponses tirées de l'état réel et daté des sauvegardes (dépôt privé, lecture seule) ; un contrôle impossible est dit comme tel, jamais « 0 sauvegarde »." },
   { groupe: "Conversation", exemples: ["Détaille", "Continue", "Répète", "Commence par les commandes", "Et les stocks ?", "Stop", "Mode silencieux", "Parle plus lentement"], etat: "disponible", detail: "Relances sur la dernière réponse (gardée 10 minutes sur cet écran, jamais enregistrée) ; interrompre, couper la voix, régler la vitesse." },
   { groupe: "Créneaux, publications", exemples: ["Montre-moi les créneaux disponibles", "Prépare mes publications"], etat: "a_venir", detail: "Pas encore possibles par la voix : Bellaïa le dit et ouvre l'écran correspondant." },
+  { groupe: "Fiche cliente", exemples: ["Prépare un message de relance pour Camille", "Programme un rendez-vous avec Camille demain à 10 h pour un essayage", "Ouvre la fiche d'Audélise", "Quelles sont les actions en attente pour Audélise ?"], etat: "partiel", detail: "Ouvre la fiche 360° de la cliente retrouvée dans le CRM (choix demandé en cas d'homonymes) avec le message ou le rendez-vous préparé. L'envoi (WhatsApp, Mail) et l'enregistrement du rendez-vous se font à l'écran, jamais par la voix." },
   { groupe: "Actions sensibles", exemples: ["Paie la facture", "Publie le post", "Supprime…"], etat: "a_venir", detail: "Jamais exécutées par la voix : paiement, remboursement, publication, envoi externe, permissions, suppression, signature, déclaration, production." },
 ];
