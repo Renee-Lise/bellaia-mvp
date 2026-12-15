@@ -15,6 +15,7 @@ import {
   getClients, getClient, creerClient, majClient,
   ajouterAdresse, ajouterContact, getHistoriqueClient,
 } from "./crmApi";
+import Fiche360 from "./Fiche360";
 
 // ── Design tokens locaux (pas de dépendance sur core/) ─────
 const SA  = "system-ui, -apple-system, sans-serif";
@@ -41,6 +42,7 @@ const HIST_ICO: Record<string, string> = {
 
 const ONGLETS = [
   {id:"infos",      ico:"👤", label:"Infos"},
+  {id:"vue360",     ico:"🧭", label:"360°"},
   {id:"historique", ico:"📋", label:"Historique"},
   {id:"adresses",   ico:"📍", label:"Adresses"},
   {id:"contacts",   ico:"👥", label:"Contacts"},
@@ -192,7 +194,7 @@ function FicheClient({
         <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr", gap:8, marginTop:12 }}>
           {[
             {l:"Historique",  v: historique.length + " action" + (historique.length>1?"s":"")},
-            {l:"CA total",    v: fmtPrix(caTotal),    col:CLR.or},
+            {l:"CA historique CRM",    v: fmtPrix(caTotal),    col:CLR.or},
             {l:"Âge",         v: client.dateNaissance
               ? (calculerAge(client.dateNaissance) + " ans")
               : "—"},
@@ -221,7 +223,7 @@ function FicheClient({
       {/* Onglets navigation */}
       <div style={{ display:"flex", gap:5 }}>
         {ONGLETS.map(o => (
-          <button key={o.id} onClick={() => setOnglet(o.id)}
+          <button key={o.id} data-test={`crm-onglet-${o.id}`} onClick={() => setOnglet(o.id)}
             style={{ flex:1, padding:"7px 4px", borderRadius:9, border:"none", cursor:"pointer",
               fontSize:9, fontWeight:700, fontFamily:SA,
               background:onglet===o.id?CLR.vert:"rgba(255,255,255,0.06)",
@@ -232,6 +234,9 @@ function FicheClient({
           </button>
         ))}
       </div>
+
+      {/* ── Onglet 360° (lecture seule : documents, commandes, rendez-vous, rôles liés) ── */}
+      {onglet === "vue360" && <Fiche360 personne={client as any} />}
 
       {/* ── Onglet Infos ── */}
       {onglet === "infos" && !editing && (
