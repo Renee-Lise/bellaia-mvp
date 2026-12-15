@@ -3,7 +3,7 @@
 //  • { action: "coordonnees", client_crm?, profil_id? } → coordonnées rassemblées (fiche CRM, adresses CRM, compte lié).
 // Lectures avec le jeton de la fondatrice (droits RLS existants). Seule exception : l'e-mail du compte client lié, lu côté
 // serveur (auth) pour CE compte uniquement, jamais dans les résultats de recherche. Aucune écriture, aucune fusion,
-// aucun changement de rôle ou de permission. Rien n'est journalisé (données personnelles).
+// aucun changement de rôle ou de permission. Journal : noms des champs trouvés seulement (jamais de valeur ni d'identifiant).
 import { NextRequest, NextResponse } from "next/server";
 import { session, service, SANS_CACHE } from "@/lib/pedagoServeur";
 import { chercherClients, coordonneesDepuis } from "@/modules/admin/coordonneesClient";
