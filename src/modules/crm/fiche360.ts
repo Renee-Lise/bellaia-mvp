@@ -41,7 +41,7 @@ export function memeNom(p: PersonneCRM, libre: any): boolean {
   return nom.every(m => mots.has(m)) && (prenom.length ? prenom.every(m => mots.has(m)) : true);
 }
 
-export type Requete360 = { id: "pieces" | "commandes" | "rendez_vous" | "profil" | "hote"; table: string; query: string };
+export type Requete360 = { id: "pieces" | "commandes" | "rendez_vous" | "agenda" | "profil" | "hote"; table: string; query: string };
 /** Lectures nécessaires (élargies par un fragment du nom ; le tri fin est fait ensuite par `rapprocher`). */
 export function requetes360(p: PersonneCRM): Requete360[] {
   const f = fragmentSur(p.nom); const tel = normTel(p.telephone || p.whatsapp); const mail = normMail(p.email);
@@ -52,6 +52,8 @@ export function requetes360(p: PersonneCRM): Requete360[] {
     { id: "commandes", table: "bellaia_commandes", query: `select=id,reference,bu,client_nom,client_tel,statut,total,acompte_paye,date_commande,date_livraison&${ou([f && `client_nom.ilike.*${f}*`, tel && `client_tel.ilike.*${tel.slice(-9)}*`])}&order=date_commande.desc.nullslast&limit=100` },
     { id: "rendez_vous", table: "reservations", query: `select=id,client_id,client_nom,client_tel,client_email,univers,prestation,date_rdv,statut,montant,statut_pmt&${ou([liens.profil_cliente && `client_id.eq.${liens.profil_cliente}`, f && `client_nom.ilike.*${f}*`, mail && `client_email.eq.${mail}`])}&order=date_rdv.desc&limit=100` },
   ];
+  // Rendez-vous pris depuis la fiche (calendrier, repère [crm:<id>] : identifiant exact, pas de rapprochement par nom)
+  r.push({ id: "agenda", table: "calendar_events", query: `select=id,titre,date_debut,lieu,statut&description=ilike.*${encodeURIComponent(`[crm:${p.id}]`)}*&order=date_debut.desc&limit=50` });
   if (liens.profil_cliente) r.push({ id: "profil", table: "profiles", query: `select=id,role,statut,membership_status&id=eq.${liens.profil_cliente}&limit=1` });
   if (liens.fiche_hote_bsh) r.push({ id: "hote", table: "bsh_hotes", query: `select=id,statut,autorise_missions&id=eq.${liens.fiche_hote_bsh}&limit=1` });
   // Aucune condition possible (nom vide, sans contact) : on ne lit rien plutôt que tout
@@ -80,7 +82,7 @@ const FINI = /^(livree?|terminee?|annulee?)$/i;
 
 export type Lignes360 = Partial<Record<Requete360["id"], any[] | null>>;
 export type Vue360 = {
-  documents: { etat: "ok" | "indisponible"; liste: Trouve<any>[]; prepares: number; emis: number; regle: number; resteARegler: number; devisEnAttente: number };
+  documents: { etat: "ok" | "indisponible"; liste: Trouve<any>[]; prepares: number; emis: number; regle: number; resteARegler: number; devisEnAttente: number; brouillons?: number };
   commandes: { etat: "ok" | "indisponible"; liste: Trouve<any>[]; enCours: number; total: number };
   rendezVous: { etat: "ok" | "indisponible"; liste: Trouve<any>[]; aVenir: number; passes: number };
   roles: { libelle: string; detail: string; etat: "ok" | "indisponible" }[];
@@ -95,10 +97,14 @@ export function vue360(p: PersonneCRM, l: Lignes360, maintenant: Date): Vue360 {
   const emis = r2(emisL.reduce((s, d) => s + signe(d.ligne) * (Number(d.ligne.total_ttc) || 0), 0));
   const regle = r2(emisL.filter(d => d.ligne.statut === "paye").reduce((s, d) => s + signe(d.ligne) * (Number(d.ligne.total_ttc) || 0), 0));
   const prepares = r2((docs || []).filter(d => COMPTABLES.includes(d.ligne.type) && !d.ligne.numero && d.ligne.statut !== "annule").reduce((s, d) => s + signe(d.ligne) * (Number(d.ligne.total_ttc) || 0), 0));
-  const devisEnAttente = (docs || []).filter(d => d.ligne.type === "devis" && !/^(accepte|refuse|annule|expire)$/.test(String(d.ligne.statut || ""))).length;
+  // Un devis encore en brouillon n'a pas été envoyé : il n'attend pas de réponse (il compte parmi les brouillons à finaliser).
+  const devisEnAttente = (docs || []).filter(d => d.ligne.type === "devis" && d.ligne.statut !== "brouillon" && !/^(accepte|refuse|annule|expire)$/.test(String(d.ligne.statut || ""))).length;
+  const brouillons = (docs || []).filter(d => d.ligne.statut === "brouillon" && !d.ligne.numero).length;
 
   const cmd = l.commandes == null ? null : rapprocher(p, l.commandes, { nom: x => x.client_nom, tel: x => x.client_tel });
-  const rdv = l.rendez_vous == null ? null : rapprocher(p, l.rendez_vous, { id: x => (x.client_id && x.client_id === p.preferences?.liens?.profil_cliente ? p.id : null), nom: x => x.client_nom, tel: x => x.client_tel, mail: x => x.client_email });
+  const rdvRes = l.rendez_vous == null ? null : rapprocher(p, l.rendez_vous, { id: x => (x.client_id && x.client_id === p.preferences?.liens?.profil_cliente ? p.id : null), nom: x => x.client_nom, tel: x => x.client_tel, mail: x => x.client_email });
+  const rdvAgenda: Trouve<any>[] = (l.agenda || []).map(x => ({ ligne: { ...x, date_rdv: x.date_debut, prestation: x.titre }, niveau: "lien" as Niveau }));
+  const rdv = rdvRes == null ? null : [...rdvAgenda, ...rdvRes];
   const t = maintenant.getTime();
 
   const roles: Vue360["roles"] = [];
@@ -116,7 +122,7 @@ export function vue360(p: PersonneCRM, l: Lignes360, maintenant: Date): Vue360 {
 
   const tous = [...(docs || []), ...(cmd || []), ...(rdv || [])];
   return {
-    documents: { etat: docs ? "ok" : "indisponible", liste: docs || [], prepares, emis, regle, resteARegler: r2(emis - regle), devisEnAttente },
+    documents: { etat: docs ? "ok" : "indisponible", liste: docs || [], prepares, emis, regle, resteARegler: r2(emis - regle), devisEnAttente, brouillons },
     commandes: { etat: cmd ? "ok" : "indisponible", liste: cmd || [], enCours: (cmd || []).filter(c => !FINI.test(String(c.ligne.statut || ""))).length, total: r2((cmd || []).reduce((s, c) => s + (Number(c.ligne.total) || 0), 0)) },
     rendezVous: { etat: rdv ? "ok" : "indisponible", liste: rdv || [], aVenir: (rdv || []).filter(r => Date.parse(r.ligne.date_rdv) >= t).length, passes: (rdv || []).filter(r => Date.parse(r.ligne.date_rdv) < t).length },
     roles,
