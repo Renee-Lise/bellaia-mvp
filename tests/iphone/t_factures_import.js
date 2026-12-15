@@ -53,7 +53,8 @@ const auj = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
   await cap(p, 'f02_brouillon_bloque');
 
   // Complétion
-  await p.getByPlaceholder('Adresse').fill('1 rue Exemple'); await p.getByPlaceholder('Ville').fill('Cayenne');
+  // 15/12/2026 : champs repérés par identifiant stable (« Ville » est devenu « Commune » à la demande de la fondatrice)
+  await p.getByTestId('dest-adresse').fill('1 rue Exemple'); await p.getByTestId('dest-ville').fill('Cayenne');
   const vente = p.locator('label').filter({ hasText: /Date de la vente/ }).locator('input'); if (await vente.count()) await vente.first().fill('01/12/2026');
   await p.getByTestId('doc-date-aujourdhui').tap();
   // Contrôle serveur : la route refuse tant que le blocage sanitaire n'est pas traité, même si l'écran était contourné

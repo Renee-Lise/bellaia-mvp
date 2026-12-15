@@ -42,6 +42,17 @@ const CLI = { id: 'c0000000-0000-0000-0000-000000000001', reference: 'CLI-TEST-1
   const bt = await p.locator('[data-test="crm360-actualiser"]').boundingBox(); t('bouton Actualiser : zone tactile ≥ 44 px', bt && bt.height >= 44);
   const sw = await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1); t('aucun débordement horizontal', sw);
   await p.screenshot({ path: path.join(CAP, 'crm360_02_panne.png'), fullPage: true });
+  // Créer une facture directement depuis la fiche : Documents & factures s'ouvre sur un brouillon lié à l'identifiant CRM
+  const appels = [];
+  await c.route('**/api/admin/clients', r => { const corps = JSON.parse(r.request().postData() || '{}'); appels.push(corps);
+    json(r, { coordonnees: { valeurs: { nom: 'Camille Fictive', telephone: '0694 00 00 01', email: 'camille@exemple.test' }, origine: {}, manquants: ['adresse', 'code_postal', 'ville'], client_crm: CLI.id, profil_id: CLI.preferences.liens.profil_cliente }, illisibles: [] }); });
+  await c.route('**/rest/v1/bellaia_emetteurs**', r => json(r, []));
+  await p.evaluate(() => { const e = document.querySelector('[data-test="crm-creer-facture"]'); e && e.scrollIntoView(); });
+  await p.tap('[data-test="crm-creer-facture"]'); await p.waitForSelector('[data-testid="doc-editeur"]', { timeout: 30000 });
+  await p.waitForFunction(() => document.querySelector('[data-testid="dest-email"]')?.value === 'camille@exemple.test', null, { timeout: 8000 }).catch(() => {});
+  t('« Créer une facture » depuis la fiche : brouillon lié, coordonnées reprises', /Facture/.test(await p.locator('[data-testid="doc-editeur"]').innerText()) && (await p.getByTestId('dest-recherche').inputValue()) === 'Camille Fictive' && (await p.getByTestId('dest-telephone').inputValue()) === '0694 00 00 01' && appels.some(a => a.client_crm === CLI.id));
+  t('… non enregistrée automatiquement, statut brouillon', /Brouillon/.test(await p.getByTestId('doc-statut-affiche').innerText()) && /non enregistrées/.test(await p.getByTestId('doc-statut-affiche').innerText()));
+  await p.screenshot({ path: path.join(CAP, 'crm360_03_facture_depuis_fiche.png') });
   t('aucune erreur JavaScript', err.length === 0); if (err.length) console.log(err.slice(0, 3));
   console.log(`${ok}/${n}`); await b.close(); process.exit(ok === n ? 0 : 1);
 })();

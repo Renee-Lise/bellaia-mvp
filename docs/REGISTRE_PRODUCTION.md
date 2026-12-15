@@ -14,6 +14,17 @@
 
 **Production :** migrations appliquées depuis 0128 : **0134a (02/12/2026, sur accord)** et **0129 (10/12/2026, sur GO de la fondatrice)**. Les migrations 0130 à 0159 sont préparées, non appliquées. Condition préalable : une sauvegarde complète **restaurée** avec le verdict « COMPLET » — **obtenu le 02/12/2026** (dépôt privé `bellaia-sauvegardes`, exécution 46804303025 ; détail `docs/checkpoints/sauvegarde.md`). Restent avant les migrations générales : étape 5 bis et accord de la fondatrice.
 
+## 15/12/2026 (soir) : liaison Identity ↔ CRM ↔ Documents & factures (recette iPhone de la fondatrice)
+
+| Élément | Statut | Preuves |
+|---|---|---|
+| Préremplissage depuis la fiche CRM et le compte lié, tous documents et pôles ; autocomplétion ; création depuis la fiche ; coordonnées figées après émission | **Testé (unitaires + simulateur)**, branche | coordonnées 30/30 ; Documents ↔ clients 17/17 ; CRM 14/14 |
+| Statut « Validé » sans numéro : affichage et enregistrement corrigés | **Testé**, branche | simulateur 17/17 ; aucune pièce de production en infraction |
+| 0174 garde de statut (base) | Préparée, **validation distincte requise** | base jetable 11/11, bellaia-test 7/7 (annulé, 0 résidu) |
+| Date / Échéance, micro flottant, lisibilité en mode sombre | **Testé (simulateur)**, branche | mesures de position et de style dans `t_documents_clients` |
+| **Brouillons d'Audélise : téléphone et e-mail repris de son compte (production)** | **Fait en production** (données, sur ordre) | 2 brouillons ; adresse et code postal à compléter ; rôle « cliente » inchangé, fiche hôte non reliée |
+| Lot D1 | Prêt, GO demandé | `docs/deploiement/LOT_DOCUMENTS_D1.md` |
+
 ## 15/12/2026 (après F3) : priorité 1, livrables Identity / CRM / notifications / voix (branche, non déployés)
 
 | Livrable | Statut | Preuves |
