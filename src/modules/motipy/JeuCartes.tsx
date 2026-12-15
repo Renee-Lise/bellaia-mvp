@@ -7,6 +7,9 @@
 // ═══════════════════════════════════════════════════════════
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { DEFIS, executer, compterCartes, premiereCarteFautive, type Carte, type Defi, type Dir, type Niveau, type Etat } from "../../lib/motipyJeu";
+import CarteMotipy, { PieceColibri, PieceCarbet, PieceTronc, PieceFruit } from "./CarteMotipy";
+import { carteDe, CARTES_SERIE1 } from "./cartesSerie1";
+import GalerieCartes from "./GalerieCartes";
 
 const SA = "system-ui, -apple-system, sans-serif";
 const V = { fond: "#0b1505", carte: "rgba(34,197,94,0.08)", ligne: "rgba(34,197,94,0.25)", vert: "#22c55e", or: "#f59e0b", texte: "#f5f0e8", doux: "rgba(245,240,232,0.6)", rouge: "#ef4444" };
@@ -26,7 +29,16 @@ function rendreCarte(c: Carte): string {
   }
 }
 
+/** Vraie carte illustrée de la série 1 (pastille) ; repli texte si une commande n'a pas encore de carte. */
+function Visuel({ c, t = 46 }: { c: Carte; t?: number }) {
+  const v = carteDe(c);
+  if (c.t === "repeter") return <span style={{ display: "inline-flex", alignItems: "center", gap: 3 }}>{v && <CarteMotipy carte={v} mini largeur={t} />}<span style={{ fontSize: 18 }}>(</span>{c.corps.map((x, i) => <Visuel key={i} c={x} t={Math.round(t * 0.62)} />)}<span style={{ fontSize: 18 }}>)</span></span>;
+  return v ? <CarteMotipy carte={v} mini largeur={t} /> : <span>{rendreCarte(c)}</span>;
+}
+const mini = (c: Carte, t = 50) => <CarteMotipy carte={carteDe(c)!} mini largeur={t} />;
+
 export default function JeuCartes() {
+  const [vue, setVue] = useState<"jouer" | "cartes">("jouer");
   const [niveau, setNiveau] = useState<Niveau>("PS");
   const [defi, setDefi] = useState<Defi>(DEFIS[0]);
   const [prog, setProg] = useState<Carte[]>([]);
@@ -60,10 +72,15 @@ export default function JeuCartes() {
   const fruits = new Set((defi.fruits || []).map(p => cle(p.x, p.y)));
   const cellule = Math.min(64, Math.floor(320 / Math.max(defi.taille.l, defi.taille.h)));
 
+  const onglets = <div role="tablist" style={{ display: "flex", gap: 6, marginBottom: 10 }}>
+    {([["jouer", "🎮 Défis"], ["cartes", `🃏 Les cartes (${CARTES_SERIE1.length})`]] as const).map(([k, l]) => <button key={k} role="tab" data-test={`motipy-vue-${k}`} aria-selected={vue === k} onClick={() => setVue(k)} style={{ ...gros, fontSize: 14, fontWeight: 800, background: vue === k ? V.vert : V.carte }}>{l}</button>)}
+  </div>;
+  if (vue === "cartes") return <div style={{ fontFamily: SA, color: V.texte }}>{onglets}<GalerieCartes /></div>;
   return (
     <div style={{ fontFamily: SA, color: V.texte }}>
+      {onglets}
       <div style={{ background: "rgba(245,158,11,0.12)", border: `1px solid ${V.or}`, borderRadius: 12, padding: "8px 12px", fontSize: 12.5, marginBottom: 12 }}>
-        Prototype : défis, consignes et visuels provisoires, à valider. Non visible des familles ; aucune donnée enregistrée.
+        Prototype : défis et consignes à valider ; cartes illustrées de la série 1 (dessins originaux). Non visible des familles ; aucune donnée enregistrée.
       </div>
       <div role="tablist" style={{ display: "flex", gap: 6, marginBottom: 10 }}>
         {(["PS", "MS", "GS", "CP"] as Niveau[]).map(n => <button key={n} role="tab" aria-selected={niveau === n} style={{ ...gros, fontSize: 16, fontWeight: 800, background: niveau === n ? V.vert : V.carte }} onClick={() => { setNiveau(n); choisir(DEFIS.find(d => d.niveau === n)!); }}>{n}</button>)}
@@ -78,8 +95,8 @@ export default function JeuCartes() {
           const ici = etat.pos.x === x && etat.pos.y === y; const k = cle(x, y);
           const fruitPris = etat.fruits.includes(k);
           return <div key={k} data-case={k} style={{ width: cellule, height: cellule, borderRadius: 10, background: obst.has(k) ? "rgba(120,72,30,0.55)" : "rgba(34,197,94,0.14)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: cellule * 0.5, position: "relative" }}>
-            {obst.has(k) ? "🪵" : ici ? <span data-colibri style={{ display: "inline-block", transform: defi.niveau === "CP" ? `rotate(${ROT[etat.dir]}deg)` : undefined, transition: "transform .2s" }}>🐦</span>
-              : defi.arrivee.x === x && defi.arrivee.y === y ? "🛖" : fruits.has(k) && !fruitPris ? "🥭" : ""}
+            {obst.has(k) ? <PieceTronc taille={cellule - 8} /> : ici ? <span data-colibri style={{ display: "inline-block", transform: defi.niveau === "CP" ? `rotate(${ROT[etat.dir]}deg)` : undefined, transition: "transform .2s" }}><PieceColibri taille={cellule - 6} /></span>
+              : defi.arrivee.x === x && defi.arrivee.y === y ? <PieceCarbet taille={cellule - 8} /> : fruits.has(k) && !fruitPris ? <PieceFruit taille={cellule - 14} /> : ""}
           </div>;
         }))}
       </div>
@@ -87,19 +104,19 @@ export default function JeuCartes() {
       <div style={{ fontSize: 12.5, color: V.doux, marginBottom: 4 }}>Mon programme ({total}/{defi.maxCartes} cartes){defi.debogage ? " — touche la carte fausse, puis sa remplaçante" : " — touche une carte pour la retirer"}</div>
       <div aria-label="Programme" style={{ display: "flex", flexWrap: "wrap", gap: 6, minHeight: 64, padding: 6, borderRadius: 12, border: `1px dashed ${V.ligne}`, marginBottom: 10 }}>
         {prog.map((c, i) => <button key={i} data-carte-programme={i} style={{ ...gros, borderColor: aRemplacer === i ? V.or : V.ligne, fontSize: c.t === "repeter" || c.t === "si_obstacle" ? 14 : 24 }}
-          onClick={() => { setResultat(null); setAnim(null); if (defi.debogage) setARemplacer(aRemplacer === i ? null : i); else setProg(p => p.filter((_, j) => j !== i)); }}>{rendreCarte(c)}</button>)}
-        {boucle && <span style={{ ...gros, borderColor: "#a855f7", fontSize: 14 }}>🔁{boucle.n}× ( {boucle.corps.map(rendreCarte).join(" ")} … )</span>}
+          onClick={() => { setResultat(null); setAnim(null); if (defi.debogage) setARemplacer(aRemplacer === i ? null : i); else setProg(p => p.filter((_, j) => j !== i)); }}><Visuel c={c} /></button>)}
+        {boucle && <span data-boucle-ouverte style={{ ...gros, borderColor: "#a855f7", fontSize: 14 }}>{mini({ t: "repeter", n: boucle.n, corps: [] }, 40)} ( {boucle.corps.map((x, i) => <Visuel key={i} c={x} t={30} />)} … )</span>}
       </div>
 
       <div aria-label="Cartes disponibles" style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 10 }}>
-        {defi.cartes.includes("fleche") && (["N", "E", "S", "O"] as Dir[]).map(d => <button key={d} aria-label={`Flèche ${d}`} style={gros} onClick={() => ajouter({ t: "fleche", d })}>{FLECHE[d]}</button>)}
-        {defi.cartes.includes("avancer") && <button aria-label="Avancer" style={gros} onClick={() => ajouter({ t: "avancer" })}>🦶 <span style={{ fontSize: 13 }}>Avancer</span></button>}
-        {defi.cartes.includes("gauche") && <button aria-label="Tourner à gauche" style={gros} onClick={() => ajouter({ t: "gauche" })}>↺</button>}
-        {defi.cartes.includes("droite") && <button aria-label="Tourner à droite" style={gros} onClick={() => ajouter({ t: "droite" })}>↻</button>}
-        {defi.cartes.includes("ramasser") && <button aria-label="Ramasser" style={gros} onClick={() => ajouter({ t: "ramasser" })}>🧺</button>}
-        {defi.cartes.includes("repeter") && !boucle && aRemplacer === null && [2, 3, 4, 7].map(n => <button key={n} aria-label={`Répéter ${n} fois`} style={{ ...gros, fontSize: 15, borderColor: "#a855f7" }} onClick={() => { if (total + 1 > defi.maxCartes) return; setBoucle({ n, corps: [] }); }}>🔁 {n}×</button>)}
+        {defi.cartes.includes("fleche") && (["N", "E", "S", "O"] as Dir[]).map(d => <button key={d} aria-label={`Flèche ${d}`} style={gros} onClick={() => ajouter({ t: "fleche", d })}>{mini({ t: "fleche", d })}</button>)}
+        {defi.cartes.includes("avancer") && <button aria-label="Avancer" style={gros} onClick={() => ajouter({ t: "avancer" })}>{mini({ t: "avancer" })}</button>}
+        {defi.cartes.includes("gauche") && <button aria-label="Tourner à gauche" style={gros} onClick={() => ajouter({ t: "gauche" })}>{mini({ t: "gauche" })}</button>}
+        {defi.cartes.includes("droite") && <button aria-label="Tourner à droite" style={gros} onClick={() => ajouter({ t: "droite" })}>{mini({ t: "droite" })}</button>}
+        {defi.cartes.includes("ramasser") && <button aria-label="Ramasser" style={gros} onClick={() => ajouter({ t: "ramasser" })}>{mini({ t: "ramasser" })}</button>}
+        {defi.cartes.includes("repeter") && !boucle && aRemplacer === null && [2, 3, 4, 7].map(n => <button key={n} aria-label={`Répéter ${n} fois`} style={{ ...gros, fontSize: 15, borderColor: "#a855f7" }} onClick={() => { if (total + 1 > defi.maxCartes) return; setBoucle({ n, corps: [] }); }}>{mini({ t: "repeter", n, corps: [] })}</button>)}
         {boucle && <button style={{ ...gros, fontSize: 14, borderColor: "#a855f7" }} onClick={fermerBoucle}>Fermer la boucle</button>}
-        {defi.cartes.includes("si_obstacle") && <button aria-label="Si obstacle tourner à droite sinon avancer" style={{ ...gros, fontSize: 13, borderColor: "#60a5fa" }} onClick={() => { if (total + 3 > defi.maxCartes) return; const c: Carte = { t: "si_obstacle", alors: [{ t: "droite" }], sinon: [{ t: "avancer" }] }; if (boucle) setBoucle({ ...boucle, corps: [...boucle.corps, c] }); else setProg(p => [...p, c]); }}>🔀 si obstacle ↻ sinon 🦶</button>}
+        {defi.cartes.includes("si_obstacle") && <button aria-label="Si obstacle tourner à droite sinon avancer" style={{ ...gros, fontSize: 13, borderColor: "#60a5fa" }} onClick={() => { if (total + 3 > defi.maxCartes) return; const c: Carte = { t: "si_obstacle", alors: [{ t: "droite" }], sinon: [{ t: "avancer" }] }; if (boucle) setBoucle({ ...boucle, corps: [...boucle.corps, c] }); else setProg(p => [...p, c]); }}>{mini({ t: "si_obstacle", alors: [], sinon: [] })}</button>}
       </div>
 
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
