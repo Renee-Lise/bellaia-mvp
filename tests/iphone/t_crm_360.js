@@ -1,0 +1,47 @@
+// CRM : onglet 360° d'une fiche personne, SIMULATEUR Chromium iPhone 13 (pas un iPhone réel). Données fictives.
+const { chromium, devices } = require('playwright'); const path = require('path');
+const BASE = process.env.BASE || 'http://localhost:3160'; const MOCK = 'http://localhost:54337';
+const CAP = path.join(__dirname, '../../docs/crm/captures'); require('fs').mkdirSync(CAP, { recursive: true });
+let ok = 0, n = 0; const t = (nom, v) => { n++; if (v) ok++; console.log(v ? '✅' : '❌', nom); };
+const F = '00000000-0000-0000-0000-0000000000f0';
+const jwt = sub => { const b = o => Buffer.from(JSON.stringify(o)).toString('base64url'); return `${b({ alg: 'HS256' })}.${b({ role: 'authenticated', sub, iss: MOCK + '/auth/v1', exp: Math.floor(Date.now() / 1000) + 7200 })}.x`; };
+const CLI = { id: 'c0000000-0000-0000-0000-000000000001', reference: 'CLI-TEST-1', nom: 'Fictive', prenom: 'Camille', telephone: '0694 00 00 01', email: 'camille@exemple.test', tags: [], statut: 'actif', business_units: ['FOOD'], preferences: { liens: { profil_cliente: 'u0000000-0000-0000-0000-000000000001' } }, rgpd_ok: true };
+(async () => {
+  const b = await chromium.launch(); const c = await b.newContext({ ...devices['iPhone 13'] });
+  await c.addInitScript(([u, tk]) => { localStorage.setItem('bellaia_user', JSON.stringify(u)); localStorage.setItem('bellaia_token', tk); localStorage.setItem('bellaia_brief_vu', new Date().toISOString().slice(0, 10)); localStorage.setItem('bellaia_expiry', String(Math.floor(Date.now() / 1000) + 7000));
+    localStorage.setItem('bellaia-nav', JSON.stringify({ 'f:fondatrice': { v: 'crm_central', t: Date.now() } })); }, [{ id: F, role: 'fondatrice', prenom: 'Fondatrice' }, jwt(F)]);
+  let panneRdv = false; const urls = [];
+  const json = (r, x) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(x) });
+  await c.route('**/rest/v1/bellaia_clients**', r => json(r, [CLI]));
+  await c.route(/rest\/v1\/bellaia_(adresses|contacts|client_historique)/, r => json(r, []));
+  await c.route('**/rest/v1/bellaia_pieces**', r => { urls.push(r.request().url()); json(r, [
+    { id: 'p1', type: 'facture', numero: 'FAC-2026-0101', statut: 'paye', total_ttc: 50, date_document: '2026-12-01', destinataire: { nom: 'X', client_crm: CLI.id } },
+    { id: 'p2', type: 'facture', numero: 'FAC-2026-0102', statut: 'valide', total_ttc: 30, date_document: '2026-12-10', destinataire: { nom: 'Camille FICTIVE' } },
+    { id: 'p3', type: 'devis', numero: null, statut: 'brouillon', total_ttc: 25, date_document: '2026-12-14', destinataire: { nom: 'Fictive Camille' } },
+    { id: 'p4', type: 'facture', numero: 'FAC-2026-0103', statut: 'paye', total_ttc: 900, destinataire: { nom: 'Dominique Fictive' } }]); });
+  await c.route('**/rest/v1/bellaia_commandes**', r => json(r, [{ id: 'k1', reference: 'CMD-77', bu: 'FOOD', client_nom: 'Autre nom', client_tel: '+594 694 00 00 01', statut: 'EN_PREPARATION', total: 18, date_commande: '2026-12-14' }]));
+  await c.route('**/rest/v1/reservations**', r => panneRdv ? r.fulfill({ status: 503, body: '' }) : json(r, [{ id: 'r1', client_id: CLI.preferences.liens.profil_cliente, client_nom: '?', prestation: 'Atelier pâtisserie', date_rdv: new Date(Date.now() + 5 * 864e5).toISOString(), statut: 'confirme' }]));
+  await c.route('**/rest/v1/profiles?**', r => /id=eq\.u000/.test(r.request().url()) ? json(r, [{ id: CLI.preferences.liens.profil_cliente, role: 'client', statut: 'actif' }]) : r.fallback());
+  const p = await c.newPage(); const err = []; p.on('pageerror', e => err.push(String(e)));
+  await p.goto(BASE + '/');
+  await p.getByText('Fictive', { exact: false }).first().waitFor({ timeout: 60000 }); await p.getByText('Fictive', { exact: false }).first().tap();
+  await p.getByTestId ? null : null; await p.waitForSelector('[data-test="crm-onglet-vue360"]', { timeout: 20000 });
+  await p.tap('[data-test="crm-onglet-vue360"]'); await p.waitForSelector('[data-test="crm360"]', { timeout: 20000 });
+  const tuiles = await p.locator('[data-test="crm360-tuiles"]').innerText();
+  t('émis 80 €, réglé 50 € (payé confirmé seulement), reste 30 €', /80,00 €/.test(tuiles) && /50,00 €/.test(tuiles) && /30,00 €/.test(tuiles));
+  t('homonyme (Dominique Fictive, 900 €) exclu', !/900/.test(await p.locator('[data-test="crm360"]').innerText()));
+  t('3 documents ; lien, nom à vérifier distingués', (await p.locator('[data-test="crm360-doc"]').count()) === 3 && (await p.locator('[data-test="crm360-documents"] [data-niveau="lien"]').count()) === 1 && (await p.locator('[data-test="crm360-documents"] [data-niveau="nom"]').count()) === 2);
+  t('avertissement « à vérifier, rien fusionné »', /Rien n'est fusionné/.test(await p.locator('[data-test="crm360-a-verifier"]').innerText()));
+  t('commande retrouvée par téléphone (+594 ≡ 0694)', /CMD-77/.test(await p.locator('[data-test="crm360-commandes"]').innerText()) && (await p.locator('[data-test="crm360-commandes"] [data-niveau="contact"]').count()) === 1);
+  t('rendez-vous via le compte lié, compté « à venir »', (await p.locator('[data-test="crm360-rdv"] [data-niveau="lien"]').count()) === 1 && /1\s*Rendez-vous à venir/.test(tuiles.replace(/\n/g, ' ')));
+  t('rôle « Compte client · actif » affiché sans fusion', /client · actif/.test(await p.locator('[data-test="crm360-roles"]').innerText()));
+  t('requête documents : lien CRM explicite', urls.some(u => decodeURIComponent(u).includes('destinataire->>client_crm.eq.' + CLI.id)));
+  await p.screenshot({ path: path.join(CAP, 'crm360_01_fiche.png'), fullPage: true });
+  panneRdv = true; await p.tap('[data-test="crm360-actualiser"]'); await p.waitForSelector('[data-test="crm360-rdv"][data-etat="indisponible"]', { timeout: 15000 });
+  t('panne des rendez-vous : « lecture impossible », tuile « — », jamais 0', /Lecture impossible/.test(await p.locator('[data-test="crm360-rdv"]').innerText()) && /—\s*Rendez-vous à venir/.test((await p.locator('[data-test="crm360-tuiles"]').innerText()).replace(/\n/g, ' ')));
+  const bt = await p.locator('[data-test="crm360-actualiser"]').boundingBox(); t('bouton Actualiser : zone tactile ≥ 44 px', bt && bt.height >= 44);
+  const sw = await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1); t('aucun débordement horizontal', sw);
+  await p.screenshot({ path: path.join(CAP, 'crm360_02_panne.png'), fullPage: true });
+  t('aucune erreur JavaScript', err.length === 0); if (err.length) console.log(err.slice(0, 3));
+  console.log(`${ok}/${n}`); await b.close(); process.exit(ok === n ? 0 : 1);
+})();
