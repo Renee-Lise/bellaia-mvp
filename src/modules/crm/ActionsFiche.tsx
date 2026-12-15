@@ -38,6 +38,9 @@ export default function ActionsFiche({ fiche, vue, onOnglet, onDocuments, onRdvC
     const b = brouillonRdv(fiche, rdv, new Date(), fondatrice);
     if (b.ok === false) { setErreursRdv((b as any).erreurs); return; }
     const ligne = (b as any).ligne;
+    // Création effective : confirmation explicite obligatoire (GO du 15/12/2026). Refus = rien n'est écrit.
+    const quand = new Date(ligne.date_debut).toLocaleString("fr-FR", { timeZone: "America/Cayenne", weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+    if (!window.confirm(`Créer ce rendez-vous dans le calendrier ?\n\n${ligne.titre}\n${quand} (heure de Cayenne)${ligne.lieu ? `\n${ligne.lieu}` : ""}\n\nAucun message ne sera envoyé.`)) { setMsg("Rendez-vous non créé : rien n'a été enregistré."); return; }
     try { await sbInsert("calendar_events", ligne); setRdv(null); setErreursRdv([]); setMsg(`✅ Rendez-vous enregistré dans le calendrier : ${ligne.titre}.`); onRdvCree?.(); }
     catch (e: any) { setErreursRdv([`Enregistrement impossible (${e?.message || e}). Rien n'a été créé.`]); }
   };

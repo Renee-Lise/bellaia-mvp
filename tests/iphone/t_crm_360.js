@@ -50,8 +50,12 @@ const CLI = { id: 'c0000000-0000-0000-0000-000000000001', reference: 'CLI-TEST-1
   await p.tap('[data-test="rdv-programmer"]'); await p.tap('[data-test="rdv-enregistrer"]');
   t('rendez-vous incomplet : refusé avec les champs manquants, rien enregistré', /Date à indiquer/.test(await p.locator('[data-test="rdv-erreurs"]').innerText()) && posts.length === 0);
   const demain = new Date(Date.now() + 3 * 864e5 - 3 * 36e5).toISOString().slice(0, 10);
+  let dialogues = []; const surDialogue = d => { dialogues.push(d.message()); dialogues.length === 1 ? d.dismiss() : d.accept(); }; p.on('dialog', surDialogue);
   await p.fill('[data-test="rdv-date"]', demain); await p.fill('[data-test="rdv-heure"]', '10:30'); await p.fill('[data-test="rdv-objet"]', 'Dégustation'); await p.fill('[data-test="rdv-lieu"]', 'Atelier');
   await p.tap('[data-test="rdv-enregistrer"]'); await p.waitForSelector('[data-test="actions-message"]', { timeout: 8000 });
+  t('création effective : confirmation demandée ; refus = rien enregistré', dialogues.length === 1 && /Créer ce rendez-vous/.test(dialogues[0]) && posts.length === 0 && /non créé/.test(await p.locator('[data-test="actions-message"]').innerText()));
+  await p.tap('[data-test="rdv-enregistrer"]'); await p.waitForFunction(() => /enregistré dans le calendrier/.test(document.querySelector('[data-test="actions-message"]')?.textContent || ''), null, { timeout: 8000 });
+  p.off('dialog', surDialogue);
   const ev = posts[0] || {};
   t('rendez-vous enregistré : heure de Cayenne, repère CRM, fondatrice, aucun client_id hérité', posts.length === 1 && ev.date_debut === new Date(`${demain}T10:30:00-03:00`).toISOString() && ev.description.includes('[crm:' + CLI.id + ']') && ev.fondatrice_id === F && !('client_id' in ev) && ev.statut === 'planifié');
   t('fidélité : « pas encore activé », aucun solde inventé', /pas encore activé/.test(await p.locator('[data-test="fidelite-fiche"]').innerText()) && !/\d+\s*points?/.test(await p.locator('[data-test="fidelite-fiche"]').innerText()));
