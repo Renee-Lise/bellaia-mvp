@@ -53,7 +53,8 @@ export type Fil = {
   texte: string;                 // texte effectivement lu
   sections?: SectionFil[];       // brief : toutes les lignes, même celles non lues
   ouvrir?: { page: string; libelle: string };
-  le: number;                    // horodatage (ms)
+  le: number;                    // horodatage (ms) de la dernière relance
+  lu?: number;                   // horodatage (ms) de la lecture des données
 };
 export const DUREE_FIL_MS = 10 * 60 * 1000;
 export function filValide(f: Fil | null | undefined, maintenant: number): f is Fil { return !!f && maintenant - f.le >= 0 && maintenant - f.le <= DUREE_FIL_MS; }
@@ -88,7 +89,8 @@ export function repondreSuite(d: DemandeSuite, fil: Fil | null | undefined, dern
       const s = secs.find(x => x.cle === d.rubrique);
       const autres = secs.filter(x => x !== s && !x.indisponible && x.lignes.length > 0);
       if (!s) return { texte: `${cap(LIBELLE_RUBRIQUE[d.rubrique])} ne font pas partie du brief.`, fil: maj(fil) };
-      const corps = texteSection(s);
+      const lu = heureCayenne(fil.lu ?? fil.le);
+      const corps = texteSection(s) + (lu && fil.texte ? `\n(Données lues à ${lu}.)` : "");
       const suite = d.nature === "commencer_par" && autres.length ? `\n\nEnsuite : ${autres.map(x => `${x.titre} (${x.lignes.length})`).join(", ")}. Dites « continue » pour la suite.` : "";
       // « Commence par » : les autres rubriques sont remises à zéro pour être lues ensuite en entier
       const apres = secs.map(x => (x === s ? { ...x, lues: x.lignes.length } : d.nature === "commencer_par" ? { ...x, lues: 0 } : x));
@@ -106,12 +108,13 @@ export function repondreSuite(d: DemandeSuite, fil: Fil | null | undefined, dern
   if (d.nature === "detailler") return { texte: `${fil.titre} : je vous ai donné tout ce que j'ai lu.${fil.ouvrir ? ` Pour le détail complet, j'ouvre ${fil.ouvrir.libelle} si vous le souhaitez.` : ""}`, ouvrir: fil.ouvrir, fil: maj(fil) };
   return { texte: `C'est tout pour ${fil.titre.toLowerCase()}.`, fil: maj(fil) };
 }
+const heureCayenne = (ms: number) => { try { return new Intl.DateTimeFormat("fr-FR", { timeZone: "America/Cayenne", hour: "2-digit", minute: "2-digit" }).format(new Date(ms)).replace(":", " h "); } catch { return ""; } };
 const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
 /** Fil d'un brief : chaque rubrique garde toutes ses lignes ; `max` lignes ont été lues par rubrique. */
 export function filDuBrief(sections: { cle: string; titre: string; etat: string; elements: { texte: string }[] }[], texte: string, max: number, maintenant: number): Fil {
   return {
-    origine: "brief", titre: "Brief du jour", texte, le: maintenant, ouvrir: { page: "brief", libelle: "le brief du jour" },
+    origine: "brief", titre: "Brief du jour", texte, le: maintenant, lu: maintenant, ouvrir: { page: "brief", libelle: "le brief du jour" },
     sections: sections.map(s => ({ cle: s.cle, titre: s.titre, lignes: s.elements.map(e => e.texte), lues: Math.min(max, s.elements.length), ...(s.etat === "indisponible" ? { indisponible: true } : {}) })),
   };
 }
