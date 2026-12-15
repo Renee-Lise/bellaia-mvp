@@ -1,6 +1,6 @@
 # Checkpoint : priorité 1 (Identity, CRM, notifications, voix)
 
-Dernière mise à jour : 15/12/2026. Ordre fixé par la fondatrice : Identity, CRM, notifications, puis voix et mémoire.
+Dernière mise à jour : 15/12/2026 (après-midi). **En production : P1-A (097e54b), D1 + complément (62c5794), 0174, 0169, P1-B (07beacf).** Ordre fixé par la fondatrice : Identity, CRM, notifications, puis voix et mémoire.
 
 ## Fait (branche `claude/session-sdcuy0`, non déployé)
 
@@ -29,7 +29,15 @@ Dernière mise à jour : 15/12/2026. Ordre fixé par la fondatrice : Identity, C
   - rattrapage tracé, identifiants inchangés.
 - **Demande une validation distincte** (lot P1-B).
 
-## Reste à faire (dans l'ordre)
+## Reste à faire (après les mises en production du 15/12)
+
+1. Recette iPhone : voix (« Fais-moi le point » puis « Continue »), fiche d'Audélise → 360° et « Créer une facture », Notifications, complétion d'un profil incomplet.
+2. Preuve réelle de la route `/api/admin/clients` : trace anonyme dans le journal Vercel dès la première ouverture d'un document lié (journal conservé 1 h).
+3. Notifications V2 (statuts créée/envoyée/reçue/lue/traitée, préférences, consentements, rappels, push, lecture vocale) : migration à préparer, GO distinct.
+4. Fiche cliente : commande, rendez-vous, message, fidélité, actions en attente ; puis accès vocal.
+5. P2 : atelier pédagogique (0159) et 117 fiches GS-CP.
+
+## Historique : reste à faire (avant le 15/12 après-midi)
 
 1. GO P1-A, puis déploiement, vérification de la version servie et recette iPhone.
 2. GO distinct pour 0169 et le lot P1-B (Identity).
