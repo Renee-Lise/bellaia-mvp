@@ -779,3 +779,22 @@ Utilisable depuis le téléphone aujourd'hui : la clôture de `go_p1` (compteur 
   - aucune erreur d'exécution sur 1 h ;
   - aucune migration, aucun changement de droits.
 - **Retour arrière** : dpl_AHwe1rkzGqWsvKJ5EWoQ2i8TxGsU (8e03b68).
+
+## 15/12/2026 (après-midi) — Travaux sur branche après les GO P1-A, P1-B, D1, 0174 et 0169 (rien de déployé)
+Branche `claude/session-sdcuy0`. Aucune migration, aucun déploiement, aucune dépense.
+
+**Gestion (P1)**
+| Commit | Contenu | Tests |
+|---|---|---|
+| 8f049a0 | Actions depuis la fiche cliente : actions en attente, message préparé (WhatsApp texte seul, Mail, copier ; jamais envoyé seul), rendez-vous inscrit dans `calendar_events` (heure de Cayenne, repère `[crm:id]`), bouton « Créer une commande ». Fidélité affichée « pas encore activée » faute de registre de points. Correction au passage : un devis en brouillon n'est plus compté « en attente de réponse ». | unitaires 16/16 et 23/23 ; simulateur t_crm_360 26/26 |
+| 636c915 | Commandes vocales intermodules : « prépare un message de relance pour X », « programme un rendez-vous avec X demain à 10 h », « ouvre la fiche de X ». En cas d'homonymes, la fondatrice choisit ; un nom inconnu est signalé ; rien n'est créé, envoyé ni enregistré par la voix. | t_voix_fiche 26/26 ; non-régression vocale (46, 42, 53, 22, 17, 113, 29 et 73 tests) ; simulateur 13/13 |
+| 501a406 | Brief quotidien : factures émises non soldées regroupées par cliente, échéances dépassées en urgent, phrase vocale de relance fournie. | t_brief 33/33, serveur 24/24 |
+
+**Jeux et éditions (P2-P3)**
+| Commit | Contenu | Tests |
+|---|---|---|
+| 535c31b | Mo Ti-Péyi, série 1 : 14 cartes de programmation illustrées (dessins originaux vectoriels), jeu sans émojis, galerie, planche A4 recto verso 63 × 88 mm. Familles Nature, Événements et Récompenses « à créer » (contenus à valider). | t_motipy_cartes 14/14, t_jeu_cartes 19/19 (simulateur iPhone 13) |
+
+**Anciens tests** : t_jeu_cartes ouvrait l'ancien bouton « 📚 Éditions », supprimé par la navigation Signature. Il est corrigé ; ce n'était pas une régression du jeu.
+
+**Toujours en attente** : 0175 (notifications V2 et consentements), GO spécifique requis ; recette iPhone par la fondatrice ; preuve réelle de la route `/api/admin/clients` dans les journaux Vercel après ouverture d'un document Audélise.
