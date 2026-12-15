@@ -893,3 +893,18 @@ Branche `claude/session-sdcuy0`. Aucune migration, aucun déploiement, aucune d�
 - Aperçu `/apercu/one` : 4 entrées ; 3 modes d'affichage (jamais des rôles) ; recherche et demande écrite (moteur de règles) ; Reprendre ; briefing ; micro ; modes clair et sombre.
 - Tests : unitaires 24/24 ; simulateur 76/76 (iPhone 13, Pixel 7, 320 px) ; tsc 0.
 - **Aucun déploiement sans validation de la fondatrice.** Aucune migration.
+
+## 15/12/2026 (nuit) — GS-CP et Mo Ti-Péyi série 3 (branche, NON déployé)
+
+**GS-CP** (accès au Drive vérifié)
+- Fiches 001 à 026 corrigées : **26/26**. Le mot qui donnait la réponse est caviardé réellement et remplacé par une illustration originale.
+- Fiches 041 et 042 : modèle en cursive scolaire attachée (Playwrite France Trad, licence OFL).
+- Versions v2 sur le Drive privé, originaux conservés.
+- Le détail et la liste des fichiers manquants sont dans `docs/checkpoints/gscp.md`.
+
+**Mo Ti-Péyi série 3**
+- Contenu : crique, animaux de passage, conditions, étoiles, missions ; 22 cartes sur 960.
+- Correction : la boucle « jusqu'au carbet » ne masque plus l'erreur réelle.
+- Tests : moteur 46/46 ; simulateur 25/25.
+
+Aucune migration. Aucun déploiement. Les cartes et les fiches restent privées tant que la validation éditoriale et graphique n'est pas faite.
