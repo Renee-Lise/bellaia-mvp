@@ -88,7 +88,8 @@ Préparé le 15/12/2026. Statut : **développé et testé (unitaires + simulateu
   - facturation vocale 22/22 ;
   - demande de facture 17/17 ;
   - raccourcis 29/29.
-- Simulateur iPhone 13 (Chromium, **pas un iPhone réel**) : voir `docs/checkpoints/p1_identity_crm_notifications.md`. Résultats sur la branche :
+- Build de production du paquet : réussi.
+- Simulateur iPhone 13 (Chromium, **pas un iPhone réel**), **sur le paquet `lot-p1a` lui-même** (mêmes résultats sur la branche) :
   - conversation 11/11 ;
   - CRM 360° 12/12 ;
   - centre des notifications 15/15 ;

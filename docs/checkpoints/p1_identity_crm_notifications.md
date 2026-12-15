@@ -15,7 +15,7 @@ Dernière mise à jour : 15/12/2026. Ordre fixé par la fondatrice : Identity, C
   - `docs/crm/captures/crm360_0*.png` ;
   - `docs/notifications/captures/cn_01_centre.png`.
 - Fiche du lot : `docs/deploiement/LOT_P1A.md`.
-- Paquet `lot-p1a` : copie de main et 4 cherry-picks, tsc 0, unitaires OK. Résultats du simulateur sur le paquet : `scratchpad/res_p1a.txt`, recopiés dans la fiche du lot.
+- Paquet `lot-p1a` : copie de main et 4 cherry-picks, tsc 0, unitaires OK. Sur le paquet : build OK ; simulateur conversation 11/11, CRM 360° 12/12, notifications 15/15, voix 21/21, Signature 23/23, facture vocale 6/6.
 
 ## Identity (L5)
 
