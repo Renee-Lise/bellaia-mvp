@@ -715,3 +715,17 @@ Utilisable depuis le téléphone aujourd'hui : la clôture de `go_p1` (compteur 
   - Guardian « Pussycat » + miel ou chocolat détecté, « Miel de Guyane » non bloqué.
 - **Données** : 4 pièces, 0 numérotée, 0 compteur, 0 suivi ; 3 brouillons conservés. Catalogue : 0 produit existant concerné par l'extension Guardian.
 - **Sauvegarde après migration** : run 49421697668 — COMPLET (auth 26/26, politiques 375/375, 0 orphelin).
+
+## 15/12/2026 — Lot F2 facturation DÉPLOYÉ (GO de la fondatrice, code seul)
+- **Commits** : main 8e03b68.
+  - Originaux conservés en privé (`equipe-prive/administratif/originaux`) ;
+  - réponses vocales et écrites de facturation ;
+  - fichiers 0173 versés au dépôt (migration déjà appliquée).
+- **Tests avant dépôt** :
+  - tsc 0 ;
+  - unitaires 29/29, 17/17, 11/11, 22/22, 73/73, 46/46, 35/35 ;
+  - simulateur iPhone 13 : factures 21/21, voix 21/21, partage 21/21, documents 54/54, Guardian 13/13.
+- **Vérifications après dépôt** : version servie 8e03b68 ; aucune erreur d'exécution sur 1 h. Aucune migration, aucun changement de droits.
+- **À faire par la fondatrice (iPhone réel)** :
+  - « Quelles factures restent à régler ? » ;
+  - choisir une seule fois chaque original lors de la première facture définitive.
