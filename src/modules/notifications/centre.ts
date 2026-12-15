@@ -20,13 +20,15 @@ export const LIBELLE_POLE: Record<Pole, string> = { FOOD: "Bella'Food", VILDOR: 
 export type Item = {
   cle: string; source: Source; id: string; titre: string; detail: string; pole: Pole; priorite: Priorite; motif: string;
   date: string | null; page: string; lu?: boolean;
+  /** Notifications V2 (0175) : état du cycle de vie, nature service/commerciale, rappel programmé. */
+  etat?: string; nature?: "service" | "commerciale"; rappel?: string | null;
 };
 
 export type Requete = { id: Source; table: string; query: string };
 export function requetesCentre(userId: string, maintenant: Date): Requete[] {
   const il7j = new Date(maintenant.getTime() - 7 * 864e5).toISOString();
   return [
-    { id: "alerte", table: "bellaia_notifications", query: `select=id,type,titre,contenu,lien,lu,created_at,meta&user_id=eq.${userId}&order=created_at.desc&limit=100` },
+    { id: "alerte", table: "bellaia_notifications", query: `select=id,type,titre,contenu,lien,lu,created_at,meta,etat,nature,priorite,pole,canal,rappel_le,lue_le,traitee_le&user_id=eq.${userId}&order=created_at.desc&limit=100` },
     { id: "demande", table: "events_demandes", query: `select=id,reference,type_evenement,pole,date_souhaitee,statut,created_at&statut=in.(nouvelle_demande,${encodeURIComponent('"À traiter"')})&order=created_at.desc&limit=50` },
     { id: "candidature_hote", table: "bsh_hotes_candidatures", query: `select=id,statut,created_at&statut=not.in.(accepte,acceptee,refuse,refusee,archive,archivee)&order=created_at.desc&limit=50` },
     { id: "candidature_pro", table: "bellaia_candidatures", query: `select=id,statut,type,created_at&statut=not.in.(accepte,refuse,archive)&order=created_at.desc&limit=50` },
@@ -61,9 +63,15 @@ export function construireCentre(l: Lignes, maintenant: Date): Centre {
 
   for (const n of src("alerte")) {
     const ty = sansAccent(String(n.type || ""));
-    const prio: Priorite = n.lu ? "normale" : /paiement|echec|echoue|alerte|sanitaire|securite|erreur/.test(ty) ? "urgente" : /commande|demande|rendez|reservation|devis|contrat|candidature/.test(ty) ? "importante" : "normale";
-    items.push({ cle: `alerte:${n.id}`, source: "alerte", id: n.id, titre: n.titre || "Alerte", detail: String(n.contenu || "").slice(0, 240), pole: poleDe(n.meta?.pole, n.type, n.titre), priorite: prio,
-      motif: n.lu ? "déjà lue" : prio === "urgente" ? "alerte sensible non lue" : prio === "importante" ? "demande d'une cliente non lue" : "non lue", date: n.created_at || null, page: n.lien && /^[a-z_]+$/.test(n.lien) ? n.lien : "notifications", lu: !!n.lu });
+    const etat: string = n.etat || (n.lu ? "lue" : "creee"); const lue = etat === "lue" || etat === "traitee" || !!n.lu;
+    const rappelEchu = !lue && n.rappel_le && Date.parse(n.rappel_le) <= t;
+    const calcule: Priorite = /paiement|echec|echoue|alerte|sanitaire|securite|erreur/.test(ty) ? "urgente" : /commande|demande|rendez|reservation|devis|contrat|candidature/.test(ty) ? "importante" : "normale";
+    const stockee: Priorite | null = n.priorite && n.priorite !== "normale" && RANG[n.priorite as Priorite] !== undefined ? n.priorite : null;
+    const prio: Priorite = lue ? "normale" : stockee || (rappelEchu && calcule === "normale" ? "importante" : calcule);
+    const pole = POLES.includes(n.pole) ? n.pole as Pole : poleDe(n.meta?.pole, n.type, n.titre);
+    items.push({ cle: `alerte:${n.id}`, source: "alerte", id: n.id, titre: n.titre || "Alerte", detail: String(n.contenu || "").slice(0, 240), pole, priorite: prio,
+      motif: etat === "traitee" ? "traitée" : lue ? "déjà lue" : rappelEchu ? "rappel arrivé à échéance" : prio === "urgente" ? "alerte sensible non lue" : prio === "importante" ? "demande d'une cliente non lue" : "non lue",
+      date: n.created_at || null, page: n.lien && /^[a-z_]+$/.test(n.lien) ? n.lien : "notifications", lu: lue, etat, nature: n.nature === "commerciale" ? "commerciale" : "service", rappel: n.rappel_le || null });
   }
   for (const d of src("demande")) {
     const age = d.created_at ? jours(t, Date.parse(d.created_at)) : 0;
@@ -100,10 +108,12 @@ export function construireCentre(l: Lignes, maintenant: Date): Centre {
   return { items, illisibles, compteur };
 }
 
-export type Filtre = { pole?: Pole | "tous"; priorite?: Priorite | "toutes"; source?: Source | "toutes"; nonLues?: boolean };
+export type Filtre = { pole?: Pole | "tous"; priorite?: Priorite | "toutes"; source?: Source | "toutes"; nonLues?: boolean; vue?: "non_lues" | "lues" | "traitees" | "toutes"; nature?: "service" | "commerciale" | "toutes" };
 export function filtrer(items: Item[], f: Filtre): Item[] {
   return items.filter(i => (!f.pole || f.pole === "tous" || i.pole === f.pole) && (!f.priorite || f.priorite === "toutes" || i.priorite === f.priorite)
-    && (!f.source || f.source === "toutes" || i.source === f.source) && (!f.nonLues || i.source !== "alerte" || !i.lu));
+    && (!f.source || f.source === "toutes" || i.source === f.source) && (!f.nonLues || i.source !== "alerte" || !i.lu)
+    && (!f.nature || f.nature === "toutes" || i.source !== "alerte" || (i.nature || "service") === f.nature)
+    && (!f.vue || f.vue === "toutes" || (i.source === "alerte" ? (f.vue === "traitees" ? i.etat === "traitee" : f.vue === "lues" ? !!i.lu && i.etat !== "traitee" : !i.lu) : f.vue === "non_lues")));
 }
 /** Pôles présents (pour n'afficher que des filtres utiles), avec leur nombre d'éléments. */
 export function polesPresents(items: Item[]): { pole: Pole; n: number }[] {

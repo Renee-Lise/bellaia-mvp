@@ -824,3 +824,36 @@ Branche `claude/session-sdcuy0`. Aucune migration, aucun déploiement, aucune d�
 - Sauvegarde avant migration : **COMPLET**, run 49551218441 (tag `sauvegarde-2026-12-15-1333-complete`) : 234/234 tables, 26/26 auth, 733/733 objets, 375/375 politiques.
 - **Application en production refusée** au moment de l'approbation de l'outil (13 h 50 environ). Rien n'a été appliqué. Contrôle de la production après le refus : 3 notifications, empreinte identique `8702c0…`, 9 colonnes, aucun registre, aucun déclencheur.
 - Statut : **en attente**. Pas de nouvelle tentative sans demande explicite. La sauvegarde « avant » reste valable tant que la base ne change pas de structure.
+
+## 15/12/2026 (soir) — Migration 0175 APPLIQUÉE EN PRODUCTION (GO confirmé de la fondatrice)
+- **Sauvegarde avant** : nouvelle sauvegarde complète, la précédente (13 h 33) ne pouvant être reprouvée identique. Run 49613564845, tag `sauvegarde-2026-12-15-1824-complete`, **COMPLET** : 234/234 tables, 26/26 auth, 733/733 objets, 375/375 politiques. Aucune écriture constatée depuis 13 h 30 sur les tables actives.
+- **Application** : texte identique au fichier versionné (md5 6485821442f6877a86bda076d52ad1e5), via `apply_migration` vers 18 h 26 UTC.
+- **Contrôles après application, en production**
+  - Notifications conservées : 3 lignes, empreinte **identique** (`8702c0…`). Reprise : 3 « lue », nature « service », canal « interne ». La date de lecture reste vide (inconnue, non inventée).
+  - Registre des consentements : 0 ligne (aucun consentement déduit) ; préférences : 0 ligne.
+  - Accès :
+    - RLS actif sur les 2 nouvelles tables ;
+    - aucun droit de lecture pour `anon` ;
+    - aucune modification ni suppression du journal par `authenticated` ;
+    - fonction de contrôle fermée à `anon`.
+  - 2 déclencheurs : cycle de vie et garde commerciale.
+  - Essai fonctionnel en production (annulé, 0 résidu) — 6/6 :
+    - A. commercial sans consentement refusé ;
+    - B. service sans consentement accepté ;
+    - C. cycle envoyée → reçue → lue horodaté ;
+    - D. commercial avec consentement accepté ;
+    - E. envoi programmé refusé après retrait ;
+    - F. journal non réécrit.
+- **Sauvegarde après** : run 49615752857, tag `sauvegarde-2026-12-15-1834-complete`, **COMPLET** : 236/236 tables (+2), 26/26 auth, 733/733 objets, 378/378 politiques (+3).
+- **Retour arrière** : `rollback/0175_..._rollback.sql`, après export du registre des consentements.
+
+**Interfaces Notifications V2 (branche, non déployées)**
+- Préférences, consentements et historique (`PreferencesNotifications.tsx`).
+- Centre :
+  - vues non lues, lues, traitées, historique ;
+  - filtre service ou offres ;
+  - actions « Traitée » et « Rappel » (1 h, ce soir, demain) ;
+  - rappel échu remonté ;
+  - lecture vocale par Bellaïa.
+- Règles `preferences.ts` : 19/19. Simulateur iPhone 13 : t_notifications_v2 20/20, t_centre_notifications 15/15 (non-régression).
+- Déploiement : lot à valider (code seul).
