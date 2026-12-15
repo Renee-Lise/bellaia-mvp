@@ -12,7 +12,9 @@ import type { Ligne } from "./piecesTypes";
 export type Segment = { x: number; t: string };
 export type LigneTexte = { y: number; segments: Segment[] };
 
+export type TypeImporte = "facture" | "facture_acompte" | "avoir" | "devis" | "recu" | "bon_livraison" | "bon_commande";
 export type FactureAnalysee = {
+  typeDoc: TypeImporte;
   numero: string | null;
   date: string | null;             // AAAA-MM-JJ
   client: string | null;
@@ -54,12 +56,12 @@ export function analyserFacture(lignes: LigneTexte[], champs: Record<string, str
   const textes = lignes.map(texteLigne);
   const tout = textes.join("\n");
   const lisible = tout.replace(/\s/g, "").length > 40;
-  if (!lisible) return { numero: null, date: null, client: null, lignes: [], avantRemise: null, remise: 0, total: null, mentionTva: null, modePaiement: null, alertes: ["PDF sans texte lisible (scan ?) : saisie manuelle nécessaire."], lisible };
+  if (!lisible) return { typeDoc: "facture", numero: null, date: null, client: null, lignes: [], avantRemise: null, remise: 0, total: null, mentionTva: null, modePaiement: null, alertes: ["PDF sans texte lisible (scan ?) : saisie manuelle nécessaire."], lisible };
 
   // Numéro : champ de formulaire, sinon libellé « N° de facture », sinon motif connu.
   let numero: string | null = (champs.Numero || champs.numero || "").trim() || null;
   if (!numero) {
-    const m = /(?:N[°o]\s*(?:de\s+)?facture|facture\s*n[°o])\s*[:#]?\s*([A-Z0-9][A-Z0-9\-\/_.]{2,})/i.exec(tout);
+    const m = /(?:N[°o]\s*(?:de\s+|du\s+|d.)?(?:facture|devis|avoir|re[çc]u|bon)|(?:facture|devis|avoir|re[çc]u)\s*n[°o])\s*[:#]?\s*([A-Z0-9][A-Z0-9\-\/_.]{2,})/i.exec(tout);
     if (m && /\d/.test(m[1])) numero = m[1];
   }
   if (!numero) {
@@ -122,7 +124,19 @@ export function analyserFacture(lignes: LigneTexte[], champs: Record<string, str
 
   const mentionTva = textes.find(t => /tva/i.test(t) && !/total\s*tva/i.test(t)) || null;
   const modePaiement = (champs.Reglement || champs.reglement || "").trim() || valeurSous(/MODE\s+DE\s+R[ÈE]GLEMENT/i);
-  return { numero, date, client, lignes: articles, avantRemise, remise, total, mentionTva: mentionTva ? mentionTva.trim() : null, modePaiement: modePaiement || null, alertes, lisible };
+  return { typeDoc: typeDocument(textes), numero, date, client, lignes: articles, avantRemise, remise, total, mentionTva: mentionTva ? mentionTva.trim() : null, modePaiement: modePaiement || null, alertes, lisible };
+}
+
+/** Nature du document d'après son titre (premières lignes) ; facture par défaut. */
+export function typeDocument(textes: string[]): TypeImporte {
+  const t = textes.slice(0, 8).join(" ").toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  if (/FACTURE D.?ACOMPTE/.test(t)) return "facture_acompte";
+  if (/\bAVOIR\b/.test(t)) return "avoir";
+  if (/\bDEVIS\b/.test(t)) return "devis";
+  if (/\bRECU\b/.test(t)) return "recu";
+  if (/BON DE LIVRAISON/.test(t)) return "bon_livraison";
+  if (/BON DE COMMANDE/.test(t)) return "bon_commande";
+  return "facture";
 }
 
 /** Doublons : même fichier (empreinte) ou même numéro déjà présent. */

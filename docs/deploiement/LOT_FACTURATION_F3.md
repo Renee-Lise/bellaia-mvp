@@ -1,0 +1,25 @@
+# Lot F3 — Facturation : brouillons préparés à la voix, import Word et Excel (code seul, sans migration)
+
+- **Décision demandée** : GO PRODUCTION, code seul. Aucune migration, aucune nouvelle dépendance, aucun changement de droits.
+- **Inclus** :
+  - **Brouillon par la voix**. Exemple : « Prépare une facture pour Audélise avec deux crèmes ADEUS à 35 € l'unité. »
+    - Cliente retrouvée dans les documents ou le CRM, sans fusion ni création automatique.
+    - Prix dicté, ou prix du catalogue en cas de correspondance unique. Jamais deviné.
+    - Total calculé. Seules les informations réellement manquantes sont listées.
+    - Rien n'est enregistré, émis ni envoyé sans la fondatrice.
+  - **Import Word (.docx) et Excel (.xlsx)** : lecture native sans dépendance (archive ZIP et décompression intégrées au navigateur, iOS 16.4+).
+    - Nature du document détectée (facture, acompte, avoir, devis, reçu, bon de livraison, bon de commande) et modifiable.
+    - Original conservé dans son format.
+- **Exclus (à venir)** :
+  - photos et captures, avec reconnaissance de texte ;
+  - liens avec la caisse, les paiements et la fidélité ;
+  - modèles d'origine pour les autres pôles.
+- **Fichiers** :
+  - nouveaux : `src/modules/admin/demandeFacture.ts`, `src/lib/zipLecture.ts` ;
+  - modifiés : `AdministratifF.tsx`, `ImportFacturesPdf.tsx`, `importFacturesPdf.ts`, `originaux.ts`, `src/modules/assistant/{intentions,cerveau}.ts`.
+- **Tests** :
+  - tsc 0 ;
+  - unitaires : demande de facture 17/17, Word/Excel 8/8, import PDF 17/17, facture au modèle d'origine 29/29, facturation vocale 22/22, registre 11/11, intentions 46/46, moteur 73/73 ;
+  - simulateur iPhone 13 : facture vocale 6/6, import Word 4/4, factures 21/21.
+  - Test modifié et justifié : « Prépare un devis » ouvre désormais un brouillon. Avant, la fonction était annoncée comme indisponible.
+- **Retour arrière** : réactiver le déploiement précédent sur Vercel. Aucune donnée n'est à restaurer.

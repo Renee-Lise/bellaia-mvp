@@ -119,7 +119,7 @@ export default function AdministratifF() {
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
           <button style={btn(true)} onClick={() => setChoixType(true)}>+ Nouveau document</button>
           <button style={btn(true, C.bleu)} onClick={() => setGenerer(true)}>✨ Générer depuis une commande / un devis</button>
-          <button style={btn()} data-testid="admin-importer-pdf" onClick={() => setImporter(true)}>📥 Importer des factures PDF</button>
+          <button style={btn()} data-testid="admin-importer-pdf" onClick={() => setImporter(true)}>📥 Importer des documents (PDF, Word, Excel)</button>
         </div>
         {importer && <ImportFacturesPdf pieces={pieces} onFermer={() => { setImporter(false); charger(); }} />}
         {(aFacturer.length > 0 || impayees.length > 0) && (
