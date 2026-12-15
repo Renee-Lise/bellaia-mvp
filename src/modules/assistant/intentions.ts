@@ -7,6 +7,7 @@
 // déclaration, signature, production) ne sont JAMAIS exécutées par la voix : Bellaïa le dit et demande de passer par l'écran.
 // La reconnaissance de la voix n'est pas une authentification : seuls les droits de la session connectée comptent.
 // ═══════════════════════════════════════════════════════════
+import { demandeSuite, type DemandeSuite } from "./conversation";
 import { questionGuardian, type QuestionGuardian } from "../../lib/guardian/evaluation";
 import { caisseVisible } from "../caisse/visibilite";
 import { estQuestionFacturation } from "../../lib/facturationVocale";
@@ -32,6 +33,7 @@ export type Intention =
   | { type: "sensible"; motif: string; ouvrir?: Cible }
   | { type: "indisponible"; quoi: string; ouvrir?: Cible }
   | { type: "salutation"; nature: "bonjour" | "bonsoir" | "comment_vas_tu" | "merci" | "qui_es_tu" | "bonne_nuit" }
+  | { type: "suite"; demande: DemandeSuite }
   | { type: "inconnu"; phrase: string };
 export type NatureMemoire = "fait" | "preference" | "consigne" | "decision" | "proposition" | "hypothese" | "objectif" | "projet";
 
@@ -129,7 +131,7 @@ export function demandePrintStudio(s: string): DemandePrintStudio | null {
 /** Salutations courantes, reconnues seules ou suivies d'un mot (« bonjour Bellaïa », « salut ça va »). */
 export function salutation(s: string): Intention | null {
   if (/^(bonne nuit|a demain)\b/.test(s)) return { type: "salutation", nature: "bonne_nuit" };
-  if (/^(merci( beaucoup| bien)?|c est gentil|super merci|top merci)$/.test(s)) return { type: "salutation", nature: "merci" };
+  if (/^(merci( beaucoup| bien| infiniment| pour tout| pour ton aide| pour votre aide| c est parfait| c est note)?|c est gentil|super merci|top merci|parfait merci|parfait|tres bien merci|nickel|genial merci)$/.test(s)) return { type: "salutation", nature: "merci" };
   if (/^(qui es tu|tu es qui|presente toi|c est quoi bellaia)\b/.test(s)) return { type: "salutation", nature: "qui_es_tu" };
   if (/^(ca va|comment (ca )?vas? tu|comment allez vous|tu vas bien|comment ca va)\b/.test(s)) return { type: "salutation", nature: "comment_vas_tu" };
   const tete = s.match(/^(bonjour|bonsoir|salut|coucou|hello|bonne journee|bonne soiree|yo|re ?bonjour)\b\s*(.*)$/);
@@ -140,8 +142,13 @@ export function salutation(s: string): Intention | null {
 }
 export function comprendre(phrase: string): Intention {
   const brut = phrase.trim();
-  const s = norm(brut).replace(APPEL, "").trim();
+  // Appel en tête (« Bellaïa, … ») ou en fin de phrase (« merci Bellaïa », « détaille Belaya »)
+  const s = norm(brut).replace(APPEL, "").replace(/\s+(bellaia|bella ia|belaya|bellaya|bel aya|bella ya)$/, "").trim();
   if (!s) return { type: "inconnu", phrase: brut };
+  // Relances qui dépendent de la réponse précédente (« détaille », « continue », « répète », « commence par les commandes »)
+  { const d = demandeSuite(s); if (d) return { type: "suite", demande: d }; }
+  // État de la journée → brief
+  if (/^(comment (se passe|va|s annonce) (la|ma) journee|ou en (est|sommes) (on|nous)|qu est ce que j ai (de prevu )?aujourd hui|quoi de prevu( aujourd hui)?|qu y a t il aujourd hui|programme du jour|la journee)\b/.test(s)) return { type: "brief" };
   // Salutations et politesse (recette iPhone du 14/12 : « Bonjour » restait sans réponse). Phrase seule ou en tête.
   { const sal = salutation(s); if (sal) return sal; }
   const sansPolitesse = s.replace(/^(bonjour|bonsoir|salut|coucou|hello)\b\s*(bellaia\s*)?/, "").trim();
@@ -201,13 +208,13 @@ export function comprendre(phrase: string): Intention {
 export const COMMANDES: { groupe: string; exemples: string[]; etat: "disponible" | "partiel" | "a_venir"; detail: string }[] = [
   { groupe: "Ouvrir un module", exemples: ["Ouvre BSH Edit", "Ouvre Bella'Food", "Montre-moi Bellaïa Play"], etat: "disponible", detail: "Tous les écrans de la navigation, y compris BSH Edit directement." },
   { groupe: "Consulter", exemples: ["Montre-moi les missions en retard", "Retrouve mon dernier manuscrit", "Analyse mes ventes", "Prépare mon planning de la semaine"], etat: "disponible", detail: "Lecture de vos données avec vos droits, sans crédit d'IA ; une donnée absente est signalée, jamais inventée." },
-  { groupe: "Facturation", exemples: ["Prépare une facture pour Audélise avec deux crèmes ADEUS à 35 € l'unité", "Quelles factures restent à régler ?", "Quel montant ai-je facturé ce mois-ci ?", "Quel montant ai-je réellement encaissé ?", "Retrouve toutes les factures Bella'Odyssée", "Prépare mon récapitulatif pour la comptabilité", "Prépare mes devis en attente"], etat: "partiel", detail: "Lecture des documents réels : préparés, émis, réglés (confirmés) et impayés distingués. La création d'une facture par la voix ouvre l'écran (pas encore de brouillon prérempli) ; aucune émission ni aucun encaissement par la voix." },
-  { groupe: "Brief et compte rendu", exemples: ["Fais-moi le point", "Fais-moi un compte rendu"], etat: "disponible", detail: "Actions, retards, échéances, rendez ?vous et stocks du moment." },
+  { groupe: "Facturation", exemples: ["Prépare une facture pour Audélise avec deux crèmes ADEUS à 35 € l'unité", "Quelles factures restent à régler ?", "Quel montant ai-je facturé ce mois-ci ?", "Quel montant ai-je réellement encaissé ?", "Retrouve toutes les factures Bella'Odyssée", "Prépare mon récapitulatif pour la comptabilité", "Prépare mes devis en attente"], etat: "partiel", detail: "Lecture des documents réels : préparés, émis, réglés (confirmés) et impayés distingués. « Prépare une facture / un devis pour … avec … » ouvre un brouillon prérempli (cliente et prix retrouvés, seules les informations manquantes demandées) ; aucune émission ni aucun encaissement par la voix." },
+  { groupe: "Brief et compte rendu", exemples: ["Fais-moi le point", "Comment se passe la journée ?", "Fais-moi un compte rendu"], etat: "disponible", detail: "Actions, retards, échéances, rendez ?vous et stocks du moment." },
   { groupe: "Préparer", exemples: ["Prépare une mission pour mon assistante : relire le tome 3", "Ajoute cette idée à Mo Ti-Péyi : un loto des fruits"], etat: "disponible", detail: "Le brouillon s'ouvre dans l'écran existant ; rien n'est enregistré sans votre validation." },
   { groupe: "Fichiers", exemples: ["Classe cette recette dans Bella'Food", "Organise mes fichiers"], etat: "partiel", detail: "Joignez le fichier dans la conversation : il est analysé par Import Studio. Enregistrement des originaux : migration 0160." },
   { groupe: "Mémoire", exemples: ["Retiens que je préfère les réunions le matin", "Qu'as-tu retenu ?", "Oublie que…"], etat: "disponible", detail: "Faits, préférences, consignes, décisions, propositions et hypothèses restent distincts ; consultables, corrigibles et supprimables." },
   { groupe: "Sécurité et sauvegardes (Guardian)", exemples: ["Est-ce que mes données sont sauvegardées ?", "Quand a eu lieu la dernière sauvegarde ?", "Est-ce que la restauration fonctionne ?", "Y a-t-il des anomalies techniques ?", "Est-ce que mes entreprises sont correctement protégées ?", "Quelles opérations nécessitent mon intervention ?"], etat: "disponible", detail: "Réponses tirées de l'état réel et daté des sauvegardes (dépôt privé, lecture seule) ; un contrôle impossible est dit comme tel, jamais « 0 sauvegarde »." },
-  { groupe: "Conversation", exemples: ["Stop", "Mode silencieux", "Parle plus lentement"], etat: "disponible", detail: "Interrompre, couper la voix, régler la vitesse." },
-  { groupe: "Devis, factures, créneaux, publications", exemples: ["Prépare un devis", "Montre-moi les créneaux disponibles", "Prépare mes publications"], etat: "a_venir", detail: "Pas encore possibles par la voix : Bellaïa le dit et ouvre l'écran correspondant." },
+  { groupe: "Conversation", exemples: ["Détaille", "Continue", "Répète", "Commence par les commandes", "Et les stocks ?", "Stop", "Mode silencieux", "Parle plus lentement"], etat: "disponible", detail: "Relances sur la dernière réponse (gardée 10 minutes sur cet écran, jamais enregistrée) ; interrompre, couper la voix, régler la vitesse." },
+  { groupe: "Créneaux, publications", exemples: ["Montre-moi les créneaux disponibles", "Prépare mes publications"], etat: "a_venir", detail: "Pas encore possibles par la voix : Bellaïa le dit et ouvre l'écran correspondant." },
   { groupe: "Actions sensibles", exemples: ["Paie la facture", "Publie le post", "Supprime…"], etat: "a_venir", detail: "Jamais exécutées par la voix : paiement, remboursement, publication, envoi externe, permissions, suppression, signature, déclaration, production." },
 ];

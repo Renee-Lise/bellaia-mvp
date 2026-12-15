@@ -41,7 +41,9 @@ t('anomalies → diagnostic', (x => x.type === 'consulter' && x.ouvrir.page === 
   r = await C.repondre(c('Retiens que je préfère les rendez-vous le matin'), ctx()); t('mémoire : ajout de préférence', r.memoire.ajout.nature === 'preference');
   r = await C.repondre(c('Oublie les rendez-vous le matin'), ctx(undefined, [{ id: 'a', nature: 'preference', texte: 'Je préfère les rendez-vous le matin' }])); t('mémoire : oubli ciblé', r.memoire.oubli[0] === 'a');
   r = await C.repondre(c('Que sais-tu faire ?'), ctx()); t('aide : liste des commandes', /Ouvrir un module/.test(r.texte) && /pas encore par la voix/.test(r.texte));
-  r = await C.repondre(c('blabla incompréhensible zorglub'), ctx()); t('inconnu : dit honnêtement, sans inventer', r.etat === 'erreur' && /autorisation budgétaire/.test(r.texte));
+  // 15/12/2026 (dossier de corrections, P1 Voice, capture IMG_4162) : une demande non comprise n'est plus présentée comme une
+  // ERREUR ni accompagnée d'un message de budget ; elle reste dite honnêtement, avec des exemples.
+  r = await C.repondre(c('blabla incompréhensible zorglub'), ctx()); t('inconnu : dit honnêtement, ni « erreur » ni budget', r.etat === 'reponse' && /pas compris/.test(r.texte) && /pas une panne/.test(r.texte) && !/budg/i.test(r.texte));
   { const r = I.comprendre("Bellaïa, traite toutes les tâches que tu peux gérer à ma place et présente-moi uniquement celles qui nécessitent mon intervention.");
   t('« traite toutes les tâches… » → centre des actions (consultation, rien d\'exécuté)', r.type === 'consulter' && r.titre === 'Centre des actions' && r.ouvrir.page === 'actions' && r.questions[0] === 'Centre des actions'); }
   { // Print Studio par la voix (14/12/2026)

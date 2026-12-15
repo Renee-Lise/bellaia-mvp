@@ -14,6 +14,7 @@ import { lecteurSupabase } from "../../lib/moteurInterne";
 import { lireRapportGuardian } from "../../lib/guardian/client";
 import { comprendre, norm, COMMANDES } from "./intentions";
 import { repondre, LIBELLE_ETAPE, type Etape, type Reponse, type Proposition } from "./cerveau";
+import { texteErreurTechnique, type Fil } from "./conversation";
 import { depotLocal, depotDistant, corriger, LIBELLE_NATURE, NATURES, type Souvenir, type Depot } from "./memoire";
 import { analyserFichier, analyserIdee, libelleConfiance, pageAtelier } from "../core/importStudio/entrees";
 import { LIBELLE_POLE } from "../core/importStudio/routage";
@@ -88,6 +89,8 @@ export default function BellaiaVoix({ onFermer, onPage, pagesConnues, prenom }: 
   const [reglages, setReglages] = useState<ReglagesVoix & { ondes: boolean }>({ ...REGLAGES_DEFAUT, ondes: true });
   const regRef = useRef(reglages); regRef.current = reglages;
   const [souvenirs, setSouvenirs] = useState<Souvenir[]>([]); const souvRef = useRef<Souvenir[]>([]); souvRef.current = souvenirs;
+  // Fil de conversation (10 min, mémoire de l'écran uniquement) : « détaille », « continue », « répète »
+  const filRef = useRef<Fil | null>(null); const dernierRef = useRef<string | null>(null);
   const [depot, setDepot] = useState<Depot | null>(null);
   const [parle, setParle] = useState(false);
   const [confirmation, setConfirmation] = useState<Reponse["confirmer"] | null>(null); const confRef = useRef<Reponse["confirmer"] | null>(null); confRef.current = confirmation;
@@ -194,9 +197,11 @@ export default function BellaiaVoix({ onFermer, onPage, pagesConnues, prenom }: 
       if (i.type === "importer" && derniersFichiers.current.length) {
         const f = derniersFichiers.current; const pages = f.map(x => pageAtelier(x)).filter(Boolean) as string[];
         r = { texte: `${f.length} fichier${f.length > 1 ? "s" : ""} déposé${f.length > 1 ? "s" : ""} dans Import Studio et orienté${f.length > 1 ? "s" : ""}. Pour enregistrer l'original, ouvrez l'atelier proposé.`, propositions: [...new Set(pages)].filter(p => pagesConnues.includes(p)).map(p => ({ libelle: `Ouvrir l'atelier (${p})`, page: p })).concat(pagesConnues.includes("import_studio") ? [{ libelle: "Voir Import Studio", page: "import_studio" }] : []) };
-      } else r = await repondre(i, { lire: lecteurSupabase(), souvenirs: souvRef.current, pagesConnues, guardian: () => lireRapportGuardian(), prenom });
+      } else r = await repondre(i, { lire: lecteurSupabase(), souvenirs: souvRef.current, pagesConnues, guardian: () => lireRapportGuardian(), prenom, fil: filRef.current, dernier: dernierRef.current });
       if (i.type === "idee" && i.texte) { const a = analyserIdee(i.texte); deposerDansBoite(localStorage, [{ ...a, id: uid(), ajoute: new Date().toISOString(), note: "Idée dictée à Bellaïa." }]); }
-    } catch { r = { texte: "Une erreur m'empêche de répondre. Rien n'a été modifié.", etat: "erreur" }; }
+    } catch (e) { r = { texte: texteErreurTechnique(e, typeof navigator === "undefined" || navigator.onLine !== false), etat: "erreur" }; }
+    if (r.fil) filRef.current = r.fil;
+    if (r.texte && r.etat !== "erreur") dernierRef.current = r.texte;
     // Mémoire
     if (r.memoire?.ajout && depot) { try { await depot.ecrire(r.memoire.ajout); setSouvenirs(await depot.lire()); } catch { r = { ...r, texte: r.texte + " (Je n'ai pas pu l'enregistrer : réessayez.)" }; } }
     if (r.memoire?.oubli && depot) { for (const id of r.memoire.oubli) { try { await depot.effacer(id); } catch { /* rien */ } } setSouvenirs(await depot.lire().catch(() => souvRef.current)); }

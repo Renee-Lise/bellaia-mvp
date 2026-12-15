@@ -8,6 +8,7 @@ import { consulter } from "../../lib/moteurInterne";
 import { composerBrief, lireBrief, texteBrief } from "../autopilot/brief";
 import { COMMANDES, type Intention, type Cible } from "./intentions";
 import { nouveau, confirmationAjout, correspondants, resumer, type Souvenir } from "./memoire";
+import { repondreSuite, filDuBrief, texteIncompris, LIBELLE_RUBRIQUE, type Fil } from "./conversation";
 
 import { repondreGuardian, dateFr, solutions } from "../../lib/guardian/evaluation";
 import { REGISTRE } from "../../lib/registreFonctionnalites";
@@ -21,9 +22,11 @@ export const LIBELLE_ETAPE: Record<Etape, string> = {
 export type Proposition = { libelle: string; page: string; bshSection?: string; brouillon?: { cle: string; valeur: any } };
 export type Reponse = {
   texte: string; ouvrir?: Cible; propositions?: Proposition[]; confirmer?: { question: string; proposition: Proposition };
-  memoire?: { ajout?: Souvenir; oubli?: string[] }; controle?: "stop" | "silence" | "parole" | "plus_lent" | "plus_vite" | "fermer"; importer?: boolean; etat?: Etape;
+  memoire?: { ajout?: Souvenir; oubli?: string[] }; fil?: Fil; controle?: "stop" | "silence" | "parole" | "plus_lent" | "plus_vite" | "fermer"; importer?: boolean; etat?: Etape;
 };
-export type Contexte = { lire: (table: string, query: string) => Promise<any[]>; souvenirs: Souvenir[]; pagesConnues: string[]; maintenant?: Date; guardian?: () => Promise<Lecture>; prenom?: string };
+export type Contexte = { lire: (table: string, query: string) => Promise<any[]>; souvenirs: Souvenir[]; pagesConnues: string[]; maintenant?: Date; guardian?: () => Promise<Lecture>; prenom?: string;
+  /** Dernière réponse utile (10 min, mémoire de l'écran uniquement) et dernier texte prononcé : pour « détaille », « continue », « répète ». */
+  fil?: Fil | null; dernier?: string | null };
 
 const p = (c: Cible): Proposition => ({ libelle: `Ouvrir ${c.libelle}`, page: c.page, bshSection: c.bshSection });
 const connue = (c: Proposition | Cible | undefined, pages: string[]) => !!c && pages.includes(c.page);
@@ -52,7 +55,9 @@ export async function repondre(i: Intention, ctx: Contexte): Promise<Reponse> {
     case "consulter": {
       if (!i.questions.length) return { texte: `${i.titre} : j'ouvre l'écran correspondant.`, ouvrir: connue(i.ouvrir, ctx.pagesConnues) ? i.ouvrir : undefined };
       const textes = await consulterTout(i.questions, ctx);
-      return { texte: textes.length ? textes.join("\n\n") : `${i.titre} : aucune donnée lisible pour le moment (réseau ou droits). Rien n'est inventé.`, propositions: i.ouvrir && connue(i.ouvrir, ctx.pagesConnues) ? [p(i.ouvrir)] : [] };
+      const texte = textes.length ? textes.join("\n\n") : `${i.titre} : aucune donnée lisible pour le moment (réseau ou droits). Rien n'est inventé.`;
+      const ouvrir = i.ouvrir && connue(i.ouvrir, ctx.pagesConnues) ? i.ouvrir : undefined;
+      return { texte, propositions: ouvrir ? [p(ouvrir)] : [], fil: { origine: "consulter", titre: i.titre, texte, le: (ctx.maintenant || new Date()).getTime(), ...(ouvrir ? { ouvrir: { page: ouvrir.page, libelle: ouvrir.libelle } } : {}) } };
     }
     case "guardian": {
       const ouvrir: Proposition[] = connue({ libelle: "", page: "guardian" }, ctx.pagesConnues) ? [{ libelle: "Ouvrir Bellaïa Guardian", page: "guardian" }] : [];
@@ -76,7 +81,8 @@ export async function repondre(i: Intention, ctx: Contexte): Promise<Reponse> {
       const b = composerBrief(await lireBrief(ctx.lire, maintenant), maintenant);
       const decisions = ctx.souvenirs.filter(s => s.nature === "objectif" || s.nature === "consigne").slice(0, 3);
       const rappel = decisions.length ? `\n\nÀ garder en tête :\n${decisions.map(d => `• ${d.texte}`).join("\n")}` : "";
-      return { texte: texteBrief(b, 3) + rappel,
+      const texte = texteBrief(b, 3) + rappel;
+      return { texte, fil: filDuBrief(b.sections, texte, 3, maintenant.getTime()),
         propositions: [{ libelle: "Ouvrir le brief du jour", page: "brief" }, { libelle: "Ouvrir les actions requises", page: "actions" }, { libelle: "Ouvrir le calendrier", page: "calendrier" }].filter(x => connue(x, ctx.pagesConnues)) };
     }
     case "mission": {
@@ -102,6 +108,19 @@ export async function repondre(i: Intention, ctx: Contexte): Promise<Reponse> {
       return { texte: `C'est ${i.motif} : je ne l'exécute jamais à la voix. Faites-le depuis l'écran, où une confirmation vous sera demandée.`, propositions: i.ouvrir && connue(i.ouvrir, ctx.pagesConnues) ? [p(i.ouvrir)] : [], etat: "confirmation" };
     case "indisponible":
       return { texte: `${i.quoi} n'existe pas encore. ${i.ouvrir && connue(i.ouvrir, ctx.pagesConnues) ? `Je peux ouvrir ${i.ouvrir.libelle}.` : ""}`.trim(), propositions: i.ouvrir && connue(i.ouvrir, ctx.pagesConnues) ? [p(i.ouvrir)] : [] };
+    case "suite": {
+      const maintenant = ctx.maintenant || new Date();
+      const r = repondreSuite(i.demande, ctx.fil, ctx.dernier, maintenant.getTime());
+      if (!r.sansContexte) return { texte: r.texte, fil: r.fil, propositions: r.ouvrir && connue(r.ouvrir, ctx.pagesConnues) ? [{ libelle: `Ouvrir ${r.ouvrir.libelle}`, page: r.ouvrir.page }] : [] };
+      // Rubrique citée sans brief récent (« commence par les commandes ») : le brief est recalculé à partir des données réelles.
+      if (i.demande.rubrique) {
+        const b = composerBrief(await lireBrief(ctx.lire, maintenant), maintenant);
+        const fil = filDuBrief(b.sections, "", 0, maintenant.getTime());
+        const r2 = repondreSuite(i.demande, fil, null, maintenant.getTime());
+        return { texte: r2.texte || `Je ne trouve pas ${LIBELLE_RUBRIQUE[i.demande.rubrique]} dans le brief.`, fil: r2.fil, propositions: [{ libelle: "Ouvrir le brief du jour", page: "brief" }].filter(x => connue(x, ctx.pagesConnues)) };
+      }
+      return { texte: r.texte, propositions: [{ libelle: "Mon brief", page: "brief" }].filter(x => connue(x, ctx.pagesConnues)) };
+    }
     case "salutation": {
       const h = Number(new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hour12: false, timeZone: "America/Cayenne" }).formatToParts(ctx.maintenant || new Date()).find(x => x.type === "hour")?.value ?? 12);
       const prenom = ctx.prenom ? ` ${ctx.prenom}` : "";
@@ -120,7 +139,8 @@ export async function repondre(i: Intention, ctx: Contexte): Promise<Reponse> {
       // Dernier recours niveau 1 : le moteur interne (orientation, consultations) ; sinon on le dit.
       const r = await consulter((i as any).phrase || "", ctx.lire, ctx.maintenant || new Date(), ctx.pagesConnues).catch(() => null);
       if (r) return { texte: r.texte, propositions: (r.actions || []).filter(a => ctx.pagesConnues.includes(a.page)).map(a => ({ libelle: a.libelle, page: a.page })) };
-      return { texte: "Je n'ai pas compris cette demande avec mes moteurs gratuits. Dites « Que sais-tu faire ? » pour la liste de mes commandes. L'intelligence conversationnelle avancée demande une autorisation budgétaire.", etat: "erreur" };
+      // Demande non comprise : ce n'est pas une erreur (état « réponse »), et aucune mention de budget (recette iPhone IMG_4162).
+      return { texte: texteIncompris((i as any).phrase || ""), etat: "reponse" };
     }
   }
 }
