@@ -9,6 +9,9 @@
 --   2. Rattrapage : la date de naissance déclarée à l'inscription est reportée dans les profils qui ne l'ont pas
 --      (aucune valeur inventée ; seulement les métadonnées existantes, format AAAA-MM-JJ valide). Aucun profil
 --      supprimé ni recréé ; identifiants inchangés ; prénoms et noms vides non modifiés (complétés par l'intéressé).
+--   3. (ajout du 15/12/2026, condition « âge déclaré ≠ majorité vérifiée ») : une fois l'âge VÉRIFIÉ, la date de naissance
+--      ne peut plus être modifiée que par la fondatrice (refus explicite, jamais de remise à zéro silencieuse) ;
+--      une date déclarée seule n'ouvre toujours aucun accès adulte (ss_est_adulte exige age_verifi, verrouillé par 0134).
 -- Retour arrière : rollback/0169_identite_profils_rollback.sql (fonction d'origine ; dates rattrapées remises à NULL
 -- grâce à la table de trace).
 
@@ -51,5 +54,19 @@ with candidats as (
 )
 update public.profiles p set date_naissance = ins.date_reportee, updated_at = now()
 from ins where ins.id = p.id and p.date_naissance is null;
+
+-- 3. Date de naissance d'un profil dont l'âge est vérifié : modifiable par la fondatrice seule.
+create or replace function public.profiles_garde_date_verifiee()
+returns trigger language plpgsql security definer set search_path to 'public' as $$
+begin
+  if auth.uid() is null or public.is_fondatrice() then return new; end if;
+  if old.age_verifi is true and new.date_naissance is distinct from old.date_naissance then
+    raise exception 'Âge vérifié : la date de naissance ne peut être modifiée que par la fondatrice (nouvelle vérification nécessaire).';
+  end if;
+  return new;
+end $$;
+drop trigger if exists profiles_garde_date_verifiee on public.profiles;
+create trigger profiles_garde_date_verifiee before update on public.profiles
+  for each row execute function public.profiles_garde_date_verifiee();
 
 commit;

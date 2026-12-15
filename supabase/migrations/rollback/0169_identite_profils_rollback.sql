@@ -16,4 +16,6 @@ end $function$;
 update public.profiles p set date_naissance = null, updated_at = now()
 from public.zz_trace_0169_dates t where t.id = p.id and p.date_naissance = t.date_reportee;
 drop table if exists public.zz_trace_0169_dates;
+drop trigger if exists profiles_garde_date_verifiee on public.profiles;
+drop function if exists public.profiles_garde_date_verifiee();
 commit;
