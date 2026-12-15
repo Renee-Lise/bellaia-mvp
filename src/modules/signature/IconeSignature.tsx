@@ -41,6 +41,8 @@ const TRACES: Record<string, string> = {
   sortie: "M14 4.5h4.5v15H14M10 8l-4 4 4 4M6 12h9",
   plus: "M12 5v14M5 12h14",
   alerte: "M12 4 21 19.5H3L12 4ZM12 10v4.5M12 17h.01",
+  soleil: "M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4",
+  lune: "M19.5 14.5A7.5 7.5 0 0 1 9.5 4.5a7.5 7.5 0 1 0 10 10Z",
 };
 
 export function IconeSignature({ nom, taille = 22, couleur = "currentColor", epaisseur = 1.5, titre }: { nom: string; taille?: number; couleur?: string; epaisseur?: number; titre?: string }) {

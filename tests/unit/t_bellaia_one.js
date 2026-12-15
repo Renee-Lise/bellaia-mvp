@@ -1,0 +1,43 @@
+// Bellaïa One : quatre entrées, modes d'affichage, recherche, reprise, cartographie, demande écrite (règles pures).
+const path = require('path'); const { charger } = require('./charger_ts');
+const O = charger(path.join(__dirname, '../../src/modules/one/one.ts'));
+const I = charger(path.join(__dirname, '../../src/modules/one/interpreter.ts'));
+const NAV = charger(path.join(__dirname, '../../src/modules/signature/navigation.ts'));
+let ok = 0, n = 0; const t = (nom, v) => { n++; if (v) ok++; else console.log('ÉCHEC', nom); };
+const J = NAV.pagesJoignables();
+
+t('01 quatre entrées dans l\'ordre Créer, Gérer, Organiser, Développer', O.ENTREES.map(e => e.libelle).join() === 'Créer,Gérer,Organiser,Développer');
+t('02 tous les raccourcis visent des écrans existants (aucune page inventée)', O.ENTREES.every(e => e.raccourcis.every(r => J.has(r.page) || r.page === 'caisse')));
+t('03 aucun écran joignable oublié (hors hubs, pôles et voix)', O.cartographie().horsEntrees.length === 0);
+t('04 aucun doublon de raccourci entre entrées', (() => { const p = O.ENTREES.flatMap(e => e.raccourcis.map(r => r.page)); return new Set(p).size === p.length; })());
+const g = O.ENTREES.find(e => e.id === 'gerer');
+const ess = O.raccourcisVisibles(g, 'essentiel'), pro = O.raccourcisVisibles(g, 'professionnel'), exp = O.raccourcisVisibles(g, 'expert');
+t('05 modes emboîtés : Essentiel ⊂ Professionnel ⊂ Expert', ess.every(x => pro.some(y => y.page === x.page)) && pro.every(x => exp.some(y => y.page === x.page)) && ess.length < pro.length && pro.length < exp.length);
+t('06 Essentiel reste court (≤ 4 raccourcis par entrée)', O.ENTREES.every(e => O.raccourcisVisibles(e, 'essentiel').length <= 4));
+t('07 un mode inconnu retombe sur Essentiel (jamais plus d\'outils par erreur)', O.modeValide('admin') === 'essentiel' && O.modeValide(null) === 'essentiel' && O.modeValide('expert') === 'expert');
+t('08 le mode ne crée pas d\'accès : une page non joignable n\'apparaît dans aucun mode', O.raccourcisVisibles(g, 'expert', new Set(['crm'])).map(r => r.page).join() === 'crm');
+t('09 libellés repris du catalogue existant', ess.find(r => r.page === 'administratif').libelle === 'Documents & factures');
+t('10 recherche : « facture » → Documents & factures en premier', O.chercher('facture')[0].page === 'administratif');
+t('11 recherche : « rdv » → Calendrier ; accents ignorés (« editions »)', O.chercher('rdv')[0].page === 'calendrier' && O.chercher('editions')[0].page === 'editions');
+t('12 recherche : résultats uniques par page, 1 lettre = rien', (() => { const r = O.chercher('stock'); return new Set(r.map(x => x.page)).size === r.length && O.chercher('s').length === 0; })());
+t('13 recherche limitée aux écrans joignables', O.chercher('facture', new Set(['crm'])).length === 0);
+t('14 Reprendre : écran connu proposé, accueil ou page inconnue ignorés', O.aReprendre('motipy').libelle === 'Mo Ti-Péyi' && O.aReprendre('dashboard') === null && O.aReprendre('inconnue') === null && O.aReprendre(null) === null);
+const c = O.cartographie(['food_equipe', 'mtp', 'crm']);
+t('15 cartographie : pages hors navigation détectées', c.injoignables.join() === 'food_equipe,mtp');
+t('16 cartographie : notifications présente 3 fois', c.repetes[0].page === 'notifications' && c.repetes[0].fois === 3);
+t('17 doublons probables listés, tous joignables', O.DOUBLONS_PROBABLES.every(([a, b]) => J.has(a) && J.has(b)));
+t('18 salutation selon l\'heure de Cayenne', O.salutationOne(new Date('2026-12-15T12:00:00Z')) === 'Bonjour' && O.salutationOne(new Date('2026-12-15T22:00:00Z')) === 'Bonsoir');
+// Demande écrite
+const r1 = I.interpreter('ouvre le calendrier');
+t('19 « ouvre le calendrier » → propose d\'ouvrir, sans exécuter', !!r1.page && /J'ouvre/.test(r1.texte));
+const r2 = I.interpreter('comment se passe ma journée');
+t('20 « comment se passe ma journée » → briefing', r2.brief === true);
+const r3 = I.interpreter('xqzw');
+t('21 demande inconnue → « rien n\'a été exécuté », aucune page', !r3.page && /Rien n'a été exécuté/.test(r3.texte));
+const r4 = I.interpreter('bonjour', 'Renée-Lise');
+t('22 salutation personnalisée', /Bonjour Renée-Lise/.test(r4.texte) && !r4.page);
+const r5 = I.interpreter('mo ti peyi');
+t('23 repli sur la recherche (fonctions proposées)', (r5.page === 'motipy') || (r5.resultats || []).some(x => x.page === 'motipy'));
+const r6 = I.interpreter('');
+t('24 demande vide : invitation, aucune action', !r6.page && !r6.brief);
+console.log(`t_bellaia_one : ${ok}/${n}`); if (ok !== n) process.exit(1);

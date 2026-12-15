@@ -857,3 +857,39 @@ Branche `claude/session-sdcuy0`. Aucune migration, aucun déploiement, aucune d�
   - lecture vocale par Bellaïa.
 - Règles `preferences.ts` : 19/19. Simulateur iPhone 13 : t_notifications_v2 20/20, t_centre_notifications 15/15 (non-régression).
 - Déploiement : lot à valider (code seul).
+
+## 15/12/2026 (soir) — Lot N2 DÉPLOYÉ (GO « code uniquement ») ; 0159 APPLIQUÉE (GO conditionnel, conditions remplies)
+
+**Lot N2 (code uniquement)**
+- `main` = **5b8f037** : Notifications V2 (préférences, consentements, historique, rappels, lecture vocale) et Mo Ti-Péyi série 2 avec son compteur à 6 étapes.
+- Les cartes restent dans un onglet réservé à la fondatrice ; aucune n'est validée ou publiée (0/18).
+- Fiche : `docs/deploiement/LOT_N2_NOTIFICATIONS_CARTES.md` (présente dans le lot sur `main`).
+- Vérifié : `/api/version` = 5b8f037 ; 0 erreur d'exécution sur 30 min.
+- Tests du paquet : tsc 0 ; 12 suites unitaires ; simulateur notifications_v2 20/20, centre 15/15, crm_360 27/27, voix_fiche 14/14, jeu_cartes 22/22, voix 21/21.
+
+**Migration 0159 (atelier éditorial : idées, statuts, compartiment privé)**
+- Sauvegarde avant : run 49648900402, tag `sauvegarde-2026-12-15-2118-complete`, **COMPLET** : 236/236 tables, 26/26 auth, 733/733 objets, 378/378 politiques.
+- Répétition préalable sur bellaia-test, avec une copie représentative de **94 ressources** reproduisant la structure de production (80 visuels, 9 ressources dont 2 du tome 2, 4 planches, 1 couverture). Résultats :
+  - 0159 appliquée sur des données déjà présentes ;
+  - empreinte identique ; identifiants uniques ; 0 doublon ;
+  - circuit gardé ; compte sans droit : 0 ressource ; anonyme bloqué ; compartiment privé ;
+  - retour arrière propre.
+  - Essai annulé : rien n'est conservé sur la base de test.
+- Application en production. Les contrôles après migration sont tous conformes :
+  - 94 lignes, empreinte `b458ec02…` identique, 94 identifiants uniques, 0 sha en double, nouvelles colonnes vides ;
+  - politiques fondatrice et assistante ; compartiment `editions-pedago` privé ;
+  - `editions_idees` sous RLS, anonyme bloqué.
+- Test fonctionnel annulé, 6/6 :
+  - la fondatrice voit 94 ressources, le circuit est gardé, elle peut créer une idée ;
+  - une cliente voit 0 ressource, 0 idée et ne peut rien créer ;
+  - 0 résidu.
+- Sauvegarde après : run 49651047650, tag `sauvegarde-2026-12-15-2128-complete`, **COMPLET** : 237/237 tables (+1), 26/26 auth, 733/733 objets, 385/385 politiques (+7).
+- Séparation adulte/jeunesse : inchangée. Aucune ressource 18+ dans ce circuit.
+- **0172 : toujours en attente d'un GO distinct.**
+
+## 15/12/2026 (nuit) — Bellaïa One : audit et aperçu privé (branche, NON déployé)
+- Dossier de pilotage : `docs/bellaia-one/` (audit, cartographie, parcours avant/après, références graphiques, feuille de route, décisions, risques, preuves).
+- Mesures de l'audit : 73 liens, 60 écrans, 12 écrans répétés, 5 doublons probables, 2 écrans injoignables (`food_equipe`, `mtp`).
+- Aperçu `/apercu/one` : 4 entrées ; 3 modes d'affichage (jamais des rôles) ; recherche et demande écrite (moteur de règles) ; Reprendre ; briefing ; micro ; modes clair et sombre.
+- Tests : unitaires 24/24 ; simulateur 76/76 (iPhone 13, Pixel 7, 320 px) ; tsc 0.
+- **Aucun déploiement sans validation de la fondatrice.** Aucune migration.
