@@ -55,3 +55,8 @@ Dernière mise à jour : 15/12/2026. Ordre fixé par la fondatrice : Identity, C
 - « Envoie un message à … » reste une action non exécutée par la voix.
 - Tests : t_voix_fiche 26/26 ; non-régression t_assistant_intentions 46/46, t_conversation 42/42, t_guardian 53/53, t_facturation_vocale 22/22, t_demande_facture 17/17, t_voix 113/113, t_voix_espace 29/29, t_moteur_interne 73/73 ; tsc 0 ; build OK ; simulateur iPhone 13 t_voix_fiche 13/13 et t_crm_360 26/26 (captures `docs/crm/captures/voix_fiche_0*.png`).
 - Prochaine action : brief vocal quotidien (actions en attente des fiches), puis livrables visuels jeux/éditions.
+
+## 15/12/2026 — Brief quotidien : relances clientes (branche, non déployé)
+- `src/modules/autopilot/brief.ts` : 14e lecture `factures_dues` (factures numérotées ni payées, ni annulées, ni brouillon). Elles sont regroupées par cliente dans « Ce que Bellaïa peut préparer ». Une échéance dépassée passe en urgent. Chaque ligne donne la phrase vocale à dire (« prépare un message de relance pour … »), qui ouvre la fiche avec le message préparé.
+- Si cette lecture échoue, le brief le signale ; il n'affiche jamais « rien à relancer ».
+- Tests : t_brief 33/33, t_brief_serveur 24/24, tsc 0.

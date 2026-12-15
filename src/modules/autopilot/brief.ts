@@ -41,6 +41,8 @@ export function requetesBrief(maintenant: Date): Requete[] {
     { id: "commandes", table: "bellaia_commandes", query: `select=reference,bu,client_nom,statut,total,acompte,acompte_paye,solde,date_livraison&${FINI_COMMANDE}&order=date_livraison.asc.nullslast&limit=100` },
     { id: "missions", table: "bellaia_missions", query: `select=titre,pole,echeance,date_prevue,statut,priorite,assigne_a&${OUVERT_MISSION}&order=echeance.asc.nullslast&limit=200` },
     { id: "actions", table: "bellaia_actions", query: `select=cle,titre,univers,priorite,bloque,date_limite,decision,statut&${OUVERT_ACTION}&order=priorite.asc,date_limite.asc.nullslast&limit=200` },
+    // Relances clientes (15/12/2026) : factures émises (numérotées) non soldées. « Payé » seulement sur confirmation : rien n'est déduit.
+    { id: "factures_dues", table: "bellaia_pieces", query: `select=type,numero,statut,date_echeance,total_ttc,destinataire&type=in.(facture,facture_acompte)&numero=not.is.null&statut=not.in.(paye,annule,brouillon)&order=date_echeance.asc.nullslast&limit=100` },
     { id: "pieces", table: "bellaia_pieces", query: `select=type,numero,statut,date_echeance,total_ttc,destinataire&statut=eq.brouillon&order=date_document.desc&limit=100` },
     { id: "stocks", table: "stocks", query: `select=nom,nom_produit,univers,quantite,seuil_alerte,quantite_min,prix_vente,statut,mode_commercial&statut=eq.actif&limit=1000` },
     // Nouveautés (15/12/2026) : notifications non lues, comptes créés depuis 24 h, demandes de devis, candidatures, paiements en attente.
@@ -62,10 +64,10 @@ const TITRES: Record<CleBase, [string, string]> = {
 };
 const SOURCES: Record<CleBase, string[]> = {
   nouveautes: ["notifications", "nouveaux", "demandes", "candidatures_hotes", "candidatures_pro", "paiements"], rendez_vous: ["reservations", "agenda"], commandes: ["commandes"], missions: ["missions"], echeances: ["missions", "actions", "pieces"],
-  retards: ["missions", "actions"], stocks: ["stocks"], anomalies: ["stocks", "commandes", "missions"], bellaia: ["commandes", "stocks", "pieces", "actions"], claude: ["actions"],
+  retards: ["missions", "actions"], stocks: ["stocks"], anomalies: ["stocks", "commandes", "missions"], bellaia: ["commandes", "stocks", "pieces", "actions", "factures_dues"], claude: ["actions"],
   decisions: ["actions", "pieces"], opportunites: ["pieces", "commandes", "stocks"],
 };
-const LIBELLE_TABLE: Record<string, string> = { notifications: "notifications", nouveaux: "nouveaux comptes", demandes: "demandes de devis", candidatures_hotes: "candidatures hôtes", candidatures_pro: "candidatures professionnelles", paiements: "paiements", reservations: "réservations", agenda: "agenda", commandes: "commandes", missions: "missions", actions: "actions requises", pieces: "documents commerciaux", stocks: "stocks" };
+const LIBELLE_TABLE: Record<string, string> = { notifications: "notifications", nouveaux: "nouveaux comptes", demandes: "demandes de devis", candidatures_hotes: "candidatures hôtes", candidatures_pro: "candidatures professionnelles", paiements: "paiements", reservations: "réservations", agenda: "agenda", commandes: "commandes", missions: "missions", actions: "actions requises", pieces: "documents commerciaux", factures_dues: "factures à encaisser", stocks: "stocks" };
 
 const nomStock = (s: any) => s.nom || s.nom_produit || "Article";
 const seuilDe = (s: any) => Number(s.seuil_alerte ?? s.quantite_min ?? 0) || 0;
@@ -142,6 +144,12 @@ export function composerBrief(lignes: Lignes, maintenant: Date): Brief {
   if (surveilles.length) S.bellaia.push({ texte: `Préparer une mission de réassort pour ${surveilles.length} article(s) sous le seuil`, page: "equipe" });
   if (livraisonsDepassees.length) S.bellaia.push({ texte: `Proposer la mise à jour du statut de ${livraisonsDepassees.length} commande(s) livrée(s) ou en retard`, page: "commandes" });
   if (pieces.length) S.bellaia.push({ texte: `Préremplir ${pieces.length} document(s) en brouillon pour relecture`, page: "documents" });
+  // Relances de factures émises non soldées, regroupées par cliente, avec la phrase à dire (message préparé, jamais envoyé seul)
+  { const parCliente = new Map<string, { nom: string; n: number; du: number; echue: boolean }>();
+    L("factures_dues").forEach(f => { const nom = String(f?.destinataire?.nom || "").trim() || "cliente non renseignée"; const k = nom.toLowerCase();
+      const x = parCliente.get(k) || { nom, n: 0, du: 0, echue: false }; x.n++; x.du += Number(f.total_ttc) || 0; const d = jourDe(f.date_echeance); if (d && d < j) x.echue = true; parCliente.set(k, x); });
+    Array.from(parCliente.values()).sort((a, b) => Number(b.echue) - Number(a.echue) || b.du - a.du).forEach(x =>
+      S.bellaia.push({ texte: `Relance de paiement à préparer pour ${x.nom} : ${x.n} facture(s), ${euros(x.du)}${x.echue ? ", échéance dépassée" : ""}${x.nom !== "cliente non renseignée" ? ` — dites « prépare un message de relance pour ${x.nom} »` : ""}`, page: "crm_central", gravite: x.echue ? "urgent" : "attention" })); }
 
   // 9. Décisions qui vous attendent
   // Seules les actions ouvertes classées « Mes décisions » par le Centre des actions (correctif du 14/12/2026 : le champ
