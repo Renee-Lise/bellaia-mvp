@@ -1,10 +1,10 @@
 // Moteur du jeu de cartes Mo Ti-Péyi. Usage : node tests/unit/t_motipy_jeu.js
 const ts = require('typescript'), fs = require('fs'), path = require('path'), M = require('module');
 const js = ts.transpileModule(fs.readFileSync(path.join(__dirname, '../../src/lib/motipyJeu.ts'), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
-const m = new M('j'); m._compile(js, 'j.js'); const { DEFIS, executer, solutionMinimale, compterCartes, premiereCarteFautive } = m.exports;
+const m = new M('j'); m._compile(js, 'j.js'); const { DEFIS, executer, solutionMinimale, compterCartes, premiereCarteFautive, etoiles, MISSIONS, progressionMission } = m.exports;
 const R = []; const ok = (n, v) => R.push(`${n} : ${v ? 'OK' : 'ÉCHEC'}`);
 const D = id => DEFIS.find(d => d.id === id); const F = d => ({ t: 'fleche', d }); const A = { t: 'avancer' }, G = { t: 'gauche' }, Dr = { t: 'droite' };
-ok('01 15 défis : 3 en PS, MS, GS ; 6 en CP (dont 3 de la série 2)', DEFIS.length === 15 && ['PS', 'MS', 'GS'].every(n => DEFIS.filter(d => d.niveau === n).length === 3) && DEFIS.filter(d => d.niveau === 'CP').length === 6);
+ok('01 19 défis : 3 en PS, MS, GS ; 10 en CP (séries 2 et 3)', DEFIS.length === 19 && ['PS', 'MS', 'GS'].every(n => DEFIS.filter(d => d.niveau === n).length === 3) && DEFIS.filter(d => d.niveau === 'CP').length === 10);
 for (const d of DEFIS.filter(d => !d.cartes.includes('repeter'))) {
   if (d.cartes.includes('jusqu_arrivee')) continue; // boucles conditionnelles : prouvées plus bas avec un programme explicite
   const s = solutionMinimale(d);
@@ -33,4 +33,24 @@ console.log(R.join('\n')); // Série 2 : chaque nouvelle carte est nécessaire e
   ok('25 cp-6 : « jusqu\'au carbet (si fruit → ramasse ; avance) » = 4 cartes, 3 fruits', (() => { const p = [{ t: 'jusqu_arrivee', corps: [{ t: 'si_fruit', alors: [{ t: 'ramasser' }] }, { t: 'avancer' }] }]; const r = executer(D('cp-6'), p); return compterCartes(p) === 4 && r.statut === 'reussi' && r.trace[r.trace.length - 1].fruits.length === 3; })());
   ok('26 cp-6 : avancer sans ramasser → « fruits manquants »', (() => { const r = executer(D('cp-6'), [{ t: 'jusqu_arrivee', corps: [{ t: 'avancer' }] }]); return r.statut === 'fruits_manquants'; })());
 }
+
+// Série 3 : crique, animaux de passage, conditions multiples, étoiles, missions
+{ const D = id => DEFIS.find(d => d.id === id); const A = { t: 'avancer' }, S = { t: 'sauter' }, W = { t: 'attendre' };
+  ok('27 cp-7 : sans « sauter », impossible même sans limite', solutionMinimale({ ...D('cp-7'), cartes: ['avancer', 'gauche', 'droite'], maxCartes: 99 }) === null);
+  ok('28 cp-7 : avancer dans la crique = chute (statut eau)', executer(D('cp-7'), [A, A, A]).statut === 'eau');
+  ok('29 cp-7 : avancer, sauter, avancer = réussi', executer(D('cp-7'), [A, S, A]).statut === 'reussi');
+  ok('30 cp-8 : sans attendre, on dérange l\'agouti', executer(D('cp-8'), [A, A, A]).statut === 'animal');
+  ok('31 cp-8 : solution minimale avec 2 attentes (5 cartes)', (() => { const s = solutionMinimale(D('cp-8')); return s && s.length === 5 && s.filter(c => c.t === 'attendre').length === 2; })());
+  const p9 = [{ t: 'jusqu_arrivee', corps: [{ t: 'si_animal', alors: [W], sinon: [A] }] }];
+  ok('32 cp-9 : « jusqu\'au carbet { si animal → attendre ; sinon avancer } » réussit en 4 cartes', compterCartes(p9) === 4 && executer(D('cp-9'), p9).statut === 'reussi');
+  ok('33 cp-9 : sans condition, la tortue est dérangée', executer(D('cp-9'), [{ t: 'jusqu_arrivee', corps: [A] }]).statut === 'animal');
+  const p10 = [{ t: 'jusqu_arrivee', corps: [{ t: 'si_eau', alors: [S], sinon: [A] }] }];
+  ok('34 cp-10 : « si crique → sauter ; sinon avancer » franchit les deux criques', executer(D('cp-10'), p10).statut === 'reussi');
+  ok('35 sauter sans crique devant = saut impossible', executer(D('cp-10'), [S]).statut === 'saut_impossible');
+  ok('36 étoiles : 3 si parfait, 2 si plus long, 0 si échec', etoiles(D('cp-8'), [A, W, W, A, A]) === 3 && etoiles(D('cp-8'), [A, W, W, W, A, A]) === 2 && etoiles(D('cp-8'), [A, A, A]) === 0);
+  ok('37 missions : défis existants, badge seulement quand tout est réussi', MISSIONS.every(m => m.defis.every(id => D(id))) && !progressionMission(MISSIONS[2], new Set(['cp-7', 'cp-8'])).badge && progressionMission(MISSIONS[2], new Set(['cp-7', 'cp-8', 'cp-9', 'cp-10'])).badge);
+  ok('38 avec « avancer » seul, cp-7 et cp-8 sont impossibles (la nouvelle carte est nécessaire)', ['cp-7', 'cp-8'].every(id => solutionMinimale({ ...D(id), cartes: ['avancer'], maxCartes: 99 }) === null));
+  ok('39 boucle « jusqu\'au carbet » : l\'erreur réelle (obstacle, animal) n\'est plus masquée', executer(D('cp-9'), [{ t: 'jusqu_arrivee', corps: [A] }]).message.includes('tortue'));
+}
+R.filter(x => x.endsWith('ÉCHEC')).forEach(x => console.log(x));
 console.log(`${R.filter(x => x.endsWith('OK')).length}/${R.length}`);

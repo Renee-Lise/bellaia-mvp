@@ -6,8 +6,8 @@
 // Aucune donnée enregistrée ; rien n'est visible des familles.
 // ═══════════════════════════════════════════════════════════
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { DEFIS, executer, compterCartes, premiereCarteFautive, type Carte, type Defi, type Dir, type Niveau, type Etat } from "../../lib/motipyJeu";
-import CarteMotipy, { PieceColibri, PieceCarbet, PieceTronc, PieceFruit } from "./CarteMotipy";
+import { DEFIS, executer, compterCartes, premiereCarteFautive, etoiles, type Carte, type Defi, type Dir, type Niveau, type Etat } from "../../lib/motipyJeu";
+import CarteMotipy, { PieceColibri, PieceCarbet, PieceTronc, PieceFruit, PieceEau, PieceAnimal } from "./CarteMotipy";
 import { carteDe, CARTES } from "./cartesSerie1";
 import GalerieCartes from "./GalerieCartes";
 
@@ -30,6 +30,10 @@ function rendreCarte(c: Carte): string {
     case "demi_tour": return "↶";
     case "si_fruit": return `si fruit : ${c.alors.map(rendreCarte).join(" ")}`;
     case "jusqu_arrivee": return `jusqu'au carbet (${c.corps.map(rendreCarte).join(" ")})`;
+    case "sauter": return "saute";
+    case "attendre": return "attends";
+    case "si_animal": return `si animal : ${c.alors.map(rendreCarte).join(" ")} sinon ${c.sinon.map(rendreCarte).join(" ")}`;
+    case "si_eau": return `si crique : ${c.alors.map(rendreCarte).join(" ")} sinon ${c.sinon.map(rendreCarte).join(" ")}`;
   }
 }
 
@@ -48,7 +52,7 @@ export default function JeuCartes() {
   const [prog, setProg] = useState<Carte[]>([]);
   const [boucle, setBoucle] = useState<{ n: number; corps: Carte[] } | null>(null);
   const [anim, setAnim] = useState<Etat | null>(null);
-  const [resultat, setResultat] = useState<{ statut: string; message: string } | null>(null);
+  const [resultat, setResultat] = useState<{ statut: string; message: string; etoiles?: number } | null>(null);
   const [aRemplacer, setARemplacer] = useState<number | null>(null);
   const minuteur = useRef<any>(null);
 
@@ -68,12 +72,14 @@ export default function JeuCartes() {
     if (boucle) fermerBoucle();
     const programme = boucle && boucle.corps.length ? [...prog, (boucle.n === 0 ? { t: "jusqu_arrivee", corps: boucle.corps } : { t: "repeter", n: boucle.n, corps: boucle.corps }) as Carte] : prog;
     const r = executer(defi, programme); let i = 0; setResultat(null); clearInterval(minuteur.current);
-    minuteur.current = setInterval(() => { setAnim(r.trace[i]); i++; if (i >= r.trace.length) { clearInterval(minuteur.current); setResultat({ statut: r.statut, message: r.message }); } }, 420);
+    minuteur.current = setInterval(() => { setAnim(r.trace[i]); i++; if (i >= r.trace.length) { clearInterval(minuteur.current); setResultat({ statut: r.statut, message: r.message, etoiles: etoiles(defi, programme) }); } }, 420);
   };
   const etat = anim || { pos: defi.depart, dir: defi.dir, fruits: [], pas: 0 };
   const cle = (x: number, y: number) => `${x},${y}`;
   const obst = new Set((defi.obstacles || []).map(p => cle(p.x, p.y)));
   const fruits = new Set((defi.fruits || []).map(p => cle(p.x, p.y)));
+  const eauCases = new Set((defi.eau || []).map(p => cle(p.x, p.y)));
+  const animalIci = (x: number, y: number) => (defi.animaux || []).find(a => a.pos.x === x && a.pos.y === y && etat.pas < a.part);
   const cellule = Math.min(64, Math.floor(320 / Math.max(defi.taille.l, defi.taille.h)));
 
   const onglets = <div role="tablist" style={{ display: "flex", gap: 6, marginBottom: 10 }}>
@@ -98,8 +104,8 @@ export default function JeuCartes() {
         {Array.from({ length: defi.taille.h }).flatMap((_, y) => Array.from({ length: defi.taille.l }).map((__, x) => {
           const ici = etat.pos.x === x && etat.pos.y === y; const k = cle(x, y);
           const fruitPris = etat.fruits.includes(k);
-          return <div key={k} data-case={k} style={{ width: cellule, height: cellule, borderRadius: 10, background: obst.has(k) ? "rgba(120,72,30,0.55)" : "rgba(34,197,94,0.14)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: cellule * 0.5, position: "relative" }}>
-            {obst.has(k) ? <PieceTronc taille={cellule - 8} /> : ici ? <span data-colibri style={{ display: "inline-block", transform: defi.niveau === "CP" ? `rotate(${ROT[etat.dir]}deg)` : undefined, transition: "transform .2s" }}><PieceColibri taille={cellule - 6} /></span>
+          return <div key={k} data-case={k} style={{ width: cellule, height: cellule, borderRadius: 10, background: obst.has(k) ? "rgba(120,72,30,0.55)" : eauCases.has(k) ? "rgba(95,179,224,0.35)" : "rgba(34,197,94,0.14)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: cellule * 0.5, position: "relative" }}>
+            {obst.has(k) ? <PieceTronc taille={cellule - 8} /> : eauCases.has(k) ? <PieceEau taille={cellule - 4} /> : animalIci(x, y) && !ici ? <PieceAnimal taille={cellule - 8} nom={animalIci(x, y)!.nom} /> : ici ? <span data-colibri style={{ display: "inline-block", transform: defi.niveau === "CP" ? `rotate(${ROT[etat.dir]}deg)` : undefined, transition: "transform .2s" }}><PieceColibri taille={cellule - 6} /></span>
               : defi.arrivee.x === x && defi.arrivee.y === y ? <PieceCarbet taille={cellule - 8} /> : fruits.has(k) && !fruitPris ? <PieceFruit taille={cellule - 14} /> : ""}
           </div>;
         }))}
@@ -124,6 +130,10 @@ export default function JeuCartes() {
         {defi.cartes.includes("reculer") && <button aria-label="Reculer" style={gros} onClick={() => ajouter({ t: "reculer" })}>{mini({ t: "reculer" })}</button>}
         {defi.cartes.includes("demi_tour") && <button aria-label="Demi-tour" style={gros} onClick={() => ajouter({ t: "demi_tour" })}>{mini({ t: "demi_tour" })}</button>}
         {defi.cartes.includes("si_fruit") && <button aria-label="Si fruit ramasser" style={{ ...gros, borderColor: "#60a5fa" }} onClick={() => { if (total + 2 > defi.maxCartes) { setResultat({ statut: "trop_long", message: `${defi.maxCartes} cartes au maximum pour ce défi.` }); return; } const c: Carte = { t: "si_fruit", alors: [{ t: "ramasser" }] }; if (boucle) setBoucle({ ...boucle, corps: [...boucle.corps, c] }); else setProg(p => [...p, c]); }}>{mini({ t: "si_fruit", alors: [] })}</button>}
+        {defi.cartes.includes("sauter") && <button aria-label="Sauter la crique" style={gros} onClick={() => ajouter({ t: "sauter" })}>{mini({ t: "sauter" })}</button>}
+        {defi.cartes.includes("attendre") && <button aria-label="Attendre" style={gros} onClick={() => ajouter({ t: "attendre" })}>{mini({ t: "attendre" })}</button>}
+        {defi.cartes.includes("si_animal") && <button aria-label="Si un animal attendre sinon avancer" style={{ ...gros, borderColor: "#60a5fa" }} onClick={() => { if (total + 3 > defi.maxCartes) { setResultat({ statut: "trop_long", message: `${defi.maxCartes} cartes au maximum pour ce défi.` }); return; } const c: Carte = { t: "si_animal", alors: [{ t: "attendre" }], sinon: [{ t: "avancer" }] }; if (boucle) setBoucle({ ...boucle, corps: [...boucle.corps, c] }); else setProg(p => [...p, c]); }}>{mini({ t: "si_animal", alors: [], sinon: [] })}</button>}
+        {defi.cartes.includes("si_eau") && <button aria-label="Si la crique sauter sinon avancer" style={{ ...gros, borderColor: "#60a5fa" }} onClick={() => { if (total + 3 > defi.maxCartes) { setResultat({ statut: "trop_long", message: `${defi.maxCartes} cartes au maximum pour ce défi.` }); return; } const c: Carte = { t: "si_eau", alors: [{ t: "sauter" }], sinon: [{ t: "avancer" }] }; if (boucle) setBoucle({ ...boucle, corps: [...boucle.corps, c] }); else setProg(p => [...p, c]); }}>{mini({ t: "si_eau", alors: [], sinon: [] })}</button>}
         {defi.cartes.includes("jusqu_arrivee") && !boucle && aRemplacer === null && <button aria-label="Répéter jusqu'au carbet" style={{ ...gros, borderColor: "#a855f7" }} onClick={() => { if (total + 1 > defi.maxCartes) return; setBoucle({ n: 0, corps: [] }); }}>{mini({ t: "jusqu_arrivee", corps: [] })}</button>}
       </div>
 
@@ -132,7 +142,7 @@ export default function JeuCartes() {
         <button style={{ ...gros, fontSize: 15 }} onClick={() => choisir(defi)}>Recommencer</button>
         {defi.debogage && <button style={{ ...gros, fontSize: 13 }} onClick={() => { const i = premiereCarteFautive(defi, prog); setResultat({ statut: "aide", message: i === null ? "Le programme fonctionne." : `Indice pour l'adulte : regardez la carte n° ${i + 1}.` }); }}>Indice</button>}
       </div>
-      {resultat && <div role="status" style={{ marginTop: 12, padding: 12, borderRadius: 12, fontSize: 16, background: resultat.statut === "reussi" ? "rgba(34,197,94,0.2)" : "rgba(245,158,11,0.15)", color: resultat.statut === "reussi" ? "#4ade80" : V.texte }}>{resultat.statut === "reussi" ? "🏆 " : ""}{resultat.message}</div>}
+      {resultat && <div role="status" style={{ marginTop: 12, padding: 12, borderRadius: 12, fontSize: 16, background: resultat.statut === "reussi" ? "rgba(34,197,94,0.2)" : "rgba(245,158,11,0.15)", color: resultat.statut === "reussi" ? "#4ade80" : V.texte }}>{resultat.statut === "reussi" && resultat.etoiles ? <span data-etoiles={resultat.etoiles} aria-label={`${resultat.etoiles} étoiles sur 3`} style={{ display: "inline-flex", gap: 3, marginRight: 8, verticalAlign: "middle" }}>{[1, 2, 3].map(i => <svg key={i} width="20" height="20" viewBox="0 0 24 24"><path d="M12 2.5l2.9 6 6.6.8-4.9 4.5 1.3 6.5L12 17l-5.9 3.3 1.3-6.5L2.5 9.3l6.6-.8z" fill={i <= resultat.etoiles! ? "#f5c542" : "none"} stroke="#f5c542" strokeWidth="1.5" /></svg>)}</span> : null}{resultat.message}{resultat.statut === "reussi" && resultat.etoiles === 2 ? " Essaie avec moins de cartes pour la troisième étoile." : ""}</div>}
     </div>
   );
 }

@@ -26,3 +26,23 @@
 - Compteur en 6 étapes : créées 18, illustrées 18, intégrées 18, testées 18, **validées 0**, **publiées 0**. Ces deux dernières ne bougent que sur décision de la fondatrice.
 - Tableau de bord Mo Ti-Péyi : la tuile « 0/960 » compte désormais les cartes du jeu. Les fiches en base sont affichées à part.
 - Tests : moteur 31/31, cartes 18/18, catalogue 12/12, simulateur t_jeu_cartes 22/22. Planche A4 : 2 recto + 2 verso.
+
+## 15/12/2026 (nuit) — Mo Ti-Péyi série 3 (branche, non déployée)
+- **Moteur** (`src/lib/motipyJeu.ts`) :
+  - crique (cases `eau`) : marcher dedans fait échouer, il faut sauter ;
+  - animaux de passage (`animaux`, qui partent au bout d'un temps donné) ;
+  - nouvelles cartes `sauter`, `attendre`, `si_animal`, `si_eau` ;
+  - étoiles (3 si programme « parfait », sinon 2, 0 si échec) ;
+  - 3 missions avec badge ;
+  - solveur étendu (le temps fait partie de l'état quand il y a des animaux).
+- **Correction d'un défaut existant** : dans la boucle « jusqu'au carbet », l'erreur réelle (obstacle, animal) était remplacée par « la boucle ne fait pas avancer ». Test 39 ajouté.
+- **Défis** cp-7 à cp-10 (brouillons) : saut de la crique, agouti, tortues, deux criques. Chacun exige sa nouvelle carte, ce qui est prouvé par le solveur.
+- **Cartes** S3-DEP-01, S3-ACT-01, S3-CON-01, S3-CON-02, illustrées en vectoriel : saut, sablier, empreinte, goutte.
+  - Total : **22/960** créées, illustrées, intégrées et testées ; 0 validée ; 0 publiée.
+- **Plateau** : crique, agouti et tortue dessinés (originaux, sans émoji).
+- **Tests** : moteur 46/46 ; cartes 18/18 ; simulateur iPhone 13 t_jeu_cartes 25/25 ; tsc 0.
+- **Captures** : `docs/jeux/captures/motipy_serie1/jeu_cp_serie3_*.png`.
+- **Reste** :
+  - cartes physiques Événements et Récompenses ;
+  - validation éditoriale et graphique ;
+  - les cartes restent en aperçu privé.
