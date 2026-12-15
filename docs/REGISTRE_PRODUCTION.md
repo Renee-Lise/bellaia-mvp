@@ -798,3 +798,29 @@ Branche `claude/session-sdcuy0`. Aucune migration, aucun déploiement, aucune d�
 **Anciens tests** : t_jeu_cartes ouvrait l'ancien bouton « 📚 Éditions », supprimé par la navigation Signature. Il est corrigé ; ce n'était pas une régression du jeu.
 
 **Toujours en attente** : 0175 (notifications V2 et consentements), GO spécifique requis ; recette iPhone par la fondatrice ; preuve réelle de la route `/api/admin/clients` dans les journaux Vercel après ouverture d'un document Audélise.
+
+## 15/12/2026 — Lot P1-C DÉPLOYÉ (GO « code uniquement ») ; 0175 NON appliquée (approbation refusée à l'exécution)
+**Lot P1-C** : `main` 5ba4ceb (fiche `docs/deploiement/LOT_P1C_FICHE_VOIX_CARTES.md`). Le retour arrière se fait vers `dpl_CELayD7vvEKMto3wqWfs7gZ8D9kQ` (07beacf).
+- Contenu :
+  - fiche cliente 360° (actions en attente, message préparé, commande en brouillon, rendez-vous) ;
+  - confirmation explicite avant toute création de rendez-vous ;
+  - commandes vocales intermodules ;
+  - brief : relances clientes ;
+  - les trois anciennes anomalies ;
+  - cartes Mo Ti-Péyi série 1 (jeu réservé à la fondatrice).
+- Paquet :
+  - TypeScript 0 et 18 suites unitaires vertes ;
+  - simulateur iPhone 13 : t_crm_360 27/27, t_voix_fiche 14/14, t_jeu_cartes 19/19, t_documents_clients 17/17, t_factures_import 21/21, t_signature 23/23, t_voix 21/21.
+- Après déploiement : `/api/version` = **5ba4ceb** et page d'accueil 200 ; 0 erreur d'exécution sur 15 min.
+- Aucun message n'est envoyé automatiquement. Validé sur iPhone physique : **non** (recette par la fondatrice).
+
+**0175 (GO conditionnel)**
+- Complétée avant application :
+  - `nature` service ou commerciale (les notifications existantes restent « service ») ;
+  - garde en base sur les communications commerciales : consentement par canal et finalité, vérifié à la création et à l'envoi, retrait immédiat.
+- Essais :
+  - bellaia-test **32/32** (essai annulé) : accès, cycle de vie, isolation, préférences privées, journal en ajout seul, aucun consentement déduit, retour arrière ;
+  - script : `supabase/tests/0175_essai_bellaia_test.sql`.
+- Sauvegarde avant migration : **COMPLET**, run 49551218441 (tag `sauvegarde-2026-12-15-1333-complete`) : 234/234 tables, 26/26 auth, 733/733 objets, 375/375 politiques.
+- **Application en production refusée** au moment de l'approbation de l'outil (13 h 50 environ). Rien n'a été appliqué. Contrôle de la production après le refus : 3 notifications, empreinte identique `8702c0…`, 9 colonnes, aucun registre, aucun déclencheur.
+- Statut : **en attente**. Pas de nouvelle tentative sans demande explicite. La sauvegarde « avant » reste valable tant que la base ne change pas de structure.
