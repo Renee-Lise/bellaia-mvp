@@ -5,7 +5,21 @@
 // serveur (auth) pour CE compte uniquement, jamais dans les résultats de recherche. Aucune écriture, aucune fusion,
 // aucun changement de rôle ou de permission. Journal : noms des champs trouvés seulement (jamais de valeur ni d'identifiant).
 import { NextRequest, NextResponse } from "next/server";
-import { session, service, SANS_CACHE } from "@/lib/pedagoServeur";
+import { createClient, SupabaseClient } from "@supabase/supabase-js";
+
+// Autonome (ne dépend d'aucun lot non déployé) : session vérifiée par Supabase avec le jeton de la personne.
+const SB_URL = process.env.NEXT_PUBLIC_SUPABASE_URL || "", SB_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "", SERVICE = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+const SANS_CACHE = { "Cache-Control": "private, no-store, max-age=0" };
+async function session(req: NextRequest): Promise<{ fondatrice: boolean; sb: SupabaseClient } | NextResponse> {
+  const jeton = (req.headers.get("authorization") || "").replace("Bearer ", "").trim();
+  if (!jeton || !SB_URL || !SB_KEY) return NextResponse.json({ error: "Connexion requise." }, { status: 401, headers: SANS_CACHE });
+  const sb = createClient(SB_URL, SB_KEY, { global: { headers: { Authorization: `Bearer ${jeton}` } }, auth: { persistSession: false } });
+  const { data: { user } } = await sb.auth.getUser();
+  if (!user) return NextResponse.json({ error: "Session expirée : reconnectez-vous." }, { status: 401, headers: SANS_CACHE });
+  const { data: profil } = await sb.from("profiles").select("role").eq("id", user.id).maybeSingle();
+  return { fondatrice: profil?.role === "fondatrice", sb };
+}
+const service = (): SupabaseClient | null => (SB_URL && SERVICE ? createClient(SB_URL, SERVICE, { auth: { persistSession: false } }) : null);
 import { chercherClients, coordonneesDepuis } from "@/modules/admin/coordonneesClient";
 
 export const dynamic = "force-dynamic";
