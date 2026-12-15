@@ -6,7 +6,7 @@ const maintenant = new Date('2026-12-11T11:30:00Z'); // 08:30 à Cayenne
 t('jour de Cayenne', B.jourCayenne(maintenant) === '2026-12-11' && B.jourCayenne(new Date('2026-12-12T02:00:00Z')) === '2026-12-11');
 t('minuit de Cayenne = 03:00 UTC', B.minuitCayenne('2026-12-11').toISOString() === '2026-12-11T03:00:00.000Z');
 const R = B.requetesBrief(maintenant);
-t('13 lectures (dont 6 « nouveautés »), rendez-vous du jour bornés à Cayenne', R.length === 13 && /date_rdv=gte\.2026-12-11T03:00:00\.000Z&date_rdv=lt\.2026-12-12T03:00:00\.000Z/.test(R.find(r => r.id === 'reservations').query));
+t('14 lectures (dont 6 « nouveautés » et les factures à encaisser), rendez-vous du jour bornés à Cayenne', R.length === 14 && /date_rdv=gte\.2026-12-11T03:00:00\.000Z&date_rdv=lt\.2026-12-12T03:00:00\.000Z/.test(R.find(r => r.id === 'reservations').query));
 t('stocks : quantités lues pour la fondatrice seulement (table privée, jeton)', R.find(r => r.id === 'stocks').table === 'stocks');
 const L = {
   reservations: [{ prestation: 'Soin visage', client_nom: 'Cliente A', date_rdv: '2026-12-11T14:00:00Z', statut: 'confirme' }, { prestation: 'Annulé', date_rdv: '2026-12-11T15:00:00Z', statut: 'annule' }],
@@ -86,5 +86,14 @@ t('requête : seuls les statuts ouverts réels (a_faire, en_cours, reporte)', R.
   t('nouveautés : notifications non lues, comptes, devis, paiement en retard (urgent)', nv.elements.length === 4 && /2 notification/.test(nv.elements[0].texte) && /profil\(s\) à compléter/.test(nv.elements[1].texte) && /Mariage/.test(nv.elements[2].texte) && /60,00 €/.test(nv.elements[3].texte) && nv.elements[3].gravite === 'urgent');
   t('nouveautés : table absente signalée, jamais comptée 0', (nv.manquantes || []).includes('candidatures professionnelles') && !nv.elements.some(e => /0 candidature/.test(e.texte)));
 }
+  { const fd = B.composerBrief({ factures_dues: [
+      { type: 'facture', numero: 'FAC-2026-0102', statut: 'valide', total_ttc: 30, date_echeance: '2026-12-01', destinataire: { nom: 'Camille Fictive' } },
+      { type: 'facture', numero: 'FAC-2026-0103', statut: 'envoye', total_ttc: 20, destinataire: { nom: 'camille fictive' } },
+      { type: 'facture_acompte', numero: 'FA-2026-0004', statut: 'valide', total_ttc: 100, destinataire: { nom: 'Élise Martin' } }] }, maintenant);
+    const rel = fd.sections.find(x => x.cle === 'bellaia').elements.filter(e => /Relance de paiement/.test(e.texte));
+    t('relances : regroupées par cliente, échue en tête (urgent), phrase vocale fournie', rel.length === 2 && /Camille Fictive : 2 facture\(s\), 50,00 €, échéance dépassée/.test(rel[0].texte) && rel[0].gravite === 'urgent' && /« prépare un message de relance pour Camille Fictive »/.test(rel[0].texte) && rel[0].page === 'crm_central');
+    const il = B.composerBrief({ factures_dues: null, commandes: [], stocks: [], pieces: [], actions: [] }, maintenant);
+    t('factures à encaisser illisibles : signalé, jamais « rien à relancer »', il.tablesIllisibles.includes('factures à encaisser') && !il.sections.find(x => x.cle === 'bellaia').elements.some(e => /Relance de paiement/.test(e.texte)));
+    t('lecture : factures numérotées non soldées uniquement (ni brouillon, ni payée, ni annulée)', /numero=not\.is\.null&statut=not\.in\.\(paye,annule,brouillon\)/.test(R.find(r => r.id === 'factures_dues').query)); }
 console.log(`brief : ${ok}/${n}`); process.exit(ok === n ? 0 : 1);
 })();
