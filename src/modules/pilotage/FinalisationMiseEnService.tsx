@@ -7,7 +7,7 @@ import { sbSelect } from "../events/eventsAtelierLib";
 import { REQUETE_ACTIONS, vuesCentre, estOuverte } from "../../lib/actionsRequises";
 import {
   PROJETS, LOTS, MIGRATIONS, ETAPES, LIBELLES_ETAPE, CRITERES_ETAPE, LIBELLES_POLE, LIBELLES_STATUT,
-  etapesAtteintes, incoherences, statut, avancement, etapeSuivante, synthese, etatMigrations, autorisationsManquantes,
+  etapesAtteintes, incoherences, statut, avancement, etapeSuivante, synthese, etatMigrations, autorisationsManquantes, vueSynthese, MAJ_REGISTRE,
   type Version, type Statut,
 } from "./registreFinalisation";
 
@@ -29,6 +29,19 @@ export default function FinalisationMiseEnService({ onPage, actionsInitiales }: 
   const [version, setVersion] = useState<Version | "toutes">("V1");
   const [filtre, setFiltre] = useState<Statut | "tous">("tous");
   const [ouvert, setOuvert] = useState<string | null>(null);
+  const [servie, setServie] = useState<string | null>(null);
+  useEffect(() => { fetch("/api/version", { cache: "no-store" }).then(r => (r.ok ? r.json() : null)).then(v => setServie(v?.version || null)).catch(() => setServie(null)); }, []);
+  const vs = useMemo(() => vueSynthese(), []);
+  /** Lien direct : ouvre le module s'il existe, sinon la fiche du projet dans ce tableau. */
+  const allerProjet = (id: string) => {
+    const p = PROJETS.find(x => x.id === id);
+    if (p?.page && onPage) { onPage(p.page); return; }
+    setVersion("toutes"); setFiltre("tous"); setOuvert(id);
+    setTimeout(() => { try { document.querySelector(`[data-testid="fin-projet-${id}"]`)?.scrollIntoView({ behavior: "smooth", block: "start" }); } catch { /* sans défilement */ } }, 50);
+  };
+  const lien = (p: { id: string; nom: string }, suffixe?: string) => (
+    <li key={p.id} style={{ marginTop: 4 }}><button onClick={() => allerProjet(p.id)} data-testid={`fin-lien-${p.id}`} style={{ all: "unset", cursor: "pointer", color: C.or, textDecoration: "underline", minHeight: 32 }}>{p.nom}</button>{suffixe ? <span style={{ color: C.doux }}> · {suffixe}</span> : null}</li>
+  );
 
   useEffect(() => {
     if (actionsInitiales) return;
@@ -51,6 +64,23 @@ export default function FinalisationMiseEnService({ onPage, actionsInitiales }: 
       <div style={{ color: C.doux, fontSize: 13 }}>Pilotage · Bellaïa</div>
       <h1 style={{ margin: "4px 0 6px", font: "500 26px Georgia, serif" }}>Finalisation et mise en service</h1>
       <p style={{ margin: 0, color: C.doux }}>L'avancement compte les étapes <b>prouvées</b>, dans l'ordre, sur 6. Aucun pourcentage. Une preuve isolée est signalée, jamais comptée.</p>
+
+      <div style={{ color: C.doux, fontSize: 13, marginTop: 6 }} data-testid="fin-maj">Registre mis à jour le {MAJ_REGISTRE} · version servie : {servie || "non lue"}</div>
+
+      <section style={carte} data-testid="fin-en-bref">
+        <h2 style={h2}>En bref</h2>
+        <details open><summary style={{ cursor: "pointer", minHeight: 32 }}><b>Terminé</b> : {vs.termines.length} projet{vs.termines.length > 1 ? "s" : ""} aux 6 étapes · <b>{vs.enService.length}</b> en service (vérifiés en production)</summary>
+          <ul style={{ margin: "4px 0", paddingLeft: 18 }}>{vs.enService.map(p => lien(p, avancement(p)))}</ul></details>
+        <details><summary style={{ cursor: "pointer", minHeight: 32 }}><b>Reste à terminer</b> : {vs.resteATerminer.length} projets</summary>
+          <ul style={{ margin: "4px 0", paddingLeft: 18 }}>{vs.resteATerminer.map(p => lien(p, `${p.version} · ${avancement(p)}`))}</ul></details>
+        <details open><summary style={{ cursor: "pointer", minHeight: 32 }}><b>Prêt à déployer</b> (testé, non déployé) : {vs.pretsADeployer.length}</summary>
+          <ul style={{ margin: "4px 0", paddingLeft: 18 }} data-testid="fin-prets">{vs.pretsADeployer.map(p => lien(p, p.lot ? `lot ${p.lot}` : undefined))}</ul></details>
+        <details open><summary style={{ cursor: "pointer", minHeight: 32 }}><b>Blocages</b> : {vs.blocages.length}</summary>
+          <ul style={{ margin: "4px 0", paddingLeft: 18 }} data-testid="fin-blocages">{vs.blocages.map(p => lien(p, p.blocage))}</ul></details>
+        <div style={{ marginTop: 6 }}><b>Mes décisions en attente</b> : {decisions ? decisions.length : lecture.etat === "chargement" ? "lecture…" : "non lues (centre injoignable)"} · {autorisations.length} autorisation{autorisations.length > 1 ? "s" : ""} de mise en service</div>
+        <div style={{ marginTop: 6 }} data-testid="fin-prochaines"><b>Prochaines livraisons</b> : {vs.prochainesLivraisons.map(l => `${l.id} ${l.nom}`).join(" · ")}</div>
+        <div style={{ marginTop: 6 }} data-testid="fin-commercialisables"><b>Commercialisable</b> : {vs.commercialisables.length ? vs.commercialisables.map(p => p.nom).join(", ") : "aucune fonctionnalité à ce jour (critère : parcours payant confirmé de bout en bout et votre accord écrit)"}</div>
+      </section>
 
       <section style={carte} data-testid="fin-synthese">
         <h2 style={h2}>Où en est Bellaïa</h2>

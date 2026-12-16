@@ -30,9 +30,9 @@ const fichiers = fs.readdirSync(path.join(racine, 'supabase/migrations')).filter
 const reg = new Set(R.MIGRATIONS.map(m => m.num));
 t('16 chaque migration préparée existe dans le dépôt (sauf privée)', R.MIGRATIONS.filter(m => m.etat === 'preparee').every(m => fichiers.includes(m.num)));
 t('17 chaque migration du dépôt ≥ 0125 est dans le registre', fichiers.filter(f => f >= '0125').every(f => reg.has(f)));
-t('18 0178 préparée, non appliquée ; 0176 et 0177 appliquées', R.MIGRATIONS.find(m => m.num === '0178').etat === 'preparee' && ['0176', '0177'].every(x => R.MIGRATIONS.find(m => m.num === x).etat === 'appliquee'));
+t('18 0176, 0177 et 0178 appliquées (mesure du 16/12) ; 0172 non appliquée', R.MIGRATIONS.find(m => m.num === '0172').etat === 'preparee' && ['0176', '0177', '0178'].every(x => R.MIGRATIONS.find(m => m.num === x).etat === 'appliquee'));
 t('19 chaque migration en attente a un retour arrière dans le dépôt (sauf retour privé déclaré)', R.MIGRATIONS.filter(m => m.etat === 'preparee' && !m.retourPrive).every(m => fs.readdirSync(path.join(racine, 'supabase/migrations/rollback')).some(f => f.startsWith(m.num + '_'))));
-t('20 lots : chaque migration de lot est en attente et rattachée à ce lot', R.LOTS.every(l => l.migrations.every(x => { const m = R.MIGRATIONS.find(y => y.num === x); return m && m.etat !== 'appliquee' && m.lot === l.id; })));
+t('20 lots : chaque migration de lot est en attente et rattachée à ce lot', R.LOTS.filter(l => !l.livre).every(l => l.migrations.every(x => { const m = R.MIGRATIONS.find(y => y.num === x); return m && m.etat !== 'appliquee' && m.lot === l.id; })));
 t('21 chaque migration en attente appartient à un lot existant', R.MIGRATIONS.filter(m => m.etat !== 'appliquee').every(m => R.LOTS.some(l => l.id === m.lot && l.migrations.includes(m.num))));
 t('22 projets : lot référencé existant ou lot déjà déployé (B1)', R.PROJETS.every(p => !p.lot || p.lot === 'B1' || R.LOTS.some(l => l.id === p.lot)));
 
@@ -42,9 +42,9 @@ const pages = R.PROJETS.filter(p => p.page).map(p => p.page);
 t('23 chaque page ouverte existe dans l\'application', pages.every(pg => new RegExp(`\\b${pg}:\\s*<|["']${pg}["']`).test(app)));
 
 // Décisions : aucune copie du centre des actions
-const auts = R.autorisationsManquantes(R.PROJETS, R.LOTS, [{ cle: 'go_0178', titre: 'GO 0178', statut: 'a_faire' }]);
+const auts = R.autorisationsManquantes(R.PROJETS, R.LOTS, [{ cle: 'go_c1', titre: 'GO lot C1', statut: 'a_faire' }]);
 t('24 autorisations dédoublonnées', new Set(auts.map(a => a.texte.toLowerCase())).size === auts.length);
-t('25 autorisation reliée à une action ouverte = « suivie dans le centre »', auts.find(a => a.texte === 'GO 0178').suiviCentre === true && auts.find(a => a.texte === 'GO 0172 + code E1').suiviCentre === false);
+t('25 autorisation reliée à une action ouverte = « suivie dans le centre »', auts.find(a => a.texte === 'GO 0140 et 0149').suiviCentre === true && auts.find(a => a.texte === 'GO 0172 + code E1').suiviCentre === false);
 
 // Inventaire généré
 const md = R.inventaireMarkdown('16/12/2026');
@@ -54,4 +54,12 @@ const surDisque = path.join(racine, 'docs/pilotage/INVENTAIRE_FINALISATION.md');
 t('28 inventaire sur disque à jour avec le registre', fs.existsSync(surDisque) && fs.readFileSync(surDisque, 'utf8') === R.inventaireMarkdown('16/12/2026'));
 t('29 aucun pourcentage dans l\'écran', !/%/.test(fs.readFileSync(path.join(racine, 'src/modules/pilotage/FinalisationMiseEnService.tsx'), 'utf8').replace(/\d+%\s*(?:auto|,)|"100%"|width:\s*"100%"/g, '')));
 
+// Synthèse « en bref »
+const vs = R.vueSynthese();
+t('30 synthèse : rien de commercialisable sans les 6 étapes', vs.commercialisables.length === 0);
+t('31 synthèse : prêts à déployer = testés non déployés', vs.pretsADeployer.every(p => R.etapesAtteintes(p) === 2) && vs.pretsADeployer.length > 0);
+t('32 synthèse : blocages = projets avec un blocage écrit', vs.blocages.length > 0 && vs.blocages.every(p => p.blocage.trim().length > 5));
+t('33 synthèse : prochaines livraisons non livrées, M2 livré', vs.prochainesLivraisons.every(l => !l.livre) && vs.livres.some(l => l.id === 'M2'));
+t('34 synthèse : terminé + reste = total', vs.termines.length + vs.resteATerminer.length === R.PROJETS.length);
+t('35 date de mise à jour du registre affichée', /^\d{2}\/\d{2}\/\d{4}$/.test(R.MAJ_REGISTRE) && md.includes('## En bref'));
 console.log(`${ok}/${n}`); process.exit(ok === n ? 0 : 1);

@@ -41,15 +41,19 @@ export type Projet = {
   preuves: Partial<Record<Etape, string>>;
   lot?: string; migrations?: string[]; commits?: string[]; dependances?: string[]; tests?: string;
   anomalies?: string[]; accordees?: string[]; manquantes?: string[]; prochaine: string; page?: string;
+  /** blocage réel (hors simple GO) : tiers, validation, contenu à livrer */
+  blocage?: string;
 };
 
 export type EtatMigration = "appliquee" | "preparee" | "privee" | "a_mesurer";
 export type Migration = { num: string; objet: string; etat: EtatMigration; lot?: string; retourPrive?: boolean };
-export type Lot = { id: string; nom: string; contenu: string; migrations: string[]; etat: string; decision: string; cleAction?: string };
+export type Lot = { id: string; nom: string; contenu: string; migrations: string[]; etat: string; decision: string; cleAction?: string; livre?: string };
+/** Date de la dernière mise à jour du registre (à actualiser après chaque intervention, migration ou livraison). */
+export const MAJ_REGISTRE = "16/12/2026";
 
 // ── Migrations : état mesuré en production le 16/12/2026 (marqueurs de structure, lecture seule) ──
 export const MIGRATIONS: Migration[] = [
-  ...["0125", "0126", "0127", "0128", "0129", "0134", "0134a", "0155", "0157", "0159", "0162", "0163", "0164", "0166", "0167", "0168", "0169", "0170", "0171", "0173", "0174", "0175", "0176", "0177"]
+  ...["0125", "0126", "0127", "0128", "0129", "0134", "0134a", "0155", "0157", "0159", "0162", "0163", "0164", "0166", "0167", "0168", "0169", "0170", "0171", "0173", "0174", "0175", "0176", "0177", "0178"]
     .map(num => ({ num, objet: "", etat: "appliquee" as EtatMigration })),
   { num: "0130", objet: "Éditions pédagogiques (texte créole des scènes)", etat: "preparee", lot: "E3" },
   { num: "0131", objet: "Agenda : disponibilités et réservations", etat: "preparee", lot: "C1" },
@@ -63,7 +67,7 @@ export const MIGRATIONS: Migration[] = [
   { num: "0140", objet: "Tables notifications, journaux de paiement, précomptabilité", etat: "preparee", lot: "C1" },
   { num: "0141", objet: "BSH Secret Agenda : continuité, studio", etat: "preparee", lot: "B3" },
   { num: "0142", objet: "Sécurité (fichier privé)", etat: "privee", lot: "S1" },
-  { num: "0143", objet: "Bella'Food : offre du jour", etat: "preparee", lot: "C1" },
+  { num: "0143", objet: "Bella'Food : offre du jour (À RÉVISER : antérieure à 0164, viderait le catalogue public)", etat: "preparee", lot: "C1" },
   { num: "0144", objet: "BSH Private Club, nominations", etat: "preparee", lot: "B3" },
   { num: "0145", objet: "Répertoire central", etat: "preparee", lot: "Q1" },
   { num: "0146", objet: "Missions cloisonnées par pôle", etat: "preparee", lot: "Q1" },
@@ -79,23 +83,22 @@ export const MIGRATIONS: Migration[] = [
   { num: "0161", objet: "Fidélité (Loyalty)", etat: "preparee", lot: "C2" },
   { num: "0165", objet: "Caisse", etat: "preparee", lot: "C2" },
   { num: "0172", objet: "Cahiers pédagogiques GS-CP", etat: "preparee", lot: "E1" },
-  { num: "0178", objet: "Verrou des écritures pendant une maintenance", etat: "preparee", lot: "M2" },
 ];
 
 // ── Lots cohérents (jamais toute la branche d'un coup) ──
 export const LOTS: Lot[] = [
-  { id: "M2", nom: "Verrou de maintenance en base", contenu: "0178 (interrupteur désactivé) ; puis bouton « Verrouiller aussi la base » dans le panneau", migrations: ["0178"], etat: "Testé (bellaia-test 24/24, copie réelle OK)", decision: "GO 0178 demandé (fiche MIGRATION_0178_FICHE.md)", cleAction: "go_0178" },
-  { id: "P1", nom: "Tableau Finalisation et mise en service", contenu: "Ce registre, l'écran Pilotage → Bellaïa, l'inventaire généré", migrations: [], etat: "Testé (unitaires, simulateur)", decision: "GO code demandé" },
+  { id: "M2", nom: "Verrou de maintenance en base", contenu: "0178 (interrupteur désactivé) ; ensuite bouton « Verrouiller aussi la base » dans le panneau", migrations: [], etat: "0178 appliquée le 16/12, interrupteur désactivé", decision: "Activation : seulement sur autorisation spécifique d'une maintenance", livre: "16/12/2026 (0178)" },
+  { id: "P1", nom: "Tableau Finalisation et mise en service", contenu: "Ce registre, l'écran Pilotage → Bellaïa, la synthèse, l'inventaire généré", migrations: [], etat: "Testé (unitaires, simulateur)", decision: "GO accordé le 16/12" },
+  { id: "C1", nom: "Commerce V1 : réservations, paiements, demandes", contenu: "Tables de paiement et notifications, SumUp par entreprise, disponibilités, offre du jour, demandes clients", migrations: ["0140", "0149", "0131", "0143", "0139"], etat: "En préparation : fiches et essais (0143 à réviser ; 0149 dépend de 0136 et 0147)", decision: "GO par migration ; application SumUp à enregistrer", cleAction: "go_c1" },
   { id: "E1", nom: "Cahier GS-CP", contenu: "Écrans fondatrice / famille / enfant, routes serveur, corrigés réservés aux adultes", migrations: ["0172"], etat: "Testé (bellaia-test : 117 fiches)", decision: "GO 0172 + code en attente depuis le 14/12", cleAction: "go_0172" },
-  { id: "E2", nom: "Mo Ti-Péyi série 3", contenu: "Cartes série 3, jeu de cartes, catalogue des jeux", migrations: [], etat: "Testé (unitaires)", decision: "GO code à demander" },
   { id: "O1", nom: "Bellaïa One phase 2", contenu: "Accueil intelligent, 4 verbes, 3 modes, recherche universelle (aperçu privé → accueil)", migrations: [], etat: "Testé (aperçu /apercu/one)", decision: "Validation de l'aperçu par la fondatrice, puis GO code" },
-  { id: "C1", nom: "Commerce V1 : réservations, paiements, demandes", contenu: "Tables de paiement et notifications, SumUp par entreprise, disponibilités, offre du jour, demandes clients", migrations: ["0140", "0149", "0131", "0143", "0139"], etat: "Testé (bases jetables)", decision: "GO par migration ; application SumUp à enregistrer" },
-  { id: "C2", nom: "Commerce V1 : boutique, caisse, fidélité", contenu: "Boutique numérique, caisse, fidélité", migrations: ["0148", "0165", "0161"], etat: "Testé", decision: "GO par migration ; caisse : réponse fiscale attendue" },
   { id: "S1", nom: "Sécurité restante", contenu: "Messagerie, droits par permission, fonctions durcies, correctif privé", migrations: ["0142", "0133", "0138", "0156"], etat: "Testé (chaîne complète)", decision: "GO par migration" },
+  { id: "C2", nom: "Commerce V1 : boutique, caisse, fidélité", contenu: "Boutique numérique, caisse, fidélité", migrations: ["0148", "0165", "0161"], etat: "Testé", decision: "GO par migration ; caisse : réponse fiscale attendue" },
   { id: "Q1", nom: "Équipe et missions", contenu: "Candidatures, suspensions, missions, répertoire, fonctions par pôle, centre de missions", migrations: ["0135", "0136", "0137", "0146", "0145", "0147", "0150"], etat: "Testé (chaîne complète)", decision: "GO par migration, dans l'ordre du plan" },
   { id: "B3", nom: "BSH : agenda, club, hôtes, arbitrages", contenu: "Secret Agenda continuité, Private Club, documents des hôtes, arbitrages adultes", migrations: ["0141", "0144", "0132", "0152"], etat: "Testé", decision: "GO par migration" },
   { id: "E3", nom: "Éditions : créole, Voice Studio serveur", contenu: "Texte créole des scènes, enregistrement des sessions vocales", migrations: ["0130", "0158"], etat: "Testé", decision: "GO par migration" },
   { id: "V1", nom: "Vil'Dor : atelier entreprise", contenu: "Ingrédients, recettes, achats, coûts, lots", migrations: ["0151", "0153"], etat: "Testé", decision: "GO ; dépend de Q1 (0136, 0147)" },
+  { id: "E2", nom: "Mo Ti-Péyi série 3", contenu: "Cartes série 3, jeu de cartes, catalogue des jeux", migrations: [], etat: "Testé (unitaires)", decision: "GO code à demander" },
 ];
 
 const P = (p: Projet) => p;
@@ -109,11 +112,11 @@ export const PROJETS: Projet[] = [
     preuves: { developpe: "middleware, panneau, page de maintenance, connexion de secours", teste: "unitaires 50/50 ; simulateur 64/64", deploye: "main 3ccfad5 (16/12), 0177 appliquée", verifie_prod: "/api/disponibilite/etat = inactif ; 14/14 comptes identifiés ; 0 erreur" },
     anomalies: ["Contrôle serveur inactif par choix (variable non définie) : activation seulement sur autorisation"], accordees: ["GO 0177 et code du lot B1 (maintenance inactive)"], manquantes: ["Autorisation d'activer une maintenance réelle"], prochaine: "Recette iPhone du panneau (Compte → Administration)", page: "disponibilite" }),
   P({ id: "verrou_base", nom: "Verrou des écritures en base (maintenance)", pole: "COMMUN", version: "V1", objectif: "Refuser en base les écritures navigateur d'une fonctionnalité fermée, y compris pour un compte à plusieurs rôles", lot: "M2", migrations: ["0178"], commits: ["0e84cf2"], tests: "bellaia-test 24/24 ; copie réelle (run 49773007611)",
-    preuves: { developpe: "0178 + retour arrière", teste: "bellaia-test 24/24 ; répétition sur copie de production : appliquée 2 fois, retour identique" },
-    manquantes: ["GO 0178"], prochaine: "GO de la fondatrice, puis application avec sauvegardes avant/après" }),
-  P({ id: "illustrations", nom: "Bibliothèque d'illustrations", pole: "EDITIONS", version: "V1", objectif: "Images validées, versions, droits (dont ChatGPT « sous réserve »), séparation adulte/jeunesse", lot: "B1", migrations: ["0176"], tests: "34/34",
-    preuves: { developpe: "règles, écran, données", teste: "unitaires 34/34 ; simulateur", deploye: "main 3ccfad5, 0176 appliquée", verifie_prod: "contrôle fonctionnel 4/4 annulé ; compartiment privé ; anonyme bloqué" },
-    anomalies: ["Registre vide en production (0 fiche mesurée le 16/12)", "Images réalistes ChatGPT pas encore livrées"], accordees: ["GO 0176"], prochaine: "Initialiser le registre (26 fiches) puis importer les images livrées", page: "illustrations" }),
+    preuves: { developpe: "0178 + retour arrière", teste: "bellaia-test 24/24 ; répétition sur copie de production : appliquée 2 fois, retour identique", deploye: "appliquée le 16/12 (GO) après la sauvegarde 2026-12-16-1044 COMPLET", verifie_prod: "empreintes des comptes, rôles, permissions et lignes identiques ; essai annulé 11/11 en production (compte à plusieurs rôles, accès direct, clé de service, fondatrice)" },
+    accordees: ["GO 0178 (interrupteur désactivé)"], manquantes: ["Autorisation d'activer le verrou lors d'une maintenance réelle"], prochaine: "Bouton « Verrouiller aussi la base » dans le panneau (lot de code)", page: "disponibilite" }),
+  P({ id: "illustrations", blocage: "Images réalistes (ChatGPT) pas encore livrées", nom: "Bibliothèque d'illustrations", pole: "EDITIONS", version: "V1", objectif: "Images validées, versions, droits (dont ChatGPT « sous réserve »), séparation adulte/jeunesse", lot: "B1", migrations: ["0176"], tests: "34/34",
+    preuves: { developpe: "règles, écran, données", teste: "unitaires 34/34 ; simulateur", deploye: "main 3ccfad5, 0176 appliquée", verifie_prod: "contrôle fonctionnel 4/4 annulé ; compartiment privé ; anonyme bloqué ; registre initialisé le 16/12 : 26 fiches à produire, 0 validée, 0 publiée" },
+    anomalies: ["Images réalistes ChatGPT pas encore livrées"], accordees: ["GO 0176", "Initialisation des 26 sujets sans publication ni validation (16/12)"], prochaine: "Importer les images livrées (origine, date, consigne, conditions), puis validation graphique par la fondatrice", page: "illustrations" }),
   P({ id: "documents", nom: "Documents, devis, factures, signature", pole: "COMMUN", version: "V1", objectif: "Pièces numérotées, verrou après signature, partage réel du PDF", migrations: ["0155", "0157", "0173", "0174"], tests: "Documents 17/17, factures 21/21, coordonnées 34/34",
     preuves: { developpe: "moteur, générateur, catalogue", teste: "Documents 17/17 ; factures 21/21", deploye: "A2-2, F1–F3, D1 (main 62c5794)", verifie_prod: "0174 : contrôle 8/8 en production" },
     anomalies: ["25 modèles « à compléter »", "Recette iPhone de la version actuelle à refaire"], prochaine: "Recette iPhone : créer un devis, le signer, le partager", page: "documents_bib" }),
@@ -132,20 +135,20 @@ export const PROJETS: Projet[] = [
   P({ id: "pwa", nom: "Application installée sur l'iPhone", pole: "COMMUN", version: "V1", objectif: "Icône sur l'écran d'accueil, connexion conservée", tests: "recette physique du 08/12",
     preuves: { developpe: "manifeste et service worker", teste: "simulateurs iPhone 13 et Pixel 7", deploye: "lot v2", verifie_prod: "servie en production", iphone: "08/12 : installation, connexion conservée, réouverture (fondatrice)" },
     prochaine: "Refaire la recette après chaque lot visible" }),
-  P({ id: "bellaia_one", nom: "Bellaïa One (accueil intelligent)", pole: "COMMUN", version: "V1", objectif: "Créer / Gérer / Organiser / Développer, modes Essentiel/Professionnel/Expert, recherche universelle, reprise de projet", lot: "O1", tests: "t_bellaia_one",
+  P({ id: "bellaia_one", blocage: "Validation de l'aperçu par la fondatrice", nom: "Bellaïa One (accueil intelligent)", pole: "COMMUN", version: "V1", objectif: "Créer / Gérer / Organiser / Développer, modes Essentiel/Professionnel/Expert, recherche universelle, reprise de projet", lot: "O1", tests: "t_bellaia_one",
     preuves: { developpe: "modules/one, aperçu /apercu/one", teste: "unitaires t_bellaia_one ; simulateur (captures)" },
     anomalies: ["Non branché sur l'accueil : aperçu privé seulement"], manquantes: ["Validation de l'aperçu", "GO code O1"], prochaine: "Faire valider l'aperçu, puis préparer le lot O1" }),
   P({ id: "pilotage_finalisation", nom: "Pilotage → Finalisation et mise en service", pole: "COMMUN", version: "V1", objectif: "Un seul tableau : projets, étapes prouvées, migrations, lots, décisions", lot: "P1", tests: "t_pilotage_finalisation",
-    preuves: { developpe: "modules/pilotage", teste: "unitaires et simulateur" }, manquantes: ["GO code P1"], prochaine: "GO code P1", page: "finalisation" }),
-  P({ id: "paiements", nom: "Paiements SumUp par entreprise", pole: "COMMUN", version: "V1", objectif: "Encaisser pour Bella'Studio et Vil'Dor séparément, confirmation serveur", lot: "C1", migrations: ["0140", "0149"],
+    preuves: { developpe: "modules/pilotage", teste: "unitaires et simulateur" }, accordees: ["GO P1 (16/12)"], prochaine: "Mise en production, puis actualisation après chaque livraison", page: "finalisation" }),
+  P({ id: "paiements", blocage: "Application SumUp à enregistrer par la fondatrice ; 0149 dépend de 0136 et 0147", nom: "Paiements SumUp par entreprise", pole: "COMMUN", version: "V1", objectif: "Encaisser pour Bella'Studio et Vil'Dor séparément, confirmation serveur", lot: "C1", migrations: ["0140", "0149"],
     preuves: { developpe: "paiements/, lib/paiementsOrganisation", teste: "règles serveur et routes fermées testées" },
     anomalies: ["Aucun encaissement réel", "Application OAuth SumUp à enregistrer"], manquantes: ["GO 0140 et 0149", "Enregistrement de l'application SumUp (fondatrice)"], prochaine: "Préparer le parcours de paiement de test sur données isolées" }),
-  P({ id: "caisse", nom: "Caisse", pole: "COMMUN", version: "V1", objectif: "Encaisser espèces, carte, chèque ; clôture", lot: "C2", migrations: ["0165"],
+  P({ id: "caisse", blocage: "Réponse fiscale (SIE ou comptable) attendue", nom: "Caisse", pole: "COMMUN", version: "V1", objectif: "Encaisser espèces, carte, chèque ; clôture", lot: "C2", migrations: ["0165"],
     preuves: { developpe: "modules/caisse", teste: "unitaires et simulateur" }, anomalies: ["Masquée en production", "Réponse fiscale (SIE ou comptable) attendue"], manquantes: ["Réponse fiscale", "GO 0165"], prochaine: "Attendre la réponse fiscale" }),
   P({ id: "fidelite", nom: "Fidélité", pole: "COMMUN", version: "V2", objectif: "Programme de fidélité par pôle", lot: "C2", migrations: ["0161"],
     preuves: { developpe: "règles et écran", teste: "bellaia-test (A2-5)" }, manquantes: ["GO 0161"], prochaine: "Recette sur bellaia-test" }),
   // BSH
-  P({ id: "bsh_boutique", nom: "BSH : boutique, panier, commandes, stock", pole: "BSH", version: "V1", objectif: "Parcours inscription → commande confirmée", migrations: ["0148"],
+  P({ id: "bsh_boutique", blocage: "Parcours complet non testé de bout en bout", nom: "BSH : boutique, panier, commandes, stock", pole: "BSH", version: "V1", objectif: "Parcours inscription → commande confirmée", migrations: ["0148"],
     preuves: { developpe: "boutique BSH, panier" }, anomalies: ["Utilisé en production, mais aucune preuve de test du parcours complet enregistrée", "30 produits masqués (réversible)", "Boutique numérique : 0148 non appliquée"], prochaine: "Test de bout en bout du parcours sur bellaia-test" }),
   P({ id: "bsh_edit", nom: "BSH Edit", pole: "BSH", version: "V1", objectif: "Écriture et édition de l'ouvrage", migrations: ["0129"], tests: "production 10/10",
     preuves: { developpe: "17 rubriques", teste: "bellaia-test", deploye: "0129 le 10/12 (GO)", verifie_prod: "test en production 10/10" }, anomalies: ["Recette iPhone de la version déployée à confirmer"], prochaine: "Recette iPhone BSH Edit", page: "bsh" }),
@@ -154,18 +157,18 @@ export const PROJETS: Projet[] = [
   P({ id: "bsh_games", nom: "BSH Secret Games", pole: "BSH", version: "V2", objectif: "Jeux en ligne pour adultes", preuves: { developpe: "8 jeux, 93 cartes" }, anomalies: ["En production sans preuve de test enregistrée"], prochaine: "Enregistrer une suite de tests des tirages" }),
   P({ id: "bsh_world", nom: "BSH World, Secret World, Moovii", pole: "BSH", version: "V2", objectif: "Monde virtuel, collections, multijoueur", preuves: {}, anomalies: ["Phase 1 : maquette seulement", "Multijoueur non opérationnel"], prochaine: "Gel du périmètre : terminer la phase 1 avant toute extension" }),
   // Odyssée
-  P({ id: "odyssee_resa", nom: "Bella'Odyssée : prestations et réservations", pole: "ODYSSEE", version: "V1", objectif: "Parcours inscription → réservation confirmée", lot: "C1", migrations: ["0131"],
+  P({ id: "odyssee_resa", blocage: "Parcours de réservation non vérifié depuis le 25/11", nom: "Bella'Odyssée : prestations et réservations", pole: "ODYSSEE", version: "V1", objectif: "Parcours inscription → réservation confirmée", lot: "C1", migrations: ["0131"],
     preuves: { developpe: "module Odyssée" }, anomalies: ["Fonctionnement non vérifié depuis le 25/11", "0131 (disponibilités) non appliquée"], prochaine: "Test de bout en bout de la réservation sur bellaia-test" }),
   P({ id: "odyssee_jeu", nom: "L'Odyssée guyanaise V7", pole: "ODYSSEE", version: "V2", objectif: "Jeu éducatif", preuves: { developpe: "V7", teste: "simulateur (contrôle parental)", deploye: "A2-1 (11/12)", verifie_prod: "empreinte vérifiée en base" }, prochaine: "Recette iPhone", page: "jeux" }),
   // Food
-  P({ id: "food_commandes", nom: "Bella'Food : catalogue, recettes, commandes, allergènes", pole: "FOOD", version: "V1", objectif: "Parcours inscription → commande confirmée", migrations: ["0125", "0126"],
+  P({ id: "food_commandes", blocage: "Parcours de commande non testé de bout en bout", nom: "Bella'Food : catalogue, recettes, commandes, allergènes", pole: "FOOD", version: "V1", objectif: "Parcours inscription → commande confirmée", migrations: ["0125", "0126"],
     preuves: { developpe: "catalogue, import de recettes, allergènes" }, anomalies: ["Utilisé en production, mais aucune preuve de test du parcours de commande enregistrée"], prochaine: "Test de bout en bout de la commande sur bellaia-test", page: "food" }),
-  P({ id: "food_offre", nom: "Offre du jour", pole: "FOOD", version: "V1", objectif: "Publier l'offre du jour", lot: "C1", migrations: ["0143"], preuves: { developpe: "pilotage, côté client", teste: "base jetable 8/8" }, manquantes: ["GO 0143"], prochaine: "Inclure au lot C1" }),
+  P({ id: "food_offre", blocage: "0143 antérieure à 0164 : à réviser avant tout GO", nom: "Offre du jour", pole: "FOOD", version: "V1", objectif: "Publier l'offre du jour", lot: "C1", migrations: ["0143"], preuves: { developpe: "pilotage, côté client", teste: "base jetable 8/8" }, manquantes: ["GO 0143"], prochaine: "Inclure au lot C1" }),
   P({ id: "vildor_atelier", nom: "Vil'Dor : atelier et stocks", pole: "VILDOR", version: "V2", objectif: "Atelier indépendant de Bella'Studio", lot: "V1", migrations: ["0151", "0153"], preuves: { developpe: "accueil, atelier", teste: "simulateurs 34/34" }, manquantes: ["GO 0151 et 0153 (après Q1)"], prochaine: "Après le lot Q1" }),
   // Éditions
   P({ id: "library", nom: "Bellaïa Library", pole: "EDITIONS", version: "V1", objectif: "35 ouvrages", preuves: { developpe: "bibliotheque/", teste: "unitaires", deploye: "A2-0 (11/12)", verifie_prod: "accessible à la fondatrice" }, prochaine: "Recette iPhone", page: "library" }),
   P({ id: "atelier_pedago", nom: "Atelier pédagogique", pole: "EDITIONS", version: "V2", objectif: "Fiches, idées, missions", migrations: ["0159"], preuves: { developpe: "écran et bibliothèque", teste: "simulateur", deploye: "A2-0 et 0159 appliquée", verifie_prod: "sauvegarde après 0159 COMPLET" }, prochaine: "Recette iPhone", page: "atelier_pedago" }),
-  P({ id: "gscp", nom: "Cahier GS-CP (117 fiches)", pole: "EDITIONS", version: "V2", objectif: "Fiches imprimables, activités, corrigés réservés aux adultes", lot: "E1", migrations: ["0172"],
+  P({ id: "gscp", blocage: "Images à agrandir à 35–45 mm avant toute publication", nom: "Cahier GS-CP (117 fiches)", pole: "EDITIONS", version: "V2", objectif: "Fiches imprimables, activités, corrigés réservés aux adultes", lot: "E1", migrations: ["0172"],
     preuves: { developpe: "CahierGSCP, routes /api/pedago/gscp", teste: "bellaia-test : 117 fiches, 200 exercices ; tests de fuite" },
     anomalies: ["Images à agrandir de 21 mm à 35–45 mm (300 dpi)", "Alphabet : 6 illustrations sur 26"], manquantes: ["GO 0172 + code E1"], prochaine: "Mise en page 35–45 mm, puis demande de GO E1" }),
   P({ id: "motipy", nom: "Mo Ti-Péyi : cartes et atelier", pole: "EDITIONS", version: "V2", objectif: "Jeu de cartes et fiches", lot: "E2", preuves: { developpe: "séries 1 à 3", teste: "unitaires" }, anomalies: ["Série 3 non déployée", "Licence de la police cursive", "960 Mo de cartes à intégrer"], manquantes: ["GO code E2"], prochaine: "Préparer le lot E2" }),
@@ -233,6 +236,21 @@ export function autorisationsManquantes(projets: Projet[], lots: Lot[], actionsO
   return res;
 }
 
+// ── Synthèse « en bref » (demande du 16/12) : sept rubriques, uniquement des faits mesurés ──
+export function vueSynthese(projets: Projet[] = PROJETS, lots: Lot[] = LOTS) {
+  const n = (p: Projet) => etapesAtteintes(p);
+  return {
+    termines: projets.filter(p => n(p) === ETAPES.length),
+    enService: projets.filter(p => n(p) >= 4 && n(p) < ETAPES.length),
+    resteATerminer: projets.filter(p => n(p) < ETAPES.length),
+    pretsADeployer: projets.filter(p => n(p) === 2),
+    blocages: projets.filter(p => (p.blocage || "").trim()),
+    prochainesLivraisons: lots.filter(l => !l.livre).slice(0, 4),
+    livres: lots.filter(l => l.livre),
+    commercialisables: projets.filter(p => !!(p.preuves.commercialisable || "").trim() && n(p) === ETAPES.length),
+  };
+}
+
 /** Inventaire en Markdown, généré depuis ce registre (aucune saisie en double). */
 export function inventaireMarkdown(date: string, projets: Projet[] = PROJETS, lots: Lot[] = LOTS, ms: Migration[] = MIGRATIONS): string {
   const s = synthese(projets), em = etatMigrations(ms);
@@ -243,7 +261,17 @@ export function inventaireMarkdown(date: string, projets: Projet[] = PROJETS, lo
     ...ETAPES.map((e, i) => `${i + 1}. **${LIBELLES_ETAPE[e]}** : ${CRITERES_ETAPE[e]}`), "",
     `**Synthèse** : ${s.total} projets ; ${s.parStatut.termine} terminés, ${s.parStatut.en_cours} en cours, ${s.parStatut.non_commence} non commencés.`,
     `Étapes atteintes : ${ETAPES.map(e => `${LIBELLES_ETAPE[e]} ${s.parEtape[e]}`).join(" · ")}. Anomalies ouvertes : ${s.anomalies}.`, "",
-    `**Migrations** (mesurées en production le 16/12/2026) : ${em.appliquee} appliquées depuis 0125, ${em.preparee} préparées et non appliquées, ${em.privee} privée.`, "");
+    `**Migrations** (mesurées en production le ${MAJ_REGISTRE}) : ${em.appliquee} appliquées depuis 0125, ${em.preparee} préparées et non appliquées, ${em.privee} privée.`, "");
+  const vs = vueSynthese(projets, lots);
+  l.push("## En bref", "",
+    `- **Terminé (6 étapes)** : ${vs.termines.map(p => p.nom).join(", ") || "aucun projet"}.`,
+    `- **En service (vérifié en production)** : ${vs.enService.map(p => p.nom).join(", ") || "aucun"}.`,
+    `- **Reste à terminer** : ${vs.resteATerminer.length} projets.`,
+    `- **Prêt à déployer (testé, non déployé)** : ${vs.pretsADeployer.map(p => p.nom).join(", ") || "aucun"}.`,
+    `- **Blocages** : ${vs.blocages.map(p => `${p.nom} (${p.blocage})`).join(" ; ") || "aucun"}.`,
+    `- **Prochaines livraisons** : ${vs.prochainesLivraisons.map(x => `${x.id} ${x.nom}`).join(" ; ")}.`,
+    `- **Commercialisable** : ${vs.commercialisables.map(p => p.nom).join(", ") || "aucune fonctionnalité à ce jour (critère : parcours payant confirmé et accord écrit)"}.`,
+    "- **Décisions en attente** : lues en direct dans le centre des actions (écran).", "");
   for (const v of ["V1", "V2", "V3"] as Version[]) {
     l.push(`## ${v}`, "", "| Projet | Pôle | Avancement | Lot | Migrations | Anomalies | Autorisations manquantes | Prochaine action |", "|---|---|---|---|---|---|---|---|");
     for (const p of projets.filter(x => x.version === v)) {
