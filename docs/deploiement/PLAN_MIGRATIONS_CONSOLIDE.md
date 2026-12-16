@@ -40,6 +40,11 @@
 | 0176 | Bibliothèque d'illustrations : fiches, versions en ajout seul (empreinte unique), usages (un document publié ne change jamais), journal ; validation réservée à la fondatrice ; compartiment privé `illustrations` ; révisée et **appliquée le 16/12** (GO) | **Oui** | sauvegardes avant/après COMPLET ; répétitions bellaia-test et copie réelle |
 | 0177 | Disponibilité et maintenance : configuration unique réservée à la fondatrice, journal en ajout seul, `disponibilite_publique()` ; révisée et **appliquée le 16/12** (GO) | **Oui** | sauvegardes avant/après COMPLET ; 14/14 comptes identifiés |
 
+**Mesure en production du 16/12/2026** (lecture seule, marqueurs de structure). La colonne « Appliquée » ci-dessus est en retard pour 0134 et 0155. Ces deux migrations sont appliquées, comme 0157, 0159, 0162 à 0164, 0166 à 0171, 0173 à 0177 et 0134a.
+- **Non appliquées (28 dans le dépôt)** : 0130 à 0133, 0135 à 0141, 0143 à 0153, 0156, 0158, 0161, 0165, 0172 et 0178.
+- **Privée** : 0142.
+- **Source tenue à jour** : `src/modules/pilotage/registreFinalisation.ts`, avec l'inventaire généré `docs/pilotage/INVENTAIRE_FINALISATION.md`.
+
 **27 migrations en attente** (25 dans le dépôt + 0142 et 0134a dans le Drive privé ; 0154 non utilisée). Rapprochement détaillé : `RAPPROCHEMENT_MIGRATIONS.md`. Chaîne de 25 migrations du dépôt testée le 30/11 au soir : application, retour arrière et réapplication sans échec, écarts inchangés (131) ; scénarios 0153 (44/44) et 0155 (59/59) dans leurs scripts dédiés.
 
 ## 2. Suivi des migrations par Supabase : mécanisme réel

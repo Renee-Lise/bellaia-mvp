@@ -14,6 +14,17 @@
 
 **Production :** migrations appliquées depuis 0128 : **0134a (02/12/2026, sur accord)** et **0129 (10/12/2026, sur GO de la fondatrice)**. Les migrations 0130 à 0159 sont préparées, non appliquées. Condition préalable : une sauvegarde complète **restaurée** avec le verdict « COMPLET » — **obtenu le 02/12/2026** (dépôt privé `bellaia-sauvegardes`, exécution 46804303025 ; détail `docs/checkpoints/sauvegarde.md`). Restent avant les migrations générales : étape 5 bis et accord de la fondatrice.
 
+
+## 16/12/2026 (matin) : 0178 répétée sur copie réelle ; tableau « Finalisation et mise en service » (branche, non déployé)
+
+| Élément | Statut | Preuves |
+|---|---|---|
+| **0178** Verrou des écritures pendant une maintenance | **Préparée, testée, NON appliquée** ; GO demandé | bellaia-test 24/24 (compte à plusieurs rôles bloqué sur une fonction fermée, fondatrice et clé de service jamais bloquées) ; copie de production (run 49773007611, sauvegarde du 16/12 à 02 h 56) : appliquée 2 fois, 0 ligne modifiée, retour arrière identique, réapplication 1/1. Fiche : `docs/deploiement/MIGRATION_0178_FICHE.md` |
+| Pilotage → Bellaïa → Finalisation et mise en service | **Développé, testé** (lot P1, GO code demandé) | unitaires 29/29, simulateurs 19/19, tsc 0. Avancement en étapes prouvées sur 6, sans pourcentage ; décisions lues dans le centre des actions |
+| Inventaire des travaux non déployés | **Fait** (généré) | `docs/pilotage/INVENTAIRE_FINALISATION.md` : 36 projets, 12 lots, 28 migrations non appliquées mesurées en production |
+| Feuille de route unique V1, V2 et V3 | **Fait** | `docs/pilotage/FEUILLE_DE_ROUTE_UNIQUE.md` |
+| Maintenance | **Inactive** (inchangé) | `/api/disponibilite/etat` = inactif |
+
 ## 15/12/2026 (après-midi) : mises en production P1-A, D1, 0174, 0169 (GO de la fondatrice)
 
 | Élément | Décision | Exécution et preuves |

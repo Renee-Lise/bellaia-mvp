@@ -46,7 +46,7 @@ export const ENTREES: Entree[] = [
   ] },
   { id: "developper", libelle: "Développer", accroche: "Pôles, pilotage, sécurité et automatisations", icone: "etoile", raccourcis: [
     R("brief", 1), R("sig_poles", 1, "Mes pôles", "BSH, Odyssée, Éditions, Food, Events…"), R("guardian", 1),
-    R("exigences", 2), R("core_rapports", 2), R("consignes", 2), R("recherche", 2),
+    R("finalisation", 2, "Finalisation et mise en service", "Projets, étapes prouvées, lots, décisions"), R("exigences", 2), R("core_rapports", 2), R("consignes", 2), R("recherche", 2),
     R("parametres", 3), R("ia", 3, "Conversation écrite", "Bellaïa par écrit"), R("apercu_ux", 3),
   ] },
 ];
@@ -94,7 +94,7 @@ export const SYNONYMES: [string, string][] = [
   ["rendez vous", "calendrier"], ["rdv", "calendrier"], ["agenda", "calendrier"],
   ["cliente", "crm"], ["client", "crm"], ["fiche client", "crm"],
   ["stock", "stocks"], ["inventaire", "stocks"], ["produit", "catalogue_admin"],
-  ["livre", "editions"], ["ebook", "editions"], ["manuscrit", "editions"], ["impression", "print_studio"], ["illustration", "illustrations"], ["image", "illustrations"], ["maintenance", "disponibilite"], ["disponibilite", "disponibilite"], ["pdf", "print_studio"],
+  ["livre", "editions"], ["ebook", "editions"], ["manuscrit", "editions"], ["impression", "print_studio"], ["illustration", "illustrations"], ["image", "illustrations"], ["maintenance", "disponibilite"], ["finalisation", "finalisation"], ["mise en service", "finalisation"], ["avancement", "finalisation"], ["feuille de route", "finalisation"], ["disponibilite", "disponibilite"], ["pdf", "print_studio"],
   ["jeu", "jeux"], ["carte", "motipy"], ["coloriage", "editions"], ["fiche pedagogique", "atelier_pedago"], ["gs cp", "cahier_gscp"],
   ["mission", "erp_taches"], ["tache", "erp_taches"], ["message", "messagerie"], ["alerte", "notifications"], ["consentement", "notifications"],
   ["sauvegarde", "guardian"], ["securite", "guardian"], ["permission", "acces"], ["droit", "acces"], ["mot de passe", "parametres"],
