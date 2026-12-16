@@ -37,8 +37,8 @@
 
 | 0153 | Atelier Vil'Dor : coûts, marges, lots, températures, rappel, lignes de commandes directes ; préparée le 30/11 | Non | dépend de 0149 et 0151 |
 | 0155 | Documents : verrou du document signé, journal de signature, partage limité, isolation par entreprise ; préparée le 30/11 | Non | 3 colonnes nullables + 2 tables |
-| 0176 | Bibliothèque d'illustrations : fiches, versions en ajout seul (empreinte unique), usages (un document publié ne change jamais), journal ; validation réservée à la fondatrice ; compartiment privé `illustrations` ; préparée le 16/12 | Non | table `bellaia_illustrations` absente ; répétition `bellaia-test` 14/14 annulée |
-| 0177 | Disponibilité et maintenance : configuration unique réservée à la fondatrice, journal en ajout seul, `disponibilite_publique()` ; préparée le 16/12 | Non | table `bellaia_disponibilite` absente ; répétition `bellaia-test` 10/10 annulée |
+| 0176 | Bibliothèque d'illustrations : fiches, versions en ajout seul (empreinte unique), usages (un document publié ne change jamais), journal ; validation réservée à la fondatrice ; compartiment privé `illustrations` ; révisée et **appliquée le 16/12** (GO) | **Oui** | sauvegardes avant/après COMPLET ; répétitions bellaia-test et copie réelle |
+| 0177 | Disponibilité et maintenance : configuration unique réservée à la fondatrice, journal en ajout seul, `disponibilite_publique()` ; révisée et **appliquée le 16/12** (GO) | **Oui** | sauvegardes avant/après COMPLET ; 14/14 comptes identifiés |
 
 **27 migrations en attente** (25 dans le dépôt + 0142 et 0134a dans le Drive privé ; 0154 non utilisée). Rapprochement détaillé : `RAPPROCHEMENT_MIGRATIONS.md`. Chaîne de 25 migrations du dépôt testée le 30/11 au soir : application, retour arrière et réapplication sans échec, écarts inchangés (131) ; scénarios 0153 (44/44) et 0155 (59/59) dans leurs scripts dédiés.
 

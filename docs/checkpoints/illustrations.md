@@ -1,6 +1,6 @@
-# Checkpoint — Bibliothèque d'illustrations (16/12/2026)
-- Fichiers : src/modules/illustrations/{bibliotheque.ts,registreInitial.ts,BibliothequeIllustrations.tsx}, src/app/apercu/illustrations/page.tsx, supabase/migrations/0176_* (+ rollback, essai), tests/unit/t_illustrations.js ; écrans testés dans tests/iphone/t_maintenance.js (E12–E16).
-- Tests : unitaires 23/23 ; simulateur 5/5 ; 0176 sur bellaia-test 14/14 annulée ; tsc 0.
-- Progression : développé + testé + documenté (docs/editions/direction_artistique/BIBLIOTHEQUE_ILLUSTRATIONS.md). Alphabet non validé (v1 refusée, v2 = 6 pilotes Canva).
-- Blocages : images réalistes à produire par ChatGPT (décision fondatrice) ; catégorie de droits à arrêter pour ces images (« conditions à vérifier » = non validable) ; vignettes GS-CP de 21 mm trop petites (décision de mise en page) ; GO 0176.
-- Prochaine action : import des images ChatGPT dès réception (lot), contrôle 300 dpi à la taille réelle, validation fondatrice, puis pose dans les fiches.
+# Checkpoint — Bibliothèque d'illustrations (16/12/2026, nuit)
+- PROD : 0176 appliquée (sauvegardes avant/après COMPLET) ; code déployé `main` 3ccfad5 ; bibliothèque vide en production (registre de départ à créer par la fondatrice : bouton « Créer le registre de départ »).
+- Droits ChatGPT : « usage commercial sous réserve des conditions applicables et des droits de tiers » ; origine, date, consigne, conditions, restrictions obligatoires ; jamais « libre de droits » ni « exclusive ».
+- Tests : unitaires 34/34 ; simulateur (E12–E16, E27–E31) ; bellaia-test 24 contrôles 0176 ; production 4/4 annulé.
+- Règle GS-CP : cadres 35–45 mm selon l'exercice (cadreGSCP), 300 dpi effectifs ; à appliquer aux fiches dès réception des images réalistes.
+- Prochaine action : import des images ChatGPT (lot), validation graphique, pose dans les fiches GS-CP au nouveau cadre.

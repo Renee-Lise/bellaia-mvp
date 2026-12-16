@@ -1,5 +1,8 @@
 # Bellaïa One : mode maintenance et gestion de la disponibilité
 
+> **Mise à jour du 16/12/2026 (nuit).** 0176 et 0177 appliquées en production (GO conditionnels, conditions remplies) ; code déployé (`main` 3ccfad5, lot B1) ; panneau dans Compte → Administration → Disponibilité et maintenance ; **maintenance inactive** (`/api/disponibilite/etat` = actif false). Message validé : « Bellaïa est temporairement en maintenance… ». Partenaires et comptes à plusieurs rôles reconnus par la base ; la décision la plus ouverte s'applique à un compte à plusieurs profils, sauf fermeture générale. Session transmise au serveur dès la connexion. Le reste de cette fiche décrit l'état d'avant le GO et reste valable pour les garanties.
+
+
 **État au 16/12/2026 : développé et testé (unitaires, simulateur iPhone, base `bellaia-test` avec retour arrière). Rien n'est déployé ni activé.**
 
 - La migration 0177 est préparée, **non appliquée**.

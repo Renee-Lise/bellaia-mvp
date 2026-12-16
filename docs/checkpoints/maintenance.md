@@ -1,7 +1,6 @@
-# Checkpoint — Mode maintenance et disponibilité (16/12/2026)
-- Fichiers : src/lib/disponibiliteService.ts, src/lib/disponibiliteRoutes.ts, src/middleware.ts (inactif sans BELLAIA_DISPONIBILITE_ACTIVE=1), scripts/generer_page_maintenance.js → public/maintenance.html, src/modules/disponibilite/PanneauDisponibilite.tsx, src/app/apercu/disponibilite/page.tsx, src/app/maintenance/connexion/page.tsx, supabase/migrations/0177_* (+ rollback, essai), tests/unit/t_disponibilite_service.js, tests/iphone/t_maintenance.js, tests/iphone/mockapp.js (MOCK_DISPO_FICHIER).
-- Attention : src/lib/disponibilite.ts = disponibilité des PRODUITS (stock), module distinct, non modifié (15/15).
-- Tests : unitaires 35/35 ; simulateur 43/43 (mockapp SANS MOCK_ATELIER) ; 0177 sur bellaia-test 10/10 annulée ; tsc 0 ; contrôle inactif par défaut vérifié (200).
-- Progression : développé + testé + documenté (docs/bellaia-one/07_MAINTENANCE_DISPONIBILITE.md). Rien déployé, rien activé.
-- Blocages : trois GO distincts (0177, déploiement, activation). Profil « ambassadeur » absent de la base (non inventé). Profil « partenaire » (profiles.role) non visible dans mes_acces : le serveur le traite comme « cliente » tant qu'aucune information dédiée n'est ajoutée (à prévoir avec un GO migration).
-- Prochaine action : recette de la fondatrice sur /apercu/disponibilite ; puis branchement dans Compte → Administration ; fiche de lot.
+# Checkpoint — Mode maintenance et disponibilité (16/12/2026, nuit)
+- PROD : 0177 appliquée (sauvegardes avant/après COMPLET) ; code déployé `main` 3ccfad5 (lot B1) ; contrôle serveur INACTIF (aucune variable BELLAIA_DISPONIBILITE_* dans Vercel ; /api/disponibilite/etat = actif false).
+- Tests : unitaires 50/50 ; simulateur 64/64 (branche et lot) ; bellaia-test 40/40 ; copie réelle 2/2 + retours 2/2 ; 14/14 comptes identifiés en production.
+- Fichiers clés : src/middleware.ts, src/lib/disponibilite{Service,Routes}.ts, src/lib/sessionServeur.ts, src/modules/disponibilite/*, src/app/maintenance/connexion, src/app/api/disponibilite/etat, supabase/migrations/0177_*.
+- Blocages : activation réelle = autorisation spécifique de la fondatrice (poser BELLAIA_DISPONIBILITE_ACTIVE=1 puis redéployer) ; verrou des écritures directes au niveau base = migration dédiée (GO) si souhaité ; test sur iPhone physique non fait.
+- Prochaine action : recette de la fondatrice sur iPhone (Compte → Administration → Disponibilité et maintenance), puis décision d'activation.

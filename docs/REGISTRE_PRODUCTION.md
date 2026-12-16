@@ -937,3 +937,25 @@ Aucune migration. Aucun déploiement. Les cartes et les fiches restent privées 
 - Fiche : `docs/bellaia-one/07_MAINTENANCE_DISPONIBILITE.md`.
 
 Aucune migration. Aucun déploiement. Aucune dépense.
+
+## 16/12/2026 (nuit) — Lot B1 DÉPLOYÉ : bibliothèque d'illustrations + Disponibilité et maintenance (maintenance INACTIVE) ; 0176 et 0177 APPLIQUÉES (GO conditionnels, conditions remplies)
+
+**Ajustements exigés par le GO (branche, avant toute application)**
+- 0176 : droits « image générée, usage commercial sous réserve des conditions applicables et des droits de tiers » (jamais libre de droits ni exclusive), avec outil, date, consigne et conditions obligatoires ; public jeunesse / tous publics / adulte, illustration adulte visible de la fondatrice seule et jamais posée dans un support jeunesse ; une fiche par nom et catégorie ; compartiment privé limité (50 Mo, formats image et PDF).
+- 0177 : `disponibilite_mes_profils()` (partenaires, comptes à plusieurs rôles, rôles révoqués ignorés) ; le serveur identifie chaque compte par la base, cache indexé par empreinte SHA-256, aucun jeton journalisé.
+- Panneau réel dans Compte → Administration (boutons rapides, programmation, aperçu public, conflits de version) ; bibliothèque unique ouverte depuis Fichiers, Création, Print Studio et Éditions ; message validé ; règle GS-CP 35–45 mm à 300 dpi.
+- Défaut trouvé et corrigé : la session n'était pas transmise au serveur lors d'un chargement de page (la fondatrice aurait été vue comme visiteuse).
+
+**Répétitions**
+- `bellaia-test` : essai combiné 0176 + 0177 **40/40**, annulé, 0 résidu.
+- Copie restaurée de la production (PostgreSQL 17, sauvegarde du 16/12 01:35 COMPLET) : 0176 et 0177 appliquées deux fois, 0 ligne changée, retours arrière 2/2, structure identique, réapplication 2/2.
+
+**Production**
+- Sauvegarde avant : `sauvegarde-2026-12-16-0146-complete` **COMPLET**.
+- 0176 appliquée : empreintes des comptes, rôles, permissions et des 733 fichiers identiques ; +4 tables, +12 politiques ; compartiment `illustrations` privé ; anonyme bloqué ; test fonctionnel annulé 4/4 ; 0 résidu.
+- Sauvegarde après 0176 / avant 0177 : `sauvegarde-2026-12-16-0200-complete` **COMPLET**.
+- 0177 appliquée : empreintes identiques ; +2 tables, +3 politiques ; configuration ouverte (version 0) ; identification des 14 comptes : 0 incohérence (3 partenaires avec rôles d'équipe reconnus).
+- Sauvegarde après 0177 : `sauvegarde-2026-12-16-0256-complete` **COMPLET** (243 tables, 14 comptes).
+- Lot B1 construit sur `main` 5b8f037 (33 fichiers, aucun autre chantier) ; tsc 0 ; unitaires 50/50, 34/34, 15/15, 12/12 ; simulateur 64/64 ; non-régression 20/20, 15/15, 27/27, 21/21, 22/22.
+- `main` = **3ccfad5**, `/api/version` = 3ccfad5 ; `/api/disponibilite/etat` = `{"actif":false,"force":false}` ; aucune variable de maintenance dans Vercel (68 vérifiées).
+- **Maintenance non activée.** Fiche : `docs/deploiement/LOT_B1_BIBLIOTHEQUE_MAINTENANCE.md`.
