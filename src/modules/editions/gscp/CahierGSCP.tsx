@@ -5,6 +5,7 @@
 // consigne lue à voix haute par la synthèse de l'appareil si elle existe, retour encourageant, jamais de corrigé).
 // Les données viennent de /api/pedago/gscp (liste blanche) ; la vérification se fait sur le serveur.
 import React, { useEffect, useMemo, useState } from "react";
+import { direBellaia } from "@/lib/voix/syntheseVocale";
 import { DOMAINES, LIBELLE_DOMAINE, PARCOURS, STATUTS_FICHE, transitionFiche, type StatutFiche } from "./regles";
 
 type Exercice = { id: string; numero: number; type: string; consigne: string; mode: "interactif" | "adulte" | "observation" | "pdf"; donnees: any };
@@ -146,7 +147,7 @@ function VueEnfant({ fiches, carte, btn }: { fiches: Fiche[]; carte: React.CSSPr
   const a = activites[Math.min(i, activites.length - 1)];
   useEffect(() => { setRetour(null); }, [i]);
   if (!a) return null;
-  const lire = () => { try { const u = new SpeechSynthesisUtterance(a.e.consigne); u.lang = "fr-FR"; window.speechSynthesis.cancel(); window.speechSynthesis.speak(u); } catch { /* lecture non disponible sur cet appareil */ } };
+  const lire = () => { void direBellaia(a.e.consigne, { ton: "explication" }); };
   const verifier = async (reponse: unknown) => {
     const { ok, j } = await api("/api/pedago/gscp/verifier", { method: "POST", body: JSON.stringify({ exercice: a.e.id, reponse }) });
     if (!ok) { setRetour({ ok: null, texte: j?.error || "Vérification indisponible : demande à l'adulte." }); return; }

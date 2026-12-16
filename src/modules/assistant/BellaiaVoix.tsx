@@ -170,7 +170,8 @@ export default function BellaiaVoix({ onFermer, onPage, pagesConnues, prenom }: 
   const dire = (texte: string, apres?: () => void) => {
     if (silRef.current || !synth.current?.disponible || !texte) { apres?.(); return; }
     setParle(true);
-    synth.current.parler(texte, regRef.current, () => setParle(true), () => { setParle(false); niveau.current = 0; apres?.(); });
+    void synth.current.parler(texte, regRef.current, () => setParle(true), () => { setParle(false); niveau.current = 0; apres?.(); }, "conversation")
+      .then(r => { if (r.statut === "indisponible") setInfo(r.motif); });
   };
   useEffect(() => { if (!parle) return; const i = setInterval(() => { niveau.current = window.speechSynthesis?.speaking ? 0.3 + 0.5 * Math.abs(Math.sin(Date.now() / 140)) : 0; }, 60); return () => { clearInterval(i); niveau.current = 0; }; }, [parle]);
 
@@ -327,13 +328,11 @@ export default function BellaiaVoix({ onFermer, onPage, pagesConnues, prenom }: 
           </div>)}
         </div>}
         {panneau === "reglages" && <div style={{ display: "grid", gap: 14 }}>
-          {([["vitesse", "Vitesse", 0.6, 1.6], ["tonalite", "Tonalité", 0.6, 1.6], ["volume", "Volume", 0, 1]] as const).map(([k, l, a, b]) => <label key={k} style={{ fontSize: 14 }}>{l} : {(reglages as any)[k].toFixed(2)}
+          {([["vitesse", "Vitesse", 0.6, 1.6], ["volume", "Volume", 0, 1]] as const).map(([k, l, a, b]) => <label key={k} style={{ fontSize: 14 }}>{l} : {(reglages as any)[k].toFixed(2)}
             <input type="range" min={a} max={b} step={0.05} value={(reglages as any)[k]} onChange={e => setReglages(r => ({ ...r, [k]: parseFloat(e.target.value) }))} style={{ width: "100%", accentColor: SIG.or, minHeight: 36 }} /></label>)}
-          <label style={{ fontSize: 14 }}>Voix de Bellaïa
-            <select value={reglages.voix || ""} onChange={e => setReglages(r => ({ ...r, voix: e.target.value || null }))} style={{ display: "block", width: "100%", marginTop: 6, minHeight: 44, borderRadius: 12, background: SIG.nuit3, color: SIG.ivoire, border: `1px solid ${SIG.ligne}`, fontFamily: SIG.sans }}>
-              <option value="">Automatique (voix féminine la plus naturelle de l'appareil)</option>
-              {voixDispo.map(v => <option key={v.name} value={v.name}>{v.name} ({v.lang})</option>)}
-            </select></label>
+          <div data-test="voix-identite" style={{ fontSize: 14 }}>Voix de Bellaïa : <b>{reglages.voix || "voix officielle"}</b>{(reglages as any).verrouillee ? " · verrouillée" : ""}
+            <div style={{ fontSize: 12.5, color: SIG.ivoire, opacity: 0.75, marginTop: 4 }}>Une seule voix pour toute l'application. Elle se choisit dans Compte → Réglages → Bellaïa Voice.</div>
+            <button data-test="voix-ouvrir-reglages" onClick={() => { arreterTout(); onPage({ libelle: "Bellaïa Voice", page: "reglages_voix" } as any); }} style={{ marginTop: 8, minHeight: 40, padding: "0 12px", borderRadius: 999, border: `1px solid ${SIG.ligne}`, background: "transparent", color: SIG.ivoire, fontFamily: SIG.sans }}>Choisir la voix</button></div>
           <label style={{ display: "flex", gap: 10, alignItems: "center", fontSize: 14 }}><input type="checkbox" checked={reglages.ondes} onChange={e => setReglages(r => ({ ...r, ondes: e.target.checked }))} style={{ width: 22, height: 22, accentColor: SIG.or }} />Ondes réagissant au micro</label>
           <button onClick={() => dire("Bonjour, je suis Bellaïa. Voici ma voix avec ces réglages.")} style={{ minHeight: 46, borderRadius: 14, border: `1px solid ${SIG.ligneForte}`, background: "transparent", color: SIG.or, fontWeight: 700, fontFamily: SIG.sans }}>Écouter un essai</button>
           <button data-test="voix-commandes" onClick={() => setPanneau("commandes")} style={{ minHeight: 46, borderRadius: 14, border: `1px solid ${SIG.ligne}`, background: "transparent", color: SIG.ivoire, fontFamily: SIG.sans }}>Liste des commandes</button>

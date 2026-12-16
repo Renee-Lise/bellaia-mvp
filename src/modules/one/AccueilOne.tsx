@@ -10,6 +10,7 @@ import { interpreter, type Reponse } from "./interpreter";
 import { composerBrief, lireBrief, texteBrief } from "../autopilot/brief";
 import { lecteurSupabase } from "@/lib/moteurInterne";
 import { ecranMemorise, memoriserEcran } from "@/lib/versionApp";
+import { direBellaia } from "@/lib/voix/syntheseVocale";
 
 type Theme = "clair" | "sombre";
 const CLE_THEME = "bellaia-one-theme";
@@ -24,10 +25,8 @@ const SANS = "-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Robo
 
 function lireLocal(cle: string): string | null { try { return localStorage.getItem(cle); } catch { return null; } }
 function ecrireLocal(cle: string, v: string) { try { localStorage.setItem(cle, v); } catch { /* stockage indisponible */ } }
-function parler(texte: string) {
-  if (typeof window === "undefined" || !("speechSynthesis" in window)) return false;
-  const u = new SpeechSynthesisUtterance(texte); u.lang = "fr-FR"; window.speechSynthesis.cancel(); window.speechSynthesis.speak(u); return true;
-}
+/** Voix unique de Bellaïa (service central) : aucun choix de voix local. */
+function parler(texte: string) { if (typeof window === "undefined") return false; void direBellaia(texte, { ton: "salutation" }); return true; }
 
 /** Ouvre un écran existant de l'application (mémorisé pour la fondatrice, puis retour à l'application). */
 function ouvrirDansApplication(page: string, brouillon?: { cle: string; valeur: unknown }) {

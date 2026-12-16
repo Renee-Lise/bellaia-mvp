@@ -8,7 +8,7 @@
 // • Rien n'est présenté comme fonctionnel sans preuve : sans migration 0170, l'association l'indique clairement.
 // ═══════════════════════════════════════════════════════════
 import React, { useEffect, useMemo, useState } from "react";
-import { SyntheseVocale, REGLAGES_DEFAUT, voixFeminines, type ReglagesVoix } from "../../lib/voix/syntheseVocale";
+import { SyntheseVocale, REGLAGES_OFFICIELS, voixFeminines, echantillons, resoudreVoix, lireIdentite, TONS, TEXTE_DEMONSTRATION, type IdentiteVocale, type Ton } from "../../lib/voix/syntheseVocale";
 import { RACCOURCIS, texteOral } from "../../lib/raccourcis";
 import { composerBrief, lireBrief } from "../autopilot/brief";
 import { lecteurSupabase } from "../../lib/moteurInterne";
@@ -25,7 +25,8 @@ const dateFr = (d: string | null) => d ? new Date(d).toLocaleDateString("fr-FR",
 export default function ReglagesBellaiaVoix({ onPage }: { onPage?: (p: string) => void }) {
   const synth = useMemo(() => new SyntheseVocale(), []);
   const [voix, setVoix] = useState<any[]>([]);
-  const [rv, setRv] = useState<ReglagesVoix>(REGLAGES_DEFAUT);
+  const [rv, setRv] = useState<IdentiteVocale>(REGLAGES_OFFICIELS);
+  const [toutes, setToutes] = useState<any[]>([]); const [enCours, setEnCours] = useState<string | null>(null); const [ton, setTon] = useState<Ton>("salutation");
   const [prefs, setPrefs] = useState({ mode: "resume" as "resume" | "complet", discret: true });
   const [push, setPush] = useState<string>("…");
   const [apps, setApps] = useState<Appareil[] | null>(null); const [erreurApps, setErreurApps] = useState("");
@@ -33,8 +34,8 @@ export default function ReglagesBellaiaVoix({ onPage }: { onPage?: (p: string) =
   const [msg, setMsg] = useState(""); const [essai, setEssai] = useState("");
 
   useEffect(() => {
-    setRv(lireLS(CLE_VOIX, REGLAGES_DEFAUT)); setPrefs(lireLS(CLE_PREFS, { mode: "resume" as const, discret: true }));
-    const maj = () => setVoix(voixFeminines(synth.voix())); maj();
+    setRv(lireIdentite()); setPrefs(lireLS(CLE_PREFS, { mode: "resume" as const, discret: true }));
+    const maj = () => { const t = synth.voix(); setToutes(t); setVoix(voixFeminines(t)); }; maj(); void synth.chargerVoix().then(maj);
     try { window.speechSynthesis?.addEventListener?.("voiceschanged", maj); } catch { /* rien */ }
     statutPermissionPush().then(s => setPush(!pushSupporte() ? "non_supporte" : s)).catch(() => setPush("inconnu"));
     chargerApps();
@@ -63,9 +64,18 @@ export default function ReglagesBellaiaVoix({ onPage }: { onPage?: (p: string) =
     setEssai("Lecture des données…");
     try {
       const b = composerBrief(await lireBrief(lecteurSupabase(), new Date()), new Date());
-      const t = texteOral(b, { mode: prefs.mode, discret: prefs.discret }); setEssai(t); synth.parler(t, rv);
+      const t = texteOral(b, { mode: prefs.mode, discret: prefs.discret }); setEssai(t); void synth.parler(t, rv, undefined, undefined, "gestion").then(r => { if (r.statut === "indisponible") setMsg(r.motif); });
     } catch { setEssai("Lecture impossible pour le moment : rien n'est inventé."); }
   }
+  const resolution = resoudreVoix(toutes, rv);
+  const essais = echantillons(toutes);
+  const finParole = (nom: string | null, t: Ton = "salutation", texte = TEXTE_DEMONSTRATION) => new Promise<void>(res => {
+    setEnCours(nom || resolution.voix?.name || null);
+    void synth.parler(texte, nom ? { ...rv, voix: nom, secoursAutorise: false } : rv, undefined, () => { setEnCours(null); res(); }, t).then(r => { if (r.statut === "indisponible" || r.statut === "synthese_absente") { setMsg(r.motif); setEnCours(null); res(); } });
+  });
+  const ecouter = (nom: string | null, t: Ton = "salutation") => { void finParole(nom, t, nom ? TEXTE_DEMONSTRATION : `${TONS[t].libelle}. ${TEXTE_DEMONSTRATION}`); };
+  const comparer = async () => { for (const v of essais) await finParole(v.name); };
+  const choisir = (nom: string | null) => { if (rv.verrouillee) { setMsg("Voix verrouillée : décochez « Verrouiller » pour en changer."); return; } setRv({ ...rv, voix: nom, choisieLe: new Date().toISOString() }); setMsg(nom ? `Voix choisie : ${nom}.` : "Voix officielle rétablie."); };
   const origine = typeof window !== "undefined" ? window.location.origin : "";
   const url = (q: string | null) => q === null ? `${origine}/voix` : `${origine}/api/assistant/raccourci?q=${q}${q === "brief" || q === "soir" ? `&mode=${prefs.mode}` : ""}&discret=1`;
   const copier = async (t: string) => { try { await navigator.clipboard.writeText(t); setMsg("Copié."); } catch { setMsg("Copie impossible : sélectionnez le texte et copiez-le."); } };
@@ -82,18 +92,41 @@ export default function ReglagesBellaiaVoix({ onPage }: { onPage?: (p: string) =
     {msg && <div data-test="rv-message" role="status" style={{ ...bloc, borderColor: C.or }}>{msg}</div>}
 
     <section style={bloc} data-test="rv-voix">
-      <h2 style={h}>Voix</h2>
-      <label style={lib} htmlFor="rv-v">Voix féminine (celles installées sur cet appareil)</label>
-      <select id="rv-v" data-test="rv-choix-voix" value={rv.voix || ""} onChange={e => setRv({ ...rv, voix: e.target.value || null })} style={{ width: "100%", minHeight: 44, borderRadius: 12, background: "#1a1118", color: C.texte, border: `1px solid ${C.ligne}`, marginTop: 6 }}>
-        <option value="">Automatique (voix française de l'appareil)</option>
+      <h2 style={h}>Voix officielle de Bellaïa</h2>
+      <div style={{ fontSize: 13, color: C.doux }}>Une seule voix pour toute l'application : conversations, salutations, brief, notifications, alertes, gestion. Les narrateurs des histoires, jeux et livres audio restent distincts.</div>
+      <div data-test="rv-statut-voix" style={{ marginTop: 10, fontSize: 14, color: resolution.statut === "indisponible" ? C.rouge : resolution.statut === "secours" ? C.or : C.vert }}>{resolution.motif}{rv.verrouillee ? " · verrouillée" : ""}</div>
+
+      <h3 style={{ ...h, fontSize: 14, marginTop: 14 }}>Comparer trois voix (même texte)</h3>
+      {essais.length ? <>
+        <div style={{ fontSize: 12.5, color: C.doux }}>« {TEXTE_DEMONSTRATION} »</div>
+        {essais.map((v, k) => <div key={v.name} data-test={`rv-echantillon-${k + 1}`} style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, marginTop: 8 }}>
+          <span style={{ flex: "1 1 160px" }}><b>{k + 1}.</b> {v.name}{rv.voix === v.name ? " ✓" : ""}{enCours === v.name ? " · lecture…" : ""}</span>
+          <button data-test={`rv-ecouter-${k + 1}`} style={btn()} onClick={() => ecouter(v.name)}>Écouter</button>
+          <button data-test={`rv-choisir-${k + 1}`} style={btn(rv.voix === v.name)} disabled={rv.verrouillee} onClick={() => choisir(v.name)}>Choisir</button>
+        </div>)}
+        <button data-test="rv-comparer" style={{ ...btn(true), marginTop: 10 }} onClick={comparer}>Écouter les {essais.length} à la suite</button>
+      </> : <div style={{ fontSize: 12.5, color: C.doux, marginTop: 6 }}>Aucune voix féminine française listée pour l'instant sur cet appareil. Sur iPhone : Réglages → Accessibilité → Contenu énoncé → Voix → Français (télécharger « Amélie » ou « Audrey », version améliorée).</div>}
+
+      <label style={lib} htmlFor="rv-v">Toutes les voix féminines de cet appareil</label>
+      <select id="rv-v" data-test="rv-choix-voix" disabled={rv.verrouillee} value={rv.voix || ""} onChange={e => choisir(e.target.value || null)} style={{ width: "100%", minHeight: 44, borderRadius: 12, background: "#1a1118", color: C.texte, border: `1px solid ${C.ligne}`, marginTop: 6 }}>
+        <option value="">Voix officielle (première de la liste officielle présente)</option>
         {voix.map(v => <option key={v.name} value={v.name}>{v.name}</option>)}
       </select>
-      {!voix.length && <div style={{ fontSize: 12, color: C.doux, marginTop: 6 }}>Aucune voix française listée pour l'instant sur cet appareil. Sur iPhone : Réglages → Accessibilité → Contenu énoncé → Voix → Français.</div>}
-      <label style={lib}>Volume : {Math.round(rv.volume * 100)} %<input data-test="rv-volume" type="range" min={0} max={1} step={0.05} value={rv.volume} onChange={e => setRv({ ...rv, volume: +e.target.value })} style={{ width: "100%" }} /></label>
       <label style={lib}>Vitesse : {rv.vitesse.toFixed(2)}<input data-test="rv-vitesse" type="range" min={0.6} max={1.6} step={0.05} value={rv.vitesse} onChange={e => setRv({ ...rv, vitesse: +e.target.value })} style={{ width: "100%" }} /></label>
-      <button data-test="rv-ecouter" style={btn()} onClick={() => synth.parler("Bonjour, je suis Bellaïa. Voici le volume et la vitesse choisis.", rv)}>Écouter</button>
-      <button style={btn()} onClick={() => synth.interrompre()}>Interrompre</button>
-      <div style={{ fontSize: 12, color: C.doux, marginTop: 8 }}>Ces réglages servent dans Bellaïa (Voice, essais). Les raccourcis iOS lisent avec la voix de Siri, réglable dans Réglages → Siri.</div>
+      <label style={lib}>Expressivité : {Math.round(rv.expressivite * 100)} sur 100<input data-test="rv-expressivite" type="range" min={0} max={1} step={0.1} value={rv.expressivite} onChange={e => setRv({ ...rv, expressivite: +e.target.value })} style={{ width: "100%" }} /></label>
+      <label style={lib}>Volume : {Math.round(rv.volume * 100)} sur 100<input data-test="rv-volume" type="range" min={0} max={1} step={0.05} value={rv.volume} onChange={e => setRv({ ...rv, volume: +e.target.value })} style={{ width: "100%" }} /></label>
+      <label style={lib} htmlFor="rv-ton">Essayer un ton (même voix)</label>
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 6 }}>
+        <select id="rv-ton" data-test="rv-ton" value={ton} onChange={e => setTon(e.target.value as Ton)} style={{ flex: "1 1 160px", minHeight: 44, borderRadius: 12, background: "#1a1118", color: C.texte, border: `1px solid ${C.ligne}` }}>
+          {(Object.keys(TONS) as Ton[]).map(k => <option key={k} value={k}>{TONS[k].libelle}</option>)}
+        </select>
+        <button data-test="rv-ecouter" style={btn()} onClick={() => ecouter(null, ton)}>Écouter</button>
+        <button style={btn()} onClick={() => { synth.interrompre(); setEnCours(null); }}>Interrompre</button>
+      </div>
+      <label style={{ ...lib, display: "flex", gap: 10, alignItems: "center" }}><input data-test="rv-verrou" type="checkbox" checked={rv.verrouillee} onChange={e => setRv({ ...rv, verrouillee: e.target.checked })} />Verrouiller la voix choisie</label>
+      <label style={{ ...lib, display: "flex", gap: 10, alignItems: "center" }}><input data-test="rv-secours" type="checkbox" checked={rv.secoursAutorise} onChange={e => setRv({ ...rv, secoursAutorise: e.target.checked })} />Autoriser une voix de secours si la voix officielle manque sur un appareil (sinon : réponse écrite et signalement)</label>
+      <button data-test="rv-restaurer" style={{ ...btn(), marginTop: 10 }} onClick={() => { if (window.confirm("Restaurer les paramètres officiels de la voix ?")) { setRv({ ...REGLAGES_OFFICIELS }); setMsg("Paramètres officiels restaurés."); } }}>Restaurer les paramètres officiels</button>
+      <div style={{ fontSize: 12, color: C.doux, marginTop: 8 }}>Choix conservé sur cet appareil après fermeture, reconnexion et mise à jour. Les raccourcis iOS (Siri) lisent avec la voix choisie dans l'action « Énoncer le texte » du raccourci : choisissez-y la même voix pour l'harmoniser. Bellaïa ne peut pas l'imposer à iOS.</div>
     </section>
 
     <section style={bloc} data-test="rv-brief">
