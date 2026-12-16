@@ -23,11 +23,11 @@ const FONDATRICE = '00000000-0000-0000-0000-0000000000f0';
     t(`05 ${nom} : filtre par version`, v1 !== v3 && await p.isVisible('[data-testid="fin-projet-v3_voice"]'));
     await p.click('[data-testid="fin-filtre-V1"]');
     t(`06 ${nom} : avancement « n étapes sur 6 »`, /^\d étapes? sur 6/.test(await p.textContent('[data-testid="fin-avancement-verrou_base"]')));
-    await p.click('[data-testid="fin-lien-gscp"]'); await p.waitForTimeout(300);
+    await p.click('[data-testid="fin-lien-prets-gscp"]'); await p.waitForTimeout(300);
     t(`07 ${nom} : lien direct vers un projet (détail, étape suivante, prochaine action)`, /Étape suivante : Déployé/.test(await p.textContent('[data-testid="fin-projet-gscp"]')) && /Prochaine action/.test(await p.textContent('[data-testid="fin-projet-gscp"]')));
     const larg = await p.evaluate(() => ({ iw: innerWidth, sw: document.documentElement.scrollWidth }));
     t(`08 ${nom} : aucun débordement horizontal`, larg.sw <= larg.iw + 1);
-    t(`09 ${nom} : lots et migrations en attente`, (await p.textContent('[data-testid="fin-lots"]')).includes('M2') && (await p.textContent('[data-testid="fin-migrations"]')).includes('0178'));
+    t(`09 ${nom} : lots et migrations en attente`, (await p.textContent('[data-testid="fin-lots"]')).includes('M2') && (await p.textContent('[data-testid="fin-migrations"]')).includes('0172') && !(await p.textContent('[data-testid="fin-migrations"]')).includes('0178 '));
     if (OUT) await p.screenshot({ path: `${OUT}/finalisation_${nom.replace(/\s/g, '_')}.png`, fullPage: false });
     await ctx.close();
   }

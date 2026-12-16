@@ -39,8 +39,8 @@ export default function FinalisationMiseEnService({ onPage, actionsInitiales }: 
     setVersion("toutes"); setFiltre("tous"); setOuvert(id);
     setTimeout(() => { try { document.querySelector(`[data-testid="fin-projet-${id}"]`)?.scrollIntoView({ behavior: "smooth", block: "start" }); } catch { /* sans défilement */ } }, 50);
   };
-  const lien = (p: { id: string; nom: string }, suffixe?: string) => (
-    <li key={p.id} style={{ marginTop: 4 }}><button onClick={() => allerProjet(p.id)} data-testid={`fin-lien-${p.id}`} style={{ all: "unset", cursor: "pointer", color: C.or, textDecoration: "underline", minHeight: 32 }}>{p.nom}</button>{suffixe ? <span style={{ color: C.doux }}> · {suffixe}</span> : null}</li>
+  const lien = (rubrique: string) => (p: { id: string; nom: string }, suffixe?: string) => (
+    <li key={p.id} style={{ marginTop: 4 }}><button onClick={() => allerProjet(p.id)} data-testid={`fin-lien-${rubrique}-${p.id}`} style={{ all: "unset", cursor: "pointer", color: C.or, textDecoration: "underline", minHeight: 32 }}>{p.nom}</button>{suffixe ? <span style={{ color: C.doux }}> · {suffixe}</span> : null}</li>
   );
 
   useEffect(() => {
@@ -70,13 +70,13 @@ export default function FinalisationMiseEnService({ onPage, actionsInitiales }: 
       <section style={carte} data-testid="fin-en-bref">
         <h2 style={h2}>En bref</h2>
         <details open><summary style={{ cursor: "pointer", minHeight: 32 }}><b>Terminé</b> : {vs.termines.length} projet{vs.termines.length > 1 ? "s" : ""} aux 6 étapes · <b>{vs.enService.length}</b> en service (vérifiés en production)</summary>
-          <ul style={{ margin: "4px 0", paddingLeft: 18 }}>{vs.enService.map(p => lien(p, avancement(p)))}</ul></details>
+          <ul style={{ margin: "4px 0", paddingLeft: 18 }}>{vs.enService.map(p => lien("service")(p, avancement(p)))}</ul></details>
         <details><summary style={{ cursor: "pointer", minHeight: 32 }}><b>Reste à terminer</b> : {vs.resteATerminer.length} projets</summary>
-          <ul style={{ margin: "4px 0", paddingLeft: 18 }}>{vs.resteATerminer.map(p => lien(p, `${p.version} · ${avancement(p)}`))}</ul></details>
+          <ul style={{ margin: "4px 0", paddingLeft: 18 }}>{vs.resteATerminer.map(p => lien("reste")(p, `${p.version} · ${avancement(p)}`))}</ul></details>
         <details open><summary style={{ cursor: "pointer", minHeight: 32 }}><b>Prêt à déployer</b> (testé, non déployé) : {vs.pretsADeployer.length}</summary>
-          <ul style={{ margin: "4px 0", paddingLeft: 18 }} data-testid="fin-prets">{vs.pretsADeployer.map(p => lien(p, p.lot ? `lot ${p.lot}` : undefined))}</ul></details>
+          <ul style={{ margin: "4px 0", paddingLeft: 18 }} data-testid="fin-prets">{vs.pretsADeployer.map(p => lien("prets")(p, p.lot ? `lot ${p.lot}` : undefined))}</ul></details>
         <details open><summary style={{ cursor: "pointer", minHeight: 32 }}><b>Blocages</b> : {vs.blocages.length}</summary>
-          <ul style={{ margin: "4px 0", paddingLeft: 18 }} data-testid="fin-blocages">{vs.blocages.map(p => lien(p, p.blocage))}</ul></details>
+          <ul style={{ margin: "4px 0", paddingLeft: 18 }} data-testid="fin-blocages">{vs.blocages.map(p => lien("blocages")(p, p.blocage))}</ul></details>
         <div style={{ marginTop: 6 }}><b>Mes décisions en attente</b> : {decisions ? decisions.length : lecture.etat === "chargement" ? "lecture…" : "non lues (centre injoignable)"} · {autorisations.length} autorisation{autorisations.length > 1 ? "s" : ""} de mise en service</div>
         <div style={{ marginTop: 6 }} data-testid="fin-prochaines"><b>Prochaines livraisons</b> : {vs.prochainesLivraisons.map(l => `${l.id} ${l.nom}`).join(" · ")}</div>
         <div style={{ marginTop: 6 }} data-testid="fin-commercialisables"><b>Commercialisable</b> : {vs.commercialisables.length ? vs.commercialisables.map(p => p.nom).join(", ") : "aucune fonctionnalité à ce jour (critère : parcours payant confirmé de bout en bout et votre accord écrit)"}</div>
