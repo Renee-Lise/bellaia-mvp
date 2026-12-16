@@ -1,6 +1,7 @@
 'use client';
 
 import { nomAffiche } from "../lib/identite";
+import { transmettreSessionAuServeur, effacerSessionServeur } from "../lib/sessionServeur";
 import CompletionProfil from "./CompletionProfil";
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import BellaiaLogo from "@/components/BellaiaLogo";
@@ -3802,11 +3803,13 @@ function saveSession(session) {
     const exp = Math.floor(Date.now()/1000) + session.expires_in - 60;
     localStorage.setItem(LS_EXPIRY, String(exp));
   }
+  transmettreSessionAuServeur(session.access_token, localStorage.getItem(LS_EXPIRY));
 }
 
 function clearSession() {
   if (typeof window === "undefined") return;
   [LS_TOKEN, LS_REFRESH, LS_EXPIRY, "bellaia_user"].forEach(k => localStorage.removeItem(k));
+  effacerSessionServeur();
 }
 
 // Date d'expiration lue dans le jeton lui-même (champ "exp" du JWT).
@@ -14778,7 +14781,7 @@ function MessagerieWrapper({ user }: any) {
 function ModuleEquipe({ nom, props, libelle }: { nom: string; props: any; libelle: string }) {
   const [Comp, setComp] = React.useState<any>(null);
   React.useEffect(() => {
-    const charge = nom === "EspaceVildor" ? import("../modules/equipe/EspaceVildor") : nom === "BellaiaDocuments" ? import("../modules/documents/BellaiaDocuments") : nom === "BellaiaLibrary" ? import("../modules/bibliotheque/BellaiaLibrary") : nom === "ValidationRapports" ? import("../modules/core/ValidationRapports") : nom === "ReductionsF" ? import("../modules/admin/ReductionsF") : nom === "Candidatures" ? import("../modules/equipe/Candidatures") : nom === "BibliothequeConsignes" ? import("../modules/equipe/BibliothequeConsignes") : nom === "Repertoire" ? import("../modules/repertoire/Repertoire") : nom === "VoiceStudio" ? import("../modules/voix/VoiceStudio") : nom === "AtelierPedagogique" ? import("../modules/editions/atelier/AtelierPedagogique") : nom === "ImportStudio" ? import("../modules/core/importStudio/ImportStudio") : nom === "CentreJeux" ? import("../modules/jeux/CentreJeux") : nom === "BellaiaVoix" ? import("../modules/assistant/BellaiaVoix") : nom === "TableauGuardian" ? import("../modules/guardian/TableauGuardian") : nom === "CaisseTactile" ? import("../modules/caisse/CaisseTactile") : nom === "PrintStudio" ? import("../modules/printStudio/PrintStudio") : nom === "CourrierFiscal" ? import("../modules/caisse/CourrierFiscal") : nom === "BriefDuJour" ? import("../modules/autopilot/BriefDuJour") : nom === "ReglagesBellaiaVoix" ? import("../modules/assistant/ReglagesBellaiaVoix") : nom === "CahierGSCP" ? import("../modules/editions/gscp/CahierGSCP") : import("../modules/equipe/AccesPermissions");
+    const charge = nom === "EspaceVildor" ? import("../modules/equipe/EspaceVildor") : nom === "BellaiaDocuments" ? import("../modules/documents/BellaiaDocuments") : nom === "BellaiaLibrary" ? import("../modules/bibliotheque/BellaiaLibrary") : nom === "ValidationRapports" ? import("../modules/core/ValidationRapports") : nom === "ReductionsF" ? import("../modules/admin/ReductionsF") : nom === "Candidatures" ? import("../modules/equipe/Candidatures") : nom === "BibliothequeConsignes" ? import("../modules/equipe/BibliothequeConsignes") : nom === "Repertoire" ? import("../modules/repertoire/Repertoire") : nom === "VoiceStudio" ? import("../modules/voix/VoiceStudio") : nom === "AtelierPedagogique" ? import("../modules/editions/atelier/AtelierPedagogique") : nom === "ImportStudio" ? import("../modules/core/importStudio/ImportStudio") : nom === "CentreJeux" ? import("../modules/jeux/CentreJeux") : nom === "BellaiaVoix" ? import("../modules/assistant/BellaiaVoix") : nom === "TableauGuardian" ? import("../modules/guardian/TableauGuardian") : nom === "CaisseTactile" ? import("../modules/caisse/CaisseTactile") : nom === "PrintStudio" ? import("../modules/printStudio/PrintStudio") : nom === "CourrierFiscal" ? import("../modules/caisse/CourrierFiscal") : nom === "BriefDuJour" ? import("../modules/autopilot/BriefDuJour") : nom === "ReglagesBellaiaVoix" ? import("../modules/assistant/ReglagesBellaiaVoix") : nom === "CahierGSCP" ? import("../modules/editions/gscp/CahierGSCP") : nom === "BibliothequeIllustrations" ? import("../modules/illustrations/BibliothequeIllustrations") : nom === "PanneauDisponibilite" ? import("../modules/disponibilite/PanneauDisponibilite") : import("../modules/equipe/AccesPermissions");
     charge.then(m => setComp(()=>m.default)).catch(rechargerSiVersionObsolete);
   }, [nom]);
   if (!Comp) return <div style={{textAlign:"center",color:"rgba(255,255,255,0.4)",padding:40}}>Chargement {libelle}…</div>;
@@ -14914,6 +14917,8 @@ function MoTiPeyiWrapper({ user }: any) {
 }
 
 export default function BellaiaApp() {
+  // Session déjà ouverte avant cette version : la transmettre au contrôle serveur de la maintenance (cookie).
+  React.useEffect(() => { try { const t = localStorage.getItem(LS_TOKEN); if (t) transmettreSessionAuServeur(t, localStorage.getItem(LS_EXPIRY)); } catch {} }, []);
   const [user, setUser] = useState(null);
   // Invitation à usage unique (?invitation=…) : conservée le temps de la connexion, retirée de l'adresse affichée
   const [invitation, setInvitation] = useState<string | null>(null);
@@ -15244,6 +15249,8 @@ export default function BellaiaApp() {
       courrier_fiscal: <div style={{padding:"0 14px"}}><ModuleEquipe nom="CourrierFiscal" props={{}} libelle="du courrier fiscal"/></div>,
       print_studio: <ModuleEquipe nom="PrintStudio" props={{ onPage: allerA }} libelle="de Print Studio"/>,
       cahier_gscp: <ModuleEquipe nom="CahierGSCP" props={{}} libelle="du cahier GS-CP"/>,
+      illustrations: <ModuleEquipe nom="BibliothequeIllustrations" props={{ onPage: allerA }} libelle="de la bibliothèque d'illustrations"/>,
+      disponibilite: <ModuleEquipe nom="PanneauDisponibilite" props={{ onPage: allerA }} libelle="du panneau Disponibilité et maintenance"/>,
       atelier_papeterie: <div style={{padding:"0 12px"}}><EventsModuleLazy nom="papeterie"/></div>,
       brief: <ModuleEquipe nom="BriefDuJour" props={{ onPage: allerA }} libelle="du brief du jour"/>,
       reglages_voix: <ModuleEquipe nom="ReglagesBellaiaVoix" props={{ onPage: allerA }} libelle="des réglages Bellaïa Voice"/>,

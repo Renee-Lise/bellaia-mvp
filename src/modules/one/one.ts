@@ -30,7 +30,7 @@ const R = (page: string, niveau: 1 | 2 | 3, libelle?: string, detail?: string): 
 /** Les quatre entrées. Niveau 1 = Essentiel, 2 = Professionnel, 3 = Expert. Identifiants de pages existants uniquement. */
 export const ENTREES: Entree[] = [
   { id: "creer", libelle: "Créer", accroche: "Livres, visuels, voix, jeux et documents", icone: "creation", raccourcis: [
-    R("studio", 1), R("editions", 1), R("import_studio", 1, "Déposer une idée ou un fichier", "Import Studio : fichiers, liens, notes"), R("print_studio", 1),
+    R("studio", 1), R("editions", 1), R("import_studio", 1, "Déposer une idée ou un fichier", "Import Studio : fichiers, liens, notes"), R("print_studio", 1), R("illustrations", 2, "Bibliothèque d'illustrations", "Images validées, versions, droits"),
     R("atelier_pedago", 2), R("cahier_gscp", 2), R("motipy", 2), R("jeux", 2, "Univers interactifs", "Bellaïa Play : tous les jeux"), R("voice_studio", 2),
     R("editorial", 3), R("identite", 3), R("atelier_papeterie", 3),
   ] },
@@ -42,7 +42,7 @@ export const ENTREES: Entree[] = [
   { id: "organiser", libelle: "Organiser", accroche: "Agenda, missions, équipe et messages", icone: "organisation", raccourcis: [
     R("calendrier", 1), R("messagerie", 1), R("notifications", 1), R("erp_taches", 1),
     R("planning", 2), R("erp_projets", 2), R("equipe", 2), R("repertoire", 2),
-    R("candidatures", 3), R("acces", 3),
+    R("candidatures", 3), R("acces", 3), R("disponibilite", 3, "Disponibilité et maintenance", "Ouverture, fermetures, messages, aperçus"),
   ] },
   { id: "developper", libelle: "Développer", accroche: "Pôles, pilotage, sécurité et automatisations", icone: "etoile", raccourcis: [
     R("brief", 1), R("sig_poles", 1, "Mes pôles", "BSH, Odyssée, Éditions, Food, Events…"), R("guardian", 1),
@@ -94,7 +94,7 @@ export const SYNONYMES: [string, string][] = [
   ["rendez vous", "calendrier"], ["rdv", "calendrier"], ["agenda", "calendrier"],
   ["cliente", "crm"], ["client", "crm"], ["fiche client", "crm"],
   ["stock", "stocks"], ["inventaire", "stocks"], ["produit", "catalogue_admin"],
-  ["livre", "editions"], ["ebook", "editions"], ["manuscrit", "editions"], ["impression", "print_studio"], ["pdf", "print_studio"],
+  ["livre", "editions"], ["ebook", "editions"], ["manuscrit", "editions"], ["impression", "print_studio"], ["illustration", "illustrations"], ["image", "illustrations"], ["maintenance", "disponibilite"], ["disponibilite", "disponibilite"], ["pdf", "print_studio"],
   ["jeu", "jeux"], ["carte", "motipy"], ["coloriage", "editions"], ["fiche pedagogique", "atelier_pedago"], ["gs cp", "cahier_gscp"],
   ["mission", "erp_taches"], ["tache", "erp_taches"], ["message", "messagerie"], ["alerte", "notifications"], ["consentement", "notifications"],
   ["sauvegarde", "guardian"], ["securite", "guardian"], ["permission", "acces"], ["droit", "acces"], ["mot de passe", "parametres"],

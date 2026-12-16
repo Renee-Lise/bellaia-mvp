@@ -40,4 +40,21 @@ t('20 annulation exacte (réversible)', JSON.stringify(B.annulerPlan(ap.usages, 
 t('21 plan refusé tant que l\'illustration n\'est pas validée', B.planRemplacement(ana, usages).every(l => l.action === 'refus_qualite'));
 t('22 recherche par mot-clé, catégorie et statut', B.chercher(R.ILLUSTRATIONS_INITIALES, 'lettre z').length === 1 && B.chercher(R.ILLUSTRATIONS_INITIALES, '', 'fruits').length === 7 && B.chercher(R.ILLUSTRATIONS_INITIALES, '', '', 'pilote').length === 6);
 t('23 usages initiaux : 26 fiches brouillons au cadre de 21 mm (à agrandir)', R.USAGES_INITIAUX.length === 26 && R.USAGES_INITIAUX.every(u => u.etat_support === 'brouillon' && u.cadre_mm.l === 21));
+// ── GO du 16/12 : droits ChatGPT, métadonnées d'origine, cadres GS-CP 35–45 mm
+const H = 'e'.repeat(64);
+const gen = { nom: 'Iguane', categorie: 'animaux', fichier: 'iguane.png', sha256: H, largeur_px: 2048, hauteur_px: 2048, source: 'ChatGPT', droits: 'outil_generatif_usage_commercial_sous_reserve' };
+t('24 image ChatGPT sans outil, date, consigne ni conditions : refusée (4 motifs)', B.verifierImport(gen, []).filter(m => /image générée/.test(m)).length === 4);
+const genOk = { ...gen, outil: 'ChatGPT (OpenAI)', cree_le_origine: '2026-12-16', consigne: 'Iguane vert réaliste', licence_url: B.CONDITIONS_OPENAI, restrictions: 'Non exclusive' };
+const lotG = B.importerLot([], [genOk], 'fondatrice', '2026-12-16');
+t('25 image ChatGPT complète : importée avec ses métadonnées', lotG.ajoutees.length === 1 && lotG.bibliotheque[0].versions[0].consigne === 'Iguane vert réaliste' && lotG.bibliotheque[0].versions[0].outil === 'ChatGPT (OpenAI)');
+t('26 image ChatGPT : validable par la fondatrice (usage commercial sous réserve)', B.valider(lotG.bibliotheque[0], 1, { id: 'f', fondatrice: true }, 'x').ok === true);
+t('27 libellé : jamais « libre de droits », toujours « sous réserve » et « non exclusive »', /sous réserve/.test(B.LIBELLE_DROITS.outil_generatif_usage_commercial_sous_reserve) && /non exclusive/.test(B.LIBELLE_DROITS.outil_generatif_usage_commercial_sous_reserve) && !Object.values(B.LIBELLE_DROITS).some(l => /libre de droits/i.test(l)));
+t('28 « conditions à vérifier » reste non validable', B.valider(B.importerLot([], [{ ...gen, sha256: 'f'.repeat(64), droits: 'outil_generatif_conditions_a_verifier' }], 'f', 'x').bibliotheque[0], 1, { id: 'f', fondatrice: true }, 'x').ok === false);
+t('29 public par défaut : jeunesse', lotG.bibliotheque[0].public_cible === 'jeunesse');
+const c1 = B.cadreGSCP({ images: 1 }), c4 = B.cadreGSCP({ images: 4 }), c8 = B.cadreGSCP({ images: 8, colonnes: 4, reponse_mm: 20 });
+t('30 GS-CP : une image seule → 45 mm (plafond)', c1.cote_mm === 45 && c1.tient);
+t('31 GS-CP : 4 images en ligne → entre 35 et 45 mm', c4.cote_mm >= 35 && c4.cote_mm <= 45 && c4.tient);
+t('32 GS-CP : 8 images avec réponses → au moins 35 mm, 2 rangées', c8.cote_mm >= 35 && c8.rangees === 2);
+t('33 GS-CP : 300 dpi effectifs → au moins 414 px pour 35 mm, 532 px pour 45 mm', B.pxNecessaires(35) === 414 && c1.px_min === 532);
+t('34 GS-CP : trop d\'images pour la page → signalé (jamais réduit sous 35 mm)', (() => { const c = B.cadreGSCP({ images: 24, colonnes: 4, reponse_mm: 20 }); return c.cote_mm === 35 && c.tient === false; })());
 console.log(`t_illustrations : ${ok}/${n}`); if (ok !== n) process.exit(1);

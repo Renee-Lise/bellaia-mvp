@@ -42,7 +42,7 @@ export const CONFIG_OUVERTE: Config = { version: 0, general: null, autorises: []
 
 export type Situation = "ouvert" | "maintenance_generale" | "maintenance_technique" | "pole_preparation" | "fonction_indisponible" | "incident" | "lecture_seule" | "acces_reserve";
 export const MESSAGES: Record<Exclude<Situation, "ouvert">, { titre: string; texte: string }> = {
-  maintenance_generale: { titre: "Nous préparons quelque chose de meilleur.", texte: "Bellaïa est actuellement en maintenance afin de vous offrir une expérience encore plus fluide, élégante et sécurisée.\n\nNos services seront de nouveau accessibles dès la fin des interventions.\n\nMerci pour votre patience et votre confiance." },
+  maintenance_generale: { titre: "Nous préparons quelque chose de meilleur.", texte: "Bellaïa est temporairement en maintenance afin de vous offrir une expérience encore plus fluide, élégante et sécurisée.\n\nMerci pour votre patience et votre confiance." },   // texte validé le 16/12/2026
   maintenance_technique: { titre: "Espace temporairement indisponible", texte: "Notre espace est temporairement indisponible. Nous travaillons à son amélioration." },
   pole_preparation: { titre: "Une nouvelle expérience se prépare", texte: "Une nouvelle expérience se prépare. Cet univers sera prochainement disponible." },
   fonction_indisponible: { titre: "Fonctionnalité temporairement indisponible", texte: "Cette fonctionnalité est temporairement indisponible. Les autres services restent accessibles." },
@@ -86,6 +86,34 @@ export function decider(c: Config, q: Requete): Decision {
     return { ...ok, acces: "ferme", http: 503, situation: s, titre: m.titre, texte: r.message || m.texte, reouverture: r.fin ? fmt(r.fin) : null, portee: nom };
   }
   return ok;
+}
+
+const RANG = { ok: 0, lecture_seule: 1, ferme: 2 } as const;
+/** Compte à plusieurs profils (ex. cliente ET prestataire) : la décision la plus ouverte l'emporte, car fermer un
+ *  profil ne doit pas couper l'accès qu'un autre de ses rôles lui donne. Une fermeture générale s'applique à tous. */
+export function deciderProfils(c: Config, profils: Profil[], q: Omit<Requete, "profil">): Decision {
+  const liste: Profil[] = profils.length ? profils : ["visiteur"];
+  if (liste.includes("fondatrice")) return decider(c, { ...q, profil: "fondatrice" });
+  return liste.map(p => decider(c, { ...q, profil: p })).sort((a, b) => RANG[a.acces] - RANG[b.acces])[0];
+}
+
+/** Boutons rapides du panneau ; chacun produit des changements à CONFIRMER, jamais appliqués directement. */
+export const ACTIONS_RAPIDES = [
+  { id: "fermer_public", libelle: "Fermer temporairement les accès publics", detail: "Visiteurs et clientes ; le personnel, les partenaires et les prestataires gardent l'accès." },
+  { id: "reserver_fondatrice", libelle: "Réserver Bellaïa à la fondatrice", detail: "Maintenance générale : seuls la fondatrice et les processus essentiels passent." },
+  { id: "rouvrir", libelle: "Rouvrir les accès autorisés", detail: "Supprime toutes les fermetures ; rôles et permissions inchangés." },
+] as const;
+export function changementsRapides(id: (typeof ACTIONS_RAPIDES)[number]["id"]): Changement[] {
+  if (id === "fermer_public") return [{ portee: "profil", cible: "visiteur", regle: { mode: "ferme" } }, { portee: "profil", cible: "cliente", regle: { mode: "ferme" } }];
+  if (id === "reserver_fondatrice") return [{ portee: "general", cible: null, regle: { mode: "ferme" } }];
+  return [{ portee: "tout", cible: null, regle: null }];
+}
+/** Programmer une maintenance générale : début obligatoire et futur ; fin facultative (jamais inventée). */
+export function programmer(debut: string, fin: string | null, maintenant: Date, message?: string): Changement | string {
+  const d = new Date(debut); if (isNaN(+d)) return "date de début invalide";
+  if (+d <= +maintenant) return "le début doit être dans le futur";
+  if (fin) { const f = new Date(fin); if (isNaN(+f) || +f <= +d) return "la réouverture doit suivre le début"; }
+  return { portee: "general", cible: null, regle: { mode: "ferme", debut: d.toISOString(), fin: fin ? new Date(fin).toISOString() : null, ...(message ? { message } : {}) } };
 }
 
 /** Aperçu par profil (page d'accueil, consultation) — pour le panneau de la fondatrice. */

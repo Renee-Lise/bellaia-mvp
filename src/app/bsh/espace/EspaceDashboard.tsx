@@ -13,6 +13,7 @@ import Link from "next/link";
 import { BSH_PALETTE as C, BSH_FONT_DISPLAY as DISPLAY, BSH_FONT_BODY as BODY } from "../bshTokens";
 import { useBshEspace, espaceFetch } from "./useBshEspace";
 import { LABEL_STATUT_RESA } from "./reservationsLabels";
+import { effacerSessionServeur } from "../../../lib/sessionServeur";
 
 interface Reservation {
   id: string;
@@ -28,6 +29,7 @@ interface Notification {
 }
 
 function deconnecter() {
+  effacerSessionServeur();
   localStorage.removeItem("bellaia_token");
   localStorage.removeItem("bellaia_refresh");
   localStorage.removeItem("bellaia_expiry");

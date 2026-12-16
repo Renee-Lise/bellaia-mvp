@@ -5,7 +5,7 @@
 const { chromium, devices } = require('playwright'); const fs = require('fs'); const path = require('path');
 const BASE = 'http://localhost:3160'; const F = process.env.DISPO; const OUT = process.argv[2];
 let ok = 0, n = 0; const t = (nom, v) => { n++; if (v) ok++; else console.log('ÉCHEC', nom); };
-const UID = { fondatrice: '00000000-0000-0000-0000-0000000000f0', cliente: '00000000-0000-0000-0000-0000000000a0', assistante: '00000000-0000-0000-0000-0000000000e0' };
+const UID = { fondatrice: '00000000-0000-0000-0000-0000000000f0', cliente: '00000000-0000-0000-0000-0000000000a0', assistante: '00000000-0000-0000-0000-0000000000e0', partenaire: '00000000-0000-0000-0000-0000000000b0', multi: '00000000-0000-0000-0000-0000000000d0', inconnu: '00000000-0000-0000-0000-000000000999' };
 const jwt = sub => { const b = o => Buffer.from(JSON.stringify(o)).toString('base64url'); return `${b({ alg: 'HS256' })}.${b({ role: 'authenticated', sub, exp: Math.floor(Date.now() / 1000) + 7200 })}.x`; };
 const ecrire = c => fs.writeFileSync(F, JSON.stringify({ version: 1, general: null, autorises: [], profils: {}, poles: {}, fonctions: {}, signature: "Bella'Studio — L'excellence se construit.", ...c }));
 const req = async (chemin, o = {}) => { const r = await fetch(BASE + chemin, { redirect: 'manual', ...o }); return { s: r.status, h: r.headers.get('x-bellaia-disponibilite'), txt: await r.text() }; };
@@ -44,6 +44,25 @@ const req = async (chemin, o = {}) => { const r = await fetch(BASE + chemin, { r
   r = await req('/'); t('S18 réouverture : accueil 200', r.s === 200);
   fs.unlinkSync(F);
   r = await req('/'); t('S19 configuration illisible : jamais de fermeture (dernière connue = ouverte)', r.s === 200);
+  // ── GO du 16/12 : partenaires, comptes à plusieurs rôles, identification fiable, message validé, tâches essentielles
+  const ck = uid => ({ headers: { Cookie: 'bellaia_acces=' + encodeURIComponent(jwt(uid)) } });
+  ecrire({ profils: { partenaire: { mode: 'ferme' } } });
+  let ra = await req('/', ck(UID.partenaire)), rb = await req('/', ck(UID.cliente));
+  t('S20 partenaire reconnue par la base : fermer « partenaire » la bloque, la cliente passe', ra.s === 503 && rb.s === 200);
+  ecrire({ profils: { cliente: { mode: 'ferme' } } });
+  ra = await req('/', ck(UID.multi)); rb = await req('/', ck(UID.cliente));
+  t('S21 compte cliente ET prestataire : fermer « cliente » ne le coupe pas ; cliente seule bloquée', ra.s === 200 && rb.s === 503);
+  ra = await req('/', ck(UID.partenaire)); t('S22 partenaire non concernée par la fermeture des clientes', ra.s === 200);
+  ecrire({ general: { mode: 'ferme' } });
+  ra = await req('/', ck(UID.multi)); rb = await req('/', ck(UID.fondatrice));
+  t('S23 maintenance générale : compte à plusieurs rôles bloqué, fondatrice ouverte', ra.s === 503 && rb.s === 200);
+  ra = await req('/', ck(UID.inconnu)); t('S24 jeton bien formé mais refusé par la base : traité comme visiteur', ra.s === 503);
+  t('S25 message validé : « temporairement en maintenance », aucune annonce de reprise', ra.txt.includes('temporairement en maintenance') && !ra.txt.includes('Nos services seront'));
+  ra = await req('/api/payments/sumup/verify-status', { method: 'POST', body: '{}', headers: { 'Content-Type': 'application/json' } });
+  t('S26 paiement en cours : la vérification de statut n\'est pas coupée par la maintenance (sa propre protection s\'applique)', ra.h === null && ra.s !== 503);
+  ra = await req('/api/cron/brief'); t('S27 tâche planifiée : non coupée par la maintenance, mais refusée sans son secret', ra.h === null && (ra.s === 401 || ra.s === 403));
+  ra = await req('/api/disponibilite/etat', ck(UID.fondatrice)); const et = JSON.parse(ra.txt);
+  t('S28 état du contrôle serveur : deux booléens, aucune configuration', ra.s === 200 && Object.keys(et).sort().join() === 'actif,force' && et.actif === true);
   ecrire({});
   // ── Écrans (iPhone 13) ──
   const b = await chromium.launch();
@@ -87,7 +106,7 @@ const req = async (chemin, o = {}) => { const r = await fetch(BASE + chemin, { r
   if (OUT) await p.screenshot({ path: path.join(OUT, 'panneau_disponibilite.png'), fullPage: true });
   await p.click('[data-testid="dispo-rouvrir"]');
   t('E10 réouverture rapide', (await p.textContent('[data-testid="dispo-etat"]')).trim() === 'Application ouverte');
-  t('E11 panneau sans débordement ni erreur', !(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)) && err.length === 0);
+  t('E11 panneau sans débordement ni erreur', (await p.evaluate(() => innerWidth === 390 && document.documentElement.scrollWidth <= 391)) && err.length === 0);
   // Bibliothèque d'illustrations
   await p.goto(BASE + '/apercu/illustrations'); await p.waitForSelector('[data-testid="ill-bib"]', { timeout: 90000 });
   t('E12 bibliothèque : 26 sujets, aucun validé', (await p.$$('[data-testid="ill-liste"] li button')).length === 26 && /Validées\s*0/.test(await p.textContent('[data-testid="ill-synthese"]')));
@@ -103,7 +122,51 @@ const req = async (chemin, o = {}) => { const r = await fetch(BASE + chemin, { r
   const rap = await p.textContent('[data-testid="ill-import-rapport"]');
   t('E15 import par lot : 1 ajoutée, la miniature 200 px refusée (jamais agrandie)', /1 ajoutée/.test(rap) && /1 refusée/.test(rap) && /miniature/.test(rap));
   if (OUT) await p.screenshot({ path: path.join(OUT, 'bibliotheque_illustrations.png'), fullPage: true });
-  t('E16 bibliothèque sans débordement ni erreur', !(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)) && err.length === 0);
+  t('E16 bibliothèque sans débordement ni erreur', (await p.evaluate(() => innerWidth === 390 && document.documentElement.scrollWidth <= 391)) && err.length === 0);
+  // ── Panneau branché sur la « base » : action rapide → configuration enregistrée → serveur ; conflit ; réouverture
+  ecrire({});
+  { const ctx2 = await b.newContext({ ...devices['iPhone 13'] }); const p2 = await ctx2.newPage(); const dial = []; p2.on('dialog', d => { dial.push(d.message()); d.accept(); });
+    await ctx2.addCookies([{ name: 'bellaia_acces', value: encodeURIComponent(jwt(UID.fondatrice)), url: BASE }]);
+    await p2.route('http://localhost:54337/**', rt => rt.continue());
+    await p2.addInitScript(tok => localStorage.setItem('bellaia_token', tok), jwt(UID.fondatrice));
+    await p2.goto(BASE + '/apercu/disponibilite?base=1'); await p2.waitForSelector('[data-testid="dispo-rapides"]', { timeout: 90000 });
+    await p2.waitForFunction(() => /ACTIF|désactivé/.test(document.querySelector('[data-testid="dispo-avertissement"]').textContent));
+    t('E20 panneau (base) : état réel du contrôle serveur affiché', /ACTIF/.test(await p2.textContent('[data-testid="dispo-avertissement"]')));
+    const v0 = JSON.parse(fs.readFileSync(F, 'utf8')).version || 0;
+    await p2.click('[data-testid="dispo-rapide-fermer_public"]'); await p2.waitForFunction(() => /profils/.test(document.querySelector('[data-testid="dispo-etat"]').textContent));
+    const enreg = JSON.parse(fs.readFileSync(F, 'utf8'));
+    t('E21 « Fermer les accès publics » confirmé : configuration enregistrée (version +1, visiteurs et clientes)', enreg.version === v0 + 1 && !!enreg.profils.visiteur && !!enreg.profils.cliente && dial.some(m => /ACTIF/.test(m)));
+    let rv = await req('/'); let rp = await req('/', ck(UID.partenaire));
+    t('E22 effet serveur : visiteur bloqué, partenaire ouverte', rv.s === 503 && rp.s === 200);
+    await p2.reload(); await p2.waitForSelector('[data-testid="dispo-rapides"]', { timeout: 60000 });
+    t('E23 la fondatrice recharge la page pendant la fermeture : toujours servie (session transmise)', await p2.isVisible('[data-testid="dispo-etat"]'));
+    fs.writeFileSync(F, JSON.stringify({ ...enreg, version: 5 }));
+    await p2.click('[data-testid="dispo-rapide-rouvrir"]'); await p2.waitForTimeout(800);
+    t('E24 modification concurrente : rien n\'est écrasé, avertissement affiché', JSON.parse(fs.readFileSync(F, 'utf8')).version === 5 && dial.some(m => /modifiée ailleurs/.test(m)));
+    await p2.click('[data-testid="dispo-rapide-rouvrir"]'); await p2.waitForFunction(() => /ouverte/.test(document.querySelector('[data-testid="dispo-etat"]').textContent));
+    rv = await req('/'); t('E25 « Rouvrir » : configuration ouverte, visiteur servi (200)', rv.s === 200 && JSON.parse(fs.readFileSync(F, 'utf8')).version === 6);
+    t('E26 historique affiché', (await p2.$$('[data-testid="dispo-journal-ligne"]')).length >= 2);
+    if (OUT) await p2.screenshot({ path: path.join(OUT, 'panneau_base_iphone.png'), fullPage: true });
+    // Bibliothèque (base) : registre de départ, import ChatGPT complet, validation par la fondatrice
+    await p2.goto(BASE + '/apercu/illustrations?base=1'); await p2.waitForSelector('[data-testid="ill-init"]', { timeout: 60000 });
+    await p2.click('[data-testid="ill-init"] button'); await p2.waitForFunction(() => document.querySelectorAll('[data-testid="ill-liste"] li button').length === 26, null, { timeout: 30000 });
+    t('E27 registre de départ : 26 sujets, aucun validé', /Validées\s*0/.test(await p2.textContent('[data-testid="ill-synthese"]')));
+    await p2.selectOption('[data-testid="ill-import-droits"]', 'outil_generatif_usage_commercial_sous_reserve');
+    t('E28 droits ChatGPT : champs d\'origine demandés, mention « sous réserve », jamais « libre de droits »', await p2.isVisible('[data-testid="ill-import-generatif"]') && /sous réserve/.test(await p2.textContent('[data-testid="ill-import-generatif"]')) && !/libre de droits\./.test(await p2.content()));
+    await p2.fill('[aria-label="Nom (import individuel)"]', 'Iguane vert'); await p2.selectOption('[aria-label="Catégorie d\'import"]', 'animaux');
+    await p2.fill('[data-testid="ill-import-source"]', 'ChatGPT, essai simulateur'); await p2.fill('[data-testid="ill-import-date"]', '2026-12-16'); await p2.fill('[data-testid="ill-import-consigne"]', 'Iguane vert réaliste, fond blanc');
+    const png = await p2.evaluate(async () => { const c = document.createElement('canvas'); c.width = 1200; c.height = 1200; const x = c.getContext('2d'); x.fillStyle = '#3a7'; x.fillRect(0, 0, 1200, 1200); x.fillStyle = '#fff'; x.fillRect(100, 100, 300, 300); return c.toDataURL('image/png').split(',')[1]; });
+    await p2.setInputFiles('[data-testid="ill-import-fichiers"]', { name: 'iguane.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') });
+    await p2.waitForFunction(() => /Enregistré|interrompu/.test(document.querySelector('[data-testid="ill-import-rapport"]')?.textContent || ''), null, { timeout: 30000 });
+    const rap29 = await p2.textContent('[data-testid="ill-import-rapport"]'); const idIg = (rap29.match(/Enregistré : (ILL-ANI-\d{4}) v1/) || [])[1];
+    t('E29 import ChatGPT : « Iguane vert » existe déjà → nouvelle version de la même fiche (aucun doublon), original déposé en privé', !!idIg && /0 ajoutée\(s\), 1 nouvelle\(s\) version/.test(rap29) && (await p2.$$('[data-testid="ill-liste"] li button')).length === 26);
+    await p2.click(`[data-testid="ill-${idIg}"]`); await p2.click('[data-testid="ill-valider-1"]');
+    await p2.waitForFunction(() => /validée/.test(document.querySelector('[data-testid="ill-import-rapport"]')?.textContent || ''), null, { timeout: 15000 });
+    const ok30 = await p2.waitForFunction(() => /Validées\s*1/.test(document.querySelector('[data-testid="ill-synthese"]').textContent), null, { timeout: 10000 }).then(() => true, () => false);
+    t('E30 validation graphique par la fondatrice (confirmée) ; synthèse : 1 validée', ok30);
+    t('E31 bibliothèque (base) sans débordement (390 px)', await p2.evaluate(() => innerWidth === 390 && document.documentElement.scrollWidth <= 391));
+    if (OUT) await p2.screenshot({ path: path.join(OUT, 'bibliotheque_base_iphone.png') });
+    await ctx2.close(); }
   await b.close();
   console.log(`t_maintenance : ${ok}/${n}`); if (ok !== n) process.exit(1);
 })();

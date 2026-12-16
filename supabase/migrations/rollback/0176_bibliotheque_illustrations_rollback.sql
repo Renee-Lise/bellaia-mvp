@@ -12,4 +12,6 @@ drop function if exists public.bellaia_illustration_versions_garde();
 drop function if exists public.bellaia_illustrations_garde();
 drop function if exists public.bellaia_illustration_usages_garde();
 drop function if exists public.bellaia_illustration_journal_garde();
+drop function if exists public.bellaia_illustrations_public_garde();
+drop function if exists public.bellaia_illustration_accessible(text, text);
 commit;

@@ -3,17 +3,20 @@
 // INACTIF PAR DÉFAUT : ne s'applique que si BELLAIA_DISPONIBILITE_ACTIVE=1 (décision de la fondatrice).
 // Récupération d'urgence : BELLAIA_FORCE_OUVERTURE=1 rouvre tout sans dépendre de la base.
 // - Une indisponibilité de la configuration n'est JAMAIS une fermeture (dernière configuration connue, sinon ouvert).
-// - La fondatrice est reconnue par le serveur (mes_acces avec son jeton), jamais par un simple indicateur côté client.
+// - Chaque compte est identifié par la base (disponibilite_mes_profils avec son jeton), jamais par le navigateur ;
+//   le jeton n'est jamais journalisé ; le cache d'identité est indexé par son empreinte SHA-256.
+// - BELLAIA_FORCE_OUVERTURE désactive SEULEMENT ce filtre : permissions (RLS), restrictions d'âge et blocages
+//   sanitaires restent appliqués par la base et par les routes, inchangés.
 // - Les rôles et permissions enregistrés ne sont jamais modifiés.
 // ═══════════════════════════════════════════════════════════
 import { NextResponse, type NextRequest } from "next/server";
-import { decider, CONFIG_OUVERTE, type Config, type Profil } from "./lib/disponibiliteService";
+import { deciderProfils, CONFIG_OUVERTE, type Config, type Profil } from "./lib/disponibiliteService";
 import { classerChemin, pageMaintenanceHTML } from "./lib/disponibiliteRoutes";
 
 export const config = { matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"] };
 
 let cache: { config: Config; le: number } | null = null;
-const identites = new Map<string, { profil: Profil; compte: string | null; le: number }>();
+const identites = new Map<string, { profils: Profil[]; compte: string | null; le: number }>();  // clé = empreinte SHA-256
 
 async function lireConfig(url: string, cle: string): Promise<Config> {
   if (cache && Date.now() - cache.le < Number(process.env.BELLAIA_DISPONIBILITE_CACHE_MS ?? 30_000)) return cache.config;
@@ -26,22 +29,42 @@ async function lireConfig(url: string, cle: string): Promise<Config> {
   return cache!.config;
 }
 
-async function identifier(url: string, cle: string, jeton: string | null): Promise<{ profil: Profil; compte: string | null }> {
-  if (!jeton) return { profil: "visiteur", compte: null };
-  const k = jeton; const c = identites.get(k); // clé = jeton complet (une partie du jeton pourrait être commune à deux comptes)
+/** Empreinte SHA-256 du jeton : seule clé de cache (le jeton lui-même n'est jamais conservé ni écrit dans un journal). */
+async function empreinte(jeton: string): Promise<string> {
+  const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(jeton));
+  return Array.from(new Uint8Array(h), b => b.toString(16).padStart(2, "0")).join("");
+}
+const NORMAUX = ["cliente", "prestataire", "partenaire", "hote", "assistante", "collaborateur", "fournisseur"];
+
+/** Identification par la BASE (jamais par le navigateur) : tous les profils du compte (rôles multiples, partenaires).
+ *  Jeton absent, invalide ou expiré → visiteur. Erreur réseau → visiteur, sans fermer pour autant les visiteurs
+ *  si aucune règle ne les vise. */
+async function identifier(url: string, cle: string, jeton: string | null): Promise<{ profils: Profil[]; compte: string | null }> {
+  const visiteur = { profils: ["visiteur" as Profil], compte: null };
+  if (!jeton) return visiteur;
+  const k = await empreinte(jeton); const c = identites.get(k);
   if (c && Date.now() - c.le < 60_000) return c;
+  const appel = (fn: string) => fetch(`${url}/rest/v1/rpc/${fn}`, { method: "POST", headers: { apikey: cle, Authorization: `Bearer ${jeton}`, "Content-Type": "application/json" }, body: "{}", cache: "no-store" });
   try {
-    const r = await fetch(`${url}/rest/v1/rpc/mes_acces`, { method: "POST", headers: { apikey: cle, Authorization: `Bearer ${jeton}`, "Content-Type": "application/json" }, body: "{}", cache: "no-store" });
-    if (!r.ok) return { profil: "visiteur", compte: null };
-    const a = await r.json(); const sub = JSON.parse(atob(jeton.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).sub || null;
-    // mes_acces renvoie des objets { role, organisation_id, … } (bellaia_roles actifs), pas des chaînes.
-    const roles: string[] = (Array.isArray(a?.roles) ? a.roles : []).map((x: any) => typeof x === "string" ? x : x?.role).filter(Boolean);
-    // Rôles du personnel sans profil dédié (qualite, autre, fondatrice_pole) : traités comme collaborateur, jamais comme cliente.
-    const norm = roles.map(x => ["qualite", "autre", "fondatrice_pole"].includes(x) ? "collaborateur" : x);
-    const profil: Profil = a?.fondatrice ? "fondatrice" : (["assistante", "prestataire", "hote", "collaborateur", "fournisseur"].find(x => norm.includes(x)) as Profil) || (a?.hote_bsh ? "hote" : "cliente");
-    const v = { profil, compte: sub, le: Date.now() }; identites.set(k, v); if (identites.size > 500) identites.clear();
+    let profils: Profil[] = []; let compte: string | null = null;
+    const r = await appel("disponibilite_mes_profils");
+    if (r.ok) {
+      const a = await r.json();
+      profils = (Array.isArray(a?.profils) ? a.profils : []).filter((p: string) => p === "fondatrice" || p === "visiteur" || NORMAUX.includes(p));
+      compte = typeof a?.compte === "string" ? a.compte : null;
+    } else if (r.status === 404) {
+      // Fonction absente (0177 non appliquée) : repli sur mes_acces, sans le profil « partenaire ».
+      const r2 = await appel("mes_acces"); if (!r2.ok) return visiteur;
+      const a = await r2.json();
+      const roles: string[] = (Array.isArray(a?.roles) ? a.roles : []).map((x: any) => typeof x === "string" ? x : x?.role).filter(Boolean)
+        .map((x: string) => ["qualite", "autre", "fondatrice_pole"].includes(x) ? "collaborateur" : x);
+      const metier = [...new Set<Profil>([...(roles.filter(x => NORMAUX.includes(x)) as Profil[]), ...(a?.hote_bsh ? ["hote" as Profil] : [])])];
+      profils = a?.fondatrice ? ["fondatrice"] : metier.length ? metier : ["cliente"];
+    } else return visiteur;
+    if (!profils.length) return visiteur;
+    const v = { profils, compte, le: Date.now() }; identites.set(k, v); if (identites.size > 500) identites.clear();
     return v;
-  } catch { return { profil: "visiteur", compte: null }; }
+  } catch { return visiteur; }
 }
 
 export async function middleware(req: NextRequest) {
@@ -55,12 +78,12 @@ export async function middleware(req: NextRequest) {
   const jeton = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "") || decodeURIComponent(req.cookies.get("bellaia_acces")?.value || "") || null;
   const qui = await identifier(url, cle, jeton);
   let conf2 = conf;
-  if (conf.general?.reserve && jeton && qui.compte && qui.profil !== "fondatrice") {
+  if (conf.general?.reserve && jeton && qui.compte && !qui.profils.includes("fondatrice")) {
     // La liste des comptes autorisés n'est jamais publiée : le serveur répond seulement pour le compte qui demande.
     try { const r = await fetch(`${url}/rest/v1/rpc/disponibilite_compte_autorise`, { method: "POST", headers: { apikey: cle, Authorization: `Bearer ${jeton}`, "Content-Type": "application/json" }, body: "{}", cache: "no-store" });
       if (r.ok && (await r.json()) === true) conf2 = { ...conf, autorises: [qui.compte] }; } catch { /* non autorisé par défaut */ }
   }
-  const d = decider(conf2, { profil: qui.profil, compte: qui.compte, pole: cls.pole, fonction: cls.fonction, lecture: cls.lecture, maintenant: new Date() });
+  const d = deciderProfils(conf2, qui.profils, { compte: qui.compte, pole: cls.pole, fonction: cls.fonction, lecture: cls.lecture, maintenant: new Date() });
   if (d.acces === "ok" || (d.acces === "lecture_seule" && cls.lecture)) return NextResponse.next();
   const entetes: Record<string, string> = { "Cache-Control": "no-store", "X-Bellaia-Disponibilite": d.situation };
   if (cls.api) return NextResponse.json({ erreur: d.titre, message: d.texte, reouverture: d.reouverture }, { status: 503, headers: entetes });

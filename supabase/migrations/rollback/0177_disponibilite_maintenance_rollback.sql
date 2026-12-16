@@ -3,6 +3,7 @@
 begin;
 drop function if exists public.disponibilite_publique();
 drop function if exists public.disponibilite_compte_autorise();
+drop function if exists public.disponibilite_mes_profils();
 drop table if exists public.bellaia_disponibilite_journal;
 drop table if exists public.bellaia_disponibilite;
 drop function if exists public.bellaia_disponibilite_garde();

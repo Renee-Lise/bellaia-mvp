@@ -1,11 +1,14 @@
 "use client";
-// Compte → Administration → Disponibilité et maintenance — APERÇU PRIVÉ (/apercu/disponibilite).
-// Rien n'est activé : la migration 0177 n'est pas appliquée et le contrôle serveur (middleware) est inactif par défaut.
+// Compte → Administration → Disponibilité et maintenance.
+// mode « base » : configuration enregistrée (migration 0177), modifiable par la fondatrice seule ; elle n'agit sur le
+// public QUE si le contrôle serveur est activé (BELLAIA_DISPONIBILITE_ACTIVE=1, décision spécifique de la fondatrice).
+// mode « apercu » (/apercu/disponibilite) : tout reste en mémoire.
 // Toute modification passe par une confirmation explicite ; la voix ne fait que PRÉPARER.
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { IconeSignature } from "../signature/IconeSignature";
-import { PROFILS, POLES_DISPO, FONCTIONS, CONFIG_OUVERTE, MESSAGES, appliquer, apercuParProfil, decider, preparerDepuisPhrase, propositionGuardian, resume, verifierConfig, type Config, type Changement, type Mode, type Signal } from "../../lib/disponibiliteService";
+import { PROFILS, POLES_DISPO, FONCTIONS, CONFIG_OUVERTE, MESSAGES, ACTIONS_RAPIDES, changementsRapides, programmer, appliquer, apercuParProfil, decider, preparerDepuisPhrase, propositionGuardian, resume, verifierConfig, type Config, type Changement, type Mode, type Signal } from "../../lib/disponibiliteService";
 import { pageMaintenanceHTML } from "../../lib/disponibiliteRoutes";
+import { lireDisponibilite, enregistrerDisponibilite, lireEtatServeur } from "./donneesDisponibilite";
 
 const C = { fond: "#0e1229", carte: "#151a36", ligne: "rgba(222,199,150,0.2)", or: "#dec796", texte: "#f8f3ea", doux: "rgba(248,243,234,0.66)", rose: "#e9c6cb", vert: "#7fd6a0", rouge: "#f3a1a1" };
 const champ: React.CSSProperties = { minHeight: 44, borderRadius: 12, border: `1px solid ${C.ligne}`, background: "#0b0f22", color: C.texte, padding: "0 12px", font: "15px system-ui", boxSizing: "border-box", width: "100%", minWidth: 0, maxWidth: "100%" };
@@ -15,10 +18,27 @@ const h2: React.CSSProperties = { margin: "0 0 8px", font: "500 19px Georgia, se
 const LIB_MODE: Record<Mode, string> = { ferme: "Fermé (maintenance)", lecture_seule: "Lecture seule", preparation: "En préparation", incident: "Incident technique" };
 const versLocal = (iso?: string | null) => (iso ? new Date(iso).toISOString().slice(0, 16) : "");
 
-export default function PanneauDisponibilite({ maintenant }: { maintenant?: Date }) {
+export default function PanneauDisponibilite({ maintenant, mode = "base" }: { maintenant?: Date; mode?: "base" | "apercu"; onPage?: (p: string) => void }) {
+  const base = mode === "base";
   const now = useMemo(() => maintenant || new Date(), [maintenant]);
   const [config, setConfig] = useState<Config>(CONFIG_OUVERTE);
   const [journal, setJournal] = useState<{ le: string; par: string; action: string }[]>([]);
+  const [lecture, setLecture] = useState<{ charge: boolean; erreur: string; le: string | null }>({ charge: !base, erreur: "", le: null });
+  const [serveur, setServeur] = useState<{ actif: boolean; force: boolean } | null>(null);
+  const [prog, setProg] = useState({ debut: "", fin: "" });
+  const recharger = async () => {
+    try { const d = await lireDisponibilite(); setConfig(d.config); setJournal(d.journal); setLecture({ charge: true, erreur: "", le: new Date().toLocaleString("fr-FR") }); }
+    catch { setLecture(l => ({ ...l, charge: true, erreur: l.le ? `Connexion impossible : état affiché = dernier état connu (${l.le}). Aucune modification n'est possible pour le moment.` : "Connexion impossible : l'état enregistré n'a pas pu être lu. Aucune modification n'est possible pour le moment." })); }
+  };
+  useEffect(() => { if (base) { recharger(); lireEtatServeur().then(setServeur); } }, [base]);
+  /** Enregistre une configuration CONFIRMÉE (base : la base vérifie la fondatrice, incrémente la version, journalise). */
+  const enregistrer = async (c2: Config, action: string) => {
+    if (!base) { setConfig({ ...c2, version: config.version + 1 }); setJournal(j => [{ le: new Date().toISOString(), par: "fondatrice", action }, ...j]); setEnAttente(null); return; }
+    if (lecture.erreur) { alert("Connexion impossible : rien n'a été modifié."); return; }
+    const r = await enregistrerDisponibilite(c2, config.version, action);
+    if (r !== "ok") alert(r === "conflit" ? "La configuration a été modifiée ailleurs : elle vient d'être rechargée. Rien n'a été écrasé ; recommencez si besoin." : `Enregistrement refusé : ${r}. Rien n'a été modifié.`);
+    setEnAttente(null); await recharger();
+  };
   const [enAttente, setEnAttente] = useState<Changement | null>(null);
   const [phrase, setPhrase] = useState("");
   const [msgVoix, setMsgVoix] = useState("");
@@ -28,9 +48,9 @@ export default function PanneauDisponibilite({ maintenant }: { maintenant?: Date
   const [general, setGeneral] = useState<{ mode: Mode | "reserve"; message: string; debut: string; fin: string }>({ mode: "ferme", message: "", debut: "", fin: "" });
 
   const confirmer = (ch: Changement, libelle: string) => {
-    if (typeof window !== "undefined" && !window.confirm(`${libelle}\n\nAperçu : rien n'est activé réellement. Confirmer ce changement dans l'aperçu ?`)) return;
+    if (typeof window !== "undefined" && !window.confirm(`${libelle}\n\n${avertir}Confirmer ce changement ?`)) return;
     const r = appliquer(config, ch, "fondatrice", new Date().toISOString());
-    setConfig(r.config); setJournal(j => [r.journal, ...j]); setEnAttente(null);
+    enregistrer(r.config, r.journal.action);
   };
   const basculer = (portee: "profil" | "pole" | "fonction", cible: string, mode: Mode = "ferme") => {
     const actuel = (portee === "profil" ? config.profils : portee === "pole" ? config.poles : config.fonctions)[cible];
@@ -40,9 +60,26 @@ export default function PanneauDisponibilite({ maintenant }: { maintenant?: Date
     const regle = { mode: (general.mode === "reserve" ? "ferme" : general.mode) as Mode, message: general.message || undefined, debut: general.debut ? new Date(general.debut).toISOString() : null, fin: general.fin ? new Date(general.fin).toISOString() : null };
     const c2: Config = { ...config, general: { ...regle, reserve: general.mode === "reserve" } };
     const e = verifierConfig(c2); if (e.length) { alert(e.join("\n")); return; }
-    if (typeof window !== "undefined" && !window.confirm(`Maintenance générale : ${general.mode === "reserve" ? "accès réservé" : LIB_MODE[regle.mode]}${regle.debut ? `, du ${general.debut.replace("T", " à ")}` : ""}${regle.fin ? ` au ${general.fin.replace("T", " à ")}` : " (sans heure de réouverture annoncée)"}.\n\nAperçu : rien n'est activé réellement. Confirmer ?`)) return;
-    setConfig({ ...c2, version: config.version + 1 }); setJournal(j => [{ le: new Date().toISOString(), par: "fondatrice", action: "maintenance générale programmée ou activée (aperçu)" }, ...j]);
+    if (typeof window !== "undefined" && !window.confirm(`Maintenance générale : ${general.mode === "reserve" ? "accès réservé" : LIB_MODE[regle.mode]}${regle.debut ? `, du ${general.debut.replace("T", " à ")}` : ""}${regle.fin ? ` au ${general.fin.replace("T", " à ")}` : " (sans heure de réouverture annoncée)"}.\n\n${avertir}Confirmer ?`)) return;
+    enregistrer(c2, "maintenance générale programmée ou activée");
   };
+  const rapide = (id: (typeof ACTIONS_RAPIDES)[number]["id"]) => {
+    const a = ACTIONS_RAPIDES.find(x => x.id === id)!;
+    if (typeof window !== "undefined" && !window.confirm(`${a.libelle}\n${a.detail}\n\n${avertir}Confirmer ?`)) return;
+    const c2 = changementsRapides(id).reduce((c, ch) => appliquer(c, ch, "fondatrice", new Date().toISOString()).config, config);
+    enregistrer(c2, a.libelle.toLowerCase());
+  };
+  const programmerMaintenance = () => {
+    const ch = programmer(prog.debut, prog.fin || null, new Date(), general.message || undefined);
+    if (typeof ch === "string") { alert(`Programmation impossible : ${ch}.`); return; }
+    confirmer(ch, `Programmer une maintenance générale le ${prog.debut.replace("T", " à ")}${prog.fin ? `, réouverture le ${prog.fin.replace("T", " à ")}` : " (aucune heure de réouverture annoncée)"}`);
+  };
+  const previsualiser = () => {
+    const d = decider({ ...config, general: config.general || { mode: "ferme" } }, { profil: "visiteur", lecture: true, maintenant: now });
+    const w = typeof window !== "undefined" ? window.open("", "_blank") : null;
+    if (w) { w.document.open(); w.document.write(pageMaintenanceHTML(d)); w.document.close(); } else setProfilApercu("visiteur");
+  };
+  const avertir = !base ? "Aperçu : rien n'est activé réellement.\n" : serveur?.actif ? "Le contrôle serveur est ACTIF : ce changement s'applique au public dès sa confirmation.\n" : "Le contrôle serveur est désactivé : ce changement est enregistré mais n'agit pas encore sur le public.\n";
   const preparer = () => {
     const ch = preparerDepuisPhrase(phrase);
     if (!ch) { setMsgVoix("Je n'ai pas compris la demande. Rien n'a été préparé."); setEnAttente(null); return; }
@@ -62,7 +99,25 @@ export default function PanneauDisponibilite({ maintenant }: { maintenant?: Date
       <div style={{ maxWidth: 760, margin: "0 auto" }}>
         <div style={{ font: "600 11px system-ui", letterSpacing: "0.2em", color: C.or }}>COMPTE · ADMINISTRATION</div>
         <h1 style={{ margin: "4px 0 2px", font: "500 30px Georgia, serif" }}>Disponibilité et maintenance</h1>
-        <p data-testid="dispo-avertissement" style={{ margin: 0, color: C.rose, fontSize: 13 }}>Aperçu privé : aucune activation réelle. Migration 0177 non appliquée, contrôle serveur inactif.</p>
+        <p data-testid="dispo-avertissement" style={{ margin: 0, color: C.rose, fontSize: 13 }}>{!base ? "Aperçu privé : aucune activation réelle. Rien n'est enregistré." : serveur === null ? "État du contrôle serveur : vérification…" : serveur.force ? "Ouverture d'urgence en place : aucune fermeture n'est appliquée au public." : serveur.actif ? "Contrôle serveur ACTIF : les fermetures enregistrées s'appliquent au public." : "Contrôle serveur désactivé (aucune activation réelle sans votre autorisation) : les réglages sont enregistrés mais n'agissent pas sur le public."}</p>
+        {base && lecture.erreur && <p data-testid="dispo-erreur" role="alert" style={{ margin: "8px 0 0", color: C.rouge, fontSize: 13.5 }}>{lecture.erreur}</p>}
+
+        <section style={carte} data-testid="dispo-rapides">
+          <h2 style={h2}>Actions rapides</h2>
+          <div style={{ display: "grid", gap: 8 }}>
+            {ACTIONS_RAPIDES.map(a => (
+              <button key={a.id} data-testid={`dispo-rapide-${a.id}`} style={{ ...bouton, textAlign: "left", borderRadius: 14, padding: "8px 14px", borderColor: a.id === "rouvrir" ? C.vert : C.or }} onClick={() => rapide(a.id)}>
+                <span style={{ display: "block", fontWeight: 600 }}>{a.libelle}</span><span style={{ display: "block", fontSize: 12.5, color: C.doux, fontWeight: 400 }}>{a.detail}</span>
+              </button>
+            ))}
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 240px), 1fr))", gap: 8 }}>
+              <label style={{ fontSize: 12.5, color: C.doux, display: "grid", gap: 4, minWidth: 0 }}>Début de la maintenance<input data-testid="dispo-prog-debut" type="datetime-local" value={prog.debut} onChange={e => setProg({ ...prog, debut: e.target.value })} style={champ} /></label>
+              <label style={{ fontSize: 12.5, color: C.doux, display: "grid", gap: 4, minWidth: 0 }}>Réouverture (facultative)<input data-testid="dispo-prog-fin" type="datetime-local" value={prog.fin} onChange={e => setProg({ ...prog, fin: e.target.value })} style={champ} /></label>
+            </div>
+            <button data-testid="dispo-rapide-programmer" style={bouton} onClick={programmerMaintenance}>Programmer une maintenance</button>
+            <button data-testid="dispo-rapide-previsualiser" style={bouton} onClick={previsualiser}>Prévisualiser la page publique</button>
+          </div>
+        </section>
 
         <section style={carte}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>

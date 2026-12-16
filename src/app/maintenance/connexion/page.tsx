@@ -4,6 +4,7 @@
 // d'authentification. Seule la fondatrice (reconnue par le serveur via mes_acces) franchit ensuite la maintenance.
 import { useState } from "react";
 import CaptchaTurnstile from "../../../components/CaptchaTurnstile";
+import { transmettreSessionAuServeur } from "../../../lib/sessionServeur";
 
 const C = { fond: "#0b1024", carte: "#121a38", ligne: "rgba(222,199,150,0.35)", or: "#dec796", texte: "#f8f3ea", doux: "rgba(248,243,234,0.7)", rose: "#e8c4c4" };
 const champ: React.CSSProperties = { minHeight: 48, borderRadius: 12, border: `1px solid ${C.ligne}`, background: "#0b0f22", color: C.texte, padding: "0 14px", font: "16px system-ui", width: "100%", boxSizing: "border-box" };
@@ -23,7 +24,7 @@ export default function ConnexionMaintenance() {
       if (s.refresh_token) localStorage.setItem("bellaia_refresh", s.refresh_token);
       if (s.expires_at) localStorage.setItem("bellaia_expiry", String(s.expires_at));
       if (d.user) localStorage.setItem("bellaia_user", JSON.stringify(d.user));
-      document.cookie = "bellaia_acces=" + encodeURIComponent(s.access_token) + ";path=/;max-age=3600;samesite=strict" + (location.protocol === "https:" ? ";secure" : "");
+      transmettreSessionAuServeur(s.access_token, s.expires_at);
       location.href = "/";
     } catch { setErreur("Connexion impossible pour le moment."); setCleCaptcha(k => k + 1); }
     finally { setEnvoi(false); setMdp(""); }

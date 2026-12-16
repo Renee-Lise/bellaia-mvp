@@ -52,4 +52,26 @@ t('32 page de secours : message officiel, signature, aucune heure inventée', ht
 t('33 page de secours : texte personnalisé échappé (aucune injection)', !RT.pageMaintenanceHTML({ titre: 'x', texte: '<script>alert(1)</script>', reouverture: null, signature: 's', situation: 'incident' }).includes('<script>alert'));
 t('34 page de secours : aucune information interne (pas d\'URL de base, de clé ni de pile d\'erreur)', !/supabase|apikey|stack|Error:/i.test(html));
 t('35 page de secours : réouverture affichée seulement si définie', /Réouverture prévue/.test(RT.pageMaintenanceHTML(D.decider(prog, q({ maintenant: new Date('2026-12-17T03:00:00Z') })))));
+// ── GO du 16/12 : message validé, comptes à plusieurs profils, partenaires, boutons rapides, programmation
+t('36 message général validé (« temporairement en maintenance », sans annonce de reprise)', (() => { const d = D.decider(gen, q()); return /temporairement en maintenance/.test(d.texte) && !/Nos services seront/.test(d.texte) && /Merci pour votre patience et votre confiance\./.test(d.texte); })());
+const fermeCli = C({ profils: { cliente: { mode: 'ferme' } } });
+t('37 compte cliente ET prestataire : fermer « cliente » ne coupe pas son accès prestataire', D.deciderProfils(fermeCli, ['cliente', 'prestataire'], q()).acces === 'ok');
+t('38 compte cliente seule : bloqué', D.deciderProfils(fermeCli, ['cliente'], q()).acces === 'ferme');
+t('39 partenaire reconnue : fermer « partenaire » la bloque', D.deciderProfils(C({ profils: { partenaire: { mode: 'ferme' } } }), ['partenaire'], q()).acces === 'ferme');
+t('40 partenaire non concernée par la fermeture des clientes', D.deciderProfils(fermeCli, ['partenaire'], q()).acces === 'ok');
+t('41 fermeture générale : s\'applique à tous les profils d\'un compte', D.deciderProfils(gen, ['cliente', 'prestataire', 'assistante'], q()).acces === 'ferme');
+t('42 fondatrice parmi les profils : toujours ouverte', D.deciderProfils(gen, ['cliente', 'fondatrice'], q()).acces === 'ok');
+t('43 aucun profil fourni : traité comme visiteur', D.deciderProfils(C({ profils: { visiteur: { mode: 'ferme' } } }), [], q()).acces === 'ferme');
+const appl = (c, chs) => chs.reduce((x, ch) => D.appliquer(x, ch, 'f', M.toISOString()).config, c);
+const pub = appl(C(), D.changementsRapides('fermer_public'));
+t('44 « Fermer les accès publics » : visiteurs et clientes fermés, personnel et partenaires ouverts', D.deciderProfils(pub, ['visiteur'], q()).acces === 'ferme' && D.deciderProfils(pub, ['cliente'], q()).acces === 'ferme' && ['assistante', 'partenaire', 'prestataire'].every(p => D.deciderProfils(pub, [p], q()).acces === 'ok'));
+const resF = appl(C(), D.changementsRapides('reserver_fondatrice'));
+t('45 « Réserver à la fondatrice » : tout le monde bloqué sauf elle', D.deciderProfils(resF, ['assistante'], q()).acces === 'ferme' && D.deciderProfils(resF, ['fondatrice'], q()).acces === 'ok');
+const rou = appl(pub, D.changementsRapides('rouvrir'));
+t('46 « Rouvrir » : plus aucune fermeture', D.resume(rou, M) === 'Application ouverte' && D.deciderProfils(rou, ['visiteur'], q()).acces === 'ok');
+t('47 programmation : début passé refusé', typeof D.programmer('2026-12-16T14:00:00Z', null, M) === 'string');
+t('48 programmation : réouverture avant le début refusée', typeof D.programmer('2026-12-17T14:00:00Z', '2026-12-17T10:00:00Z', M) === 'string');
+const pr = D.programmer('2026-12-17T02:00:00Z', null, M);
+t('49 programmation sans réouverture : aucune heure inventée', typeof pr === 'object' && pr.regle.fin === null && D.decider(appl(C(), [pr]), q({ maintenant: new Date('2026-12-17T03:00:00Z') })).reouverture === null);
+t('50 programmation : encore ouvert avant le début', D.decider(appl(C(), [pr]), q()).acces === 'ok');
 console.log(`t_disponibilite_service : ${ok}/${n}`); if (ok !== n) process.exit(1);

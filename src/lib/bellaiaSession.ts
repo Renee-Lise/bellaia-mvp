@@ -1,3 +1,4 @@
+import { transmettreSessionAuServeur } from "./sessionServeur";
 // ═══════════════════════════════════════════════════════════
 // BELLAÏA — Module de session partagé
 // src/lib/bellaiaSession.ts
@@ -46,6 +47,7 @@ export async function getBellaiaToken(): Promise<string> {
       }
       // Sauvegarder les nouveaux tokens
       localStorage.setItem(LS_TOKEN,   data.session.access_token);
+      transmettreSessionAuServeur(data.session.access_token, data.session.expires_at);
       localStorage.setItem(LS_REFRESH, data.session.refresh_token);
       if (data.session.expires_at) {
         localStorage.setItem(LS_EXPIRY, String(data.session.expires_at));

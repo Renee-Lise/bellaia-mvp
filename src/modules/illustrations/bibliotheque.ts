@@ -24,15 +24,21 @@ const CODE: Record<Categorie, string> = { alphabet: "ALP", fruits: "FRU", legume
 export type Statut = "a_produire" | "brouillon" | "pilote" | "validee" | "refusee" | "archivee";
 export const LIBELLE_STATUT: Record<Statut, string> = { a_produire: "À produire", brouillon: "Brouillon", pilote: "Pilote (à valider)", validee: "Validée", refusee: "Refusée", archivee: "Archivée" };
 /** Droits d'utilisation : seuls les trois premiers permettent une validation pour un usage commercial. */
-export type Droits = "creation_interne" | "licence_commerciale_explicite" | "domaine_public" | "outil_generatif_conditions_a_verifier" | "droits_non_verifies";
+export type Droits = "creation_interne" | "licence_commerciale_explicite" | "domaine_public" | "outil_generatif_usage_commercial_sous_reserve" | "outil_generatif_conditions_a_verifier" | "droits_non_verifies";
 export const LIBELLE_DROITS: Record<Droits, string> = {
   creation_interne: "Création Bella'Studio (droits complets)", licence_commerciale_explicite: "Licence autorisant explicitement l'usage commercial et pédagogique",
-  domaine_public: "Domaine public / CC0", outil_generatif_conditions_a_verifier: "Outil génératif : conditions d'usage commercial à vérifier", droits_non_verifies: "Droits non vérifiés",
+  domaine_public: "Domaine public / CC0",
+  // Décision du 16/12/2026 (conditions OpenAI consultées) : jamais « libre de droits », jamais « exclusive ».
+  outil_generatif_usage_commercial_sous_reserve: "Image générée (ChatGPT…) : usage commercial sous réserve des conditions applicables et des droits de tiers ; non exclusive",
+  outil_generatif_conditions_a_verifier: "Outil génératif : conditions d'usage commercial à vérifier", droits_non_verifies: "Droits non vérifiés",
 };
-const DROITS_VALIDABLES: Droits[] = ["creation_interne", "licence_commerciale_explicite", "domaine_public"];
+const DROITS_VALIDABLES: Droits[] = ["creation_interne", "licence_commerciale_explicite", "domaine_public", "outil_generatif_usage_commercial_sous_reserve"];
+export const CONDITIONS_OPENAI = "https://openai.com/fr-FR/policies/eu-terms-of-use/";
+export type PublicCible = "jeunesse" | "tous_publics" | "adulte";
 
-export type Version = { n: number; fichier: string; sha256: string; largeur_px: number; hauteur_px: number; source: string; droits: Droits; licence_url?: string; ajoutee_le: string; statut: Statut; note?: string };
-export type Illustration = { id: string; nom: string; categorie: Categorie; mots_cles: string[]; statut: Statut; versions: Version[]; version_active: number | null; historique: { le: string; action: string; par: string }[] };
+export type Version = { n: number; fichier: string; sha256: string; largeur_px: number; hauteur_px: number; source: string; droits: Droits; licence_url?: string; ajoutee_le: string; statut: Statut; note?: string;
+  outil?: string; cree_le_origine?: string; consigne?: string; restrictions?: string };
+export type Illustration = { id: string; nom: string; categorie: Categorie; mots_cles: string[]; statut: Statut; public_cible?: PublicCible; versions: Version[]; version_active: number | null; historique: { le: string; action: string; par: string }[] };
 export type TypeSupport = "fiche" | "imagier" | "abecedaire" | "livre" | "carte" | "jeu" | "imprimable";
 export type Usage = { support_type: TypeSupport; support_id: string; etat_support: "brouillon" | "publie"; illustration_id: string; version: number | null; cadre_mm: { l: number; h: number } };
 
@@ -41,6 +47,19 @@ export const DPI_MIN = 300;
 /** Cadres minimaux PROPOSÉS pour une reconnaissance facile par l'enfant (à valider par la fondatrice). */
 export const CADRE_MIN_MM: Record<TypeSupport, number> = { fiche: 35, imagier: 60, abecedaire: 50, livre: 50, carte: 40, jeu: 25, imprimable: 35 };
 export const pxNecessaires = (mm: number, dpi = DPI_MIN) => Math.ceil((mm / 25.4) * dpi);
+/** GS-CP (décision du 16/12/2026) : images agrandies de 21 mm à 35–45 mm selon l'exercice, page aérée,
+ *  place réservée aux réponses de l'enfant, 300 dpi effectifs. Calcul du côté du cadre pour une fiche A4. */
+export const CADRE_GSCP_MM = { min: 35, max: 45 } as const;
+export type ExerciceGSCP = { images: number; colonnes?: number; reponse_mm?: number; largeur_utile_mm?: number; hauteur_utile_mm?: number };
+export function cadreGSCP(e: ExerciceGSCP): { cote_mm: number; px_min: number; colonnes: number; rangees: number; tient: boolean } {
+  const L = e.largeur_utile_mm ?? 170, H = e.hauteur_utile_mm ?? 200, gout = 8, rep = Math.max(0, e.reponse_mm ?? 15);
+  const colonnes = Math.max(1, Math.min(e.colonnes ?? Math.min(e.images, 4), e.images)); const rangees = Math.ceil(e.images / colonnes);
+  const parLargeur = (L - gout * (colonnes - 1)) / colonnes;
+  const parHauteur = (H - rangees * rep - gout * (rangees - 1)) / rangees;
+  const brut = Math.floor(Math.min(parLargeur, parHauteur, CADRE_GSCP_MM.max));
+  const cote_mm = Math.max(CADRE_GSCP_MM.min, brut);
+  return { cote_mm, px_min: pxNecessaires(cote_mm), colonnes, rangees, tient: brut >= CADRE_GSCP_MM.min };
+}
 /** Résolution effective à la taille posée (image entière dans le cadre, proportions conservées). */
 export function dpiEffectif(v: { largeur_px: number; hauteur_px: number }, cadre_mm: { l: number; h: number }): number {
   const k = Math.min(cadre_mm.l / v.largeur_px, cadre_mm.h / v.hauteur_px); // mm par pixel une fois posée
@@ -57,7 +76,8 @@ export function controleImpression(v: Version | null, usage: Pick<Usage, "suppor
 }
 
 // ── Import ────────────────────────────────────────────────────────
-export type MetaImport = { nom: string; categorie: string; mots_cles?: string[]; fichier: string; sha256: string; largeur_px: number; hauteur_px: number; source: string; droits: string; licence_url?: string; agrandie?: boolean; miniature?: boolean };
+export type MetaImport = { nom: string; categorie: string; mots_cles?: string[]; fichier: string; sha256: string; largeur_px: number; hauteur_px: number; source: string; droits: string; licence_url?: string; agrandie?: boolean; miniature?: boolean;
+  outil?: string; cree_le_origine?: string; consigne?: string; restrictions?: string; public_cible?: PublicCible };
 /** Une image dont le plus grand côté est sous ce seuil est une miniature : refusée (jamais agrandie artificiellement). */
 export const COTE_MIN_PX = 800;
 export function verifierImport(m: MetaImport, existantes: Illustration[] = []): string[] {
@@ -71,6 +91,12 @@ export function verifierImport(m: MetaImport, existantes: Illustration[] = []): 
   else if (Math.max(m.largeur_px, m.hauteur_px) < COTE_MIN_PX) e.push(`miniature (${m.largeur_px} × ${m.hauteur_px} px) : fournir l'original haute définition`);
   if (m.miniature) e.push("fichier déclaré comme miniature : refusé");
   if (m.agrandie) e.push("image agrandie artificiellement : refusée (la résolution d'origine fait foi)");
+  if (m.droits === "outil_generatif_usage_commercial_sous_reserve") {
+    if (!m.outil?.trim()) e.push("image générée : outil d'origine manquant");
+    if (!m.cree_le_origine) e.push("image générée : date de création manquante");
+    if (!m.consigne?.trim()) e.push("image générée : consigne de génération manquante");
+    if (!/^https:\/\//.test(m.licence_url || "")) e.push("image générée : adresse des conditions d'utilisation manquante");
+  }
   if (/\.(svg|pdf)$/i.test(m.fichier || "") === false && !/\.(png|jpe?g|webp|tiff?)$/i.test(m.fichier || "")) e.push("format non pris en charge (png, jpg, webp, tif)");
   const doublon = existantes.find(i => i.versions.some(v => v.sha256 === m.sha256));
   if (doublon) e.push(`doublon : même fichier que ${doublon.id} (${doublon.nom})`);
@@ -89,11 +115,12 @@ export function importerLot(bib: Illustration[], lot: MetaImport[], par: string,
   for (const m of lot) {
     const motifs = verifierImport(m, b);
     if (motifs.length) { refusees.push({ nom: m.nom || m.fichier, motifs }); continue; }
-    const v: Omit<Version, "n"> = { fichier: m.fichier, sha256: m.sha256, largeur_px: m.largeur_px, hauteur_px: m.hauteur_px, source: m.source.trim(), droits: m.droits as Droits, licence_url: m.licence_url, ajoutee_le: le, statut: "brouillon" };
+    const v: Omit<Version, "n"> = { fichier: m.fichier, sha256: m.sha256, largeur_px: m.largeur_px, hauteur_px: m.hauteur_px, source: m.source.trim(), droits: m.droits as Droits, licence_url: m.licence_url, ajoutee_le: le, statut: "brouillon",
+      ...(m.outil ? { outil: m.outil.trim() } : {}), ...(m.cree_le_origine ? { cree_le_origine: m.cree_le_origine } : {}), ...(m.consigne ? { consigne: m.consigne.trim() } : {}), ...(m.restrictions ? { restrictions: m.restrictions.trim() } : {}) };
     const meme = b.find(i => i.categorie === m.categorie && norm(i.nom) === norm(m.nom));
     if (meme) { b = b.map(i => i.id === meme.id ? nouvelleVersion(i, v, par, le) : i); versions.push(meme.id); continue; }
     const id = prochainId(m.categorie as Categorie, b);
-    b.push({ id, nom: m.nom.trim(), categorie: m.categorie as Categorie, mots_cles: (m.mots_cles || []).map(x => x.trim()).filter(Boolean), statut: "brouillon", versions: [{ ...v, n: 1 }], version_active: null, historique: [{ le, action: "importée (v1, brouillon)", par }] });
+    b.push({ id, nom: m.nom.trim(), categorie: m.categorie as Categorie, public_cible: m.public_cible || "jeunesse", mots_cles: (m.mots_cles || []).map(x => x.trim()).filter(Boolean), statut: "brouillon", versions: [{ ...v, n: 1 }], version_active: null, historique: [{ le, action: "importée (v1, brouillon)", par }] });
     ajoutees.push(id);
   }
   return { bibliotheque: b, ajoutees, versions, refusees };

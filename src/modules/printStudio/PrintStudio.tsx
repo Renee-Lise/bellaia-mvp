@@ -109,6 +109,7 @@ export default function PrintStudio({ onPage }: { onPage?: (p: string) => void }
       </select>
       {(["galerie", "planche", "creations"] as const).map(v => <button key={v} data-test={`ps-vue-${v}`} onClick={() => setVue(v)} style={bouton(vue === v)}>{v === "galerie" ? "Galerie" : v === "planche" ? `Planche A4${planche.length ? ` (${planche.reduce((a, p) => a + p.q, 0)})` : ""}` : `Mes créations (${creations.length})`}</button>)}
       {onPage && <button data-test="ps-atelier" onClick={() => onPage("atelier_papeterie")} style={bouton()}>Éditeur libre (atelier papeterie)</button>}
+      {onPage && <button data-test="ps-illustrations" onClick={() => onPage("illustrations")} style={bouton()}>Bibliothèque d'illustrations</button>}
     </div>
     {demandeVocale && <div data-test="ps-demande-vocale" style={{ marginTop: 10, padding: "10px 12px", borderRadius: 12, border: `1px solid ${C.ligne}`, fontSize: 12.5, color: C.doux }}>
       Demande vocale : « {demandeVocale.demande} ». Les modèles de {E.nom} sont ouverts ; choisissez les supports puis « Ajouter à la planche A4 ». Rien n'est imprimé ni commandé automatiquement.

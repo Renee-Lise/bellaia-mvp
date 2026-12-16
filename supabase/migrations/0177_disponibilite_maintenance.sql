@@ -1,11 +1,14 @@
 -- ═══════════════════════════════════════════════════════════
--- 0177 — Disponibilité et maintenance (Bellaïa One). PRÉPARÉE le 15/12/2026, NON APPLIQUÉE (GO spécifique requis).
+-- 0177 — Disponibilité et maintenance (Bellaïa One). Préparée le 15/12/2026, révisée le 16/12/2026 (GO conditionnel :
+-- profils partenaires, comptes à plusieurs rôles, identification par le serveur). GO spécifique requis.
 -- Retour arrière : rollback/0177_disponibilite_maintenance_rollback.sql
 --  • une seule configuration (ligne id = 1), modifiable par la fondatrice uniquement, versionnée ;
 --  • journal des interventions en ajout seul ;
 --  • disponibilite_publique() : configuration SANS la liste des comptes autorisés (lisible par tous, y compris anon) ;
 --  • disponibilite_compte_autorise() : vrai seulement pour le compte appelant s'il figure dans la liste (accès réservé) ;
---  • ne touche à aucun rôle ni aucune permission.
+--  • disponibilite_mes_profils() : TOUS les profils du compte appelant, calculés par la base (fondatrice, rôles actifs,
+--    hôte BSH, profil « partenaire » ou « cliente » de profiles) ; lecture seule ;
+--  • ne touche à aucun rôle ni aucune permission (aucune écriture hors de ses deux tables).
 -- ═══════════════════════════════════════════════════════════
 begin;
 create table if not exists public.bellaia_disponibilite (
@@ -43,6 +46,25 @@ $$;
 create or replace function public.disponibilite_compte_autorise() returns boolean language sql stable security definer set search_path = public as $$
   select auth.uid() is not null and exists (select 1 from public.bellaia_disponibilite d where d.id = 1 and d.config->'autorises' ? auth.uid()::text)
 $$;
+-- Profils du compte appelant, pour le contrôle serveur de la maintenance. Lecture seule.
+-- Rôles qualite / autre / fondatrice_pole = « collaborateur » (personnel, jamais « cliente »). Rôles révoqués ignorés.
+create or replace function public.disponibilite_mes_profils() returns jsonb language sql stable security definer set search_path = public as $$
+  select case
+    when auth.uid() is null then jsonb_build_object('profils', jsonb_build_array('visiteur'), 'compte', null)
+    when public.is_fondatrice() then jsonb_build_object('profils', jsonb_build_array('fondatrice'), 'compte', auth.uid())
+    else jsonb_build_object('compte', auth.uid(), 'profils', coalesce((
+      select jsonb_agg(distinct p order by p) from (
+        select case when r.role in ('qualite','autre','fondatrice_pole') then 'collaborateur' else r.role end as p
+          from public.bellaia_roles r where r.user_id = auth.uid() and r.statut = 'actif'
+        union select 'hote' where public.est_hote_bsh()
+        union select case when pr.role in ('client','cliente') then 'cliente' else pr.role end
+          from public.profiles pr where pr.id = auth.uid()
+      ) s where p in ('cliente','prestataire','partenaire','hote','assistante','collaborateur','fournisseur')
+    ), '["cliente"]'::jsonb))
+  end
+$$;
+revoke all on function public.disponibilite_mes_profils() from public;
+grant execute on function public.disponibilite_mes_profils() to anon, authenticated;
 revoke all on function public.bellaia_disponibilite_garde() from public, anon, authenticated;
 grant execute on function public.disponibilite_publique() to anon, authenticated;
 grant execute on function public.disponibilite_compte_autorise() to authenticated;
