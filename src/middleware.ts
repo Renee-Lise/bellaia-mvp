@@ -51,7 +51,13 @@ export async function middleware(req: NextRequest) {
   if (!conf.general && !Object.keys(conf.profils).length && !Object.keys(conf.poles).length && !Object.keys(conf.fonctions).length) return NextResponse.next();
   const jeton = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "") || decodeURIComponent(req.cookies.get("bellaia_acces")?.value || "") || null;
   const qui = await identifier(url, cle, jeton);
-  const d = decider(conf, { profil: qui.profil, compte: qui.compte, pole: cls.pole, fonction: cls.fonction, lecture: cls.lecture, maintenant: new Date() });
+  let conf2 = conf;
+  if (conf.general?.reserve && jeton && qui.compte && qui.profil !== "fondatrice") {
+    // La liste des comptes autorisés n'est jamais publiée : le serveur répond seulement pour le compte qui demande.
+    try { const r = await fetch(`${url}/rest/v1/rpc/disponibilite_compte_autorise`, { method: "POST", headers: { apikey: cle, Authorization: `Bearer ${jeton}`, "Content-Type": "application/json" }, body: "{}", cache: "no-store" });
+      if (r.ok && (await r.json()) === true) conf2 = { ...conf, autorises: [qui.compte] }; } catch { /* non autorisé par défaut */ }
+  }
+  const d = decider(conf2, { profil: qui.profil, compte: qui.compte, pole: cls.pole, fonction: cls.fonction, lecture: cls.lecture, maintenant: new Date() });
   if (d.acces === "ok" || (d.acces === "lecture_seule" && cls.lecture)) return NextResponse.next();
   const entetes: Record<string, string> = { "Cache-Control": "no-store", "X-Bellaia-Disponibilite": d.situation };
   if (cls.api) return NextResponse.json({ erreur: d.titre, message: d.texte, reouverture: d.reouverture }, { status: 503, headers: entetes });
