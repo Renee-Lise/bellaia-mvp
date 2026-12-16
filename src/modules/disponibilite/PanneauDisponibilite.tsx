@@ -8,7 +8,7 @@ import { PROFILS, POLES_DISPO, FONCTIONS, CONFIG_OUVERTE, MESSAGES, appliquer, a
 import { pageMaintenanceHTML } from "../../lib/disponibiliteRoutes";
 
 const C = { fond: "#0e1229", carte: "#151a36", ligne: "rgba(222,199,150,0.2)", or: "#dec796", texte: "#f8f3ea", doux: "rgba(248,243,234,0.66)", rose: "#e9c6cb", vert: "#7fd6a0", rouge: "#f3a1a1" };
-const champ: React.CSSProperties = { minHeight: 44, borderRadius: 12, border: `1px solid ${C.ligne}`, background: "#0b0f22", color: C.texte, padding: "0 12px", font: "15px system-ui", boxSizing: "border-box", width: "100%" };
+const champ: React.CSSProperties = { minHeight: 44, borderRadius: 12, border: `1px solid ${C.ligne}`, background: "#0b0f22", color: C.texte, padding: "0 12px", font: "15px system-ui", boxSizing: "border-box", width: "100%", minWidth: 0, maxWidth: "100%" };
 const bouton: React.CSSProperties = { minHeight: 44, padding: "0 16px", borderRadius: 999, border: `1px solid ${C.or}`, background: "transparent", color: C.texte, font: "500 14px system-ui", cursor: "pointer" };
 const carte: React.CSSProperties = { background: C.carte, border: `1px solid ${C.ligne}`, borderRadius: 16, padding: 14, marginTop: 12 };
 const h2: React.CSSProperties = { margin: "0 0 8px", font: "500 19px Georgia, serif" };
@@ -97,9 +97,9 @@ export default function PanneauDisponibilite({ maintenant }: { maintenant?: Date
               <option value="ferme">Maintenance générale</option><option value="lecture_seule">Lecture seule</option><option value="reserve">Accès réservé aux comptes autorisés</option><option value="incident">Incident technique</option>
             </select>
             <textarea aria-label="Message personnalisé" placeholder={`Message (par défaut : « ${MESSAGES.maintenance_generale.titre} »)`} value={general.message} onChange={e => setGeneral({ ...general, message: e.target.value })} style={{ ...champ, minHeight: 80, padding: 10 }} />
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-              <label style={{ fontSize: 12.5, color: C.doux }}>Fermeture programmée<input data-testid="dispo-debut" type="datetime-local" value={general.debut} onChange={e => setGeneral({ ...general, debut: e.target.value })} style={champ} /></label>
-              <label style={{ fontSize: 12.5, color: C.doux }}>Réouverture (facultative)<input data-testid="dispo-fin" type="datetime-local" value={general.fin} onChange={e => setGeneral({ ...general, fin: e.target.value })} style={champ} /></label>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 240px), 1fr))", gap: 8 }}>
+              <label style={{ fontSize: 12.5, color: C.doux, display: "grid", gap: 4, minWidth: 0 }}>Fermeture programmée<input data-testid="dispo-debut" type="datetime-local" value={general.debut} onChange={e => setGeneral({ ...general, debut: e.target.value })} style={champ} /></label>
+              <label style={{ fontSize: 12.5, color: C.doux, display: "grid", gap: 4, minWidth: 0 }}>Réouverture (facultative)<input data-testid="dispo-fin" type="datetime-local" value={general.fin} onChange={e => setGeneral({ ...general, fin: e.target.value })} style={champ} /></label>
             </div>
             <p style={{ margin: 0, fontSize: 12.5, color: C.doux }}>Sans date de réouverture, aucune heure n'est annoncée au public.</p>
             <button data-testid="dispo-general-appliquer" style={bouton} onClick={appliquerGeneral}>Appliquer (aperçu)</button>
@@ -134,7 +134,7 @@ export default function PanneauDisponibilite({ maintenant }: { maintenant?: Date
             <select aria-label="Pôle" value={poleApercu} onChange={e => setPoleApercu(e.target.value)} style={champ}><option value="">Accueil (sans pôle)</option>{POLES_DISPO.map(p => <option key={p.id} value={p.id}>{p.libelle}</option>)}</select>
           </div>
           <div data-testid="dispo-apercu-resultat" data-acces={dApercu.acces} style={{ marginTop: 8, fontSize: 13.5 }}>{dApercu.acces === "ok" ? "Accès normal pour ce profil." : `Page affichée (HTTP ${dApercu.http}) : ${dApercu.titre}`}</div>
-          {dApercu.acces !== "ok" && <iframe data-testid="dispo-apercu-page" title="Aperçu de la page" srcDoc={pageMaintenanceHTML(dApercu)} style={{ width: "100%", height: 460, border: `1px solid ${C.ligne}`, borderRadius: 12, marginTop: 8, background: "#000" }} />}
+          {dApercu.acces !== "ok" && <iframe data-testid="dispo-apercu-page" title="Aperçu de la page" srcDoc={pageMaintenanceHTML(dApercu)} style={{ display: "block", width: "100%", height: 460, border: `1px solid ${C.ligne}`, borderRadius: 12, marginTop: 8, background: "#000", pointerEvents: "none" }} />}
           <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
             {Object.entries(apercus).map(([p, d]) => <span key={p} data-testid={`dispo-badge-${p}`} style={{ fontSize: 12, padding: "3px 8px", borderRadius: 999, border: `1px solid ${d.acces === "ok" ? C.vert : C.rouge}`, color: d.acces === "ok" ? C.vert : C.rouge }}>{p} : {d.acces === "ok" ? "ouvert" : d.acces === "lecture_seule" ? "lecture" : "fermé"}</span>)}
           </div>

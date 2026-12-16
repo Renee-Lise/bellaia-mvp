@@ -16,7 +16,7 @@ let cache: { config: Config; le: number } | null = null;
 const identites = new Map<string, { profil: Profil; compte: string | null; le: number }>();
 
 async function lireConfig(url: string, cle: string): Promise<Config> {
-  if (cache && Date.now() - cache.le < 30_000) return cache.config;
+  if (cache && Date.now() - cache.le < Number(process.env.BELLAIA_DISPONIBILITE_CACHE_MS ?? 30_000)) return cache.config;
   try {
     const r = await fetch(`${url}/rest/v1/rpc/disponibilite_publique`, { method: "POST", headers: { apikey: cle, "Content-Type": "application/json" }, body: "{}", cache: "no-store" });
     if (!r.ok) throw new Error(String(r.status));
@@ -28,14 +28,17 @@ async function lireConfig(url: string, cle: string): Promise<Config> {
 
 async function identifier(url: string, cle: string, jeton: string | null): Promise<{ profil: Profil; compte: string | null }> {
   if (!jeton) return { profil: "visiteur", compte: null };
-  const k = jeton.slice(-24); const c = identites.get(k);
+  const k = jeton; const c = identites.get(k); // clé = jeton complet (une partie du jeton pourrait être commune à deux comptes)
   if (c && Date.now() - c.le < 60_000) return c;
   try {
     const r = await fetch(`${url}/rest/v1/rpc/mes_acces`, { method: "POST", headers: { apikey: cle, Authorization: `Bearer ${jeton}`, "Content-Type": "application/json" }, body: "{}", cache: "no-store" });
     if (!r.ok) return { profil: "visiteur", compte: null };
     const a = await r.json(); const sub = JSON.parse(atob(jeton.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).sub || null;
-    const roles: string[] = Array.isArray(a?.roles) ? a.roles : [];
-    const profil: Profil = a?.fondatrice ? "fondatrice" : (["assistante", "prestataire", "partenaire", "hote", "collaborateur", "fournisseur"].find(x => roles.includes(x)) as Profil) || (a?.hote_bsh ? "hote" : "cliente");
+    // mes_acces renvoie des objets { role, organisation_id, … } (bellaia_roles actifs), pas des chaînes.
+    const roles: string[] = (Array.isArray(a?.roles) ? a.roles : []).map((x: any) => typeof x === "string" ? x : x?.role).filter(Boolean);
+    // Rôles du personnel sans profil dédié (qualite, autre, fondatrice_pole) : traités comme collaborateur, jamais comme cliente.
+    const norm = roles.map(x => ["qualite", "autre", "fondatrice_pole"].includes(x) ? "collaborateur" : x);
+    const profil: Profil = a?.fondatrice ? "fondatrice" : (["assistante", "prestataire", "hote", "collaborateur", "fournisseur"].find(x => norm.includes(x)) as Profil) || (a?.hote_bsh ? "hote" : "cliente");
     const v = { profil, compte: sub, le: Date.now() }; identites.set(k, v); if (identites.size > 500) identites.clear();
     return v;
   } catch { return { profil: "visiteur", compte: null }; }
