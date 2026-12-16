@@ -55,6 +55,7 @@ http.createServer(async (q, r) => {
   const rpc = u.pathname.includes('/rpc/') ? t : null;
   const json = (o, code = 200) => { r.writeHead(code, h); r.end(JSON.stringify(o)); };
   const unique = (q.headers.accept || '').includes('pgrst.object');
+  if (process.env.MOCK_DISPO_FICHIER) { const d = await require('./mock_disponibilite').gerer(t, q, u, sub, corps); if (d) { r.writeHead(d.status, h); return r.end(d.body === undefined ? '' : JSON.stringify(d.body)); } }   // disponibilité (0177) et bibliothèque (0176) SIMULÉES
   if (process.env.MOCK_BSH_AGENDA === '1') { const bsh = await require('./mock_bsh_agenda').gerer(t, q, u, sub, corps); if (bsh) { r.writeHead(bsh.status, h); return r.end(bsh.body === null || bsh.body === undefined ? '' : JSON.stringify(bsh.body)); } } // BSH Secret Agenda (tests t_bsh_agenda)
   if (process.env.MOCK_BRIEF_SERVEUR === '1') { const bs = await require('./mock_brief_serveur').gerer(t, q, u, sub, corps); if (bs) { r.writeHead(bs.status, h); return r.end(bs.body === null || bs.body === undefined ? 'null' : JSON.stringify(bs.body)); } } // brief serveur
   if (process.env.MOCK_PANIER_BSH === '1') { const pb = await require('./mock_panier_bsh').gerer(t, q, u, sub, corps); if (pb) { r.writeHead(pb.status, h); return r.end(pb.body === null || pb.body === undefined ? 'null' : JSON.stringify(pb.body)); } } // panier BSH
@@ -114,7 +115,7 @@ http.createServer(async (q, r) => {
   let out = D[t] || [];
   if (t === 'v_catalogue_public' && qs.includes('univers=eq.BSH')) { const f = process.env.MOCK_APERCU_BSH || __dirname + '/apercu_bsh_produits.json'; out = require('fs').existsSync(f) ? JSON.parse(require('fs').readFileSync(f, 'utf8')) : []; }
   if (t === 'bsh_jeux_cartes' && (qs.includes('97991d2d') || qs.includes('id=eq.av'))) out = CARTES_AV.filter(c => !qs.includes('nom=eq.') || qs.includes('nom=eq.' + c.nom)).filter(c => !qs.includes('id=eq.av') || qs.includes('id=eq.' + c.id));
-  if (t === 'mes_acces') out = { fondatrice: role === 'fondatrice', roles: [], permissions: role === 'assistante' ? ['food.consulter:FOOD', 'food.commandes:FOOD'] : [], hote_bsh: false };
+  if (t === 'mes_acces') out = { fondatrice: role === 'fondatrice', roles: process.env.MOCK_DISPO_FICHIER && ['assistante', 'collaborateur'].includes(role) ? [{ role, organisation_id: null, organisation: null, statut_organisation: null }] : [], permissions: role === 'assistante' ? ['food.consulter:FOOD', 'food.commandes:FOOD'] : [], hote_bsh: false };
   else if (t === 'bellaia_missions') out = (role === 'assistante' && qs.includes('assigne_a=eq.' + sub)) || (role === 'fondatrice' && process.env.MOCK_ATELIER === '1' && qs.includes('assigne_a=eq.' + UID.assistante)) ? missions : [];   // fondatrice : RLS « tout », aperçu filtré sur la personne choisie
   else if (t === 'profiles') out = role === 'cliente' ? [{ prenom: null, role: 'cliente', membership_status: 'customer', age_verifi: false, date_naissance: null }] : [{ prenom: null, role }];
   else if (t === 'bellaia_commandes') out = role === 'cliente' && qs.includes('created_by=eq.') ? [{ id: 'c1', reference: 'BF-DEMO-0001', bu: 'FOOD', statut: 'BROUILLON', total: 37, created_at: sem(-1) }] : role === 'fondatrice' ? [{ id: 'c1', bu: 'FOOD', total: 37, statut: 'BROUILLON', created_at: sem(-1) }] : [];

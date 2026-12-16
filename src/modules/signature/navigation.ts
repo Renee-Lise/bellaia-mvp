@@ -48,7 +48,7 @@ export const HUBS: Record<string, Hub> = {
   ] },
   sig_creation: { id: "sig_creation", titre: "Création", sur: "Espace de travail", section: "accueil", intro: "Écrire, illustrer, enregistrer et produire.", groupes: [
     { titre: "Éditions", liens: [L("editions", "Éditions & ebooks", "Registre, manuscrits, exports", "livre"), L("atelier_pedago", "Atelier pédagogique", "Fiches, idées, missions éditoriales", "creation"), L("editorial", "Éditorial", "Calendrier et contenus", "liste"), L("motipy", "Mo Ti-Péyi", "Collection et atelier de fiches", "livre")] },
-    { titre: "Studio", liens: [L("studio", "Studio de création", "Visuels et déclinaisons", "creation"), L("print_studio", "Print Studio", "Étiquettes, stickers, cartes, planches", "creation"), L("voice_studio", "Voice Studio", "Dictée, lecture, voix", "micro"), L("identite", "Identité visuelle", "Logos et chartes", "etoile")] },
+    { titre: "Studio", liens: [L("studio", "Studio de création", "Visuels et déclinaisons", "creation"), L("print_studio", "Print Studio", "Étiquettes, stickers, cartes, planches", "creation"), L("illustrations", "Bibliothèque d'illustrations", "Images validées, versions, droits", "image"), L("voice_studio", "Voice Studio", "Dictée, lecture, voix", "micro"), L("identite", "Identité visuelle", "Logos et chartes", "etoile")] },
   ] },
   sig_automatisations: { id: "sig_automatisations", titre: "Automatisations", sur: "Espace de travail", section: "accueil", intro: "Ce que Bellaïa surveille et prépare pour vous.", note: "Brief quotidien, relances et détection automatique des tâches terminées : en développement. Rien n'est envoyé ni publié sans votre accord.", groupes: [
     { titre: "Surveillance", liens: [L("brief", "Brief du jour", "Chaque matin, sans IA payante", "automatisations"), L("guardian", "Bellaïa Guardian", "Sauvegardes, restauration, sécurité", "verrou"), L("core_rapports", "Bellaïa Core", "Rapports, preuves, tâches", "automatisations"), L("notifications", "Alertes", "Ruptures, échéances, commandes", "cloche"), L("parametres", "Diagnostic", "État de l'application", "pilotage")] },
@@ -57,10 +57,11 @@ export const HUBS: Record<string, Hub> = {
   sig_poles: { id: "sig_poles", titre: "Pôles", sur: "La maison Bellaïa", section: "poles", intro: "Chaque pôle garde son identité, ses données et ses accès.", groupes: [] },
   sig_fichiers: { id: "sig_fichiers", titre: "Fichiers", sur: "Documents et bibliothèques", section: "fichiers", intro: "Tout ce que vous déposez, produisez et conservez.", groupes: [
     { titre: "Déposer", liens: [L("import_studio", "Import Studio", "Fichiers, liens, notes, idées", "import")] },
-    { titre: "Classer et retrouver", liens: [L("documents_bib", "Bellaïa Documents", "Modèles, pièces, versions", "document"), L("documents", "Fichiers", "Fichiers déposés", "fichiers"), L("library", "Bellaïa Library", "Ouvrages", "livre"), L("biblio", "Bibliothèque", "Fiches et ressources", "livre"), L("recherche", "Recherche", "Dans toute la maison", "recherche")] },
+    { titre: "Classer et retrouver", liens: [L("documents_bib", "Bellaïa Documents", "Modèles, pièces, versions", "document"), L("documents", "Fichiers", "Fichiers déposés", "fichiers"), L("library", "Bellaïa Library", "Ouvrages", "livre"), L("illustrations", "Bibliothèque d'illustrations", "Images validées, versions, droits", "image"), L("biblio", "Bibliothèque", "Fiches et ressources", "livre"), L("recherche", "Recherche", "Dans toute la maison", "recherche")] },
   ] },
   sig_compte: { id: "sig_compte", titre: "Compte", sur: "Fondatrice", section: "compte", intro: "Vos réglages, vos accès et les aperçus.", groupes: [
     { titre: "Réglages", liens: [L("parametres", "Paramètres et diagnostic", "Version, état, appareil", "reglages"), L("acces", "Accès & permissions", "Qui voit quoi", "verrou"), L("notifications", "Notifications", "Alertes reçues", "cloche"), L("reglages_voix", "Bellaïa Voice", "Voix, iPhone, raccourcis, brief vocal", "reglages")] },
+    { titre: "Administration", liens: [L("disponibilite", "Disponibilité et maintenance", "Ouverture, fermetures, messages, aperçus", "verrou")] },
     { titre: "Voir comme", liens: [L("apercu_ux", "Aperçus", "Cliente, assistante, hôte, partenaire", "oeil")] },
   ] },
 };
@@ -69,7 +70,7 @@ export const HUBS: Record<string, Hub> = {
 export const POLES: { code: string; nom: string; accroche: string; adulte?: boolean; independant?: boolean; liens: Lien[] }[] = [
   { code: "BSH", nom: "Bella'Secret Home", accroche: "Boutique, BSH Edit, Secret Games, membres", adulte: true, liens: [L("bsh", "Espace BSH", "Boutique, Edit, Games, agenda", "etoile"), L("bsh_members", "Membres", "Adhésions", "compte")] },
   { code: "ODYSSEE", nom: "Bella'Odyssée", accroche: "Prestations, réservations, clientes", liens: [L("odyssee", "Espace Odyssée", "Catalogue, agenda, fiches", "etoile")] },
-  { code: "EDITIONS", nom: "Bella'Studio Éditions", accroche: "Livres, atelier pédagogique, collections", liens: [L("editions", "Éditions & ebooks", "Registre et exports", "livre"), L("atelier_pedago", "Atelier pédagogique", "Fiches et missions", "creation"), L("motipy", "Mo Ti-Péyi", "Collection jeunesse", "livre"), L("library", "Bellaïa Library", "Ouvrages", "livre")] },
+  { code: "EDITIONS", nom: "Bella'Studio Éditions", accroche: "Livres, atelier pédagogique, collections", liens: [L("editions", "Éditions & ebooks", "Registre et exports", "livre"), L("atelier_pedago", "Atelier pédagogique", "Fiches et missions", "creation"), L("illustrations", "Bibliothèque d'illustrations", "Images validées, versions, droits", "image"), L("motipy", "Mo Ti-Péyi", "Collection jeunesse", "livre"), L("library", "Bellaïa Library", "Ouvrages", "livre")] },
   { code: "FOOD", nom: "Bella'Food", accroche: "Recettes, menus, stocks, commandes", liens: [L("food", "Espace Food", "Pilotage, recettes, commandes", "etoile")] },
   { code: "EVENTS", nom: "Bella'Even's", accroche: "Événements et devis", liens: [L("events", "Espace Events", "Demandes, devis, planning", "etoile")] },
   { code: "VILDOR", nom: "Vil'Dor Pâtisse", accroche: "Entreprise partenaire, indépendante", independant: true, liens: [L("partenaires", "Espace partenaire", "Sans données internes Food", "etoile")] },
@@ -77,7 +78,7 @@ export const POLES: { code: string; nom: string; accroche: string; adulte?: bool
 ];
 
 /** Pages propres à Signature (hubs, Import Studio, Bellaïa Play). */
-export const PAGES_SIGNATURE = ["reglages_voix", "brief", "sig_poles", "sig_fichiers", "sig_compte", "sig_pilotage", "sig_organisation", "sig_creation", "sig_automatisations", "import_studio", "jeux", "voix", "guardian", "caisse", "courrier_fiscal", "print_studio", "atelier_papeterie"];
+export const PAGES_SIGNATURE = ["reglages_voix", "brief", "sig_poles", "sig_fichiers", "sig_compte", "sig_pilotage", "sig_organisation", "sig_creation", "sig_automatisations", "import_studio", "jeux", "voix", "guardian", "caisse", "courrier_fiscal", "print_studio", "atelier_papeterie", "illustrations", "disponibilite"];
 
 /** Toutes les pages joignables depuis la navigation Signature. */
 export function pagesJoignables(): Set<string> {

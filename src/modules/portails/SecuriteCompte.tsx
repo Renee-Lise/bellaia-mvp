@@ -7,6 +7,7 @@ import React, { useEffect, useState } from "react";
 import CaptchaTurnstile from "../../components/CaptchaTurnstile";
 import { captchaActif, controleCaptcha } from "../../lib/captcha";
 import { evaluerMotDePasse, limiteur, lireJeton, verifierMotDePasseActuel, changerMotDePasse, revoquerSessions, lireUtilisateur, demanderReinitialisation } from "../../lib/securiteCompte";
+import { transmettreSessionAuServeur } from "../../lib/sessionServeur";
 
 const T = { carte: "#ffffff", texte: "#1c2246", doux: "rgba(28,34,70,0.62)", ligne: "rgba(28,34,70,0.12)", rouge: "#b4523f", vert: "#3f7d5b", or: "#8a5a00" };
 const SA = "-apple-system, system-ui, sans-serif";
@@ -70,7 +71,7 @@ export default function SecuriteCompte({ user, onDeconnecte }: { user: any; onDe
       if (!r.ok) { await revoquerSessions(s.access_token, "local"); setMsg({ ok: false, t: r.erreur || "Modification impossible." }); return; }
       // La session de vérification devient la session de cet appareil ; l'ancienne est révoquée.
       const ancienne = jeton;
-      try { localStorage.setItem("bellaia_token", s.access_token); if (s.refresh_token) localStorage.setItem("bellaia_refresh", s.refresh_token); if (s.expires_at) localStorage.setItem("bellaia_expiry", String(s.expires_at)); } catch {}
+      try { localStorage.setItem("bellaia_token", s.access_token); if (s.refresh_token) localStorage.setItem("bellaia_refresh", s.refresh_token); if (s.expires_at) localStorage.setItem("bellaia_expiry", String(s.expires_at)); transmettreSessionAuServeur(s.access_token, s.expires_at); } catch {}
       if (ancienne && ancienne !== s.access_token) await revoquerSessions(ancienne, "local");
       if (autres) await revoquerSessions(s.access_token, "others");
       setActuel(""); setNouveau(""); setConf("");
