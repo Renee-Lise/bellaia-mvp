@@ -958,4 +958,5 @@ Aucune migration. Aucun déploiement. Aucune dépense.
 - Sauvegarde après 0177 : `sauvegarde-2026-12-16-0256-complete` **COMPLET** (243 tables, 14 comptes).
 - Lot B1 construit sur `main` 5b8f037 (33 fichiers, aucun autre chantier) ; tsc 0 ; unitaires 50/50, 34/34, 15/15, 12/12 ; simulateur 64/64 ; non-régression 20/20, 15/15, 27/27, 21/21, 22/22.
 - `main` = **3ccfad5**, `/api/version` = 3ccfad5 ; `/api/disponibilite/etat` = `{"actif":false,"force":false}` ; aucune variable de maintenance dans Vercel (68 vérifiées).
+- 0 erreur d'exécution en production sur 20 min après le déploiement ; connexion de secours servie (200).
 - **Maintenance non activée.** Fiche : `docs/deploiement/LOT_B1_BIBLIOTHEQUE_MAINTENANCE.md`.
