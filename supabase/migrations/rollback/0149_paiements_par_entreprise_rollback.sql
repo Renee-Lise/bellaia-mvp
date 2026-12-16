@@ -30,3 +30,5 @@ end $$;
 delete from public.bellaia_permissions where permission like 'paiements.%' and univers like 'ORG:%';
 drop function if exists public.paiement_peut(uuid, text);
 drop function if exists public.dirige_organisation(uuid);
+-- Correspondances du verrou de maintenance (0178) ajoutées par 0149
+do $$ begin if to_regclass('public.bellaia_disponibilite_tables') is not null then delete from public.bellaia_disponibilite_tables where table_name in ('paiement_comptes', 'paiement_secrets', 'paiement_oauth_etats', 'paiement_commandes', 'paiement_operations', 'paiement_transactions', 'paiement_versements', 'paiement_notifications', 'paiement_remboursements', 'paiement_partages', 'paiement_journal'); end if; end $$;

@@ -313,3 +313,16 @@ revoke execute on function public.paiement_commandes_controle() from public, ano
 
 comment on table public.paiement_secrets is 'Jetons OAuth chiffrés par entreprise. Aucune politique : accessible au seul rôle serveur.';
 comment on table public.paiement_comptes is 'Compte marchand d''UNE entreprise. Jamais de repli vers le compte d''une autre entreprise.';
+
+-- Verrou de maintenance (0178, en production depuis le 16/12/2026) : les nouvelles tables le reçoivent aussi.
+-- Sans effet si 0178 est absente (base de test) ; idempotent.
+do $VERROU$
+declare r record;
+begin
+  if to_regprocedure('public.bellaia_verrou_maintenance()') is null then return; end if;
+  for r in select * from (values ('paiement_comptes', null, 'paiements'), ('paiement_secrets', null, 'paiements'), ('paiement_oauth_etats', null, 'paiements'), ('paiement_commandes', null, 'paiements'), ('paiement_operations', null, 'paiements'), ('paiement_transactions', null, 'paiements'), ('paiement_versements', null, 'paiements'), ('paiement_notifications', null, 'paiements'), ('paiement_remboursements', null, 'paiements'), ('paiement_partages', null, 'paiements'), ('paiement_journal', null, 'paiements')) as x(t, pole, fonction) loop
+    insert into public.bellaia_disponibilite_tables(table_name, pole, fonction) values (r.t, r.pole, r.fonction) on conflict (table_name) do nothing;
+    execute format('drop trigger if exists bellaia_verrou_maintenance on public.%I', r.t);
+    execute format('create trigger bellaia_verrou_maintenance before insert or update or delete on public.%I for each statement execute function public.bellaia_verrou_maintenance()', r.t);
+  end loop;
+end $VERROU$;

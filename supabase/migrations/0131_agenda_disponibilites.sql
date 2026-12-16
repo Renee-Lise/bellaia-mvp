@@ -33,3 +33,16 @@ do $$ declare t text; begin
   end loop;
 end $$;
 revoke all on public.agenda_disponibilites, public.agenda_indisponibilites from anon;
+
+-- Verrou de maintenance (0178, en production depuis le 16/12/2026) : les nouvelles tables le reçoivent aussi.
+-- Sans effet si 0178 est absente (base de test) ; idempotent.
+do $VERROU$
+declare r record;
+begin
+  if to_regprocedure('public.bellaia_verrou_maintenance()') is null then return; end if;
+  for r in select * from (values ('agenda_disponibilites', null, 'reservations'), ('agenda_indisponibilites', null, 'reservations')) as x(t, pole, fonction) loop
+    insert into public.bellaia_disponibilite_tables(table_name, pole, fonction) values (r.t, r.pole, r.fonction) on conflict (table_name) do nothing;
+    execute format('drop trigger if exists bellaia_verrou_maintenance on public.%I', r.t);
+    execute format('create trigger bellaia_verrou_maintenance before insert or update or delete on public.%I for each statement execute function public.bellaia_verrou_maintenance()', r.t);
+  end loop;
+end $VERROU$;
