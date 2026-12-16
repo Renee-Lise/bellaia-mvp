@@ -14,6 +14,7 @@ Bellaïa One est une évolution de l'accueil, pas une reconstruction. Aucune fon
 | 4 | Feuille de route, dépendances, fonctionnalités restantes | [04_FEUILLE_DE_ROUTE.md](04_FEUILLE_DE_ROUTE.md) |
 | 5 | Registre des décisions, risques, anomalies | [05_DECISIONS_RISQUES.md](05_DECISIONS_RISQUES.md) |
 | 6 | Preuves de tests, captures, versions déployées | [06_PREUVES_TESTS.md](06_PREUVES_TESTS.md) |
+| 7 | Mode maintenance et gestion de la disponibilité (cahier des charges, garanties, activation, preuves) | [07_MAINTENANCE_DISPONIBILITE.md](07_MAINTENANCE_DISPONIBILITE.md) |
 
 ## Fichiers de code (branche de travail uniquement)
 

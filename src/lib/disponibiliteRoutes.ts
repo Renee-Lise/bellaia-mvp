@@ -53,6 +53,6 @@ p{color:var(--doux);margin:0 0 14px}.reouverture{color:var(--rose);font-weight:5
 ${d.reouverture ? `<p class="reouverture">Réouverture prévue : ${esc(d.reouverture)}.</p>` : ""}
 <div class="signature">${esc(d.signature)}</div>
 <a class="acces" href="#" id="acces">Espace fondatrice</a></main>
-<script>document.getElementById("acces").addEventListener("click",function(e){e.preventDefault();try{var t=localStorage.getItem("bellaia_token");if(t){document.cookie="bellaia_acces="+encodeURIComponent(t)+";path=/;max-age=3600;samesite=strict"+(location.protocol==="https:"?";secure":"");location.href="/";}else{location.href="/?connexion=1";}}catch(_){location.href="/";}});</script>
+<script>document.getElementById("acces").addEventListener("click",function(e){e.preventDefault();try{var t=localStorage.getItem("bellaia_token"),x=Number(localStorage.getItem("bellaia_expiry")||0);if(t&&(!x||x>Date.now()/1000+60)){document.cookie="bellaia_acces="+encodeURIComponent(t)+";path=/;max-age=3600;samesite=strict"+(location.protocol==="https:"?";secure":"");location.href="/";}else{location.href="/maintenance/connexion";}}catch(_){location.href="/maintenance/connexion";}});</script>
 </body></html>`;
 }

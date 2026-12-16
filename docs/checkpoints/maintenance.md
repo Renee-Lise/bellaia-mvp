@@ -1,0 +1,7 @@
+# Checkpoint — Mode maintenance et disponibilité (16/12/2026)
+- Fichiers : src/lib/disponibiliteService.ts, src/lib/disponibiliteRoutes.ts, src/middleware.ts (inactif sans BELLAIA_DISPONIBILITE_ACTIVE=1), scripts/generer_page_maintenance.js → public/maintenance.html, src/modules/disponibilite/PanneauDisponibilite.tsx, src/app/apercu/disponibilite/page.tsx, src/app/maintenance/connexion/page.tsx, supabase/migrations/0177_* (+ rollback, essai), tests/unit/t_disponibilite_service.js, tests/iphone/t_maintenance.js, tests/iphone/mockapp.js (MOCK_DISPO_FICHIER).
+- Attention : src/lib/disponibilite.ts = disponibilité des PRODUITS (stock), module distinct, non modifié (15/15).
+- Tests : unitaires 35/35 ; simulateur 43/43 (mockapp SANS MOCK_ATELIER) ; 0177 sur bellaia-test 10/10 annulée ; tsc 0 ; contrôle inactif par défaut vérifié (200).
+- Progression : développé + testé + documenté (docs/bellaia-one/07_MAINTENANCE_DISPONIBILITE.md). Rien déployé, rien activé.
+- Blocages : trois GO distincts (0177, déploiement, activation). Profil « ambassadeur » absent de la base (non inventé). Profil « partenaire » (profiles.role) non visible dans mes_acces : le serveur le traite comme « cliente » tant qu'aucune information dédiée n'est ajoutée (à prévoir avec un GO migration).
+- Prochaine action : recette de la fondatrice sur /apercu/disponibilite ; puis branchement dans Compte → Administration ; fiche de lot.

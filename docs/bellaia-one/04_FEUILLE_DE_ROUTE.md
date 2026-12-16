@@ -9,6 +9,7 @@
 | 4 | Cerveau central : recherche dans les **données** (clientes, pièces, ouvrages), pas seulement dans les fonctions, avec respect des droits côté base | À concevoir | Vues ou fonctions RPC filtrées par RLS ; GO migration |
 | 5 | Arbitrage des doublons (CRM, stocks, documents, bibliothèque, planning) | À décider | Décision de la fondatrice écran par écran |
 | 6 | Remplacement de l'accueil de production | **Interdit sans validation** | GO PRODUCTION explicite + fiche de lot |
+| M | Mode maintenance et disponibilité (fiche 07) | **Développé, testé** (unitaires 35/35, simulateur 43/43, 0177 répétée 10/10 sur `bellaia-test`) ; contrôle serveur inactif | Trois GO distincts : migration 0177, déploiement, activation (`BELLAIA_DISPONIBILITE_ACTIVE=1`) |
 
 ## Dépendances
 

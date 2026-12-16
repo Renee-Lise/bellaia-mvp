@@ -23,6 +23,7 @@ const req = async (chemin, o = {}) => { const r = await fetch(BASE + chemin, { r
   r = await req('/', { headers: { Cookie: 'bellaia_acces=' + encodeURIComponent(jwt(UID.fondatrice)) } }); t('S08 fondatrice (vérifiée par le serveur) : accès conservé', r.s === 200 && !r.h);
   r = await req('/', { headers: { Cookie: 'bellaia_acces=' + encodeURIComponent(jwt(UID.cliente)) } }); t('S09 cliente connectée : bloquée', r.s === 503);
   r = await req('/', { headers: { Cookie: 'bellaia_acces=jeton-invente' } }); t('S10 jeton forgé : traité comme visiteur (bloqué)', r.s === 503);
+  r = await req('/maintenance/connexion'); t('S11b connexion de secours servie pendant la maintenance (200)', r.s === 200 && !r.h);
   r = await req('/maintenance.html'); t('S11 page de secours statique servie (200)', r.s === 200 && r.txt.includes('Nous préparons'));
   ecrire({ profils: { cliente: { mode: 'ferme' } } });
   r = await req('/', { headers: { Cookie: 'bellaia_acces=' + encodeURIComponent(jwt(UID.cliente)) } }); const r2 = await req('/', { headers: { Cookie: 'bellaia_acces=' + encodeURIComponent(jwt(UID.assistante)) } });
@@ -53,6 +54,16 @@ const req = async (chemin, o = {}) => { const r = await fetch(BASE + chemin, { r
     t(`E02 ${nom} : aucun débordement horizontal`, !(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)));
     const h = await p.evaluate(() => document.getElementById('acces').getBoundingClientRect().height); t(`E03 ${nom} : lien fondatrice tactile ≥ 44 px`, h >= 44);
     if (OUT) await p.screenshot({ path: path.join(OUT, `maintenance_iphone_${nom}.png`) });
+    if (nom === 'sombre') {
+      // Session absente ou expirée : le lien mène à la connexion de secours, toujours ouverte (chemin essentiel).
+      await p.click('#acces'); await p.waitForSelector('[data-testid="maint-connexion"]', { timeout: 60000 });
+      t('E17 session expirée : « Espace fondatrice » → connexion de secours servie malgré la maintenance', p.url().endsWith('/maintenance/connexion') && await p.isVisible('[data-testid="maint-email"]'));
+      t('E18 connexion de secours sans débordement (carte comprise)', await p.evaluate(() => { const f = document.querySelector('form').getBoundingClientRect(); return document.documentElement.scrollWidth <= innerWidth + 1 && f.left >= 0 && f.right <= innerWidth; }));
+      await p.fill('[data-testid="maint-email"]', 'essai@exemple.invalid'); await p.fill('[data-testid="maint-mdp"]', 'faux-mot-de-passe'); await p.click('[data-testid="maint-valider"]');
+      await p.waitForSelector('[data-testid="maint-erreur"]', { timeout: 30000 });
+      t('E19 identifiants refusés : message clair, pas d\'accès, mot de passe effacé', p.url().endsWith('/maintenance/connexion') && (await p.inputValue('[data-testid="maint-mdp"]')) === '' && /refusé/.test(await p.textContent('[data-testid="maint-erreur"]')));
+      if (OUT) await p.screenshot({ path: path.join(OUT, 'connexion_secours_iphone.png') });
+    }
     await ctx.close();
   }
   ecrire({});

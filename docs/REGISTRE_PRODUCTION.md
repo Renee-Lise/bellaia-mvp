@@ -916,3 +916,24 @@ Aucune migration. Aucun déploiement. Les cartes et les fiches restent privées 
 - Contrôle 300 dpi ajouté au script de pose des images.
 - Hôtes `media.canva.com` et `export-download.canva.com` autorisés dans l'environnement personnel, avec l'accord de la fondatrice à l'invite.
 - Blocage : le téléchargement des originaux en haute définition a été refusé par le mode automatique. À débloquer par la fondatrice.
+
+## 16/12/2026 — Bibliothèque d'illustrations et mode maintenance (branche, NON déployé)
+
+**Bibliothèque d'illustrations (Bella'Studio Éditions)**
+- 17 catégories, fiches complètes, import à l'unité ou par lot, versions conservées, remplacement contrôlé et réversible.
+- Un document publié n'est jamais modifié en silence. Une miniature n'est jamais agrandie.
+- Tests : unitaires 23/23 ; simulateur 5/5 ; 0176 répétée sur `bellaia-test` 14/14 puis annulée.
+- Migration 0176 **préparée, non appliquée** (GO spécifique requis).
+- L'alphabet reste non validé. La production réaliste des images est confiée à ChatGPT (décision de la fondatrice). Rien n'est contourné côté Canva.
+- Fiche : `docs/editions/direction_artistique/BIBLIOTHEQUE_ILLUSTRATIONS.md`.
+
+**Mode maintenance et disponibilité (Bellaïa One)**
+- Fermeture générale, par profil, par pôle ou par fonctionnalité. Lecture seule, accès réservé, maintenance programmée.
+- Page 503 soignée (clair et sombre), page de secours statique, connexion de secours de la fondatrice.
+- Guardian propose, ne ferme jamais seul.
+- Défauts trouvés et corrigés avant tout déploiement : lecture des rôles, mémoire des identités, débordement iPhone, reconnexion impossible pendant une maintenance.
+- Tests : unitaires 35/35 ; simulateur 43/43 ; 0177 répétée sur `bellaia-test` 10/10 puis annulée ; TypeScript 0.
+- Contrôle serveur **inactif** sans `BELLAIA_DISPONIBILITE_ACTIVE=1`. Migration 0177 **préparée, non appliquée**. **Aucune activation réelle.**
+- Fiche : `docs/bellaia-one/07_MAINTENANCE_DISPONIBILITE.md`.
+
+Aucune migration. Aucun déploiement. Aucune dépense.
