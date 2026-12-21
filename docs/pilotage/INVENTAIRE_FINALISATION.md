@@ -14,7 +14,7 @@ Avancement = étapes **prouvées et consécutives** sur 6. Aucun pourcentage. Un
 **Synthèse** : 38 projets ; 0 terminés, 36 en cours, 2 non commencés.
 Étapes atteintes : Développé 36 · Testé 30 · Déployé 21 · Vérifié en production 18 · Validé sur iPhone physique 1 · Prêt à commercialiser 0. Anomalies ouvertes : 40.
 
-**Migrations** (mesurées en production le 21/12/2026) : 25 appliquées depuis 0125, 27 préparées et non appliquées, 1 privée.
+**Migrations** (mesurées en production le 21/12/2026) : 29 appliquées depuis 0125, 23 préparées et non appliquées, 1 privée.
 
 ## En bref
 
@@ -104,15 +104,12 @@ Avancement = étapes **prouvées et consécutives** sur 6. Aucun pourcentage. Un
 | Migration | Objet | Lot |
 |---|---|---|
 | 0130 | Éditions pédagogiques (texte créole des scènes) | E3 |
-| 0131 | Agenda : disponibilités et réservations | C1 |
 | 0132 | Documents des hôtes BSH | B3 |
 | 0133 | Messagerie : sécurité | S1 |
 | 0135 | Candidatures | Q1 |
 | 0136 | Suspensions d'accès | Q1 |
 | 0137 | Missions et invitations | Q1 |
 | 0138 | Droits par permission (paiements, réservations BSH) | S1 |
-| 0139 | Demandes clients (dont RGPD) | C1 |
-| 0140 | Tables notifications, journaux de paiement, précomptabilité | C1 |
 | 0141 | BSH Secret Agenda : continuité, studio | B3 |
 | 0142 | Sécurité (fichier privé) | S1 |
 | 0143 | Bella'Food : offre du jour (À RÉVISER : antérieure à 0164, viderait le catalogue public) | C1 |
@@ -130,4 +127,3 @@ Avancement = étapes **prouvées et consécutives** sur 6. Aucun pourcentage. Un
 | 0158 | Voice Studio : sessions et stockage privé | E3 |
 | 0161 | Fidélité (Loyalty) | C2 |
 | 0165 | Caisse | C2 |
-| 0172 | Cahiers pédagogiques GS-CP | E1 |

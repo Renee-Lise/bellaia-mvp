@@ -56,15 +56,15 @@ export const MIGRATIONS: Migration[] = [
   ...["0125", "0126", "0127", "0128", "0129", "0134", "0134a", "0155", "0157", "0159", "0162", "0163", "0164", "0166", "0167", "0168", "0169", "0170", "0171", "0173", "0174", "0175", "0176", "0177", "0178"]
     .map(num => ({ num, objet: "", etat: "appliquee" as EtatMigration })),
   { num: "0130", objet: "Éditions pédagogiques (texte créole des scènes)", etat: "preparee", lot: "E3" },
-  { num: "0131", objet: "Agenda : disponibilités et réservations", etat: "preparee", lot: "C1" },
+  { num: "0131", objet: "Agenda : disponibilités et réservations", etat: "appliquee", lot: "C1" },
   { num: "0132", objet: "Documents des hôtes BSH", etat: "preparee", lot: "B3" },
   { num: "0133", objet: "Messagerie : sécurité", etat: "preparee", lot: "S1" },
   { num: "0135", objet: "Candidatures", etat: "preparee", lot: "Q1" },
   { num: "0136", objet: "Suspensions d'accès", etat: "preparee", lot: "Q1" },
   { num: "0137", objet: "Missions et invitations", etat: "preparee", lot: "Q1" },
   { num: "0138", objet: "Droits par permission (paiements, réservations BSH)", etat: "preparee", lot: "S1", retourPrive: true },
-  { num: "0139", objet: "Demandes clients (dont RGPD)", etat: "preparee", lot: "C1" },
-  { num: "0140", objet: "Tables notifications, journaux de paiement, précomptabilité", etat: "preparee", lot: "C1" },
+  { num: "0139", objet: "Demandes clients (dont RGPD)", etat: "appliquee", lot: "C1" },
+  { num: "0140", objet: "Tables notifications, journaux de paiement, précomptabilité", etat: "appliquee", lot: "C1" },
   { num: "0141", objet: "BSH Secret Agenda : continuité, studio", etat: "preparee", lot: "B3" },
   { num: "0142", objet: "Sécurité (fichier privé)", etat: "privee", lot: "S1" },
   { num: "0143", objet: "Bella'Food : offre du jour (À RÉVISER : antérieure à 0164, viderait le catalogue public)", etat: "preparee", lot: "C1" },
@@ -82,7 +82,7 @@ export const MIGRATIONS: Migration[] = [
   { num: "0158", objet: "Voice Studio : sessions et stockage privé", etat: "preparee", lot: "E3" },
   { num: "0161", objet: "Fidélité (Loyalty)", etat: "preparee", lot: "C2" },
   { num: "0165", objet: "Caisse", etat: "preparee", lot: "C2" },
-  { num: "0172", objet: "Cahiers pédagogiques GS-CP", etat: "preparee", lot: "E1" },
+  { num: "0172", objet: "Cahiers pédagogiques GS-CP", etat: "appliquee", lot: "E1" },
 ];
 
 // ── Lots cohérents (jamais toute la branche d'un coup) ──
