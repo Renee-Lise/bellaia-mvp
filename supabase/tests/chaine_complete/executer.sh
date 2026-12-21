@@ -23,7 +23,7 @@ done
 # conservée hors du dépôt public : les tables absentes des environnements de test (ex. stripe_payment_intents) sont ainsi présentes.
 if [ -n "$REPLIQUE" ] && [ -f "$REPLIQUE" ]; then n=$($P -d essai -f "$REPLIQUE" 2>&1 | grep -c ERROR || true); echo "  réplique des tables de production : $(grep -c 'create table' "$REPLIQUE") tables, $n erreur(s)";   $P -d essai -f "$(dirname "$REPLIQUE")/replique_colonnes.sql" >/dev/null 2>&1; $P -d essai -f "$(dirname "$REPLIQUE")/replique_contraintes.sql" >/dev/null 2>&1; O2="$(dirname "$REPLIQUE")/replique_objets_production.sql"; if [ -f "$O2" ]; then n=$($P -d essai -f "$O2" 2>&1 | grep -c ERROR || true); $P -d essai -f "$(dirname "$REPLIQUE")/replique_identites.sql" >/dev/null 2>&1; [ -f "$(dirname "$REPLIQUE")/replique_nettoyage.sql" ] && $P -d essai -f "$(dirname "$REPLIQUE")/replique_nettoyage.sql" >/dev/null 2>&1; echo "  réplique des fonctions, vues, politiques et déclencheurs de production : $n erreur(s) de dépendance"; fi
 else echo "  (sans réplique de production : variable REPLIQUE non fournie)"; fi
-ORDRE="0172_pedago_cahiers"
+ORDRE="0136_acces_suspensions 0145_repertoire_central 0147_fonctions_par_pole 0149_paiements_par_entreprise"
 DUMP="$B/pg_dump -h $T -p 55449 -U postgres -s --no-owner essai"
 EMP="$P -d essai -A -t -F | -f $D/empreinte.sql"
 $DUMP > "$T/schema_avant.sql"; $EMP > "$T/empreinte_avant.txt"
