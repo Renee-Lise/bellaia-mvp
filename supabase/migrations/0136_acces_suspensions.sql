@@ -166,3 +166,16 @@ begin
   if etat <> 'actif' then perform public.revoquer_sessions(u); end if;
 end $$;
 revoke execute on function public.revoquer_sessions(uuid), public.changer_etat_compte(uuid, text, text) from anon;
+
+-- Interrupteur de maintenance (0178, en production depuis le 16/12/2026) : les nouvelles tables reçoivent le verrou.
+-- Sans effet si 0178 est absente (base de test) ; idempotent.
+do $VERROU$
+declare r record;
+begin
+  if to_regprocedure('public.bellaia_verrou_maintenance()') is null then return; end if;
+  for r in select * from (values ('bellaia_suspensions', null, null)) as x(t, pole, fonction) loop
+    insert into public.bellaia_disponibilite_tables(table_name, pole, fonction) values (r.t, r.pole, r.fonction) on conflict (table_name) do nothing;
+    execute format('drop trigger if exists bellaia_verrou_maintenance on public.%I', r.t);
+    execute format('create trigger bellaia_verrou_maintenance before insert or update or delete on public.%I for each statement execute function public.bellaia_verrou_maintenance()', r.t);
+  end loop;
+end $VERROU$;

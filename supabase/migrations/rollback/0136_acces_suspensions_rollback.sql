@@ -1,3 +1,4 @@
+do $$ begin if to_regclass('public.bellaia_disponibilite_tables') is not null then delete from public.bellaia_disponibilite_tables where table_name in ('bellaia_suspensions'); end if; end $$;
 -- Retour arrière de 0136 : fonctions de droits d'origine, suppression des suspensions et du mécanisme de révocation.
 -- Les permissions révoquées sont copiées dans bellaia_journal avant d'être retirées (la contrainte d'unicité d'origine l'exige).
 create or replace function public.a_permission(p text, u text default '*') returns boolean language sql stable security definer set search_path to 'public' as $$

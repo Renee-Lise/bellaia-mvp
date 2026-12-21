@@ -1,3 +1,4 @@
+do $$ begin if to_regclass('public.bellaia_disponibilite_tables') is not null then delete from public.bellaia_disponibilite_tables where table_name in ('bellaia_repertoire_categories', 'bellaia_repertoire'); end if; end $$;
 -- Retour arrière de 0145. ATTENTION : supprime les fiches du répertoire créées depuis 0145 (exporter avant).
 drop function if exists public.repertoire_contacts();
 drop table if exists public.bellaia_repertoire cascade;

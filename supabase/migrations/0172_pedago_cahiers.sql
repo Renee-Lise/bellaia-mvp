@@ -126,4 +126,16 @@ drop policy if exists pedago_cahiers_fondatrice on storage.objects;
 create policy pedago_cahiers_fondatrice on storage.objects for all to authenticated
   using (bucket_id = 'pedago-cahiers' and public.is_fondatrice()) with check (bucket_id = 'pedago-cahiers' and public.is_fondatrice());
 
+-- Interrupteur de maintenance (0178) : les nouvelles tables reçoivent le verrou et leur correspondance, si 0178 est présente.
+do $VERROU$
+declare r record;
+begin
+  if to_regprocedure('public.bellaia_verrou_maintenance()') is null then return; end if;
+  for r in select * from (values ('pedago_collections', null, null), ('pedago_fiches', null, null), ('pedago_exercices', null, null), ('pedago_corriges', null, null), ('pedago_progressions', null, null)) as x(t, pole, fonction) loop
+    insert into public.bellaia_disponibilite_tables(table_name, pole, fonction) values (r.t, r.pole, r.fonction) on conflict (table_name) do nothing;
+    execute format('drop trigger if exists bellaia_verrou_maintenance on public.%I', r.t);
+    execute format('create trigger bellaia_verrou_maintenance before insert or update or delete on public.%I for each statement execute function public.bellaia_verrou_maintenance()', r.t);
+  end loop;
+end $VERROU$;
+
 commit;
