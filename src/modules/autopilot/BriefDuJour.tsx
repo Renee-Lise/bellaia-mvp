@@ -6,6 +6,7 @@ import { SIG } from "../signature/IconeSignature";
 import { composerBrief, lireBrief, texteBrief, jourCayenne, type Brief, type Gravite } from "./brief";
 import { lecteurSupabase } from "@/lib/moteurInterne";
 import ReglagesBrief from "./ReglagesBrief";
+import { direBellaia } from "@/lib/voix/syntheseVocale";
 
 const CLE_CACHE = "bellaia_brief_dernier";
 export const CLE_VU = "bellaia_brief_vu";
@@ -43,7 +44,7 @@ export default function BriefDuJour({ onPage }: { onPage?: (page: string) => voi
     try { if ((navigator as any).share) { await (navigator as any).share({ title: "Brief du jour", text: t }); return; } await navigator.clipboard.writeText(t); setMessage("Brief copié."); }
     catch { /* partage annulé */ }
   };
-  const lire = () => { if (!brief || typeof window === "undefined" || !("speechSynthesis" in window)) return; const u = new SpeechSynthesisUtterance(texteBrief(brief, 3)); u.lang = "fr-FR"; window.speechSynthesis.cancel(); window.speechSynthesis.speak(u); };
+  const lire = () => { if (!brief) return; direBellaia(texteBrief(brief, 3), { ton: "gestion" }).then(r => { if (r.statut === "indisponible" || r.statut === "synthese_absente") setMessage(r.motif); }); };
   const btn: React.CSSProperties = { minHeight: 44, padding: "0 14px", borderRadius: 12, border: `1px solid ${SIG.ligneForte}`, background: "transparent", color: SIG.ivoire, fontFamily: SIG.sans, fontSize: 14, fontWeight: 600, cursor: "pointer" };
 
   return <div data-test="brief" style={{ padding: "16px 14px 40px", color: SIG.ivoire, fontFamily: SIG.sans, maxWidth: 720, margin: "0 auto" }}>
@@ -54,7 +55,7 @@ export default function BriefDuJour({ onPage }: { onPage?: (page: string) => voi
     {brief && <div data-test="brief-resume" style={{ marginTop: 12, padding: "12px 14px", borderRadius: 14, background: SIG.nuit2, border: `1px solid ${SIG.ligne}`, fontSize: 15, lineHeight: 1.45 }}>{brief.resume}</div>}
     <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
       <button data-test="brief-actualiser" onClick={charger} style={btn}>Actualiser</button>
-      <button onClick={lire} style={btn}>Écouter</button>
+      <button data-test="brief-ecouter" onClick={lire} style={btn}>Écouter</button>
       <button onClick={partager} style={btn}>Partager</button>
     </div>
     {message && <div role="status" style={{ marginTop: 10, color: SIG.doux, fontSize: 13 }}>{message}</div>}

@@ -113,6 +113,7 @@ const PROTEGES: RegExp[] = [
   /^bellaia_mdp_echecs$/,      // compteur de sécurité
   /^bsh_age_verified$/,        // vérification d'âge
   /^bellaia-diagnostic$/,      // journal de diagnostic
+  /^bellaia_voix_reglages_v1$/, // voix officielle de Bellaïa choisie et verrouillée
 ];
 
 export type PlanReinitialisation = { supprimer: string[]; conserver: string[]; sessionsAutreBase: string[] };

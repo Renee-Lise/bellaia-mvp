@@ -15,6 +15,7 @@
 // ═══════════════════════════════════════════════════════════
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { sbSelect, sbInsert } from "../../events/eventsAtelierLib";
+import { direBellaia } from "../../../lib/voix/syntheseVocale";
 import { mesAcces, aPerm, sha256 as sha256Blob, type Acces } from "../../equipe/equipeLib";
 import { NIVEAUX, MATIERES, SUPPORTS, CIRCUIT, REGLES_MTP, libelleNiveau, libelleMatiere, libelleSupport, libelleStatut, cycleDe, suivantsPermis, transitionPermise, classer,
   infosManquantes, doublons, collectionsIncompletes, packsProposes, quota, droitsSource, reglesApplicables, conformiteManquante, rappels, productionsARealiser, texteListeProductions, type Statut } from "./regles";
@@ -53,7 +54,7 @@ function useDictee(onTexte: (t: string) => void) {
 }
 function lireAVoixHaute(texte: string) {
   if (typeof window === "undefined" || !window.speechSynthesis) return false;
-  window.speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(texte); u.lang = "fr-FR"; u.rate = 0.95; window.speechSynthesis.speak(u); return true;
+  void direBellaia(texte, { ton: "explication" }); return true; // voix unique de Bellaïa (service central)
 }
 
 /** Ouvre un fichier privé : l'onglet est ouvert pendant le geste (Safari bloque window.open après une attente), puis reçoit le lien signé. */

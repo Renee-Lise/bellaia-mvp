@@ -5,6 +5,7 @@ import { lecteurSupabase } from "../../lib/moteurInterne";
 import { lireCentre, construireCentre, filtrer, polesPresents, LIBELLE_PRIORITE, LIBELLE_SOURCE, LIBELLE_POLE, type Lignes, type Filtre, type Item, type Priorite } from "./centre";
 import { LIBELLE_VUE, dateRappel, texteVocal, type VueEtat } from "./preferences";
 import PreferencesNotifications from "./PreferencesNotifications";
+import { direBellaia } from "@/lib/voix/syntheseVocale";
 
 const SA = "system-ui, -apple-system, sans-serif";
 const C = { or: "#c9a96e", creme: "#f5f0e8", muet: "rgba(245,240,232,0.55)", ligne: "rgba(255,255,255,0.08)", carte: "rgba(255,255,255,0.04)" };
@@ -60,8 +61,7 @@ export default function CentreNotifications({ userId, lire, marquerLu = marquerL
   };
   const lireVoix = () => {
     const txt = texteVocal(centre ? centre.items.filter(i => i.source === "alerte") : []);
-    try { const u = new SpeechSynthesisUtterance(txt); u.lang = "fr-FR"; window.speechSynthesis.cancel(); window.speechSynthesis.speak(u); setMsg(`🔊 ${txt}`); }
-    catch { setMsg(`Lecture vocale indisponible sur cet appareil. ${txt}`); }
+    direBellaia(txt, { ton: "alerte" }).then(r => setMsg(r.statut === "indisponible" || r.statut === "synthese_absente" ? `${r.motif} ${txt}` : `🔊 ${txt}`));
   };
   const ongletsBar = <div role="tablist" style={{ display: "flex", gap: 6 }}>
     {([["notifs", "🔔 Notifications"], ["preferences", "⚙️ Préférences"], ["consentements", "✅ Consentements"]] as const).map(([k, l]) => <button key={k} role="tab" data-test={`cn-onglet-${k}`} aria-selected={onglet === k} onClick={() => setOnglet(k)} style={{ ...puce(onglet === k), minHeight: 44 }}>{l}</button>)}
