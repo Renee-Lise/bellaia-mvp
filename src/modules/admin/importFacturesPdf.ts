@@ -142,9 +142,15 @@ export function typeDocument(textes: string[]): TypeImporte {
 /** Doublons : même fichier (empreinte) ou même numéro déjà présent. */
 export function doublons(a: { sha256: string; numero: string | null }, existantes: any[]): string[] {
   const out: string[] = [];
-  if (existantes.some(p => (p.source_table === "import_pdf" || p.source_table === "import_pdf_archive") && p.source_id === a.sha256)) out.push("Ce fichier a déjà été importé.");
+  if (existantes.some(p => (p.source_table === "import_pdf" || p.source_table === "import_pdf_archive") && p.source_id === a.sha256)) out.push(MESSAGE_DEJA_IMPORTE);
   if (a.numero && existantes.some(p => p.numero === a.numero)) out.push(`Le numéro ${a.numero} existe déjà dans Bellaïa.`);
   return out;
+}
+export const MESSAGE_DEJA_IMPORTE = "Ce fichier a déjà été importé.";
+/** Fichier déjà importé (même empreinte) dont l'original peut encore être conservé, SANS créer de nouveau brouillon.
+ *  Faux dès qu'un autre motif bloque (numéro déjà existant…) ou que le contenu n'a pas été lu. */
+export function originalSeulPossible(x: { doublons: string[]; octets?: Uint8Array; sha256?: string; erreur?: string }): boolean {
+  return !x.erreur && !!x.octets && /^[0-9a-f]{64}$/.test(x.sha256 || "") && x.doublons.length > 0 && x.doublons.every(m => m === MESSAGE_DEJA_IMPORTE);
 }
 
 // ── Extraction (navigateur) ─────────────────────────────────

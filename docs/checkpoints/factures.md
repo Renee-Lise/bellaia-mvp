@@ -65,3 +65,19 @@ GO de déploiement du lot « factures » (code seul, sans migration) ; réponses
   - import Word, Excel et images (originaux conservés, reconnaissance de texte progressive gratuite) ;
   - brouillon de facture prérempli par la voix ;
   - liens CRM et registre.
+
+## 21/12 — Vérification de l'état réel et conservation des originaux
+- **Production, lecture seule** : 2 brouillons, aucun numéro consommé.
+  - Odyssée : `7e8284dc`, 70 €, 1 ligne.
+  - BSH : `811d7f67`, 20 €, 3 lignes.
+  - Tous deux liés par empreinte SHA-256 aux deux PDF fournis.
+- **Écart** : les PDF originaux ne sont **pas** dans le stockage privé. Ces brouillons datent du 14/12, avant le lot F2.
+- **Correctif (branche)** : bouton « Conserver l'original (aucun nouveau brouillon) ».
+  - Proposé seulement quand le seul blocage est « déjà importé ».
+  - Dépôt sans remplacement possible.
+  - Tests : unitaires 20/20, simulateur 22/22.
+- **Reste pour la fondatrice** :
+  - adresse postale de la cliente ;
+  - échéance ;
+  - pour BSH : date de remise, références et lots exacts (blocage sanitaire maintenu) ;
+  - puis validation par le workflow serveur (numéro attribué à la validation seulement).
