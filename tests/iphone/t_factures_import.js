@@ -106,6 +106,7 @@ const auj = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
   await p.waitForSelector('[data-testid="import-element"]', { timeout: 30000 });
   const el2 = await p.getByTestId('import-element').first().innerText();
   t('réimport : doublon détecté, aucun bouton Importer', /déjà été importé|existe déjà/.test(el2) && (await p.getByTestId('import-valider').count()) === 0);
+  t('réimport d\'une archive numérotée : pas de « conserver l\'original seul » (le numéro existe déjà)', (await p.getByTestId('import-original-seul').count()) === 0);
   await cap(p, 'f05_doublon');
   const toutes = (await (await fetch(MOCK + '/rest/v1/bellaia_pieces?select=*')).json());
   t('aucune double création', toutes.filter(x => x.numero === 'BF00009').length === 1);

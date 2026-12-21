@@ -11,7 +11,7 @@
 // ═══════════════════════════════════════════════════════════
 import React, { useState } from "react";
 import { sbInsert } from "../events/eventsAtelierLib";
-import { analyserFacture, extraireFacturePdf, doublons, typeDocument, type FactureAnalysee, type TypeImporte } from "./importFacturesPdf";
+import { analyserFacture, extraireFacturePdf, doublons, typeDocument, originalSeulPossible, type FactureAnalysee, type TypeImporte } from "./importFacturesPdf";
 import { lignesDocx, lignesXlsx, typeImport } from "../../lib/zipLecture";
 import { sha256Hex } from "./factureModele";
 import { conserverOriginal } from "./originaux";
@@ -49,6 +49,16 @@ export default function ImportFacturesPdf({ pieces, onFermer }: { pieces: any[];
     setListe(out); setOccupe("");
   };
 
+  /** Brouillon déjà importé avant la conservation des originaux (lot F2) : dépose seulement le fichier d'origine. */
+  const conserverSeul = async (i: number) => {
+    const x = liste[i]; if (!x || !originalSeulPossible(x)) return;
+    setOccupe(`Conservation de l'original de ${x.nom}…`);
+    try {
+      const r = await conserverOriginal(x.sha256, x.octets!, x.format?.ext || "pdf", x.format?.mime || "application/pdf");
+      setListe(l => l.map((y, j) => j === i ? { ...y, octets: undefined, noteOriginal: r === "depose" ? "Original conservé (privé, non modifiable), lié au brouillon existant par son empreinte." : "Original déjà conservé : rien n'a été remplacé." } as any : y));
+    } catch (e: any) { setListe(l => l.map((y, j) => j === i ? { ...y, noteOriginal: String(e?.message || e) } as any : y)); }
+    setOccupe("");
+  };
   const importer = async (i: number) => {
     const x = liste[i]; if (!x || x.doublons.length || x.erreur || x.fait) return;
     const archive = x.mode === "archive" && !!x.a.numero;
@@ -85,6 +95,8 @@ export default function ImportFacturesPdf({ pieces, onFermer }: { pieces: any[];
             {x.a.lignes.map((l, j) => <span key={j} style={{ color: C.doux }}>• {l.designation} × {l.qte} — {l.pu ? euros(l.pu) : "offert"}</span>)}
             {x.a.alertes.map((m, j) => <span key={j} style={{ color: C.or }}>ℹ️ {m}</span>)}
             {x.doublons.map((m, j) => <span key={j} style={{ color: C.rouge }}>⛔ {m}</span>)}
+            {!x.fait && originalSeulPossible(x) && <button style={btn(false)} data-testid="import-original-seul" disabled={!!occupe} onClick={() => conserverSeul(i)}>Conserver l'original (aucun nouveau brouillon)</button>}
+            {(x as any).noteOriginal && <span data-testid="import-original-note" style={{ color: C.ok }}>{(x as any).noteOriginal}</span>}
             {!x.fait && !x.doublons.length && <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
               <select style={champ} value={x.bu} onChange={e => setListe(l => l.map((y, j) => j === i ? { ...y, bu: e.target.value } : y))}>{BU.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select>
               <select style={champ} data-testid="import-type" value={x.type || "facture"} onChange={e => setListe(l => l.map((y, j) => j === i ? { ...y, type: e.target.value as TypeImporte } : y))}>

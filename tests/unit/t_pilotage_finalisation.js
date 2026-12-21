@@ -51,7 +51,7 @@ const md = R.inventaireMarkdown('16/12/2026');
 t('26 inventaire : aucun pourcentage', !/%/.test(md));
 t('27 inventaire : V1, V2, V3, lots, migrations', ['## V1', '## V2', '## V3', '## Lots', '## Migrations préparées'].every(x => md.includes(x)));
 const surDisque = path.join(racine, 'docs/pilotage/INVENTAIRE_FINALISATION.md');
-t('28 inventaire sur disque à jour avec le registre', fs.existsSync(surDisque) && fs.readFileSync(surDisque, 'utf8') === R.inventaireMarkdown('16/12/2026'));
+t('28 inventaire sur disque à jour avec le registre', fs.existsSync(surDisque) && fs.readFileSync(surDisque, 'utf8') === R.inventaireMarkdown(R.MAJ_REGISTRE));
 t('29 aucun pourcentage dans l\'écran', !/%/.test(fs.readFileSync(path.join(racine, 'src/modules/pilotage/FinalisationMiseEnService.tsx'), 'utf8').replace(/\d+%\s*(?:auto|,)|"100%"|width:\s*"100%"/g, '')));
 
 // Synthèse « en bref »

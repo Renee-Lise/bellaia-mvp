@@ -73,5 +73,30 @@ function fenetre(voixInitiales, plusTard) {
   t('23 aucun module de Bellaïa ne choisit ni ne lance une voix lui-même', fautifs.length === 0 || (console.log('   fautifs :', fautifs), false));
   const utilisateurs = ['src/modules/autopilot/BriefDuJour.tsx', 'src/modules/notifications/CentreNotifications.tsx', 'src/modules/one/AccueilOne.tsx', 'src/modules/editions/gscp/CahierGSCP.tsx', 'src/modules/editions/atelier/AtelierPedagogique.tsx'];
   t('24 brief, notifications, accueil One, GS-CP et atelier passent par direBellaia', utilisateurs.every(f => !fs.existsSync(path.join(__dirname, '../..', f)) || fs.readFileSync(path.join(__dirname, '../..', f), 'utf8').includes('direBellaia(')));
+  // Lecture naturelle (marques, montants, dates, heures)
+  const o = V.texteOral;
+  t('25 marques : Bella’Studio, Bella\'Odyssée, Vil\'Dor, Mo Ti-Péyi, Ti-Colibri lisibles', o("Bella’Studio, Bella'Odyssée, Vil'Dor Pâtisse, Mo Ti-Péyi, Ti-Colibri") === 'Bella Studio, Bella Odyssée, Vil d\'Or Pâtisse, Mo Ti Péyi, Ti Colibri');
+  t('26 montants : « 1 250,50 € » → « 1250 euros 50 », « 0,50 € » → « 50 centimes », « 1 € » → « 1 euro »', o('1 250,50 €') === '1250 euros 50' && o('0,50 €') === '50 centimes' && o('1 €') === '1 euro' && o('12€') === '12 euros');
+  t('27 dates : « 16/12/2026 » → « 16 décembre 2026 », « 1/12 » → « 1er décembre », date impossible inchangée', o('16/12/2026') === '16 décembre 2026' && o('1/12') === '1er décembre' && o('45/13') === '45/13');
+  t('28 heures : 14h30, 14:30, 8h, 12h00', o('14h30') === '14 heures 30' && o('14:30') === '14 heures 30' && o('8h') === '8 heures' && o('12h00') === '12 heures' && o('1h') === '1 heure');
+  t('29 raccourcis Siri : même normalisation que dans Bellaïa', /normaliserOral\(texte\)/.test(fs.readFileSync(path.join(__dirname, '../../src/app/api/assistant/raccourci/route.ts'), 'utf8')));
+  // Synchronisation sécurisée avec le compte (bellaia_memoire, sans migration)
+  const SY = charger(path.join(__dirname, '../../src/lib/voix/syncIdentite.ts'));
+  const enc = SY.encoderIdentite({ voix: 'Audrey', verrouillee: true, majLe: '2026-12-21T10:00:00Z', jeton: 'secret' });
+  t('30 encodage : préfixe, champs autorisés seulement (aucun champ étranger)', enc.startsWith('[identite_vocale] ') && !/secret/.test(enc) && SY.decoderIdentite(enc).voix === 'Audrey');
+  t('31 décodage : texte ordinaire ou corrompu → rien', SY.decoderIdentite('Je préfère le thé') === null && SY.decoderIdentite('[identite_vocale] {pas du json') === null && SY.decoderIdentite('[identite_vocale] {"voix":42}') === null);
+  t('32 la version la plus récente l\'emporte ; une version non datée ne remplace jamais une version datée', SY.plusRecente({ majLe: '2026-12-21T10:00:00Z' }, { majLe: '2026-12-20T10:00:00Z' }) === 'local' && SY.plusRecente({ majLe: null }, { majLe: '2026-12-20T10:00:00Z' }) === 'distant' && SY.plusRecente({ majLe: 'x' }, null) === 'local');
+  const st = (() => { const m = {}; return { getItem: k => (k in m ? m[k] : null), setItem: (k, v) => { m[k] = v; } }; })();
+  V.ecrireIdentite({ voix: 'Marie', majLe: '2026-12-01T00:00:00Z' }, st);
+  const appels = []; const fauxFetch = rep => async (u, init = {}) => { appels.push([init.method || 'GET', u]); return { ok: true, status: 200, json: async () => rep }; };
+  const e1 = await SY.synchroniserIdentite({ url: 'https://x', cle: 'k', jeton: 'j', stockage: st, f: fauxFetch([{ id: 'abc', texte: SY.encoderIdentite({ voix: 'Audrey', majLe: '2026-12-21T00:00:00Z' }) }]) });
+  t('33 compte plus récent : voix reprise sur l\'appareil', e1.etat === 'recu' && V.lireIdentite(st).voix === 'Audrey');
+  V.ecrireIdentite({ voix: 'Amélie', majLe: '2026-12-22T00:00:00Z' }, st); appels.length = 0;
+  const e2 = await SY.synchroniserIdentite({ url: 'https://x', cle: 'k', jeton: 'j', stockage: st, f: fauxFetch([{ id: 'abc', texte: SY.encoderIdentite({ voix: 'Audrey', majLe: '2026-12-21T00:00:00Z' }) }]) });
+  t('34 appareil plus récent : enregistrement du compte mis à jour (PATCH de la même ligne)', e2.etat === 'envoye' && appels.some(([m, u]) => m === 'PATCH' && /id=eq\.abc/.test(u)));
+  const e3 = await SY.synchroniserIdentite({ url: 'https://x', cle: 'k', jeton: null, stockage: st });
+  const e4 = await SY.synchroniserIdentite({ url: 'https://x', cle: 'k', jeton: 'j', stockage: st, f: async () => { throw new Error('réseau'); } });
+  t('35 sans connexion ou réseau coupé : appareil seul, signalé, voix locale inchangée', e3.etat === 'appareil_seul' && e4.etat === 'appareil_seul' && /cet appareil uniquement/.test(e4.motif) && V.lireIdentite(st).voix === 'Amélie');
+  t('36 la préférence de voix est filtrée de la mémoire et de la conversation', /startsWith\("\[identite_vocale\] "\)/.test(fs.readFileSync(path.join(__dirname, '../../src/modules/assistant/memoire.ts'), 'utf8')));
   console.log(`t_voix_identite : ${ok}/${n}`); process.exit(ok === n ? 0 : 1);
 })();

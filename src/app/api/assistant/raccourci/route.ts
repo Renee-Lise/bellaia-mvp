@@ -7,6 +7,7 @@
 //   brief annoncé comme tel. `rubrique` lit le détail d'une seule rubrique.
 // • Lecture seule : aucune action n'est exécutée depuis un raccourci. Mode discret : comptes et pôles uniquement.
 import { NextRequest, NextResponse } from "next/server";
+import { normaliserOral } from "@/lib/voix/syntheseVocale";
 import { createClient } from "@supabase/supabase-js";
 import { createHash } from "crypto";
 import { controlerAppareil, formeJetonValide, texteOral, texteRubrique, texteListe, porteeDe, compterDebit, discretImpose } from "@/lib/raccourcis";
@@ -15,7 +16,8 @@ import { jourCayenne } from "@/modules/autopilot/brief";
 export const dynamic = "force-dynamic";
 const SB_URL = process.env.NEXT_PUBLIC_SUPABASE_URL || "", SERVICE = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
 const NS = { "Cache-Control": "no-store, max-age=0" };
-const reponse = (texte: string, statut = 200, titre = "Bellaïa") => NextResponse.json({ texte, titre }, { status: statut, headers: NS });
+// Texte lu par Siri : marques, montants, dates et heures normalisés comme dans Bellaïa (même lexique, voix d'iOS).
+const reponse = (texte: string, statut = 200, titre = "Bellaïa") => NextResponse.json({ texte: normaliserOral(texte), titre }, { status: statut, headers: NS });
 const euros = (n: any) => (Number(n) || 0).toFixed(2).replace(".", ",") + " €";
 
 export async function GET(req: NextRequest) {

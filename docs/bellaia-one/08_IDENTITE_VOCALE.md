@@ -114,3 +114,30 @@ Ce que les tests sur simulateur vérifient :
 - restauration des paramètres officiels.
 
 **Le timbre réel ne peut être jugé que sur l'iPhone.**
+
+## 7. Mise en production et suite (21/12/2026)
+
+- **Lot O2 déployé** : `main` = `9cb3b9b`, `/api/version` = `9cb3b9b`, 0 erreur d'exécution.
+  - Simulateur 13/13 sur le build du lot, deux passes.
+  - Le test a été durci : il attend les événements au lieu de délais fixes, après un premier passage à froid à 10/13 qui venait de ces délais.
+- **Lot O3, sur la branche, non déployé** :
+  - **Lecture naturelle**, dans Bellaïa et dans le texte des raccourcis Siri :
+    - marques : Bella Studio, Bella Odyssée, Vil d'Or, Mo Ti Péyi, Ti Colibri, B S H ;
+    - montants : « 1250 euros 50 », « 50 centimes » ;
+    - dates : « 16 décembre 2026 », « 1er décembre » ;
+    - heures : « 14 heures 30 ».
+    - Le lexique (`PRONONCIATIONS`) se valide **à l'oreille sur l'iPhone**. Bellaïa et Bella Secret Home sont laissés tels quels, en attente de cette écoute.
+  - **Synchronisation sécurisée avec le compte**, sans migration :
+    - un enregistrement « préférence » dans `bellaia_memoire` (0162, en production), réservé à sa propriétaire par ses règles d'accès ;
+    - la version la plus récente l'emporte ;
+    - sans réseau, l'écran indique « Voix enregistrée sur cet appareil uniquement » ;
+    - cette préférence est filtrée de la mémoire et de la conversation.
+- **Expérience conversationnelle : ce qui est réellement disponible**
+
+| Besoin | État |
+|---|---|
+| Ne pas se déclencher sur sa propre voix | **Oui** : le micro est coupé pendant qu'elle parle |
+| Attendre la fin de votre phrase | **Oui** : fin d'écoute sur silence, comportement du moteur iOS |
+| Reprendre une conversation, « continue », « détaille », plusieurs demandes à la suite | **Oui**, dans la limite du fil de 10 minutes (conversation 42/42) |
+| Interruption | **Au toucher seulement** (sphère ou bouton). À la voix pendant qu'elle parle : **non**, car il faudrait laisser le micro ouvert pendant sa propre voix, ce qui risque l'auto-déclenchement sur iPhone |
+| Longueur adaptée | mode résumé ou complet du brief ; « détaille » pour la suite |

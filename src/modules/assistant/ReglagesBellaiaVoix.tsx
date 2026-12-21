@@ -10,6 +10,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { SyntheseVocale, REGLAGES_OFFICIELS, voixFeminines, echantillons, resoudreVoix, lireIdentite, TONS, TEXTE_DEMONSTRATION, type IdentiteVocale, type Ton } from "../../lib/voix/syntheseVocale";
 import { RACCOURCIS, texteOral } from "../../lib/raccourcis";
+import { synchroniserIdentite, type EtatSync } from "../../lib/voix/syncIdentite";
 import { composerBrief, lireBrief } from "../autopilot/brief";
 import { lecteurSupabase } from "../../lib/moteurInterne";
 import ReglagesBrief from "../autopilot/ReglagesBrief";
@@ -26,7 +27,7 @@ export default function ReglagesBellaiaVoix({ onPage }: { onPage?: (p: string) =
   const synth = useMemo(() => new SyntheseVocale(), []);
   const [voix, setVoix] = useState<any[]>([]);
   const [rv, setRv] = useState<IdentiteVocale>(REGLAGES_OFFICIELS);
-  const [toutes, setToutes] = useState<any[]>([]); const [enCours, setEnCours] = useState<string | null>(null); const [ton, setTon] = useState<Ton>("salutation");
+  const [toutes, setToutes] = useState<any[]>([]); const [pret, setPret] = useState(false); const [sync, setSync] = useState<EtatSync | null>(null); const [enCours, setEnCours] = useState<string | null>(null); const [ton, setTon] = useState<Ton>("salutation");
   const [prefs, setPrefs] = useState({ mode: "resume" as "resume" | "complet", discret: true });
   const [push, setPush] = useState<string>("…");
   const [apps, setApps] = useState<Appareil[] | null>(null); const [erreurApps, setErreurApps] = useState("");
@@ -34,14 +35,21 @@ export default function ReglagesBellaiaVoix({ onPage }: { onPage?: (p: string) =
   const [msg, setMsg] = useState(""); const [essai, setEssai] = useState("");
 
   useEffect(() => {
-    setRv(lireIdentite()); setPrefs(lireLS(CLE_PREFS, { mode: "resume" as const, discret: true }));
+    setRv(lireIdentite()); setPret(true);
+    void synchroniserIdentite().then(e => { setSync(e); if (e.etat === "recu") setRv(lireIdentite()); }); setPrefs(lireLS(CLE_PREFS, { mode: "resume" as const, discret: true }));
     const maj = () => { const t = synth.voix(); setToutes(t); setVoix(voixFeminines(t)); }; maj(); void synth.chargerVoix().then(maj);
     try { window.speechSynthesis?.addEventListener?.("voiceschanged", maj); } catch { /* rien */ }
     statutPermissionPush().then(s => setPush(!pushSupporte() ? "non_supporte" : s)).catch(() => setPush("inconnu"));
     chargerApps();
     return () => { synth.interrompre(); try { window.speechSynthesis?.removeEventListener?.("voiceschanged", maj); } catch { /* rien */ } };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { try { localStorage.setItem(CLE_VOIX, JSON.stringify({ ...lireLS(CLE_VOIX, {}), ...rv })); } catch { /* rien */ } }, [rv]);
+  // Sauvegarde seulement APRÈS lecture du choix enregistré (sinon les valeurs par défaut l'écraseraient), puis synchronisation.
+  const premiere = React.useRef(true);
+  useEffect(() => {
+    if (!pret) return; if (premiere.current) { premiere.current = false; return; }
+    try { localStorage.setItem(CLE_VOIX, JSON.stringify({ ...lireLS(CLE_VOIX, {}), ...rv, majLe: new Date().toISOString() })); } catch { /* rien */ }
+    const t = setTimeout(() => { void synchroniserIdentite().then(setSync); }, 1200); return () => clearTimeout(t);
+  }, [rv, pret]);
   useEffect(() => { try { localStorage.setItem(CLE_PREFS, JSON.stringify(prefs)); } catch { /* rien */ } }, [prefs]);
 
   async function api(methode: string, chemin: string, corps?: any) {
@@ -95,6 +103,7 @@ export default function ReglagesBellaiaVoix({ onPage }: { onPage?: (p: string) =
       <h2 style={h}>Voix officielle de Bellaïa</h2>
       <div style={{ fontSize: 13, color: C.doux }}>Une seule voix pour toute l'application : conversations, salutations, brief, notifications, alertes, gestion. Les narrateurs des histoires, jeux et livres audio restent distincts.</div>
       <div data-test="rv-statut-voix" style={{ marginTop: 10, fontSize: 14, color: resolution.statut === "indisponible" ? C.rouge : resolution.statut === "secours" ? C.or : C.vert }}>{resolution.motif}{rv.verrouillee ? " · verrouillée" : ""}</div>
+      <div data-test="rv-sync" style={{ marginTop: 4, fontSize: 12.5, color: sync?.etat === "appareil_seul" ? C.or : C.doux }}>{sync ? sync.motif : "Synchronisation avec votre compte…"}</div>
 
       <h3 style={{ ...h, fontSize: 14, marginTop: 14 }}>Comparer trois voix (même texte)</h3>
       {essais.length ? <>
@@ -126,7 +135,7 @@ export default function ReglagesBellaiaVoix({ onPage }: { onPage?: (p: string) =
       <label style={{ ...lib, display: "flex", gap: 10, alignItems: "center" }}><input data-test="rv-verrou" type="checkbox" checked={rv.verrouillee} onChange={e => setRv({ ...rv, verrouillee: e.target.checked })} />Verrouiller la voix choisie</label>
       <label style={{ ...lib, display: "flex", gap: 10, alignItems: "center" }}><input data-test="rv-secours" type="checkbox" checked={rv.secoursAutorise} onChange={e => setRv({ ...rv, secoursAutorise: e.target.checked })} />Autoriser une voix de secours si la voix officielle manque sur un appareil (sinon : réponse écrite et signalement)</label>
       <button data-test="rv-restaurer" style={{ ...btn(), marginTop: 10 }} onClick={() => { if (window.confirm("Restaurer les paramètres officiels de la voix ?")) { setRv({ ...REGLAGES_OFFICIELS }); setMsg("Paramètres officiels restaurés."); } }}>Restaurer les paramètres officiels</button>
-      <div style={{ fontSize: 12, color: C.doux, marginTop: 8 }}>Choix conservé sur cet appareil après fermeture, reconnexion et mise à jour. Les raccourcis iOS (Siri) lisent avec la voix choisie dans l'action « Énoncer le texte » du raccourci : choisissez-y la même voix pour l'harmoniser. Bellaïa ne peut pas l'imposer à iOS.</div>
+      <div style={{ fontSize: 12, color: C.doux, marginTop: 8 }}>Choix conservé après fermeture, reconnexion et mise à jour ; synchronisé avec votre compte quand la connexion le permet (sinon, l'appareil seul le garde et c'est indiqué ci-dessus). Les raccourcis iOS (Siri) lisent avec la voix choisie dans l'action « Énoncer le texte » du raccourci : choisissez-y la même voix pour l'harmoniser. Bellaïa ne peut pas l'imposer à iOS.</div>
     </section>
 
     <section style={bloc} data-test="rv-brief">

@@ -65,6 +65,12 @@ t('regroupement en lignes', M.regrouperLignes([{ x: 50, y: 10, t: 'B' }, { x: 10
       console.log(fic, JSON.stringify({ n: r.lignes.length, remise: r.remise, total: r.total, alertes: r.alertes }));
     }
   }
+  // Original d'un fichier déjà importé (brouillons créés avant le lot F2) : conservation seule, jamais de nouveau brouillon
+  const sha = 'a'.repeat(64), oct = new Uint8Array([1, 2, 3]);
+  const deja = M.doublons({ sha256: sha, numero: null }, [{ source_table: 'import_pdf', source_id: sha }]);
+  t('original seul : proposé si le seul motif est « déjà importé »', M.originalSeulPossible({ doublons: deja, octets: oct, sha256: sha }));
+  t('original seul : refusé si un numéro existe déjà', !M.originalSeulPossible({ doublons: [...deja, 'Le numéro BF00004 existe déjà dans Bellaïa.'], octets: oct, sha256: sha }));
+  t('original seul : refusé sans doublon (import normal), sans contenu lu, ou empreinte invalide', !M.originalSeulPossible({ doublons: [], octets: oct, sha256: sha }) && !M.originalSeulPossible({ doublons: deja, sha256: sha }) && !M.originalSeulPossible({ doublons: deja, octets: oct, sha256: 'x' }));
   console.log(`${ok}/${n} tests import factures PDF`);
   process.exit(ok === n ? 0 : 1);
 })();

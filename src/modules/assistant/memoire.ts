@@ -77,7 +77,8 @@ export async function depotDistant(url: string, cle: string, jeton: string, f: t
   try { const r = await f(`${url}/rest/v1/bellaia_memoire?select=id&limit=1`, { headers: h }); if (!r.ok) return null; } catch { return null; }
   const req = async (chemin: string, init: RequestInit = {}) => { const r = await f(`${url}/rest/v1/${chemin}`, { ...init, headers: { ...h, ...(init.headers || {}) } }); if (!r.ok) throw new Error(`mémoire : erreur ${r.status}`); return r; };
   return { distant: true,
-    lire: async () => (await req("bellaia_memoire?select=id,nature,texte,pole,source,cree_le,modifie_le&order=cree_le.desc&limit=500")).json(),
+    // la préférence technique de voix (syncIdentite.ts) n'est jamais un souvenir : filtrée de la mémoire et de la conversation
+    lire: async () => ((await (await req("bellaia_memoire?select=id,nature,texte,pole,source,cree_le,modifie_le&order=cree_le.desc&limit=500")).json()) as Souvenir[]).filter(x => !String(x?.texte || "").startsWith("[identite_vocale] ")),
     ecrire: async s => { await req("bellaia_memoire", { method: "POST", body: JSON.stringify({ id: s.id, nature: s.nature, texte: s.texte, pole: s.pole, source: s.source }), headers: { Prefer: "return=minimal" } }); },
     maj: async s => { await req(`bellaia_memoire?id=eq.${s.id}`, { method: "PATCH", body: JSON.stringify({ nature: s.nature, texte: s.texte, pole: s.pole }), headers: { Prefer: "return=minimal" } }); },
     effacer: async id => { await req(`bellaia_memoire?id=eq.${id}`, { method: "DELETE", headers: { Prefer: "return=minimal" } }); } };
