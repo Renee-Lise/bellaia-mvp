@@ -66,3 +66,9 @@
 - GS-CP, mode pdf_seul (run 50897138098) : **le secret SUPABASE_SERVICE_KEY est toujours absent**. Aucune écriture ; 117 fiches en brouillon ; corrigés f/f.
 - Reste : GO de mise en production du lot P0-VOIX (fiche docs/deploiement/LOT_P0_VOIX_IPHONE.md), secret GS-CP, lot E1, Bellaïa One phase 2, espace Academy.
 - **Lot P0-VOIX en production** (accord de la fondatrice) : main a5f6fd7. /api/version = a5f6fd7, 0 erreur d'exécution sur 1 h. Retour arrière : 884e7fb. **Recette sur l'iPhone physique à faire** (Safari, puis application installée). Le P0 n'est pas clos avant cette recette.
+
+## Suite du 21/12 (après la recette iPhone 4/8)
+- Lot **P0-VOIX-2** prêt (2d959e0, local `lot-p0-voix2`) : transcription complète, relances contextuelles, questions libres d'agenda, interruption sans double écoute, diagnostic Safari. Simulateur 17/17 + non-régressions. **GO requis.** P0 maintenu ouvert.
+- Lot **E1** prêt (44f7d76, local `lot-e1`) : écrans du cahier GS-CP. t_gscp 22/22, signature 23/23. **GO requis.** Fiche : docs/deploiement/LOT_E1_GSCP.md.
+- Anomalie antérieure relevée : t_atelier_pedagogique, 5 échecs aussi sur la production a5f6fd7 (données simulées de collection). À traiter à part.
+- Bellaïa One phase 2 et espace Academy : non commencés dans ce tour (priorité donnée au P0 et à E1).
