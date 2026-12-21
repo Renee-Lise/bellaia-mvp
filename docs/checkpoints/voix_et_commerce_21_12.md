@@ -35,3 +35,24 @@
   - Ensuite : sauvegarde → 0131 → sauvegarde → 0139 → sauvegarde.
 - 0143 v2 suspendue (catalogue Food inchangé).
 - Academy : pack V11 (134 fichiers, 0 doublon, 80/80) et sprint (20/20) vérifiés. Voir docs/academy/IMPORT_V11_SPRINT_2026-12-21.md. Sources privées hors dépôt.
+
+## P0 du 21/12 soir : « Bellaïa ne répond pas quand je lui parle sur l'iPhone »
+- Audit de la chaîne : micro → reconnaissance → transcription → interprétation → réponse → synthèse.
+- **Cause principale** (reproduite sur 884e7fb) : Safari iOS ne renvoie que des résultats PROVISOIRES. Or `finPhrase` ne retenait que les résultats « définitifs », donc la phrase était jetée sans message. Test `tests/iphone/t_voix_ios.js` : 0 réponse sur 884e7fb.
+- **Causes aggravantes** :
+  - la synthèse iOS est refusée (« not-allowed ») hors geste, et l'échec était silencieux ;
+  - le micro était capté en parallèle par les ondes (getUserMedia), ce qui coupe la reconnaissance sur iPhone.
+- **Correctif** (sans reconstruire Voice, identité vocale inchangée, sans coût) :
+  - la dernière transcription provisoire est retenue ;
+  - `SyntheseVocale.deverrouiller()` est appelée au toucher (micro, sphère, envoi) ;
+  - pas de getUserMedia sur iPhone ;
+  - erreurs de lecture explicites ;
+  - états « À l'écoute / Compréhension / Réflexion / Réponse / Erreur ».
+- **Tests** :
+  - t_voix_ios 12/12 : phrases successives, interruption puis reprise, micro refusé, saisie écrite ;
+  - non-régression : voix 21/21, conversation 11/11, identité 13/13, réglages 15/15, brief 14/14, fiche 14/14, Voice Studio 137/137 ;
+  - unitaires : 36/36, 113/113, 42/42, 46/46, 29/29 ; tsc 0 ; build OK.
+- Lot isolé prêt : branche locale `lot-p0-voix` (a5f6fd7), sur origin/main 884e7fb. **Passage en production refusé faute de GO explicite**, puis recette sur l'iPhone physique.
+- **0140 vérifiée en lecture seule : NON appliquée** (0 table, absente de l'historique ; état identique à la sauvegarde 1444). Nouvelle sauvegarde avant 0140 : run 50852610074.
+- Workflow GS-CP : mode `pdf_seul` ajouté (aucune écriture en base). Secret SUPABASE_SERVICE_KEY : présence non vérifiable par l'API (proxy).
+- Validation Academy : PDF des 10 missions Mo Ti-Péyi, catalogue BV et 2 visuels transmis à la fondatrice.
