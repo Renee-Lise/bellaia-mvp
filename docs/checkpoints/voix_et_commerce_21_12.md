@@ -65,3 +65,4 @@
 - Empreintes profils / rôles / permissions identiques à chaque étape. Interrupteur de maintenance désactivé.
 - GS-CP, mode pdf_seul (run 50897138098) : **le secret SUPABASE_SERVICE_KEY est toujours absent**. Aucune écriture ; 117 fiches en brouillon ; corrigés f/f.
 - Reste : GO de mise en production du lot P0-VOIX (fiche docs/deploiement/LOT_P0_VOIX_IPHONE.md), secret GS-CP, lot E1, Bellaïa One phase 2, espace Academy.
+- **Lot P0-VOIX en production** (accord de la fondatrice) : main a5f6fd7. /api/version = a5f6fd7, 0 erreur d'exécution sur 1 h. Retour arrière : 884e7fb. **Recette sur l'iPhone physique à faire** (Safari, puis application installée). Le P0 n'est pas clos avant cette recette.
