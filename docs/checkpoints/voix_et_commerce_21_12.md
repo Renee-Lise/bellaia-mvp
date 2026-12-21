@@ -56,3 +56,12 @@
 - **0140 vérifiée en lecture seule : NON appliquée** (0 table, absente de l'historique ; état identique à la sauvegarde 1444). Nouvelle sauvegarde avant 0140 : run 50852610074.
 - Workflow GS-CP : mode `pdf_seul` ajouté (aucune écriture en base). Secret SUPABASE_SERVICE_KEY : présence non vérifiable par l'API (proxy).
 - Validation Academy : PDF des 10 missions Mo Ti-Péyi, catalogue BV et 2 visuels transmis à la fondatrice.
+
+## C1a appliqué en production (21/12 soir)
+- Chaîne exécutée : sauvegarde 1707 COMPLET → **0140** → contrôles → 1917 COMPLET → **0131** → contrôles → 2045 COMPLET → **0139** → contrôles → 2054 COMPLET (255/255, auth 26/26).
+- 0140 : notifications, webhook_logs, pre_comptabilite. RLS, règles réservées à l'équipe, anon refusé, verrou posé.
+- 0131 : agenda_disponibilites et agenda_indisponibilites. Chaque personne gère les siennes, la fondatrice voit tout, verrou posé.
+- 0139 : bellaia_demandes. Dépôt de ses propres demandes, lecture par soi ou par l'équipe, traitement par l'équipe ; contrôle et notification ; verrou posé.
+- Empreintes profils / rôles / permissions identiques à chaque étape. Interrupteur de maintenance désactivé.
+- GS-CP, mode pdf_seul (run 50897138098) : **le secret SUPABASE_SERVICE_KEY est toujours absent**. Aucune écriture ; 117 fiches en brouillon ; corrigés f/f.
+- Reste : GO de mise en production du lot P0-VOIX (fiche docs/deploiement/LOT_P0_VOIX_IPHONE.md), secret GS-CP, lot E1, Bellaïa One phase 2, espace Academy.
