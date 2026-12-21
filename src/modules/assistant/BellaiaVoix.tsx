@@ -24,6 +24,7 @@ import { IconeSignature, SIG } from "../signature/IconeSignature";
 type Message = { id: string; role: "moi" | "bellaia"; texte: string; propositions?: Proposition[]; t: string };
 type Conversation = { id: string; debut: string; messages: Message[] };
 type Mode = "appuyer" | "continu";
+const estIOS = () => typeof navigator !== "undefined" && (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && (navigator as any).maxTouchPoints > 1));
 const CLE_CONV = "bellaia_conversations_v1", CLE_REGLAGES = "bellaia_voix_reglages_v1";
 const uid = () => Math.random().toString(36).slice(2) + Date.now().toString(36);
 const lire = <T,>(k: string, d: T): T => { try { const v = JSON.parse(localStorage.getItem(k) || "null"); return v ?? d; } catch { return d; } };
@@ -100,6 +101,7 @@ export default function BellaiaVoix({ onFermer, onPage, pagesConnues, prenom }: 
   const synth = useRef<SyntheseVocale | null>(null); const moteur = useRef<MoteurVocal | null>(null);
   const audio = useRef<{ stream?: MediaStream; ctx?: AudioContext; raf?: number } | null>(null);
   const tampon = useRef(""); const silenceT = useRef<any>(null); const derniersFichiers = useRef<any[]>([]);
+  const provRef = useRef("");
   const fichiers = useRef<HTMLInputElement>(null); const fil = useRef<HTMLDivElement>(null);
   const [recoDispo, setRecoDispo] = useState(true);
 
@@ -130,7 +132,8 @@ export default function BellaiaVoix({ onFermer, onPage, pagesConnues, prenom }: 
 
   // ── Micro : niveau réel (Web Audio) ─────────────────────────
   const demarrerOndes = async () => {
-    if (!regRef.current.ondes || audio.current) return;
+    // iPhone : capter le micro en parallèle de la reconnaissance la coupe (session audio partagée) → ondes alimentées par la transcription.
+    if (!regRef.current.ondes || audio.current || estIOS()) return;
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
       const AC = (window as any).AudioContext || (window as any).webkitAudioContext; const ctx: AudioContext = new AC();
@@ -143,20 +146,22 @@ export default function BellaiaVoix({ onFermer, onPage, pagesConnues, prenom }: 
   const arreterOndes = () => { const a = audio.current; audio.current = null; if (!a) return; if (a.raf) cancelAnimationFrame(a.raf); a.stream?.getTracks().forEach(t => t.stop()); try { a.ctx?.close(); } catch { /* rien */ } niveau.current = 0; };
 
   // ── Écoute (moteur vocal commun) ───────────────────────────
-  const finPhrase = () => { const t = tampon.current.trim(); tampon.current = ""; setProvisoire(""); clearTimeout(silenceT.current); moteur.current?.arreter(); arreterOndes(); if (t) traiterRef.current?.(t); else if (etapeRef.current !== "analyse") setEtape("attente"); };
+  // iPhone : Safari renvoie souvent des résultats seulement PROVISOIRES (jamais « définitifs » avant l'arrêt) ;
+  // la dernière transcription provisoire est donc retenue, sinon la phrase était perdue sans message (cause du P0 du 21/12).
+  const finPhrase = () => { const t = (tampon.current.trim() || provRef.current.trim()); tampon.current = ""; provRef.current = ""; setProvisoire(""); clearTimeout(silenceT.current); moteur.current?.arreter(); arreterOndes(); if (t) traiterRef.current?.(t); else if (etapeRef.current !== "analyse") setEtape("attente"); };
   const ecouter = () => {
-    synth.current?.interrompre(); setParle(false);
+    synth.current?.interrompre(); synth.current?.deverrouiller(); setParle(false); provRef.current = "";
     if (!moteur.current) moteur.current = new MoteurVocal({
       resultat: (t, definitif) => {
-        if (definitif) { tampon.current = (tampon.current + " " + t).trim(); setProvisoire(tampon.current); setEtape("transcription"); }
-        else if (t) { setProvisoire((tampon.current + " " + t).trim()); setEtape("transcription"); if (!audio.current) niveau.current = Math.min(1, 0.35 + Math.random() * 0.4); }
+        if (definitif) { tampon.current = (tampon.current + " " + t).trim(); provRef.current = tampon.current; setProvisoire(tampon.current); setEtape("transcription"); }
+        else if (t) { provRef.current = (tampon.current + " " + t).trim(); setProvisoire(provRef.current); setEtape("transcription"); if (!audio.current) niveau.current = Math.min(1, 0.35 + Math.random() * 0.4); }
         clearTimeout(silenceT.current); silenceT.current = setTimeout(finPhrase, 1500);
       },
       erreur: code => {
         if (code === "no-speech") return; arreterOndes();
         setEtape("erreur"); setInfo(code === "not-allowed" || code === "service-not-allowed" ? "Le micro est refusé : autorisez-le dans les réglages de Safari pour ce site." : code === "network" ? "La reconnaissance vocale de l'appareil n'est pas joignable (réseau)." : code === "audio-capture" ? "Le micro est occupé par une autre application." : `Écoute interrompue (${code}).`);
       },
-      fin: () => { if (tampon.current.trim()) finPhrase(); else { arreterOndes(); if (etapeRef.current === "ecoute") setEtape("attente"); } },
+      fin: () => { if (tampon.current.trim() || provRef.current.trim()) finPhrase(); else { arreterOndes(); if (etapeRef.current === "ecoute") setEtape("attente"); } },
     });
     if (!moteur.current.disponible) { setRecoDispo(false); setInfo("La reconnaissance vocale n'est pas disponible sur ce navigateur : écrivez, ou utilisez le micro du clavier."); return; }
     tampon.current = ""; setInfo("");
@@ -170,8 +175,8 @@ export default function BellaiaVoix({ onFermer, onPage, pagesConnues, prenom }: 
   const dire = (texte: string, apres?: () => void) => {
     if (silRef.current || !synth.current?.disponible || !texte) { apres?.(); return; }
     setParle(true);
-    void synth.current.parler(texte, regRef.current, () => setParle(true), () => { setParle(false); niveau.current = 0; apres?.(); }, "conversation")
-      .then(r => { if (r.statut === "indisponible") setInfo(r.motif); });
+    void synth.current.parler(texte, regRef.current, () => setParle(true), () => { setParle(false); niveau.current = 0; const e = synth.current?.derniereErreur; if (e) setInfo(e === "not-allowed" ? "Le son de Bellaïa est bloqué par l'iPhone : touchez le micro ou la sphère pour le réactiver. Réponse écrite affichée." : `La voix n'a pas pu être lue (${e}). Réponse écrite affichée.`); apres?.(); }, "conversation")
+      .then(r => { if (r.statut === "indisponible" || r.statut === "synthese_absente") setInfo(r.motif); });
   };
   useEffect(() => { if (!parle) return; const i = setInterval(() => { niveau.current = window.speechSynthesis?.speaking ? 0.3 + 0.5 * Math.abs(Math.sin(Date.now() / 140)) : 0; }, 60); return () => { clearInterval(i); niveau.current = 0; }; }, [parle]);
 
@@ -238,8 +243,8 @@ export default function BellaiaVoix({ onFermer, onPage, pagesConnues, prenom }: 
   };
   const texte = (a: any) => /\.(txt|md|csv)$/i.test(a.nom);
 
-  const envoyerSaisie = () => { const t = saisie.trim(); if (!t) return; setSaisie(""); couperMicro(); traiter(t); };
-  const toucherSphere = () => { if (parle) interrompre(); else if (etapeRef.current === "ecoute" || etapeRef.current === "transcription") finPhrase(); else ecouter(); };
+  const envoyerSaisie = () => { const t = saisie.trim(); if (!t) return; setSaisie(""); couperMicro(); synth.current?.deverrouiller(); traiter(t); };
+  const toucherSphere = () => { synth.current?.deverrouiller(); if (parle) interrompre(); else if (etapeRef.current === "ecoute" || etapeRef.current === "transcription") finPhrase(); else ecouter(); };
   const nouvelleConv = () => { arreterTout(); setMessages([]); setConv({ id: uid(), debut: new Date().toISOString(), messages: [] }); setConfirmation(null); setPanneau(null); };
 
   const ecouteActive = etape === "ecoute" || etape === "transcription";
