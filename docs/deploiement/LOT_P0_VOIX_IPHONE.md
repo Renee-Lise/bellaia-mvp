@@ -44,3 +44,24 @@ Faire les essais dans Safari, puis dans l'application installée sur l'écran d'
 4. Refaire une demande : elle répond.
 
 En cas d'échec, noter le message rose affiché : il indique l'étape fautive.
+
+## Recette du 21/12 sur iPhone physique : 4/8
+- **Validé** : écoute de la voix, réponse orale, identité vocale conservée, application installée.
+- **À vérifier ou corriger** : transcription exacte, relances contextuelles, interruption et reprise, Safari.
+
+## Lot P0-VOIX-2 (préparé, testé, NON déployé : GO requis)
+Base : production a5f6fd7. Commit du lot : branche locale `lot-p0-voix2`. Aucune migration, aucun coût, voix sélectionnée inchangée.
+
+**Corrections**
+1. **Transcription** : Safari iOS laisse TOUS les segments provisoires. Le moteur ne gardait que le dernier, donc le début de la phrase était perdu. Désormais, tous les segments sont assemblés, et le délai de silence passe à 2 s sur iPhone.
+2. **Contexte** :
+   - « Tu peux répéter s'il te plaît ? », « Redis-moi ça », « Encore une fois », « Reprends » répètent la dernière réponse ;
+   - « Et demain ? », « Et la semaine prochaine ? » complètent la demande précédente ;
+   - les questions libres (« Quels sont mes rendez-vous demain ? », « Mon programme aujourd'hui », « Qu'est-ce que j'ai demain ») vont au moteur interne : avant, elles donnaient « pas compris ».
+3. **Interruption** : la fin de la parole interrompue ne relance plus une deuxième écoute.
+4. **Safari** : une ligne « Diagnostic » dans les réglages de l'écran vocal indique le mode (navigateur ou application), la reconnaissance, le nombre de voix françaises et la dernière erreur de voix.
+
+**Tests**
+- Simulateur : t_voix_ios 17/17, t_voix 21/21, conversation 11/11, identité 13/13, réglages 15/15, brief 14/14, fiche 14/14.
+- Unitaires : t_voix_ios_regles 20/20, intentions 46/46, conversation 42/42, voix 113/113, moteur interne 73/73.
+- tsc 0, build OK.

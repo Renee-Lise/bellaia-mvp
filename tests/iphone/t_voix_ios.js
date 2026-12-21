@@ -12,12 +12,14 @@ const F = '00000000-0000-0000-0000-0000000000f0';
 const jwt = sub => { const b = o => Buffer.from(JSON.stringify(o)).toString('base64url'); return `${b({ alg: 'HS256' })}.${b({ role: 'authenticated', sub, iss: MOCK + '/auth/v1', exp: Math.floor(Date.now() / 1000) + 7200 })}.x`; };
 const DOUBLURES_IOS = () => {
   if (window.top !== window) return;
-  window.__phrases = []; window.__parle = []; window.__refus = 0; window.__micros = 0; window.__erreurReco = null;
+  window.__phrases = []; window.__parle = []; window.__refus = 0; window.__micros = 0; window.__erreurReco = null; window.__starts = 0;
   class Reco { constructor() { this.lang = 'fr-FR'; }
-    start() { const p = window.__phrases.shift() || ''; const e = window.__erreurReco; window.__erreurReco = null;
+    start() { window.__starts++; const p = window.__phrases.shift() || ''; const e = window.__erreurReco; window.__erreurReco = null;
       if (e) { setTimeout(() => this.onerror && this.onerror({ error: e }), 200); setTimeout(() => this.onend && this.onend(), 260); return; }
       setTimeout(() => this.onresult && this.onresult({ resultIndex: 0, results: [Object.assign([{ transcript: p.slice(0, Math.ceil(p.length / 2)) }], { isFinal: false })] }), 300);
-      setTimeout(() => this.onresult && this.onresult({ resultIndex: 0, results: [Object.assign([{ transcript: p }], { isFinal: false })] }), 700); }
+      // Safari iOS : plusieurs segments, tous PROVISOIRES (le premier n'est jamais confirmé)
+      const k = p.indexOf(' ', Math.ceil(p.length / 2)); const a = k > 0 ? p.slice(0, k) : p, b2 = k > 0 ? p.slice(k) : '';
+      setTimeout(() => this.onresult && this.onresult({ resultIndex: 1, results: [Object.assign([{ transcript: a }], { isFinal: false }), Object.assign([{ transcript: b2 }], { isFinal: false })] }), 700); }
     stop() {} abort() {} }
   window.webkitSpeechRecognition = Reco; window.SpeechRecognition = Reco;
   const md = navigator.mediaDevices; if (md) { const g = md.getUserMedia?.bind(md); md.getUserMedia = c => { window.__micros++; return g ? g(c) : Promise.reject(new Error('absent')); }; }
@@ -71,12 +73,28 @@ const DOUBLURES_IOS = () => {
   const nParle = await p.evaluate(() => window.__parle.length);
   await parler('Quel est le programme de la journée');
   await p.waitForFunction(k => window.__parle.length > k && window.speechSynthesis.speaking, nParle, { timeout: 8000 }).catch(() => {});
-  await T('voix-sphere').click(); await p.waitForTimeout(300);
+  const s0 = await p.evaluate(() => window.__starts); await T('voix-sphere').click(); await p.waitForTimeout(1200); const s1 = await p.evaluate(() => window.__starts);
   t('3 interruption : Bellaïa se tait immédiatement', await p.evaluate(() => !window.speechSynthesis.speaking));
   await p.evaluate(() => { window.__dureeParole = 600; });
   if (await p.evaluate(() => document.querySelector('[data-test="voix"]')?.getAttribute('data-etape')) === 'ecoute') await T('voix-micro').click();
   const r4 = await parler('Merci');
   t('3 reprise après interruption : nouvelle demande traitée', r4.n === 1);
+  // 3 bis. Interruption : une seule reprise d'écoute (pas de double démarrage)
+  t('3 interruption : au plus une reprise d\'écoute', s1 - s0 <= 1);
+  // 3 ter. Transcription complète et contexte
+  if (await p.evaluate(() => document.querySelector('[data-test="voix"]')?.getAttribute('data-etape')) === 'ecoute') await T('voix-micro').click();
+  await p.waitForFunction(() => !window.speechSynthesis.speaking, null, { timeout: 5000 }).catch(() => {});
+  const r5 = await parler("Quels sont mes rendez-vous aujourd'hui ?");
+  t('7 transcription complète en plusieurs segments provisoires (début conservé)', /^Quels sont mes rendez-vous aujourd/i.test(r5.moi) && r5.n === 1);
+  t('7 consultation libre comprise (pas de « je n\'ai pas compris »)', !/pas compris/i.test(r5.texte));
+  await p.waitForFunction(() => !window.speechSynthesis.speaking, null, { timeout: 5000 }).catch(() => {});
+  if (await p.evaluate(() => document.querySelector('[data-test="voix"]')?.getAttribute('data-etape')) === 'ecoute') await T('voix-micro').click();
+  const r6 = await parler('Et demain ?');
+  t('8 relance « Et demain ? » comprise dans le contexte', r6.n === 1 && /demain/i.test(r6.texte) && !/pas compris/i.test(r6.texte));
+  await p.waitForFunction(() => !window.speechSynthesis.speaking, null, { timeout: 5000 }).catch(() => {});
+  if (await p.evaluate(() => document.querySelector('[data-test="voix"]')?.getAttribute('data-etape')) === 'ecoute') await T('voix-micro').click();
+  const r7 = await parler("Tu peux répéter s'il te plaît ?");
+  t('9 « Tu peux répéter s\'il te plaît ? » répète la réponse précédente', r7.n === 1 && r7.texte.replace(/\s+/g, ' ').includes(r6.texte.replace(/\s+/g, ' ').slice(0, 25)));
   // 4. Micro : aucune capture parallèle sur iPhone
   t('4 aucune capture du micro en parallèle de la reconnaissance (iPhone)', await p.evaluate(() => window.__micros === 0));
   // 5. Erreur explicite

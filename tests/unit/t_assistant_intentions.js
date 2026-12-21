@@ -17,7 +17,7 @@ t('idée à Mo Ti-Péyi', (x => x.type === 'idee' && x.pole === 'mo ti peyi' && 
 t('classer une recette → Import Studio', c('Classe cette recette dans Bella\'Food').type === 'importer');
 // 15/12/2026 : la préparation par la voix existe désormais (demande de la fondatrice) → brouillon dans Documents & factures, rien d'émis.
 t('devis : brouillon ouvert dans Documents & factures (rien d\'émis)', (x => x.type === 'ouvrir' && x.cible.page === 'administratif' && x.cible.brouillon && x.cible.brouillon.valeur.type === 'devis')(c('Prépare un devis')));
-t('créneaux : non disponible (0131)', (x => x.type === 'indisponible' && /0131/.test(x.quoi))(c('Montre-moi les créneaux disponibles')));
+t('créneaux : pas encore lus par la voix, écran Calendrier proposé (0131 appliquée le 21/12)', (x => x.type === 'indisponible' && /créneaux/.test(x.quoi) && !/non appliquée/.test(x.quoi) && x.ouvrir.page === 'calendrier')(c('Montre-moi les créneaux disponibles')));
 t('paiement : jamais exécuté', c('Paie la facture du fournisseur').type === 'sensible');
 t('publication : jamais exécutée', c('Publie le post sur Instagram').type === 'sensible');
 t('suppression : jamais exécutée', c('Supprime toutes les commandes').type === 'sensible');
