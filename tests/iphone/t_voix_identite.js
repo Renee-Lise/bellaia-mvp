@@ -27,7 +27,7 @@ const SYNTHESE = () => {
   await ouvrirReglages();
   t('01 sans choix : voix officielle Amélie (améliorée), pas Thomas (voix par défaut et première de la liste)', /Voix officielle : Amélie \(Améliorée\)/.test(await T('rv-statut-voix').innerText()));
   t('02 trois échantillons féminins proposés', await p.locator('[data-test^="rv-echantillon-"]').count() === 3 && !/Thomas|Nicolas/.test(await T('rv-voix').innerText()));
-  await T('rv-comparer').click(); await p.waitForTimeout(1200);
+  await T('rv-comparer').click(); await p.waitForFunction(() => window.__dits.length >= 3, null, { timeout: 10000 }).catch(() => {});
   let d = await dits();
   t('03 comparaison : trois lectures, même texte, trois voix différentes', d.length === 3 && new Set(d.map(x => x.texte)).size === 1 && new Set(d.map(x => x.voix)).size === 3 && d.every(x => x.lang === 'fr-FR'));
   await T('rv-choisir-2').click(); await T('rv-verrou').check(); await p.waitForTimeout(300);
@@ -36,12 +36,12 @@ const SYNTHESE = () => {
   await p.reload(); await p.waitForTimeout(300); await ouvrirReglages();
   t('05 après fermeture et réouverture : voix et verrou conservés', (await T('rv-statut-voix').innerText()).includes(choisie) && await T('rv-verrou').isChecked());
   await p.evaluate(() => { window.__dits = []; });
-  await T('rv-ton').selectOption('alerte'); await T('rv-ecouter').click(); await p.waitForTimeout(400);
+  await T('rv-ton').selectOption('alerte'); await T('rv-ecouter').click(); await p.waitForFunction(() => window.__dits.length >= 1, null, { timeout: 8000 }).catch(() => {});
   d = await dits();
   t('06 ton « sérieux » : même voix, hauteur plus grave', d.length === 1 && d[0].voix === choisie && d[0].pitch < 1);
   // Brief du jour : même voix
   await p.goto(BASE + '/?ouvrir=brief'); await p.waitForSelector('[data-test="brief-ecouter"]', { timeout: 60000 }); await p.waitForTimeout(1500);
-  await p.evaluate(() => { window.__dits = []; }); await T('brief-ecouter').click(); await p.waitForTimeout(800);
+  await p.evaluate(() => { window.__dits = []; }); await T('brief-ecouter').click(); await p.waitForFunction(() => window.__dits.length >= 1, null, { timeout: 8000 }).catch(() => {});
   d = await dits();
   t('07 brief du jour lu avec la voix choisie (avant : voix par défaut de l\'appareil)', d.length === 1 && d[0].voix === choisie);
   if (OUT) await p.screenshot({ path: OUT + '/voix_brief.png' });

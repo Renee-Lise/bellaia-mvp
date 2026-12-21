@@ -29,6 +29,8 @@ export type IdentiteVocale = ReglagesVoix & {
   /** voix de secours autorisée explicitement par la fondatrice */
   secoursAutorise: boolean;
   choisieLe?: string | null;
+  /** dernière modification (synchronisation : la plus récente l'emporte) */
+  majLe?: string | null;
 };
 /** Paramètres officiels (restaurables). */
 export const REGLAGES_OFFICIELS: IdentiteVocale = { langue: "fr-FR", voix: null, vitesse: 1, tonalite: 1, volume: 1, expressivite: 0.5, verrouillee: false, secoursAutorise: false, choisieLe: null };
@@ -122,9 +124,46 @@ export function ecrireIdentite(id: Partial<IdentiteVocale>, st?: Stockage): Iden
   return n;
 }
 
+// ── Lecture naturelle : marques, montants, dates, heures (règles pures, testées ; lexique à valider à l'oreille) ──
+/** Prononciation des marques : écriture → forme lue. Chaque entrée se valide à l'écoute sur l'iPhone. */
+export const PRONONCIATIONS: [RegExp, string][] = [
+  [/Bella[’']\s*Studio/gi, "Bella Studio"],
+  [/Bella[’']\s*Odyss[ée]e/gi, "Bella Odyssée"],
+  [/Bella[’']\s*Secret\s+Home/gi, "Bella Secret Home"],
+  [/Bella[’']\s*Food/gi, "Bella Food"],
+  [/Bella[’']\s*Even[’']?s/gi, "Bella Events"],
+  [/Vil[’']\s*Dor/gi, "Vil d'Or"],
+  [/Vilo[’']\s*Assistance/gi, "Vilo Assistance"],
+  [/Mo\s+Ti[- ]P[ée]yi/gi, "Mo Ti Péyi"],
+  [/Ti[- ]Colibri/gi, "Ti Colibri"],
+  [/Ti[- ]Code/gi, "Ti Code"],
+  [/\bBSH\b/g, "B S H"],
+  [/\bGS[- ]CP\b/g, "G S, C P"],
+];
+const MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+/** Montants, dates et heures lus naturellement ; marques prononcées selon le lexique. */
+export function normaliserOral(t: string): string {
+  let x = t;
+  for (const [re, rep] of PRONONCIATIONS) x = x.replace(re, rep);
+  // montants : « 1 250,50 € » → « 1250 euros 50 » ; « 12 € » → « 12 euros »
+  x = x.replace(/(\d{1,3}(?:[  .]\d{3})+|\d+)(?:,(\d{1,2}))?\s?€/g, (_m, e: string, c?: string) => {
+    const ent = e.replace(/[  .]/g, ""); const cts = c ? (c.length === 1 ? c + "0" : c) : "";
+    if (ent === "0" && cts) return `${+cts} centimes`;
+    return `${ent} ${ent === "1" || ent === "0" ? "euro" : "euros"}${cts && cts !== "00" ? " " + cts : ""}`;
+  });
+  // dates : « 16/12/2026 » → « 16 décembre 2026 » ; « 1/12 » → « 1er décembre »
+  x = x.replace(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?\b/g, (m, j: string, mo: string, a?: string) => {
+    const jn = +j, mn = +mo; if (jn < 1 || jn > 31 || mn < 1 || mn > 12) return m;
+    return `${jn === 1 ? "1er" : jn} ${MOIS[mn - 1]}${a ? " " + a : ""}`;
+  });
+  // heures : « 14h30 », « 14 h 30 », « 14:30 » → « 14 heures 30 » ; « 8h » → « 8 heures » ; « 12h00 » → « 12 heures »
+  x = x.replace(/\b([01]?\d|2[0-3])\s?(?:h|H|:)\s?([0-5]\d)?\b(?!\s?%)/g, (_m, h: string, mi?: string) => `${+h} ${+h <= 1 ? "heure" : "heures"}${mi && mi !== "00" ? " " + mi : ""}`);
+  return x;
+}
+
 /** Prépare le texte pour l'oral : puces, symboles et abréviations lus correctement. */
 export function texteOral(t: string): string {
-  return t.replace(/[•·]/g, ",").replace(/›/g, ", puis").replace(/\n+/g, ". ").replace(/€/g, " euros").replace(/\s+/g, " ").replace(/\(\s*\)/g, "").trim();
+  return normaliserOral(t).replace(/[•·]/g, ",").replace(/›/g, ", puis").replace(/\n+/g, ". ").replace(/€/g, " euros").replace(/\s+/g, " ").replace(/\(\s*\)/g, "").trim();
 }
 
 export type ResultatParole = { statut: StatutVoix | "synthese_absente" | "texte_vide"; voix: string | null; motif: string };
