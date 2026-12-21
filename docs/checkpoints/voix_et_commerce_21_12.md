@@ -21,3 +21,17 @@
 - GO code O3 à demander, regroupé avec le prochain lot.
 - Essais fonctionnels bellaia-test de 0140 et 0139.
 - Puis Bellaïa One phase 2 (recette comparative) et import de l'Academy (dernier pack disponible).
+
+## Reprise du 21/12 après-midi (GO du 21/12)
+- **O3 livré** : main 884e7fb (lecture naturelle, synchronisation de la voix avec le compte, conservation de l'original d'un PDF de facture). Lot isolé : unitaires (voix 36/36, factures 20/20, pilotage 35/35, voix 113/113, conversation 42/42, raccourcis 29/29), tsc 0, build, simulateur (voix 13/13, réglages 15/15, t_voix 21/21, conversation 11/11, brief 14/14, factures 22/22). /api/version = 884e7fb.
+- **0172 appliquée en production** (sauvegarde avant 2026-12-21-1348 COMPLET 244/244). Empreintes profils / rôles / permissions identiques avant et après. 5 tables sous RLS, verrou 0178 posé, compartiment privé.
+  - Import privé (workflow « Production — cahier GS-CP », dépôt privé) : 117 fiches, 200 exercices, 200 corrigés, tout en brouillon ; corrigés f/f ; 0 progression.
+  - Sauvegarde après : 2026-12-21-1444 COMPLET 249/249.
+  - **PDF non déposés** : secret SUPABASE_SERVICE_KEY absent du dépôt privé. L'étape est rejouable sans doublon.
+- Verrou 0178 ajouté à 0172, 0136 et 0145 (retours arrière compris).
+  - Répétitions sur copie de production : 0172 identique après retour arrière ; 0136→0145→0147→0149 : 4/4, retours 4/4, réapplication 4/4.
+- **C1** : essai annulé bellaia-test 0140+0139 : 11/11 (supabase/tests/0140_0139_essai_bellaia_test.sql).
+  - **0140 : application lancée, mais la validation du serveur Supabase a expiré. ÉTAT À VÉRIFIER** (to_regclass('public.notifications'), mapping verrou) avant toute suite.
+  - Ensuite : sauvegarde → 0131 → sauvegarde → 0139 → sauvegarde.
+- 0143 v2 suspendue (catalogue Food inchangé).
+- Academy : pack V11 (134 fichiers, 0 doublon, 80/80) et sprint (20/20) vérifiés. Voir docs/academy/IMPORT_V11_SPRINT_2026-12-21.md. Sources privées hors dépôt.

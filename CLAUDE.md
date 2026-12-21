@@ -49,6 +49,8 @@ Ce fichier est la **source unique des règles de travail**. Les détails restent
   - `paiements/` et `lib/paiementsOrganisation/` : SumUp par entreprise ;
   - `creation/moteurs.ts` : choix des outils sans dépense ;
   - `lib/actionsRequises.ts` : compteur, vues et badge hors ligne.
+  - `lib/voix/` : voix unique (O2), lecture naturelle et synchronisation avec le compte (O3, en production 884e7fb) ;
+  - `editions/gscp/` : cahier GS-CP, 0172 en production (données en brouillon privé, écrans E1 non déployés).
 - Pages d'aperçu `/apercu/*`, réservées à la fondatrice et désactivées en production.
 - Règle réseau : une erreur réseau n'est **jamais** « 0 ». Afficher les dernières données connues, datées.
 
