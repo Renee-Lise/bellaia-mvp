@@ -47,7 +47,7 @@ const REGLES: [Sujet, RegExp][] = [
   ["commandes", /commandes?|a livrer|livraisons?/],
   ["rendez_vous", /rendez-?vous|\brdv\b|reservations?|prestations? prevues?/],
   ["echeances", /echeances?|dates? limites?|a rendre|deadlines?/],
-  ["evenements", /evenements?|agenda|planning|calendrier|programme|prochaines? dates?|qu'?ai-?je|quoi de prevu|prevu/],
+  ["evenements", /evenements?|agenda|planning|calendrier|programme|prochaines? dates?|qu'?ai-?je|qu'?est-ce que j'?ai\b|quoi de prevu|prevu/],
 ];
 
 /** Comprend une question en français ; null si elle ne relève pas des consultations internes. */

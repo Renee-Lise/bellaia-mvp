@@ -8,13 +8,13 @@
 // iOS : écoute uniquement au premier plan, après un geste ; aucune écoute en arrière-plan.
 // ═══════════════════════════════════════════════════════════
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { MoteurVocal } from "../../lib/voix/moteurVocal";
+import { MoteurVocal, constructeurReconnaissance } from "../../lib/voix/moteurVocal";
 import { SyntheseVocale, REGLAGES_DEFAUT, voixFeminines, type ReglagesVoix } from "../../lib/voix/syntheseVocale";
 import { lecteurSupabase } from "../../lib/moteurInterne";
 import { lireRapportGuardian } from "../../lib/guardian/client";
 import { comprendre, norm, COMMANDES } from "./intentions";
 import { repondre, LIBELLE_ETAPE, type Etape, type Reponse, type Proposition } from "./cerveau";
-import { texteErreurTechnique, type Fil } from "./conversation";
+import { texteErreurTechnique, completerRelance, type Fil } from "./conversation";
 import { depotLocal, depotDistant, corriger, LIBELLE_NATURE, NATURES, type Souvenir, type Depot } from "./memoire";
 import { analyserFichier, analyserIdee, libelleConfiance, pageAtelier } from "../core/importStudio/entrees";
 import { LIBELLE_POLE } from "../core/importStudio/routage";
@@ -100,6 +100,7 @@ export default function BellaiaVoix({ onFermer, onPage, pagesConnues, prenom }: 
   const niveau = useRef(0);
   const synth = useRef<SyntheseVocale | null>(null); const moteur = useRef<MoteurVocal | null>(null);
   const audio = useRef<{ stream?: MediaStream; ctx?: AudioContext; raf?: number } | null>(null);
+  const tourParole = useRef(0); const demandeRef = useRef<string | null>(null);
   const tampon = useRef(""); const silenceT = useRef<any>(null); const derniersFichiers = useRef<any[]>([]);
   const provRef = useRef("");
   const fichiers = useRef<HTMLInputElement>(null); const fil = useRef<HTMLDivElement>(null);
@@ -155,7 +156,7 @@ export default function BellaiaVoix({ onFermer, onPage, pagesConnues, prenom }: 
       resultat: (t, definitif) => {
         if (definitif) { tampon.current = (tampon.current + " " + t).trim(); provRef.current = tampon.current; setProvisoire(tampon.current); setEtape("transcription"); }
         else if (t) { provRef.current = (tampon.current + " " + t).trim(); setProvisoire(provRef.current); setEtape("transcription"); if (!audio.current) niveau.current = Math.min(1, 0.35 + Math.random() * 0.4); }
-        clearTimeout(silenceT.current); silenceT.current = setTimeout(finPhrase, 1500);
+        clearTimeout(silenceT.current); silenceT.current = setTimeout(finPhrase, estIOS() ? 2000 : 1500); // iPhone : segments provisoires plus espacés
       },
       erreur: code => {
         if (code === "no-speech") return; arreterOndes();
@@ -169,13 +170,13 @@ export default function BellaiaVoix({ onFermer, onPage, pagesConnues, prenom }: 
   };
   const couperMicro = () => { clearTimeout(silenceT.current); moteur.current?.arreter(); arreterOndes(); tampon.current = ""; setProvisoire(""); setEtape("attente"); };
   const arreterTout = () => { couperMicro(); synth.current?.interrompre(); };
-  const interrompre = () => { synth.current?.interrompre(); setParle(false); niveau.current = 0; if (modeRef.current === "continu") ecouter(); else setEtape("attente"); };
+  const interrompre = () => { tourParole.current++; synth.current?.interrompre(); setParle(false); niveau.current = 0; if (modeRef.current === "continu") ecouter(); else setEtape("attente"); };
 
   // ── Réponse vocale ─────────────────────────────────────────
   const dire = (texte: string, apres?: () => void) => {
     if (silRef.current || !synth.current?.disponible || !texte) { apres?.(); return; }
-    setParle(true);
-    void synth.current.parler(texte, regRef.current, () => setParle(true), () => { setParle(false); niveau.current = 0; const e = synth.current?.derniereErreur; if (e) setInfo(e === "not-allowed" ? "Le son de Bellaïa est bloqué par l'iPhone : touchez le micro ou la sphère pour le réactiver. Réponse écrite affichée." : `La voix n'a pas pu être lue (${e}). Réponse écrite affichée.`); apres?.(); }, "conversation")
+    setParle(true); const tour = ++tourParole.current;
+    void synth.current.parler(texte, regRef.current, () => setParle(true), () => { setParle(false); niveau.current = 0; if (tour !== tourParole.current) return; /* parole interrompue : pas de double relance */ const e = synth.current?.derniereErreur; if (e) setInfo(e === "not-allowed" ? "Le son de Bellaïa est bloqué par l'iPhone : touchez le micro ou la sphère pour le réactiver. Réponse écrite affichée." : `La voix n'a pas pu être lue (${e}). Réponse écrite affichée.`); apres?.(); }, "conversation")
       .then(r => { if (r.statut === "indisponible" || r.statut === "synthese_absente") setInfo(r.motif); });
   };
   useEffect(() => { if (!parle) return; const i = setInterval(() => { niveau.current = window.speechSynthesis?.speaking ? 0.3 + 0.5 * Math.abs(Math.sin(Date.now() / 140)) : 0; }, 60); return () => { clearInterval(i); niveau.current = 0; }; }, [parle]);
@@ -199,7 +200,10 @@ export default function BellaiaVoix({ onFermer, onPage, pagesConnues, prenom }: 
     setEtape("analyse");
     let r: Reponse;
     try {
-      const i = comprendre(texte);
+      let i = comprendre(texte);
+      // Relance courte (« Et demain ? ») : complète la demande précédente si elle devient compréhensible.
+      if (i.type === "inconnu") { const c = completerRelance(demandeRef.current, norm(texte)); if (c) { const j = comprendre(c); if (j.type !== "inconnu") { i = j; texte = c; } } }
+      if (i.type !== "inconnu" && i.type !== "suite" && i.type !== "controle" && i.type !== "salutation") demandeRef.current = texte;
       if (i.type === "importer" && derniersFichiers.current.length) {
         const f = derniersFichiers.current; const pages = f.map(x => pageAtelier(x)).filter(Boolean) as string[];
         r = { texte: `${f.length} fichier${f.length > 1 ? "s" : ""} déposé${f.length > 1 ? "s" : ""} dans Import Studio et orienté${f.length > 1 ? "s" : ""}. Pour enregistrer l'original, ouvrez l'atelier proposé.`, propositions: [...new Set(pages)].filter(p => pagesConnues.includes(p)).map(p => ({ libelle: `Ouvrir l'atelier (${p})`, page: p })).concat(pagesConnues.includes("import_studio") ? [{ libelle: "Voir Import Studio", page: "import_studio" }] : []) };
@@ -336,6 +340,7 @@ export default function BellaiaVoix({ onFermer, onPage, pagesConnues, prenom }: 
           {([["vitesse", "Vitesse", 0.6, 1.6], ["volume", "Volume", 0, 1]] as const).map(([k, l, a, b]) => <label key={k} style={{ fontSize: 14 }}>{l} : {(reglages as any)[k].toFixed(2)}
             <input type="range" min={a} max={b} step={0.05} value={(reglages as any)[k]} onChange={e => setReglages(r => ({ ...r, [k]: parseFloat(e.target.value) }))} style={{ width: "100%", accentColor: SIG.or, minHeight: 36 }} /></label>)}
           <div data-test="voix-identite" style={{ fontSize: 14 }}>Voix de Bellaïa : <b>{reglages.voix || "voix officielle"}</b>{(reglages as any).verrouillee ? " · verrouillée" : ""}
+          <div data-test="voix-diagnostic" style={{ fontSize: 12, opacity: 0.8 }}>Diagnostic : {(() => { if (typeof window === "undefined") return ""; const w: any = window; const app = w.matchMedia?.("(display-mode: standalone)")?.matches || (navigator as any).standalone; const fr = (w.speechSynthesis?.getVoices?.() || []).filter((v: any) => /^fr/i.test(v.lang)).length; return `${app ? "application installée" : "navigateur"} · reconnaissance ${constructeurReconnaissance() ? "disponible" : "absente"} · ${fr} voix françaises · ${estIOS() ? "iPhone" : "autre appareil"}${synth.current?.derniereErreur ? ` · dernière erreur de voix : ${synth.current.derniereErreur}` : ""}`; })()}</div>
             <div style={{ fontSize: 12.5, color: SIG.ivoire, opacity: 0.75, marginTop: 4 }}>Une seule voix pour toute l'application. Elle se choisit dans Compte → Réglages → Bellaïa Voice.</div>
             <button data-test="voix-ouvrir-reglages" onClick={() => { arreterTout(); onPage({ libelle: "Bellaïa Voice", page: "reglages_voix" } as any); }} style={{ marginTop: 8, minHeight: 40, padding: "0 12px", borderRadius: 999, border: `1px solid ${SIG.ligne}`, background: "transparent", color: SIG.ivoire, fontFamily: SIG.sans }}>Choisir la voix</button></div>
           <label style={{ display: "flex", gap: 10, alignItems: "center", fontSize: 14 }}><input type="checkbox" checked={reglages.ondes} onChange={e => setReglages(r => ({ ...r, ondes: e.target.checked }))} style={{ width: 22, height: 22, accentColor: SIG.or }} />Ondes réagissant au micro</label>

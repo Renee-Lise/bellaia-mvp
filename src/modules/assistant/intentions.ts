@@ -8,6 +8,7 @@
 // La reconnaissance de la voix n'est pas une authentification : seuls les droits de la session connectée comptent.
 // ═══════════════════════════════════════════════════════════
 import { demandeSuite, type DemandeSuite } from "./conversation";
+import { comprendre as comprendreConsultation } from "../../lib/moteurInterne";
 import { questionGuardian, type QuestionGuardian } from "../../lib/guardian/evaluation";
 import { caisseVisible } from "../caisse/visibilite";
 import { estQuestionFacturation } from "../../lib/facturationVocale";
@@ -197,7 +198,7 @@ export function comprendre(phrase: string): Intention {
   if (/\b(classe|range|organise|analyse|importe)\b.*\b(fichiers?|documents?|recettes?|photo|capture|video|pdf|cette (recette|fiche|facture))\b/.test(s)) return { type: "importer", intention: brut };
   // Fonctions pas encore disponibles par la voix (ouverture de l'écran existant)
   if (/\b(prepare|cree|fais|redige)\b.*\b(devis|facture)\b/.test(s)) return { type: "indisponible", quoi: "La préparation d'un devis ou d'une facture par la voix", ouvrir: { page: "administratif", libelle: "Documents & factures" } };
-  if (/\bcreneaux?\b|\bdisponibilites?\b/.test(s)) return { type: "indisponible", quoi: "Les créneaux disponibles (ils demandent la migration 0131, non appliquée)", ouvrir: { page: "calendrier", libelle: "Calendrier" } };
+  if (/\bcreneaux?\b|\bdisponibilites?\b/.test(s)) return { type: "indisponible", quoi: "La lecture des créneaux disponibles par la voix (tables en place depuis le 21/12, écran à relier)", ouvrir: { page: "calendrier", libelle: "Calendrier" } };
   if (/\b(prepare|redige|programme)\b.*\b(publications?|posts?|reseaux)\b/.test(s)) return { type: "indisponible", quoi: "La préparation des publications par la voix", ouvrir: { page: "editorial", libelle: "Éditorial" } };
   if (/\b(anomalies?|bugs?|erreurs? de bellaia|diagnostic)\b/.test(s)) return { type: "consulter", titre: "Diagnostic", questions: [], ouvrir: { page: "parametres", libelle: "Paramètres et diagnostic" } };
   // Consultations (moteur interne)
@@ -207,8 +208,12 @@ export function comprendre(phrase: string): Intention {
   if (/\b(analyse|bilan|combien)\b.*\b(ventes?|commandes?|chiffre)\b|\bmes ventes\b/.test(s)) return { type: "consulter", titre: "Ventes", questions: ["Quelles commandes ce mois ?", "Quels paiements ce mois ?"], ouvrir: { page: "finances", libelle: "Finances" } };
   // Ouverture d'un écran
   if (/^(ouvre|ouvrir|affiche|montre|va (a|dans|sur)|emmene moi|lance|accede a)\b/.test(s)) { const c = cibleDe(s); if (c) return { type: "ouvrir", cible: c }; }
+  // Question libre de consultation (« Quels sont mes rendez-vous demain ? », « Mon programme aujourd'hui ») : le moteur
+  // interne sait y répondre (sujet + période). Ajout du 21/12 après la recette iPhone : ces phrases tombaient en « inconnu ».
+  { const q = comprendreConsultation(brut); if (q && q.sujet !== "aide" && q.sujet !== "orientation") return { type: "consulter", titre: TITRE_SUJET[q.sujet] || "Consultation", questions: [brut] }; }
   return { type: "inconnu", phrase: brut };
 }
+const TITRE_SUJET: Record<string, string> = { evenements: "Agenda", rendez_vous: "Rendez-vous", commandes: "Commandes", paiements: "Paiements", stocks: "Stocks", echeances: "Échéances", retards: "Retards", actions: "Actions requises", manuscrits: "Manuscrits", documents: "Documents", facturation: "Facturation" };
 
 /** Catalogue affiché à la fondatrice (« Que sais-tu faire ? »). */
 export const COMMANDES: { groupe: string; exemples: string[]; etat: "disponible" | "partiel" | "a_venir"; detail: string }[] = [

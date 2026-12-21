@@ -33,6 +33,8 @@ export type DemandeSuite = { nature: NatureSuite; rubrique?: CleRubrique };
 /** Reconnaît une relance qui dépend de la réponse précédente. Phrase déjà normalisée, sans l'appel « Bellaïa ». */
 export function demandeSuite(s: string): DemandeSuite | null {
   if (/^(repete|repetes|redis|redit|tu peux repeter|peux tu repeter|repete s il te plait|redis le|pardon|comment|quoi|j ai pas compris|je n ai pas compris|je n ai pas entendu)$/.test(s)) return { nature: "repeter" };
+  // Formulations plus libres (recette iPhone du 21/12) : « Tu peux répéter s'il te plaît ? », « Redis-moi ça », « Encore une fois », « Reprends ».
+  if (s.split(" ").length <= 7 && /^(?:(?:est ce que )?(?:tu )?(?:peux|pourrais|veux)(?: tu)? (?:me )?)?(?:repete[rsz]?|redi[rst]e?|reprend[s]?|reprendre|encore une fois|une fois de plus)\b(?! (?:la liste|tout|les?|la|des) )/.test(s)) return { nature: "repeter" };
   if (/^(detaille|detailles|detailler|developpe|precise|plus de details?|donne (moi )?(plus de |les )?details?|en detail|dis m en plus|dis moi en plus|explique|explique moi|c est a dire|lesquel(le)?s|lesquels|tout|lis tout|lis moi tout|la liste complete|tout le detail)$/.test(s)) return { nature: "detailler" };
   if (/^(continue|continues|la suite|et la suite|et ensuite|et apres|ensuite|suivant|suite|encore|vas y|vas y continue|continue s il te plait|quoi d autre|autre chose|et quoi d autre)$/.test(s)) return { nature: "continuer" };
   const debut = s.match(/^(?:commence|commencons|commencer|on commence|tu commences?|d abord|en premier)\s+(?:par\s+)?(.+)$/);
@@ -132,4 +134,20 @@ export function texteErreurTechnique(e: unknown, enLigne: boolean): string {
   if (/401|403|jwt|session|autoris/.test(m)) return "Problème technique : votre session a expiré ou n'a pas les droits de lecture. Reconnectez-vous puis réessayez. Rien n'a été modifié.";
   if (/fetch|network|reseau|réseau|timeout|failed to|load failed|5\d\d/.test(m)) return "Problème technique : le serveur n'a pas répondu. Votre demande est bien comprise ; rien n'a été modifié. Réessayez dans un instant.";
   return "Problème technique : une erreur interne m'a empêchée de répondre. Votre demande n'est pas en cause ; rien n'a été modifié. Réessayez, et si cela persiste, ouvrez Paramètres → Diagnostic.";
+}
+
+// ── Relance courte qui complète la demande précédente (« Et demain ? » après « Quels sont mes rendez-vous aujourd'hui ? ») ──
+const PERIODES = /\b(aujourd hui|ce jour|apres demain|demain|hier|ce soir|ce matin|cet apres midi|cette semaine|la semaine prochaine|semaine prochaine|ce mois ci|ce mois|le mois prochain|ce week end|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)\b/;
+const PERIODES_ECRITES = /\b(aujourd['’ ]hui|ce jour|apr[eè]s[- ]demain|demain|hier|ce soir|ce matin|cet apr[eè]s[- ]midi|cette semaine|la semaine prochaine|semaine prochaine|ce mois[- ]ci|ce mois|le mois prochain|ce week[- ]end|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)\b/i;
+const ECRITURE: Record<string, string> = { "aujourd hui": "aujourd'hui", "apres demain": "après-demain", "cet apres midi": "cet après-midi", "ce mois ci": "ce mois-ci", "ce week end": "ce week-end", "semaine prochaine": "la semaine prochaine" };
+/** `precedente` : la demande précédente TELLE QU'ÉCRITE (accents, traits d'union conservés) ; `relance` : phrase normalisée.
+ *  Renvoie la demande précédente avec la nouvelle période, ou null si la relance ne s'y prête pas (aucune invention). */
+export function completerRelance(precedente: string | null | undefined, relance: string): string | null {
+  if (!precedente) return null;
+  const m = relance.match(/^et (?:pour |pour la |pour le |la |le |les )?(.{3,40})$/); if (!m) return null;
+  const nouveau = m[1].trim(); if (nouveau.split(" ").length > 4) return null;
+  const per = nouveau.match(PERIODES); if (!per) return null;
+  const ecrit = ECRITURE[per[1]] || per[1];
+  const base = precedente.replace(/\s*[?.!]+\s*$/, "");
+  return PERIODES_ECRITES.test(base) ? base.replace(PERIODES_ECRITES, ecrit) : `${base} ${ecrit}`;
 }

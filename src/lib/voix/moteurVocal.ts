@@ -34,9 +34,12 @@ export class MoteurVocal {
     this.arreter();
     const rec = new SR(); rec.lang = this.langue; rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 1;
     rec.onresult = (e: any) => {
+      // Définitifs : seulement les nouveaux (depuis resultIndex). Provisoire : TOUS les segments non définitifs de la liste,
+      // car Safari iOS laisse les segments précédents provisoires (sinon le début de la phrase était perdu, P0 du 21/12).
+      for (let i = e.resultIndex; i < e.results.length; i++) { const r = e.results[i]; if (r?.isFinal) this.rappels.resultat(r?.[0]?.transcript || "", true); }
       let provisoire = "";
-      for (let i = e.resultIndex; i < e.results.length; i++) { const r = e.results[i]; const t = r?.[0]?.transcript || ""; if (r.isFinal) this.rappels.resultat(t, true); else provisoire += t; }
-      this.rappels.resultat(provisoire, false);
+      for (let i = 0; i < e.results.length; i++) { const r = e.results[i]; if (!r?.isFinal) provisoire += (provisoire && !/^\s/.test(r?.[0]?.transcript || "") ? " " : "") + (r?.[0]?.transcript || ""); }
+      this.rappels.resultat(provisoire.replace(/\s+/g, " ").trim(), false);
     };
     rec.onerror = (e: any) => this.rappels.erreur(e?.error || "inconnue");
     rec.onend = () => { if (this.rec === rec) { this.rec = null; this.rappels.fin(); } };
