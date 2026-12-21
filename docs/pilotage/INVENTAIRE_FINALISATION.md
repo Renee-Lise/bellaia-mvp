@@ -11,8 +11,8 @@ Avancement = étapes **prouvées et consécutives** sur 6. Aucun pourcentage. Un
 5. **Validé sur iPhone physique** : Recette de la fondatrice sur son iPhone physique, consignée au registre.
 6. **Prêt à commercialiser** : Parcours client payant confirmé de bout en bout et accord écrit de la fondatrice.
 
-**Synthèse** : 37 projets ; 0 terminés, 35 en cours, 2 non commencés.
-Étapes atteintes : Développé 35 · Testé 30 · Déployé 20 · Vérifié en production 18 · Validé sur iPhone physique 1 · Prêt à commercialiser 0. Anomalies ouvertes : 37.
+**Synthèse** : 38 projets ; 0 terminés, 36 en cours, 2 non commencés.
+Étapes atteintes : Développé 36 · Testé 30 · Déployé 21 · Vérifié en production 18 · Validé sur iPhone physique 1 · Prêt à commercialiser 0. Anomalies ouvertes : 40.
 
 **Migrations** (mesurées en production le 21/12/2026) : 25 appliquées depuis 0125, 27 préparées et non appliquées, 1 privée.
 
@@ -20,10 +20,10 @@ Avancement = étapes **prouvées et consécutives** sur 6. Aucun pourcentage. Un
 
 - **Terminé (6 étapes)** : aucun projet.
 - **En service (vérifié en production)** : Sécurité des comptes et des rôles, Disponibilité et maintenance, Verrou des écritures en base (maintenance), Bibliothèque d'illustrations, Documents, devis, factures, signature, CRM 360°, Identity, notifications, Centre des actions (5 catégories), Brief du jour, brief vocal, raccourcis iOS, Bellaïa Guardian et sauvegardes, Application installée sur l'iPhone, Voix unique de Bellaïa, BSH Edit, L'Odyssée guyanaise V7, Bellaïa Library, Atelier pédagogique, Ti-Code Guyane V3 et Ti-Code Péyi, Print Studio, Bellaïa Voice.
-- **Reste à terminer** : 37 projets.
-- **Prêt à déployer (testé, non déployé)** : Bellaïa One (accueil intelligent), Pilotage → Finalisation et mise en service, Paiements SumUp par entreprise, Caisse, Fidélité, BSH : Secret Agenda, Private Club, hôtes, Offre du jour, Vil'Dor : atelier et stocks, Cahier GS-CP (117 fiches), Mo Ti-Péyi : cartes et atelier.
-- **Blocages** : Bibliothèque d'illustrations (Images réalistes (ChatGPT) pas encore livrées) ; Bellaïa One (accueil intelligent) (Validation de l'aperçu par la fondatrice) ; Voix unique de Bellaïa (Choix et validation de la voix par la fondatrice sur son iPhone) ; Paiements SumUp par entreprise (Application SumUp à enregistrer par la fondatrice ; 0149 dépend de 0136 et 0147) ; Caisse (Réponse fiscale (SIE ou comptable) attendue) ; BSH : boutique, panier, commandes, stock (Parcours complet non testé de bout en bout) ; Bella'Odyssée : prestations et réservations (Parcours de réservation non vérifié depuis le 25/11) ; Bella'Food : catalogue, recettes, commandes, allergènes (Parcours de commande non testé de bout en bout) ; Offre du jour (0143 antérieure à 0164 : à réviser avant tout GO) ; Cahier GS-CP (117 fiches) (Images à agrandir à 35–45 mm avant toute publication).
-- **Prochaines livraisons** : P1 Tableau Finalisation et mise en service ; C1 Commerce V1 : réservations, paiements, demandes ; O3 Voix : lecture naturelle et synchronisation ; E1 Cahier GS-CP.
+- **Reste à terminer** : 38 projets.
+- **Prêt à déployer (testé, non déployé)** : Bellaïa One (accueil intelligent), Pilotage → Finalisation et mise en service, Paiements SumUp par entreprise, Caisse, Fidélité, BSH : Secret Agenda, Private Club, hôtes, Offre du jour, Vil'Dor : atelier et stocks, Mo Ti-Péyi : cartes et atelier.
+- **Blocages** : Bibliothèque d'illustrations (Images réalistes (ChatGPT) pas encore livrées) ; Bellaïa One (accueil intelligent) (Validation de l'aperçu par la fondatrice) ; Voix unique de Bellaïa (Choix et validation de la voix par la fondatrice sur son iPhone) ; Paiements SumUp par entreprise (Application SumUp à enregistrer par la fondatrice ; 0149 dépend de 0136 et 0147) ; Caisse (Réponse fiscale (SIE ou comptable) attendue) ; BSH : boutique, panier, commandes, stock (Parcours complet non testé de bout en bout) ; Bella'Odyssée : prestations et réservations (Parcours de réservation non vérifié depuis le 25/11) ; Bella'Food : catalogue, recettes, commandes, allergènes (Parcours de commande non testé de bout en bout) ; Offre du jour (0143 antérieure à 0164 : à réviser avant tout GO) ; Cahier GS-CP (117 fiches) (Images à agrandir à 35–45 mm avant toute publication) ; Bellaïa Academy (DSA, Mini-DSA BV, BellaInvest, Maman Femme Cheffe…) (Support S4 de la Digital School introuvable ; droits et validation pédagogique en attente).
+- **Prochaines livraisons** : P1 Tableau Finalisation et mise en service ; C1 Commerce V1 : réservations, paiements, demandes ; E1 Cahier GS-CP ; O1 Bellaïa One phase 2.
 - **Commercialisable** : aucune fonctionnalité à ce jour (critère : parcours payant confirmé et accord écrit).
 - **Décisions en attente** : lues en direct dans le centre des actions (écran).
 
@@ -64,12 +64,13 @@ Avancement = étapes **prouvées et consécutives** sur 6. Aucun pourcentage. Un
 | L'Odyssée guyanaise V7 | Bella'Odyssée | 4 étapes sur 6 · Vérifié en production | — | — | — | — | Recette iPhone |
 | Vil'Dor : atelier et stocks | Vil'Dor Pâtisse | 2 étapes sur 6 · Testé | V1 | 0151, 0153 | — | GO 0151 et 0153 (après Q1) | Après le lot Q1 |
 | Atelier pédagogique | Bella'Studio Éditions | 4 étapes sur 6 · Vérifié en production | — | 0159 | — | — | Recette iPhone |
-| Cahier GS-CP (117 fiches) | Bella'Studio Éditions | 2 étapes sur 6 · Testé | E1 | 0172 | Images à agrandir de 21 mm à 35–45 mm (300 dpi) ; Alphabet : 6 illustrations sur 26 | GO 0172 + code E1 | Mise en page 35–45 mm, puis demande de GO E1 |
+| Cahier GS-CP (117 fiches) | Bella'Studio Éditions | 3 étapes sur 6 · Déployé | E1 | 0172 | Images à agrandir de 21 mm à 35–45 mm (300 dpi) ; Alphabet : 6 illustrations sur 26 ; PDF du cahier non déposés : secret SUPABASE_SERVICE_KEY absent du dépôt privé | Secret SUPABASE_SERVICE_KEY dans le dépôt privé ; Code E1 (écrans) en lot séparé | Relancer le workflow de production GS-CP (dépôt des PDF), puis livrer le lot E1 |
 | Mo Ti-Péyi : cartes et atelier | Bella'Studio Éditions | 2 étapes sur 6 · Testé | E2 | — | Série 3 non déployée ; Licence de la police cursive ; 960 Mo de cartes à intégrer | GO code E2 | Préparer le lot E2 |
 | Ti-Code Guyane V3 et Ti-Code Péyi | Bella'Studio Éditions | 4 étapes sur 6 · Vérifié en production | — | — | Ti-Code Péyi : déploiement à vérifier | — | Vérifier Ti-Code Péyi en production |
 | Voice Studio | Bella'Studio Éditions | 3 étapes sur 6 · Déployé | E3 | 0158 | Enregistrement serveur attend 0158 ; Vérification en production non consignée | GO 0158 | Inclure au lot E3 |
 | Print Studio | Bella'Studio Éditions | 4 étapes sur 6 · Vérifié en production | — | — | V3 Luxe non commencée | — | Recette iPhone ; V3 Luxe après le gel |
 | Livres et ebooks (Ti-Colibri, P'tit Lion, coloriage) | Bella'Studio Éditions | 1 étape sur 6 · Développé | — | — | Coloriage : 19 pages après validation du style | — | Validation du style de coloriage |
+| Bellaïa Academy (DSA, Mini-DSA BV, BellaInvest, Maman Femme Cheffe…) | Bella'Studio Éditions | 1 étape sur 6 · Développé | — | — | Aucune table ni écran Academy dans l'application ; Quiz Mini-DSA : réponses à masquer avant soumission | Écran Academy dans Bellaïa One (programmes, leçons, preuves) ; Approbation des 10 fiches Mo Ti-Péyi et de la charte du pilote BV Académie | Espace Academy dans Bellaïa One (lecture seule des programmes, preuves en brouillon) |
 
 ## V3
 
@@ -85,10 +86,10 @@ Avancement = étapes **prouvées et consécutives** sur 6. Aucun pourcentage. Un
 |---|---|---|---|---|---|
 | M2 | Verrou de maintenance en base | 0178 (interrupteur désactivé) ; ensuite bouton « Verrouiller aussi la base » dans le panneau | aucune | 0178 appliquée le 16/12, interrupteur désactivé | Activation : seulement sur autorisation spécifique d'une maintenance |
 | P1 | Tableau Finalisation et mise en service | Ce registre, l'écran Pilotage → Bellaïa, la synthèse, l'inventaire généré | aucune | Testé (unitaires, simulateur) | GO accordé le 16/12 |
-| C1 | Commerce V1 : réservations, paiements, demandes | Tables de paiement et notifications, SumUp par entreprise, disponibilités, offre du jour, demandes clients | 0140, 0149, 0131, 0143, 0139 | En préparation : fiches et essais (0143 à réviser ; 0149 dépend de 0136 et 0147) | GO par migration ; application SumUp à enregistrer |
+| C1 | Commerce V1 : réservations, paiements, demandes | Tables de paiement et notifications, SumUp par entreprise, disponibilités, offre du jour, demandes clients | 0140, 0149, 0131, 0143, 0139 | Essais terminés : copie de production (0140, 0131, 0139 : application, retour, structure identique) et bellaia-test (0140+0139 : 11/11). 0143 v2 suspendue (catalogue conservé). 0149 : chaîne 0136→0145→0147→0149 répétée 4/4, sans GO production | GO par migration ; application SumUp à enregistrer |
 | O2 | Voix unique de Bellaïa | Service vocal central, réglages (comparer 3 voix, choisir, verrouiller, secours explicite, restaurer) | aucune | Déployé le 21/12 (main 9cb3b9b, version servie vérifiée, 0 erreur) | GO du 16/12 exécuté ; choix de la voix sur iPhone par la fondatrice |
-| O3 | Voix : lecture naturelle et synchronisation | Marques, montants, dates et heures lus naturellement (Bellaïa et raccourcis Siri) ; voix synchronisée avec le compte sans migration | aucune | Testé (unitaires 36/36, simulateur 13/13) | GO code à demander (regroupé) |
-| E1 | Cahier GS-CP | Écrans fondatrice / famille / enfant, routes serveur, corrigés réservés aux adultes | 0172 | Testé (bellaia-test : 117 fiches) | GO 0172 + code en attente depuis le 14/12 |
+| O3 | Voix : lecture naturelle et synchronisation | Marques, montants, dates et heures lus naturellement (Bellaïa et raccourcis Siri) ; voix synchronisée avec le compte sans migration | aucune | Déployé le 21/12 (main 884e7fb, version servie vérifiée) avec la conservation des PDF de factures | GO du 21/12 exécuté |
+| E1 | Cahier GS-CP | Écrans fondatrice / famille / enfant, routes serveur, corrigés réservés aux adultes | 0172 | 0172 appliquée le 21/12 ; 117 fiches, 200 exercices, 200 corrigés en brouillon privé ; PDF non déposés (secret de la clé de service absent du dépôt privé) ; écrans E1 non déployés | GO 0172 du 21/12 exécuté (données) ; dépôt des PDF dès que le secret est enregistré ; code E1 à livrer en lot séparé |
 | O1 | Bellaïa One phase 2 | Accueil intelligent, 4 verbes, 3 modes, recherche universelle (aperçu privé → accueil) | aucune | Testé (aperçu /apercu/one) | Validation de l'aperçu par la fondatrice, puis GO code |
 | S1 | Sécurité restante | Messagerie, droits par permission, fonctions durcies, correctif privé | 0142, 0133, 0138, 0156 | Testé (chaîne complète) | GO par migration |
 | C2 | Commerce V1 : boutique, caisse, fidélité | Boutique numérique, caisse, fidélité | 0148, 0165, 0161 | Testé | GO par migration ; caisse : réponse fiscale attendue |

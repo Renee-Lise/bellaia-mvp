@@ -44,7 +44,7 @@ t('23 chaque page ouverte existe dans l\'application', pages.every(pg => new Reg
 // Décisions : aucune copie du centre des actions
 const auts = R.autorisationsManquantes(R.PROJETS, R.LOTS, [{ cle: 'go_c1', titre: 'GO lot C1', statut: 'a_faire' }]);
 t('24 autorisations dédoublonnées', new Set(auts.map(a => a.texte.toLowerCase())).size === auts.length);
-t('25 autorisation reliée à une action ouverte = « suivie dans le centre »', auts.find(a => a.texte === 'GO 0140 et 0149').suiviCentre === true && auts.find(a => a.texte === 'GO 0172 + code E1').suiviCentre === false);
+t('25 autorisation reliée à une action ouverte = « suivie dans le centre »', auts.find(a => a.texte === 'GO 0140 et 0149').suiviCentre === true && auts.find(a => a.texte === 'Code E1 (écrans) en lot séparé').suiviCentre === false);
 
 // Inventaire généré
 const md = R.inventaireMarkdown('16/12/2026');
