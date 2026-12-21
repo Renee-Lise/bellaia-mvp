@@ -47,7 +47,7 @@ const DOUBLURES = () => {
   await p.waitForFunction(() => document.querySelectorAll('[data-test="voix-reponse"]').length > 0, null, { timeout: 15000 });
   const r1 = await T('voix-reponse').last().innerText();
   t('réponse écrite : retards lus dans les données (moteur interne, sans crédit d\'IA)', r1.length > 10 && !/je n'ai pas compris/i.test(r1));
-  t('réponse vocale : voix féminine française choisie', await p.evaluate(() => window.__parle.length > 0 && window.__parle[0].voix === 'Audrey (Enhanced)'));
+  t('réponse vocale : voix féminine française choisie', await p.evaluate(() => (q => q.length > 0 && q[0].voix === 'Audrey (Enhanced)')(window.__parle.filter(x => String(x.texte || '').trim()))));
   await cap('03_reponse');
   // Mémoire
   const r2 = await dire('Retiens que je préfère les rendez-vous le matin');

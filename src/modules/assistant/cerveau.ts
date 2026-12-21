@@ -15,7 +15,7 @@ import { REGISTRE } from "../../lib/registreFonctionnalites";
 import type { Lecture } from "../../lib/guardian/client";
 export type Etape = "attente" | "ecoute" | "transcription" | "analyse" | "action" | "reponse" | "erreur" | "confirmation";
 export const LIBELLE_ETAPE: Record<Etape, string> = {
-  attente: "En attente", ecoute: "À l'écoute", transcription: "Transcription", analyse: "Analyse", action: "Préparation d'une action",
+  attente: "En attente", ecoute: "À l'écoute", transcription: "Compréhension", analyse: "Réflexion", action: "Préparation d'une action",
   reponse: "Réponse", erreur: "Erreur", confirmation: "Confirmation requise",
 };
 

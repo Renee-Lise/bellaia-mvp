@@ -170,6 +170,9 @@ export type ResultatParole = { statut: StatutVoix | "synthese_absente" | "texte_
 
 export class SyntheseVocale {
   private w: any;
+  /** Dernière erreur de lecture signalée par le navigateur (ex. « not-allowed » sur iPhone si le son n'a pas été débloqué). */
+  derniereErreur: string | null = null;
+  private deverrouillee = false;
   constructor(fenetre?: any) { this.w = fenetre ?? (typeof window !== "undefined" ? window : null); }
   get disponible() { return !!this.w?.speechSynthesis && typeof this.w?.SpeechSynthesisUtterance === "function"; }
   voix(): any[] { try { return this.w?.speechSynthesis?.getVoices?.() || []; } catch { return []; } }
@@ -193,8 +196,16 @@ export class SyntheseVocale {
     const s = this.w.speechSynthesis; s.cancel();
     const u = new this.w.SpeechSynthesisUtterance(texteOral(texte)); u.lang = "fr-FR"; u.voice = res.voix;
     const p = parametresPourTon(id, ton); u.rate = p.rate; u.pitch = p.pitch; u.volume = p.volume;
-    u.onstart = () => surDebut?.(); u.onend = () => surFin?.(); u.onerror = () => surFin?.();
+    this.derniereErreur = null;
+    u.onstart = () => surDebut?.(); u.onend = () => surFin?.();
+    u.onerror = (e: any) => { const c = e?.error || "inconnue"; if (c !== "interrupted" && c !== "canceled") this.derniereErreur = c; surFin?.(); };
     s.speak(u); return { statut: res.statut, voix: res.voix.name, motif: res.motif };
+  }
+  /** iPhone (Safari et application installée) : la synthèse ne parle qu'après un premier énoncé lancé PENDANT un geste.
+   *  À appeler de façon synchrone dans le gestionnaire du toucher (micro, sphère, envoi). Énoncé muet, une seule fois. */
+  deverrouiller() {
+    if (this.deverrouillee || !this.disponible) return;
+    try { const u = new this.w.SpeechSynthesisUtterance(" "); u.volume = 0; u.lang = "fr-FR"; this.w.speechSynthesis.speak(u); this.deverrouillee = true; } catch { /* rien */ }
   }
   /** Interrompt immédiatement Bellaïa. */
   interrompre() { try { this.w?.speechSynthesis?.cancel(); } catch { /* rien */ } }
