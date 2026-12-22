@@ -287,3 +287,19 @@ export function explicationSecours(question: string, cours: string | null | unde
   const best = secs.reduce((a, s) => (score(s) > score(a) ? s : a), secs[0]);
   return `Réponse personnalisée indisponible pour le moment ; voici le passage du cours le plus proche. ${best.titre ? best.titre + ". " : ""}${best.texte}`;
 }
+
+// ── IA du tuteur : désactivée par défaut, activation manuelle, budget existant (ia_limites / ia_consommation / ia_reserver) ──
+export type EtatIA = { autorisee: boolean; raison: string; restant: number | null; budget: number | null; depense: number | null };
+/** Décision côté écran (le serveur bloque aussi strictement via ia_reserver) : sans accord, budget illisible, nul, suspendu ou épuisé → fonctionnement sans IA. */
+export function etatIA(o: { active: boolean; limites: { budget_mensuel_eur?: unknown; suspendu?: unknown } | null | undefined; depenseMois: number | null | undefined }): EtatIA {
+  const budget = o.limites ? Number(o.limites.budget_mensuel_eur) : NaN; const dep = o.depenseMois == null ? NaN : Number(o.depenseMois);
+  const base = { budget: Number.isFinite(budget) ? budget : null, depense: Number.isFinite(dep) ? dep : null };
+  const restant = Number.isFinite(budget) && Number.isFinite(dep) ? Math.max(0, Math.round((budget - dep) * 100) / 100) : null;
+  const non = (raison: string): EtatIA => ({ autorisee: false, raison, restant, ...base });
+  if (!o.active) return non("IA désactivée : explications tirées du cours, sans consommation.");
+  if (!o.limites || !Number.isFinite(budget) || !Number.isFinite(dep)) return non("Budget IA illisible : fonctionnement sans IA par prudence.");
+  if (o.limites.suspendu === true) return non("IA suspendue dans les réglages des coûts IA.");
+  if (budget <= 0) return non("Budget IA à 0 € : fonctionnement sans IA.");
+  if (dep >= budget) return non("Budget IA du mois épuisé : fonctionnement sans IA jusqu'au mois prochain ou relèvement du plafond.");
+  return { autorisee: true, raison: `IA active : ${restant} € restants sur ${budget} € ce mois.`, restant, ...base };
+}

@@ -11,7 +11,9 @@ async function scenario(b, tablesPresentes, v180 = false) {
   await c.addInitScript(() => { window.__dits = []; window.SpeechSynthesisUtterance = function (t) { this.text = t; }; Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: { getVoices: () => [{ name: 'Amélie', lang: 'fr-FR', voiceURI: 'Amélie' }], speak(u) { if (u.text.trim()) window.__dits.push(u.text); setTimeout(() => u.onend && u.onend(), 5); }, cancel() {}, addEventListener() {}, removeEventListener() {} } }); });
   // Reconnaissance vocale simulée : chaque écoute consomme la prochaine phrase de window.__entendre.
   await c.addInitScript(() => { window.__entendre = []; window.SpeechRecognition = window.webkitSpeechRecognition = function () { this.start = () => setTimeout(() => { const t = window.__entendre.shift(); if (t != null && this.onresult) this.onresult({ results: [[{ transcript: t }]] }); this.onend && this.onend(); }, 30); this.abort = () => {}; this.stop = () => {}; }; });
-  const chats = []; let chatEnPanne = false;
+  const chats = []; let chatEnPanne = false; let consoIA = 1.5;
+  await c.route('**/rest/v1/ia_limites*', r => r.fulfill({ json: [{ espace: 'GENERAL', budget_mensuel_eur: 20, appels_jour: 200, suspendu: false }] }));
+  await c.route('**/rest/v1/ia_consommation*', r => r.fulfill({ json: [{ cout_estime_eur: consoIA }] }));
   await c.route('**/api/chat', async r => { chats.push({ corps: r.request().postDataJSON(), auth: r.request().headers()['authorization'] || '' }); return chatEnPanne ? r.fulfill({ status: 429, json: { content: [{ type: 'text', text: '⚠️ Quota atteint' }] } }) : r.fulfill({ json: { content: [{ type: 'text', text: 'Explication personnalisée fictive. Avez-vous compris ?' }] } }); });
   const insertions = [];
   await c.route('**/rest/v1/academy_**', async r => {
@@ -135,10 +137,21 @@ async function scenario(b, tablesPresentes, v180 = false) {
     await p.evaluate(() => { window.__dits = []; }); await T('academy-suivi-ecouter').click(); await p.waitForTimeout(500);
     t('E « Où en suis-je ? » : bilan oral à partir des tentatives enregistrées', await p.evaluate(() => window.__dits.some(d => /Leçons acquises : 0 sur 1/.test(d) && /revoir d'abord/.test(d))));
     await T('academy-tuteur-question-BV-L01').fill('Pourquoi cette étape est-elle importante ?'); await p.evaluate(() => { window.__dits = []; });
+    t('F IA désactivée par défaut, consommation et budget restant affichés', !(await T('academy-ia-activer').isChecked()) && /1\.50 € sur 20\.00 € · restant 18\.50 €/.test(await T('academy-ia-conso').innerText()) && /désactivée/.test(await T('academy-ia-etat').innerText()));
+    const nChat0 = chats.length; await T('academy-tuteur-demander-BV-L01').click(); await p.waitForTimeout(600);
+    t('F IA désactivée : AUCUN appel IA, explication tirée du cours (signalée)', chats.length === nChat0 && await T('academy-tuteur-secours').count() === 1 && /IA désactivée/.test(await T('academy-tuteur-secours').innerText()));
+    await T('academy-ia-activer').check(); await p.waitForTimeout(300);
+    t('F activation manuelle : état « IA active », préférence synchronisée avec le compte', /IA active : 18\.5 € restants/.test(await T('academy-ia-etat').innerText()) && (() => { const sy = insertions.filter(i => i.table === 'academy_preferences'); return sy.length > 0 && sy[sy.length - 1].corps[0].prefs.ia_tuteur === true; })());
+    await p.evaluate(() => { window.__dits = []; });
     await T('academy-tuteur-demander-BV-L01').click(); await p.waitForTimeout(800);
     const ch = chats[chats.length - 1]; const corpsCh = JSON.stringify(ch ? ch.corps : {});
     t('E tuteur : explication personnalisée via la route IA existante (quotas), session envoyée', !!ch && /^Bearer /.test(ch.auth) && /Objectif fictif/.test(corpsCh) && /Pourquoi cette étape/.test(corpsCh) && /jamais la solution d'un exercice/.test(ch.corps.system) && /Explication personnalisée fictive/.test(await T('academy-tuteur-reponse-BV-L01').innerText()));
     t('E tuteur : aucun corrigé d\'exercice envoyé à l\'IA ; réponse dite par Bellaïa', !/Corrigé fictif/.test(corpsCh) && await p.evaluate(() => window.__dits.some(d => /Explication personnalisée fictive/.test(d))));
+    consoIA = 20; const nChat1 = chats.length; await T('academy-tuteur-demander-BV-L01').click(); await p.waitForTimeout(800);
+    t('F budget épuisé : blocage strict, aucun appel IA, fonctionnement sans IA', chats.length === nChat1 && await T('academy-tuteur-secours').count() === 1 && /épuisé/.test(await T('academy-ia-etat').innerText()));
+    consoIA = 1.5; await T('academy-ia-reglages').click(); await p.waitForTimeout(800);
+    t('F réglages existants intégrés (plafond, suspension, historique)', await T('academy-ia-couts').count() === 1);
+    await T('academy-ia-reglages').click();
     chatEnPanne = true; await T('academy-tuteur-demander-BV-L01').click(); await p.waitForTimeout(800);
     t('E tuteur : quota atteint → secours signalé (passage du cours), jamais de réponse inventée', await T('academy-tuteur-secours').count() === 1 && /Intertitre fictif|Second intertitre|Objectif|fictif/.test(await T('academy-tuteur-reponse-BV-L01').innerText()));
     }
