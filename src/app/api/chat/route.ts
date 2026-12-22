@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { permisUtilisateur } from "@/lib/permissions";
-import { limitesIA, reserverIA, solderIA, coutEstime } from "@/lib/iaUsage";
+import { limitesIA, reserverIA, solderIA, coutEstime, majorantJetons } from "@/lib/iaUsage";
 
 // Relais vers l'IA (clé Anthropic côté serveur).
 // Réservé à l'équipe : fondatrice, ou personne ayant reçu la permission
@@ -49,7 +49,7 @@ export async function POST(req: NextRequest) {
   // Quotas et budget IA (table ia_limites, espace GENERAL) + journal des coûts.
   const admin = process.env.SUPABASE_SERVICE_ROLE_KEY ? createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY) : null;
   const lim = admin ? await limitesIA(admin, "GENERAL") : null;
-  const resa = admin && lim ? await reserverIA(admin, "GENERAL", user.id, "chat", coutEstime(lim, 60000 / 3.5, 1024)) : null;
+  const resa = admin && lim ? await reserverIA(admin, "GENERAL", user.id, "chat", coutEstime(lim, majorantJetons(taille), 1024)) : null;
   if (resa && "raison" in resa) return NextResponse.json({ content: [{ type: "text", text: "⚠️ " + resa.raison }] }, { status: 429 });
   const resaId = resa && "id" in resa ? resa.id : null;
 

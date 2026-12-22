@@ -84,7 +84,7 @@ Génère exactement ${n} cartes, toutes différentes les unes des autres.`;
   if (texteTropLong([userPrompt, systemPrompt || ""], 20_000)) {
     return NextResponse.json({ error: "Consigne trop longue (20 000 caractères au maximum)." }, { status: 413 });
   }
-  const g = await ouvrirGardeIA({ route: "bsh/jeux/generer-cartes", userId: user.id, entreeMax: 20000 / 3.5, sortieMax: 4096 });
+  const g = await ouvrirGardeIA({ route: "bsh/jeux/generer-cartes", userId: user.id, entreeMax: 20000 + 1000, sortieMax: 4096 });
   if (!g.ok) return NextResponse.json({ error: g.message }, { status: g.statut });
 
   let anthropicRes: Response;

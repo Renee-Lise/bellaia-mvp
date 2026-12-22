@@ -69,7 +69,7 @@ export async function POST(req: NextRequest) {
 Si une information n'est pas lisible sur la photo, mets null (jamais une valeur inventée). Les quantités d'ingrédients doivent rester des nombres (ex. 0.5 pour une demi-unité), jamais du texte.`;
 
   // Plafond de consommation (quota du jour, budget du mois) réservé AVANT l'appel payant
-  const g = await ouvrirGardeIA({ route: "ia/importer-recette-photo", userId: user.id, entreeMax: 3000, sortieMax: 2048 });
+  const g = await ouvrirGardeIA({ route: "ia/importer-recette-photo", userId: user.id, entreeMax: 6000, sortieMax: 2048 });
   if (!g.ok) return NextResponse.json({ error: g.message }, { status: g.statut });
 
   try {
