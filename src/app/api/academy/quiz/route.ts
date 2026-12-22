@@ -22,6 +22,10 @@ export async function POST(req: NextRequest) {
   const sv = service(); if (!sv) return NextResponse.json({ error: "Correction indisponible sur ce serveur." }, { status: 503, headers: SANS_CACHE });
   const { data: corriges, error: eC } = await sv.from("academy_quiz_reponses").select("quiz_id,reponse,explication").in("quiz_id", questions.map(q => q.id));
   if (eC) return NextResponse.json({ error: "Correction indisponible pour le moment." }, { status: 503, headers: SANS_CACHE });
+  // Révision ciblée (partiel) : seules les questions répondues sont corrigées ; RIEN n'est enregistré (le score officiel ne change qu'avec un quiz complet).
+  const partiel = corps?.partiel === true;
+  if (partiel) { const qs = questions.filter(q => reponses[q.id] !== undefined && reponses[q.id] !== null); if (!qs.length) return NextResponse.json({ error: "Aucune réponse à corriger." }, { status: 422, headers: SANS_CACHE });
+    const rp = corriger(qs, reponses, corriges || []); return NextResponse.json({ score: rp.score, sur: rp.sur, partiel: true, enregistre: false, details: rp.details }, { headers: SANS_CACHE }); }
   const r = corriger(questions, reponses, corriges || []);
   if (!r.complet) return NextResponse.json({ error: "Répondez à toutes les questions avant de soumettre.", complet: false }, { status: 422, headers: SANS_CACHE });
   const le = new Date().toISOString();   // un même instant pour toute la tentative (regroupement)

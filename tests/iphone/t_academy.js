@@ -9,6 +9,10 @@ async function scenario(b, tablesPresentes, v180 = false) {
   await c.addInitScript(([u, tk]) => { if (window.top !== window) return; localStorage.setItem('bellaia_user', JSON.stringify(u)); localStorage.setItem('bellaia_token', tk); localStorage.setItem('bellaia_brief_vu', new Date().toISOString().slice(0, 10)); localStorage.setItem('bellaia_expiry', String(Math.floor(Date.now() / 1000) + 7000)); localStorage.setItem('bellaia-nav', JSON.stringify({ 'f:fondatrice': { v: 'academy', t: Date.now() } })); }, [{ id: F, role: 'fondatrice', prenom: 'Renée-Lise' }, jwt(F)]);
   // Synthèse vocale simulée (simulateur : aucune voix réelle) : on enregistre ce que Bellaïa lirait.
   await c.addInitScript(() => { window.__dits = []; window.SpeechSynthesisUtterance = function (t) { this.text = t; }; Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: { getVoices: () => [{ name: 'Amélie', lang: 'fr-FR', voiceURI: 'Amélie' }], speak(u) { if (u.text.trim()) window.__dits.push(u.text); setTimeout(() => u.onend && u.onend(), 5); }, cancel() {}, addEventListener() {}, removeEventListener() {} } }); });
+  // Reconnaissance vocale simulée : chaque écoute consomme la prochaine phrase de window.__entendre.
+  await c.addInitScript(() => { window.__entendre = []; window.SpeechRecognition = window.webkitSpeechRecognition = function () { this.start = () => setTimeout(() => { const t = window.__entendre.shift(); if (t != null && this.onresult) this.onresult({ results: [[{ transcript: t }]] }); this.onend && this.onend(); }, 30); this.abort = () => {}; this.stop = () => {}; }; });
+  const chats = []; let chatEnPanne = false;
+  await c.route('**/api/chat', async r => { chats.push({ corps: r.request().postDataJSON(), auth: r.request().headers()['authorization'] || '' }); return chatEnPanne ? r.fulfill({ status: 429, json: { content: [{ type: 'text', text: '⚠️ Quota atteint' }] } }) : r.fulfill({ json: { content: [{ type: 'text', text: 'Explication personnalisée fictive. Avez-vous compris ?' }] } }); });
   const insertions = [];
   await c.route('**/rest/v1/academy_**', async r => {
     const u = new URL(r.request().url()); const table = u.pathname.split('/').pop();
@@ -110,6 +114,33 @@ async function scenario(b, tablesPresentes, v180 = false) {
     t('D grille : 15/20, seuil pratique 15/20 atteint (à valider)', /15\/20/.test(await T('academy-grille-bilan').innerText()) && /Seuil atteint/.test(await T('academy-grille-bilan').innerText()));
     const syncs = insertions.filter(i => i.table === 'academy_preferences');
     t('D grille et seuils synchronisés avec le compte', syncs.length > 0 && syncs[syncs.length - 1].corps[0].prefs.grille['bv-final-04'] === 1 && syncs[syncs.length - 1].corps[0].prefs.seuils.quiz.score === 24);
+    // ── Accompagnement interactif : questions orales, révision ciblée, suivi, tuteur ──
+    await p.evaluate(() => { window.__dits = []; window.__entendre = ['la deuxième', 'je dis chocolat']; });
+    if (await T('academy-quiz-retenter-BV-L02').count()) await T('academy-quiz-retenter-BV-L02').click();
+    if (!(await T('academy-oral-BV-L02').count())) await T('academy-quiz-ouvrir-BV-L02').click();
+    await T('academy-oral-BV-L02').click(); await p.waitForTimeout(1500);
+    t('E oral : 1re réponse comprise (« la deuxième » → B), 2e incomprise → Bellaïa demande de répéter', await T('academy-oral').count() === 1 && await p.evaluate(() => window.__dits.some(d => /Question 1\. Question fictive 1/.test(d) && /Réponse B : Choix B/.test(d)) && window.__dits.some(d => /Je n'ai pas compris « je dis chocolat »/.test(d))));
+    const nAvant = envois.length; await T('academy-oral-choix-B').click(); await p.waitForTimeout(1800);
+    const eo = envois[envois.length - 1];
+    t('E oral : correction SERVEUR du quiz complet (enregistré, session envoyée)', envois.length === nAvant + 1 && eo.corps.partiel === false && eo.corps.reponses.q1 === 'B' && eo.corps.reponses.q2 === 'B' && /^Bearer /.test(eo.auth) && /1 sur 2\. Tentative enregistrée/.test(await T('academy-oral-fin').innerText()));
+    t('E oral : résultat et explication dits par Bellaïa (bonne réponse A)', await p.evaluate(() => window.__dits.some(d => /1 sur 2/.test(d)) && window.__dits.some(d => /bonne réponse est A/.test(d))));
+    t('E suivi des acquis : leçon « À revoir » (1/2 sous le seuil 21/27)', await T('academy-suivi-a_revoir').count() === 1 && /Révision ciblée \(1\)/.test(await T('academy-revision-ciblee').innerText()));
+    await T('academy-oral-arreter').click();
+    await p.evaluate(() => { window.__dits = []; window.__entendre = ['A']; }); const nR = envois.length;
+    await T('academy-revision-ciblee').click(); await p.waitForTimeout(2000);
+    const er = envois[envois.length - 1];
+    t('E révision ciblée : seule la question manquée, correction serveur partielle NON comptée', envois.length === nR + 1 && er.corps.partiel === true && Object.keys(er.corps.reponses).join() === 'q2' && /non comptée/.test(await T('academy-oral-fin').innerText()));
+    await T('academy-oral-arreter').click();
+    t('E révision : question réussie retirée de la liste', /Révision ciblée \(0\)/.test(await T('academy-revision-ciblee').innerText()));
+    await p.evaluate(() => { window.__dits = []; }); await T('academy-suivi-ecouter').click(); await p.waitForTimeout(500);
+    t('E « Où en suis-je ? » : bilan oral à partir des tentatives enregistrées', await p.evaluate(() => window.__dits.some(d => /Leçons acquises : 0 sur 1/.test(d) && /revoir d'abord/.test(d))));
+    await T('academy-tuteur-question-BV-L01').fill('Pourquoi cette étape est-elle importante ?'); await p.evaluate(() => { window.__dits = []; });
+    await T('academy-tuteur-demander-BV-L01').click(); await p.waitForTimeout(800);
+    const ch = chats[chats.length - 1]; const corpsCh = JSON.stringify(ch ? ch.corps : {});
+    t('E tuteur : explication personnalisée via la route IA existante (quotas), session envoyée', !!ch && /^Bearer /.test(ch.auth) && /Objectif fictif/.test(corpsCh) && /Pourquoi cette étape/.test(corpsCh) && /jamais la solution d'un exercice/.test(ch.corps.system) && /Explication personnalisée fictive/.test(await T('academy-tuteur-reponse-BV-L01').innerText()));
+    t('E tuteur : aucun corrigé d\'exercice envoyé à l\'IA ; réponse dite par Bellaïa', !/Corrigé fictif/.test(corpsCh) && await p.evaluate(() => window.__dits.some(d => /Explication personnalisée fictive/.test(d))));
+    chatEnPanne = true; await T('academy-tuteur-demander-BV-L01').click(); await p.waitForTimeout(800);
+    t('E tuteur : quota atteint → secours signalé (passage du cours), jamais de réponse inventée', await T('academy-tuteur-secours').count() === 1 && /Intertitre fictif|Second intertitre|Objectif|fictif/.test(await T('academy-tuteur-reponse-BV-L01').innerText()));
     }
   }
   t(`${tablesPresentes ? 'B' : 'A'} aucun débordement horizontal`, await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));

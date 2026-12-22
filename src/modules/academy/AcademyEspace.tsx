@@ -4,8 +4,9 @@
 // Quiz : jamais de réponse côté navigateur (table serveur seul) ; évaluations « brouillon » jusqu'à validation fondatrice.
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { direBellaia, interrompreBellaia, deverrouillerBellaia } from "@/lib/voix/syntheseVocale";
+import { constructeurReconnaissance } from "@/lib/voix/moteurVocal";
 import { sbSelect, sbInsert, jeton } from "../events/eventsAtelierLib";
-import { PROGRAMMES_REFERENCE, progression, planifier, actionDepuisLecon, etatLecon, normaliserPreferences, PREFERENCES_DEFAUT, JOURS, SABBAT, SEUILS_DEFAUT, normaliserSeuils, tentativesParLecon, bilanQuiz, competencesAcquises, livrableValide, reponseExerciceValide, bilanGrille, sectionsCours, scriptLecon, scriptRevision, scriptExercice, type Critere, type EvaluationLue, type PreferencesPlanning, type Seuils, type TentativeLue } from "./regles";
+import { PROGRAMMES_REFERENCE, progression, planifier, actionDepuisLecon, etatLecon, normaliserPreferences, PREFERENCES_DEFAUT, JOURS, SABBAT, SEUILS_DEFAUT, normaliserSeuils, tentativesParLecon, bilanQuiz, competencesAcquises, livrableValide, reponseExerciceValide, bilanGrille, sectionsCours, scriptLecon, scriptRevision, scriptExercice, reponseOrale, questionsARevoir, suiviAcquis, phraseSuivi, contexteTuteur, explicationSecours, type Critere, type EvaluationLue, type PreferencesPlanning, type Seuils, type TentativeLue } from "./regles";
 
 const CLE_PREFS = "bellaia_academy_planning_prefs"; // préférences enregistrées sur CET appareil seulement
 const lirePrefs = (): PreferencesPlanning => { try { return normaliserPreferences(JSON.parse(localStorage.getItem(CLE_PREFS) || "null") || PREFERENCES_DEFAUT); } catch { return normaliserPreferences(PREFERENCES_DEFAUT); } };
@@ -82,6 +83,62 @@ export default function AcademyEspace() {
   const parLecon = useMemo(() => tentativesParLecon(tentatives, quizLecon), [tentatives, quizLecon]);
   const bilan = useMemo(() => bilanQuiz(parLecon, quiz.length, seuils), [parLecon, quiz.length, seuils]);
   const competences = useMemo(() => competencesAcquises(comp, liens, evals), [comp, liens, evals]);
+  // ── Accompagnement interactif : questions orales, révision ciblée, suivi des acquis, tuteur ──
+  type Oral = { titre: string; qs: Quiz[]; i: number; rep: Record<string, string>; partiel: boolean; entendu?: string; fin?: string };
+  const [oral, setOral] = useState<Oral | null>(null); const [ecoute, setEcoute] = useState(false); const reco = useRef<any>(null);
+  const [revues, setRevues] = useState<Record<string, boolean>>({});
+  const [tuteurQ, setTuteurQ] = useState<Record<string, string>>({}); const [tuteurR, setTuteurR] = useState<Record<string, { texte: string; secours: boolean }>>({}); const [tuteurEnvoi, setTuteurEnvoi] = useState<string | null>(null);
+  const ordreLecon = useMemo(() => Object.fromEntries(lecons.map((l, i) => [l.id, i])), [lecons]);
+  const suivi = useMemo(() => suiviAcquis(lecons, quiz, tentatives, seuils), [lecons, quiz, tentatives, seuils]);
+  const aRevoir = useMemo(() => questionsARevoir(quiz, tentatives, ordreLecon).filter(q => !revues[q.id]), [quiz, tentatives, ordreLecon, revues]);
+  const dire = (t: string, ensuite?: () => void) => { jetonLecture.current++; direBellaia(t, { ton: "explication", surFin: ensuite }).then(r => { if (r.statut === "indisponible" || r.statut === "synthese_absente") { setMsg(r.motif); ensuite?.(); } }); };
+  const enonce = (q: Quiz) => `Question ${q.numero}. ${q.question} ` + (Array.isArray(q.choix) ? q.choix.map((c: any) => `Réponse ${c.id} : ${c.text}.`).join(" ") : "");
+  const ecouter = (q: Quiz) => {
+    const R = constructeurReconnaissance(); if (!R) return; // pas de reconnaissance : choix au toucher
+    try { reco.current?.abort?.(); } catch { /* rien */ }
+    const r = new R(); reco.current = r; r.lang = "fr-FR"; r.interimResults = false; r.maxAlternatives = 3;
+    r.onresult = (e: any) => { const alt = Array.from(e.results?.[0] || []).map((a: any) => String(a.transcript || "")); const id = alt.map(a => reponseOrale(a, q.choix as any)).find(Boolean) || null;
+      setOral(o => o ? { ...o, entendu: alt[0] || "" } : o); if (id) choisirOral(id); else dire(`Je n'ai pas compris « ${alt[0] || ""} ». Dites la lettre, par exemple B, ou touchez votre réponse.`); };
+    r.onend = () => setEcoute(false); r.onerror = () => setEcoute(false);
+    try { r.start(); setEcoute(true); } catch { setEcoute(false); }
+  };
+  const poser = (o: Oral) => { const q = o.qs[o.i]; if (!q) return; dire(enonce(q), () => ecouter(q)); };
+  const demarrerOral = (titre: string, qs: Quiz[], partiel: boolean) => { deverrouillerBellaia(); if (!qs.length) { dire(partiel ? "Aucune question à revoir : toutes vos dernières réponses sont justes." : "Aucune question pour cette leçon."); return; } const o = { titre, qs, i: 0, rep: {}, partiel }; setOral(o); poser(o); };
+  const arreterOral = () => { try { reco.current?.abort?.(); } catch { /* rien */ } interrompreBellaia(); setEcoute(false); setOral(null); };
+  const choisirOral = (id: string) => setOral(o => { if (!o) return o; const q = o.qs[o.i]; const n = { ...o, rep: { ...o.rep, [q.id]: id }, i: o.i + 1, entendu: undefined };
+    if (n.i < n.qs.length) setTimeout(() => poser(n), 0); else setTimeout(() => corrigerOral(n), 0); return n; });
+  const corrigerOral = async (o: Oral) => {
+    const parL: Record<string, Record<string, string>> = {}; for (const q of o.qs) (parL[q.lecon_id] = parL[q.lecon_id] || {})[q.id] = o.rep[q.id];
+    let score = 0, sur = 0; const details: any[] = [];
+    try {
+      for (const [lid, rep] of Object.entries(parL)) {
+        const r = await fetch("/api/academy/quiz", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${await jeton()}` }, body: JSON.stringify({ lecon_id: lid, reponses: rep, partiel: o.partiel }) });
+        const j = await r.json().catch(() => ({})); if (!r.ok) { setMsg(j.error || "Correction impossible pour le moment. Rien n'a été enregistré."); setOral(x => x ? { ...x, fin: "Correction impossible pour le moment." } : x); return; }
+        score += j.score; sur += j.sur; details.push(...j.details);
+        if (!o.partiel) { setCorrection(c => ({ ...c, [lid]: j })); setTentatives(t => [...t, ...j.details.map((d: any) => ({ quiz_id: d.quiz_id, correcte: d.correcte, created_at: j.le }))]); }
+      }
+    } catch { setMsg("Réseau indisponible : réponses non envoyées, rien n'a été enregistré."); return; }
+    if (o.partiel) setRevues(v => ({ ...v, ...Object.fromEntries(details.filter(d => d.correcte).map(d => [d.quiz_id, true])) }));
+    const fin = `${score} sur ${sur}.` + (o.partiel ? " Révision non comptée dans le score officiel." : " Tentative enregistrée.");
+    setOral(x => x ? { ...x, fin } : x);
+    const segs = [fin, ...scriptRevision(o.qs, details).slice(details.every(d => d.correcte) ? 1 : 0)];
+    lire(`oral-fin`, segs);
+  };
+  const demanderTuteur = async (l: Lecon) => {
+    const question = (tuteurQ[l.id] || "").trim(); if (question.length < 3) { setMsg("Posez votre question en quelques mots."); return; }
+    deverrouillerBellaia(); setTuteurEnvoi(l.id);
+    const cor = correction[l.id]; const ratees = (cor?.details || []).filter((d: any) => d.correcte === false).map((d: any) => ({ question: quiz.find(q => q.id === d.quiz_id)?.question || "", bonne: d.bonne, explication: d.explication }));
+    const ctx = contexteTuteur({ lecon: l.titre, contenu: contenus[l.id], ratees, question });
+    let texte = "", secours = false;
+    try {
+      const r = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${await jeton()}` }, body: JSON.stringify(ctx) });
+      const j = await r.json().catch(() => ({})); const t = String(j?.content?.[0]?.text || "").trim();
+      if (r.ok && t && !t.startsWith("⚠️")) texte = t; else { secours = true; texte = explicationSecours(question, contenus[l.id]?.cours); }
+    } catch { secours = true; texte = explicationSecours(question, contenus[l.id]?.cours); }
+    setTuteurR(x => ({ ...x, [l.id]: { texte, secours } })); setTuteurEnvoi(null); dire(texte);
+  };
+  const dicterTuteur = (l: Lecon) => { const R = constructeurReconnaissance(); if (!R) { setMsg("Dictée indisponible sur cet appareil : écrivez votre question."); return; } const r = new R(); r.lang = "fr-FR"; r.interimResults = false;
+    r.onresult = (e: any) => setTuteurQ(x => ({ ...x, [l.id]: String(e.results?.[0]?.[0]?.transcript || "") })); try { r.start(); } catch { /* rien */ } };
   const soumettre = async (l: Lecon) => {
     setEnvoi(true);
     try {
@@ -160,6 +217,12 @@ export default function AcademyEspace() {
           {cours === l.id && (() => { const ct = contenus[l.id]; const exs = exercices.filter(e => e.lecon_id === l.id); return <div data-test={`academy-cours-${l.code}`} style={{ marginTop: 10, display: "grid", gap: 10 }}>
             {ct ? <>
               <div>{boutonVoix(`lecon-${l.code}`, "Écouter la leçon avec Bellaïa", scriptLecon(l.titre, ct))}</div>
+              <div data-test={`academy-tuteur-${l.code}`} style={{ border: "1px dashed rgba(201,162,39,.5)", borderRadius: 12, padding: 10, display: "grid", gap: 6 }}>
+                <div style={{ fontWeight: 700 }}>Demander une explication à Bellaïa</div>
+                <textarea data-test={`academy-tuteur-question-${l.code}`} value={tuteurQ[l.id] || ""} onChange={e => setTuteurQ(x => ({ ...x, [l.id]: e.target.value }))} rows={2} placeholder="Ex. : je ne comprends pas la différence entre marge et bénéfice" style={{ width: "100%", borderRadius: 10, padding: 8, fontSize: 16 }} />
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}><button data-test={`academy-tuteur-dicter-${l.code}`} onClick={() => dicterTuteur(l)} style={{ minHeight: 44, borderRadius: 999, padding: "0 14px" }}>Dicter</button><button data-test={`academy-tuteur-demander-${l.code}`} disabled={tuteurEnvoi === l.id} onClick={() => demanderTuteur(l)} style={{ minHeight: 44, borderRadius: 999, padding: "0 14px" }}>{tuteurEnvoi === l.id ? "Bellaïa réfléchit…" : "Expliquer"}</button></div>
+                {tuteurR[l.id] && <div data-test={`academy-tuteur-reponse-${l.code}`} style={{ whiteSpace: "pre-wrap", fontSize: 14 }}>{tuteurR[l.id].secours && <div data-test="academy-tuteur-secours" style={{ fontSize: 12, opacity: .75 }}>Réponse personnalisée indisponible (quota, réseau ou service) : passage du cours le plus proche.</div>}{tuteurR[l.id].texte}</div>}
+              </div>
               {ct.objectif && <div data-test="academy-objectif"><b>Objectif :</b> {ct.objectif}</div>}
               {sectionsCours(ct.cours).map((sx, k) => <div key={k}>{sx.titre && <div style={{ fontWeight: 700, marginBottom: 2 }}>{sx.titre}</div>}<div style={{ fontSize: 14.5, lineHeight: 1.5, whiteSpace: "pre-wrap" }}>{sx.texte}</div></div>)}
               {ct.exemple && <div data-test="academy-exemple" style={{ borderLeft: "3px solid #c9a227", paddingLeft: 10, fontSize: 14 }}><b>Exemple :</b> {ct.exemple}</div>}
@@ -189,11 +252,28 @@ export default function AcademyEspace() {
               {d && <div data-test="academy-explication" style={{ fontSize: 13, opacity: .85 }}>{d.correcte ? "Correct." : "À revoir."} {d.explication}</div>}
             </fieldset>; })}
             {cor ? <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}><b data-test="academy-quiz-score">Résultat : {cor.score}/{cor.sur}</b>{boutonVoix(`revision-${l.code}`, "Réviser à voix haute", scriptRevision(qs, cor.details))}<button data-test={`academy-quiz-retenter-${l.code}`} onClick={() => nouvelleTentative(l)} style={{ minHeight: 44, borderRadius: 999, padding: "0 14px" }}>Nouvelle tentative</button></div>
-              : <button data-test={`academy-quiz-soumettre-${l.code}`} disabled={envoi || qs.some(q => !choix[q.id])} onClick={() => soumettre(l)} style={{ minHeight: 44, borderRadius: 999, padding: "0 14px", justifySelf: "start" }}>{envoi ? "Correction…" : "Soumettre mes réponses"}</button>}
+              : <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}><button data-test={`academy-oral-${l.code}`} onClick={() => demarrerOral(l.titre, qs, false)} disabled={!!oral} style={{ minHeight: 44, borderRadius: 999, padding: "0 14px" }}>Questions orales avec Bellaïa</button><button data-test={`academy-quiz-soumettre-${l.code}`} disabled={envoi || qs.some(q => !choix[q.id])} onClick={() => soumettre(l)} style={{ minHeight: 44, borderRadius: 999, padding: "0 14px", justifySelf: "start" }}>{envoi ? "Correction…" : "Soumettre mes réponses"}</button></div>}
             <div style={{ fontSize: 12, opacity: .7 }}>Les réponses sont corrigées sur le serveur ; chaque tentative est conservée.</div>
           </div>}
         </div>; })}
       </div>)}
+      <div data-test="academy-accompagnement" style={carte}>
+        <div style={{ fontWeight: 700 }}>Accompagnement de Bellaïa</div>
+        <div data-test="academy-suivi" style={{ display: "grid", gap: 4, marginTop: 6, fontSize: 13.5 }}>{suivi.filter(x => x.sur > 0).map(x => <div key={x.lecon_id} data-test={`academy-suivi-${x.etat}`}>{x.etat === "acquise" ? "✓ Acquise" : x.etat === "a_revoir" ? "↻ À revoir" : x.etat === "en_cours" ? "… En cours" : "○ Non commencée"} · {x.titre}{x.sur ? ` (${x.justes}/${x.sur})` : ""}</div>)}</div>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
+          <button data-test="academy-suivi-ecouter" onClick={() => { deverrouillerBellaia(); dire(phraseSuivi(suivi.filter(x => x.sur > 0))); }} style={{ minHeight: 44, borderRadius: 999, padding: "0 14px" }}>Où en suis-je ?</button>
+          <button data-test="academy-revision-ciblee" disabled={!!oral} onClick={() => demarrerOral("Révision ciblée", aRevoir, true)} style={{ minHeight: 44, borderRadius: 999, padding: "0 14px" }}>Révision ciblée ({aRevoir.length})</button>
+        </div>
+        {oral && <div data-test="academy-oral" style={{ marginTop: 10, display: "grid", gap: 6 }}>
+          <div style={{ fontWeight: 600 }}>{oral.titre} · {Math.min(oral.i + 1, oral.qs.length)}/{oral.qs.length}{ecoute ? " · Bellaïa vous écoute…" : ""}</div>
+          {!oral.fin && oral.qs[oral.i] && <><div data-test="academy-oral-question">{oral.qs[oral.i].question}</div>
+            {oral.entendu !== undefined && <div data-test="academy-oral-entendu" style={{ fontSize: 12, opacity: .75 }}>Entendu : « {oral.entendu} »</div>}
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>{(Array.isArray(oral.qs[oral.i].choix) ? oral.qs[oral.i].choix as any[] : []).map((c: any) => <button key={c.id} data-test={`academy-oral-choix-${c.id}`} onClick={() => choisirOral(c.id)} style={{ minHeight: 44, borderRadius: 12, padding: "0 12px" }}>{c.id}. {c.text}</button>)}</div>
+            <button data-test="academy-oral-repeter" onClick={() => poser(oral)} style={{ minHeight: 44, borderRadius: 999, padding: "0 14px", justifySelf: "start" }}>Répéter la question</button></>}
+          {oral.fin && <div data-test="academy-oral-fin" style={{ fontWeight: 600 }}>{oral.fin}</div>}
+          <button data-test="academy-oral-arreter" onClick={arreterOral} style={{ minHeight: 44, borderRadius: 999, padding: "0 14px", justifySelf: "start" }}>{oral.fin ? "Fermer" : "Arrêter"}</button>
+        </div>}
+      </div>
       <h3 style={{ marginTop: 18 }}>Compétences</h3>
       {competences.length ? competences.map(c => <div key={c.id} data-test={`academy-competence-${c.code}`} style={{ ...carte, fontSize: 13.5 }}><b>{c.acquise ? "Acquise" : `${c.acquises}/${c.lecons} leçon(s) validée(s)`}</b> · {c.libelle}</div>) : <div style={carte}>Aucune compétence enregistrée.</div>}
       {criteres !== null && criteres.length > 0 && <><h3 style={{ marginTop: 18 }}>Évaluation pratique (grille du support)</h3>
