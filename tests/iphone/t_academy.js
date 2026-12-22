@@ -29,6 +29,19 @@ async function scenario(b, tablesPresentes) {
     await p.waitForSelector('[data-test="academy-progression"]', { timeout: 15000 }).catch(() => {});
     t('B progression : 1 acquise sur 2 (50 %), validation fondatrice rappelée', /1 leçon\(s\) acquise\(s\) sur 2 \(50 %\)/.test(await T('academy-progression').innerText()));
     t('B planning : seule la leçon non acquise est planifiée', /Leçon fictive 2/.test(await T('academy-planning').innerText()) && !/Leçon fictive 1/.test(await T('academy-planning').innerText()));
+    t('B planning : samedi (sabbat) annoncé libre, aucune séance proposée un samedi', /samedi \(sabbat\) libre/.test(await T('academy-planning-resume').innerText()) && !/\(samedi\)/.test(await T('academy-planning').innerText()));
+    t('B aucun ajout automatique au planning à l\'ouverture', !insertions.some(i => i.table === 'academy_planning'));
+    await T('academy-reglages-ouvrir').click();
+    t('B réglages : le samedi est coché et verrouillé (sabbat)', await T('academy-pref-jour-6').isChecked() && await T('academy-pref-jour-6').isDisabled());
+    await T('academy-obl-jour').selectOption('3'); await T('academy-obl-libelle').fill('Obligation familiale fictive'); await T('academy-obl-minutes').selectOption('1440'); await T('academy-obl-ajouter').click();
+    await T('academy-pref-jour-0').check();
+    const prefs = await p.evaluate(() => JSON.parse(localStorage.getItem('bellaia_academy_planning_prefs') || 'null'));
+    t('B obligation et dimanche libre enregistrés sur l\'appareil (samedi conservé)', prefs && prefs.obligations.length === 1 && prefs.joursLibres.includes(0) && prefs.joursLibres.includes(6));
+    const txt = await T('academy-planning').innerText();
+    t('B planning recalculé : ni mercredi, ni dimanche, ni samedi', !/\((mercredi|dimanche|samedi)\)/.test(txt) && /1 obligation/.test(await T('academy-planning-resume').innerText()));
+    t('B toujours aucun ajout au planning sans accord', !insertions.some(i => i.table === 'academy_planning'));
+    await T('academy-seance-ajouter').first().click(); await p.waitForSelector('[data-test="academy-seance-ajoutee"]', { timeout: 10000 }).catch(() => {});
+    t('B accord explicite : une seule séance ajoutée, après pression', insertions.filter(i => i.table === 'academy_planning').length === 1 && await T('academy-seance-ajoutee').count() === 1);
     await T('academy-action-BV-L01').click(); await p.waitForSelector('[data-test="academy-message"]', { timeout: 10000 }).catch(() => {});
     t('B action professionnelle proposée (statut « proposée »)', insertions.some(i => i.table === 'academy_actions' && i.corps[0].statut === 'proposee' && /Leçon fictive 1/.test(i.corps[0].titre)));
   }

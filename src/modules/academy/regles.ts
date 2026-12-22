@@ -44,17 +44,52 @@ export function progression(lecons: { id: string }[], evaluations: EvaluationLue
   return { total: lecons.length, acquises, pourcentage: lecons.length ? Math.round((acquises / lecons.length) * 100) : 0, etats };
 }
 
-/** Planning : sessions courtes réparties sur les jours disponibles (jours exclus respectés, jamais de surcharge). */
-export function planifier(lecons: { id: string; titre: string; duree_min?: number | null }[], debut: Date, o: { minutesParJour?: number; joursExclus?: string[]; jourOff?: number[] } = {}) {
-  const max = Math.max(10, Math.min(o.minutesParJour ?? 30, 120)); const exclus = new Set(o.joursExclus || []); const off = new Set(o.jourOff ?? [0]);
+/** Préférences de planning de la fondatrice (22/12/2026).
+ *  • SABBAT du samedi : jamais de session le samedi, non désactivable ;
+ *  • jours libres supplémentaires, minutes disponibles par jour de semaine (obligations familiales et professionnelles),
+ *    dates indisponibles (événements ponctuels) ;
+ *  • ces préférences ne servent qu'à PROPOSER : rien n'est ajouté à l'agenda sans un geste explicite d'accord. */
+export const SABBAT = 6; // samedi (getUTCDay)
+export const JOURS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"] as const;
+export type Obligation = { jour: number; minutes: number; libelle: string };
+export type PreferencesPlanning = { minutesParJour: number; joursLibres: number[]; obligations: Obligation[]; datesIndisponibles: string[] };
+export const PREFERENCES_DEFAUT: PreferencesPlanning = { minutesParJour: 30, joursLibres: [SABBAT], obligations: [], datesIndisponibles: [] };
+
+/** Nettoie des préférences lues (appareil) : bornes, doublons, sabbat toujours présent ; jamais d'erreur bloquante. */
+export function normaliserPreferences(p: any): PreferencesPlanning {
+  const o = p && typeof p === "object" ? p : {};
+  const min = Number.isFinite(+o.minutesParJour) ? Math.max(10, Math.min(Math.round(+o.minutesParJour), 120)) : 30;
+  const jours = Array.from(new Set([SABBAT, ...(Array.isArray(o.joursLibres) ? o.joursLibres : []).map((x: any) => +x).filter((x: number) => Number.isInteger(x) && x >= 0 && x <= 6)])).sort();
+  const obligations = (Array.isArray(o.obligations) ? o.obligations : [])
+    .map((x: any) => ({ jour: +x?.jour, minutes: Math.max(0, Math.min(Math.round(+x?.minutes || 0), 1440)), libelle: String(x?.libelle || "").trim().slice(0, 80) }))
+    .filter((x: Obligation) => Number.isInteger(x.jour) && x.jour >= 0 && x.jour <= 6 && x.libelle).slice(0, 30);
+  const dates: string[] = Array.from(new Set<string>((Array.isArray(o.datesIndisponibles) ? o.datesIndisponibles : []).map((x: any) => String(x)).filter((x: string) => /^\d{4}-\d{2}-\d{2}$/.test(x)))).sort().slice(0, 200);
+  return { minutesParJour: min, joursLibres: jours, obligations, datesIndisponibles: dates };
+}
+
+/** Minutes d'étude disponibles un jour de semaine : plafond quotidien moins le temps d'étude retiré par les obligations. */
+export function capaciteJour(p: PreferencesPlanning, jour: number): number {
+  if (jour === SABBAT || p.joursLibres.includes(jour)) return 0;
+  const retire = p.obligations.filter(o => o.jour === jour).reduce((a, o) => a + o.minutes, 0);
+  return Math.max(0, p.minutesParJour - retire);
+}
+
+/** Planning : sessions courtes réparties sur les jours disponibles (sabbat, jours libres, obligations et dates respectés). */
+export function planifier(lecons: { id: string; titre: string; duree_min?: number | null }[], debut: Date, o: Partial<PreferencesPlanning> & { joursExclus?: string[] } = {}) {
+  const p = normaliserPreferences({ ...PREFERENCES_DEFAUT, ...o, datesIndisponibles: [...(o.datesIndisponibles || []), ...(o.joursExclus || [])] });
+  const exclus = new Set(p.datesIndisponibles);
   const res: { lecon_id: string; titre: string; prevu_le: string; duree_min: number }[] = [];
-  let d = new Date(Date.UTC(debut.getUTCFullYear(), debut.getUTCMonth(), debut.getUTCDate())); let reste = max; let garde = 0;
+  if (![0, 1, 2, 3, 4, 5, 6].some(j => capaciteJour(p, j) >= 5)) return res;   // aucun jour disponible : rien proposé
+  let d = new Date(Date.UTC(debut.getUTCFullYear(), debut.getUTCMonth(), debut.getUTCDate()));
   const iso = (x: Date) => x.toISOString().slice(0, 10);
-  const avancer = () => { d = new Date(d.getTime() + 864e5); reste = max; };
+  let reste = exclus.has(iso(d)) ? 0 : capaciteJour(p, d.getUTCDay()); let garde = 0;
+  const avancer = () => { d = new Date(d.getTime() + 864e5); reste = exclus.has(iso(d)) ? 0 : capaciteJour(p, d.getUTCDay()); };
   for (const l of lecons) {
-    let duree = Math.max(5, Math.min(l.duree_min ?? 20, max));
-    while ((exclus.has(iso(d)) || off.has(d.getUTCDay()) || reste < duree) && garde++ < 400) avancer();
-    res.push({ lecon_id: l.id, titre: l.titre, prevu_le: iso(d), duree_min: duree }); reste -= duree;
+    const duree = Math.max(5, Math.min(l.duree_min ?? 20, p.minutesParJour));
+    const besoin = () => Math.min(duree, capaciteJour(p, d.getUTCDay()));   // séance raccourcie si les obligations le demandent
+    while (exclus.has(iso(d)) || besoin() < 5 || reste < besoin()) { if (garde++ > 800) return res; avancer(); }
+    const d2 = besoin();
+    res.push({ lecon_id: l.id, titre: l.titre, prevu_le: iso(d), duree_min: d2 }); reste -= d2;
   }
   return res;
 }
