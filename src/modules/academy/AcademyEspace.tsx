@@ -4,7 +4,7 @@
 // Quiz : jamais de réponse côté navigateur (table serveur seul) ; évaluations « brouillon » jusqu'à validation fondatrice.
 import React, { useEffect, useMemo, useState } from "react";
 import { sbSelect, sbInsert, jeton } from "../events/eventsAtelierLib";
-import { PROGRAMMES_REFERENCE, progression, planifier, actionDepuisLecon, etatLecon, normaliserPreferences, PREFERENCES_DEFAUT, JOURS, SABBAT, SEUILS_DEFAUT, normaliserSeuils, tentativesParLecon, bilanQuiz, competencesAcquises, livrableValide, type EvaluationLue, type PreferencesPlanning, type Seuils, type TentativeLue } from "./regles";
+import { PROGRAMMES_REFERENCE, progression, planifier, actionDepuisLecon, etatLecon, normaliserPreferences, PREFERENCES_DEFAUT, JOURS, SABBAT, SEUILS_DEFAUT, normaliserSeuils, tentativesParLecon, bilanQuiz, competencesAcquises, livrableValide, reponseExerciceValide, bilanGrille, sectionsCours, type Critere, type EvaluationLue, type PreferencesPlanning, type Seuils, type TentativeLue } from "./regles";
 
 const CLE_PREFS = "bellaia_academy_planning_prefs"; // préférences enregistrées sur CET appareil seulement
 const lirePrefs = (): PreferencesPlanning => { try { return normaliserPreferences(JSON.parse(localStorage.getItem(CLE_PREFS) || "null") || PREFERENCES_DEFAUT); } catch { return normaliserPreferences(PREFERENCES_DEFAUT); } };
@@ -15,6 +15,11 @@ const lireSeuils = (): Seuils => { try { return normaliserSeuils(JSON.parse(loca
 type Quiz = { id: string; lecon_id: string; numero: number; question: string; choix: { id: string; text: string }[] | null };
 type Correction = { score: number; sur: number; details: { quiz_id: string; reponse: string; correcte: boolean | null; bonne: string | null; explication: string | null }[] };
 type Livrable = { id: string; titre: string; preuve: string; statut: string; created_at: string };
+type Contenu = { lecon_id: string; objectif: string | null; cours: string | null; exemple: string | null; etapes: string[] | null; livrable_attendu: string | null; version: string | null };
+type Exercice = { id: string; lecon_id: string; numero: number; consigne: string; criteres: any };
+const CLE_GRILLE = "bellaia_academy_grille"; const CLE_EX = "bellaia_academy_ex_"; // brouillons et notes : cet appareil (+ compte pour la grille)
+const lireLocal = (k: string, d: any) => { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } };
+const ecrireLocal = (k: string, v: any) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 const PROGRAMMES_SEPARES: Record<string, string> = { "academy-mini-dsa-bv": "Mini-DSA BV Académie", "academy-digital-school": "Digital School Académie (programme distinct)" };
 type Lecon = { id: string; programme_id: string; code: string; titre: string; ordre: number; duree_min: number | null };
 const LIB_SOURCE = { declare: "Déclaré", support_manquant: "Support manquant", verifie: "Vérifié" } as const;
@@ -33,15 +38,17 @@ export default function AcademyEspace() {
   const [correction, setCorrection] = useState<Record<string, Correction>>({}); const [envoi, setEnvoi] = useState(false);
   const [seuils, setSeuils] = useState<Seuils>(SEUILS_DEFAUT); const [sync, setSync] = useState<"local" | "compte">("local");
   const [livrables, setLivrables] = useState<Livrable[] | null>(null); const [nouveauL, setNouveauL] = useState({ titre: "", preuve: "" });
-  useEffect(() => { setPrefs(lirePrefs()); setSeuils(lireSeuils()); }, []);
+  const [contenus, setContenus] = useState<Record<string, Contenu>>({}); const [exercices, setExercices] = useState<Exercice[]>([]); const [criteres, setCriteres] = useState<Critere[] | null>(null);
+  const [cours, setCours] = useState<string | null>(null); const [repEx, setRepEx] = useState<Record<string, string>>({}); const [corrigeEx, setCorrigeEx] = useState<Record<string, string>>({}); const [notes, setNotes] = useState<Record<string, number>>({});
+  useEffect(() => { setPrefs(lirePrefs()); setSeuils(lireSeuils()); setNotes(lireLocal(CLE_GRILLE, {}) || {}); }, []);
   // Synchronisation sécurisée avec le compte (0180 : academy_preferences, fondatrice seule) ; sinon, cet appareil seulement.
   useEffect(() => { (async () => { try {
     const r = await sbSelect<{ prefs: any }>("academy_preferences", "select=prefs&limit=1"); setSync("compte");
-    if (r[0]?.prefs) { if (r[0].prefs.planning) setPrefs(normaliserPreferences(r[0].prefs.planning)); if (r[0].prefs.seuils) setSeuils(normaliserSeuils(r[0].prefs.seuils)); }
+    if (r[0]?.prefs) { if (r[0].prefs.planning) setPrefs(normaliserPreferences(r[0].prefs.planning)); if (r[0].prefs.seuils) setSeuils(normaliserSeuils(r[0].prefs.seuils)); if (r[0].prefs.grille && typeof r[0].prefs.grille === "object") setNotes(r[0].prefs.grille); }
   } catch { setSync("local"); } try { setLivrables(await sbSelect<Livrable>("academy_livrables", "select=id,titre,preuve,statut,created_at&order=created_at.desc")); } catch { setLivrables(null); } })(); }, []);
-  const enregistrerCompte = async (planning: PreferencesPlanning, s: Seuils) => {
+  const enregistrerCompte = async (planning: PreferencesPlanning, s: Seuils, g: Record<string, number> = notes) => {
     if (sync !== "compte") return;
-    try { await sbInsert("academy_preferences", [{ prefs: { planning, seuils: s }, maj: new Date().toISOString() }], "resolution=merge-duplicates,return=minimal"); }
+    try { await sbInsert("academy_preferences", [{ prefs: { planning, seuils: s, grille: g }, maj: new Date().toISOString() }], "resolution=merge-duplicates,return=minimal"); }
     catch { setMsg("Préférences gardées sur cet appareil : synchronisation avec le compte impossible pour le moment."); }
   };
   const majSeuils = (q: number, pr: number) => { const n = normaliserSeuils({ quiz: { score: q }, pratique: { score: pr } }); setSeuils(n); try { localStorage.setItem(CLE_SEUILS, JSON.stringify(n)); } catch {} enregistrerCompte(prefs, n); };
@@ -52,6 +59,9 @@ export default function AcademyEspace() {
       if (!fin) { setLecons(l); setEvals(e); setEtat("ok"); }
       const [q, t, c, li] = await Promise.all([sbSelect<Quiz>("academy_quiz", "select=id,lecon_id,numero,question,choix&order=numero"), sbSelect<TentativeLue>("academy_tentatives", "select=quiz_id,correcte,created_at&order=created_at"), sbSelect<any>("academy_competences", "select=id,code,libelle&order=code"), sbSelect<any>("academy_lecon_competences", "select=lecon_id,competence_id")]).catch(() => [[], [], [], []] as any);
       if (!fin) { setQuiz(q); setTentatives(t); setComp(c); setLiens(li); }
+      // 0180 : contenus, exercices et grille (lecture fondatrice) ; corrigés jamais lus ici (serveur seul).
+      const [ct, ex, cr] = await Promise.all([sbSelect<Contenu>("academy_lecon_contenus", "select=lecon_id,objectif,cours,exemple,etapes,livrable_attendu,version").catch(() => null), sbSelect<Exercice>("academy_exercices", "select=id,lecon_id,numero,consigne,criteres&order=numero").catch(() => null), sbSelect<Critere>("academy_criteres", "select=code,titre,max_points,preuves,ordre&order=ordre").catch(() => null)]);
+      if (!fin) { if (ct) setContenus(Object.fromEntries(ct.map(x => [x.lecon_id, x]))); if (ex) { setExercices(ex); setRepEx(Object.fromEntries(ex.map(e => [e.id, String(lireLocal(CLE_EX + e.id, "") || "")]))); } setCriteres(cr); }
     } catch (x: any) { if (!fin) setEtat(/does not exist|42P01|404|schema cache/i.test(String(x?.message || x)) ? "absente" : "erreur"); }
   })(); return () => { fin = true; }; }, []);
 
@@ -69,6 +79,25 @@ export default function AcademyEspace() {
       setCorrection(c => ({ ...c, [l.id]: j })); setTentatives(t => [...t, ...j.details.map((d: any) => ({ quiz_id: d.quiz_id, correcte: d.correcte, created_at: j.le }))]);
     } catch { setMsg("Réseau indisponible : tentative non envoyée, rien n'a été enregistré."); } finally { setEnvoi(false); }
   };
+  const soumettreExercice = async (ex: Exercice) => {
+    const err = reponseExerciceValide(repEx[ex.id]); if (err) { setMsg(err); return; }
+    setEnvoi(true);
+    try {
+      const r = await fetch("/api/academy/exercice", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${await jeton()}` }, body: JSON.stringify({ exercice_id: ex.id, reponse: repEx[ex.id] }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) { setMsg(j.error || "Corrigé indisponible pour le moment."); return; }
+      setCorrigeEx(c => ({ ...c, [ex.id]: j.solution }));
+    } catch { setMsg("Réseau indisponible : corrigé non chargé. Votre réponse reste sur cet appareil."); } finally { setEnvoi(false); }
+  };
+  const majRepEx = (id: string, v: string) => { setRepEx(x => ({ ...x, [id]: v })); ecrireLocal(CLE_EX + id, v); };
+  const garderLivrable = async (ex: Exercice, l: Lecon) => {
+    const l2 = { titre: `Exercice ${l.code} : ma réponse`, preuve: String(repEx[ex.id] || "").trim().slice(0, 2000), lecon_id: l.id };
+    const err = livrableValide({ ...l2, statut: "declare" }); if (err) { setMsg(err); return; }
+    try { const r = await sbInsert<Livrable>("academy_livrables", [l2]); setLivrables(x => [...(r || []), ...(x || [])]); setMsg(`Réponse de l'exercice ${l.code} enregistrée comme livrable (statut « déclaré »).`); }
+    catch { setMsg("Livrable non enregistré (droits ou réseau). Rien n'a été créé."); }
+  };
+  const majNote = (code: string, v: string) => { const n = { ...notes }; if (v === "") delete n[code]; else n[code] = +v; setNotes(n); ecrireLocal(CLE_GRILLE, n); enregistrerCompte(prefs, seuils, n); };
+  const grille = useMemo(() => bilanGrille(criteres || [], notes, seuils), [criteres, notes, seuils]);
   const nouvelleTentative = (l: Lecon) => { setCorrection(c => { const n = { ...c }; delete n[l.id]; return n; }); setChoix(ch => { const n = { ...ch }; quiz.filter(q => q.lecon_id === l.id).forEach(q => delete n[q.id]); return n; }); };
   const ajouterLivrable = async () => {
     const err = livrableValide({ ...nouveauL, statut: "declare" }); if (err) { setMsg(err); return; }
@@ -112,8 +141,31 @@ export default function AcademyEspace() {
           <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
             <div style={{ flex: "1 1 200px" }}><b>{l.code}</b> · {l.titre} <span style={{ fontSize: 12, opacity: .75 }}>({LIB_ETAT[etatLecon(l.id, evals)]}){der ? ` · quiz ${der.score}/${der.sur} (${parLecon[l.id].tentatives.length} tentative(s))` : ""}</span></div>
             {qs.length > 0 && <button data-test={`academy-quiz-ouvrir-${l.code}`} onClick={() => setOuvert(o => o === l.id ? null : l.id)} aria-expanded={ouvert === l.id} style={{ minHeight: 44, borderRadius: 999, padding: "0 14px" }}>{ouvert === l.id ? "Fermer le quiz" : `Quiz (${qs.length} questions)`}</button>}
+            {(contenus[l.id] || exercices.some(e => e.lecon_id === l.id)) && <button data-test={`academy-cours-ouvrir-${l.code}`} onClick={() => setCours(o => o === l.id ? null : l.id)} aria-expanded={cours === l.id} style={{ minHeight: 44, borderRadius: 999, padding: "0 14px" }}>{cours === l.id ? "Fermer le cours" : "Cours et exercice"}</button>}
             {etatLecon(l.id, evals) === "acquise" && <button data-test={`academy-action-${l.code}`} onClick={() => proposer(l)} style={{ minHeight: 44, borderRadius: 999, padding: "0 14px" }}>Proposer une action professionnelle</button>}
           </div>
+          {cours === l.id && (() => { const ct = contenus[l.id]; const exs = exercices.filter(e => e.lecon_id === l.id); return <div data-test={`academy-cours-${l.code}`} style={{ marginTop: 10, display: "grid", gap: 10 }}>
+            {ct ? <>
+              {ct.objectif && <div data-test="academy-objectif"><b>Objectif :</b> {ct.objectif}</div>}
+              {sectionsCours(ct.cours).map((sx, k) => <div key={k}>{sx.titre && <div style={{ fontWeight: 700, marginBottom: 2 }}>{sx.titre}</div>}<div style={{ fontSize: 14.5, lineHeight: 1.5, whiteSpace: "pre-wrap" }}>{sx.texte}</div></div>)}
+              {ct.exemple && <div data-test="academy-exemple" style={{ borderLeft: "3px solid #c9a227", paddingLeft: 10, fontSize: 14 }}><b>Exemple :</b> {ct.exemple}</div>}
+              {Array.isArray(ct.etapes) && ct.etapes.length > 0 && <div><b>Étapes</b><ol data-test="academy-etapes" style={{ margin: "4px 0 0", paddingLeft: 22 }}>{ct.etapes.map((e, k) => <li key={k} style={{ marginBottom: 4 }}>{e}</li>)}</ol></div>}
+              {ct.livrable_attendu && <div data-test="academy-livrable-attendu" style={{ fontSize: 13.5 }}><b>Livrable attendu :</b> {ct.livrable_attendu}</div>}
+              <div style={{ fontSize: 12, opacity: .7 }}>Contenu rédigé à partir du support, en attente de votre relecture{ct.version ? ` (version ${ct.version})` : ""}.</div>
+            </> : <div>Contenu de cette leçon non importé (aucun texte inventé).</div>}
+            {exs.map(ex => <div key={ex.id} data-test={`academy-exercice-${l.code}`} style={{ borderTop: "1px solid rgba(201,162,39,.35)", paddingTop: 10 }}>
+              <div style={{ fontWeight: 700 }}>Exercice pratique</div><div style={{ fontSize: 14.5, margin: "4px 0 8px" }}>{ex.consigne}</div>
+              <textarea data-test={`academy-exercice-reponse-${l.code}`} value={repEx[ex.id] || ""} onChange={e => majRepEx(ex.id, e.target.value)} disabled={!!corrigeEx[ex.id]} rows={6} placeholder="Votre réponse (gardée sur cet appareil tant que vous ne l'enregistrez pas comme livrable)" style={{ width: "100%", boxSizing: "border-box", fontSize: 16, borderRadius: 10, padding: 8 }} />
+              {corrigeEx[ex.id] ? <div data-test={`academy-exercice-corrige-${l.code}`} style={{ marginTop: 8, display: "grid", gap: 8 }}>
+                <div style={{ fontSize: 14 }}><b>Corrigé proposé :</b> {corrigeEx[ex.id]}</div>
+                <div style={{ fontSize: 12.5, opacity: .8 }}>Comparez votre réponse au corrigé et au livrable attendu ; la validation de la leçon reste votre décision.</div>
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  {livrables !== null && <button data-test={`academy-exercice-livrable-${l.code}`} onClick={() => garderLivrable(ex, l)} style={{ minHeight: 44, borderRadius: 999, padding: "0 14px" }}>Enregistrer ma réponse comme livrable</button>}
+                  <button data-test={`academy-exercice-reprendre-${l.code}`} onClick={() => setCorrigeEx(c => { const n = { ...c }; delete n[ex.id]; return n; })} style={{ minHeight: 44, borderRadius: 999, padding: "0 14px" }}>Retravailler ma réponse</button>
+                </div></div>
+                : <button data-test={`academy-exercice-soumettre-${l.code}`} disabled={envoi || !!reponseExerciceValide(repEx[ex.id])} onClick={() => soumettreExercice(ex)} style={{ minHeight: 44, borderRadius: 999, padding: "0 14px", marginTop: 8 }}>{envoi ? "Chargement…" : "Voir le corrigé après ma réponse"}</button>}
+            </div>)}
+          </div>; })()}
           {ouvert === l.id && <div data-test={`academy-quiz-${l.code}`} style={{ marginTop: 10, display: "grid", gap: 12 }}>
             {qs.map(q => { const d = cor?.details.find(x => x.quiz_id === q.id); return <fieldset key={q.id} style={{ border: "none", padding: 0, margin: 0 }}>
               <legend style={{ fontWeight: 600, marginBottom: 4 }}>{q.numero}. {q.question}</legend>
@@ -130,8 +182,17 @@ export default function AcademyEspace() {
       </div>)}
       <h3 style={{ marginTop: 18 }}>Compétences</h3>
       {competences.length ? competences.map(c => <div key={c.id} data-test={`academy-competence-${c.code}`} style={{ ...carte, fontSize: 13.5 }}><b>{c.acquise ? "Acquise" : `${c.acquises}/${c.lecons} leçon(s) validée(s)`}</b> · {c.libelle}</div>) : <div style={carte}>Aucune compétence enregistrée.</div>}
+      {criteres !== null && criteres.length > 0 && <><h3 style={{ marginTop: 18 }}>Évaluation pratique (grille du support)</h3>
+      <div data-test="academy-grille" style={carte}>
+        {criteres.map(c => <div key={c.code} style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", padding: "4px 0" }}>
+          <span style={{ flex: "1 1 180px", fontSize: 14 }}><b>{c.titre}</b> ({c.max_points} pts){Array.isArray(c.preuves) && c.preuves.length ? <span style={{ display: "block", fontSize: 12, opacity: .75 }}>Preuves : {c.preuves.join(" · ")}</span> : null}</span>
+          <select data-test={`academy-grille-${c.code}`} value={notes[c.code] ?? ""} onChange={e => majNote(c.code, e.target.value)} style={champ}><option value="">Non noté</option>{Array.from({ length: Number(c.max_points) + 1 }, (_, i) => <option key={i} value={i}>{i}/{c.max_points}</option>)}</select>
+        </div>)}
+        <div data-test="academy-grille-bilan" style={{ marginTop: 6, fontWeight: 600 }}>Auto-évaluation : {grille.total}/{grille.sur} · seuil {seuils.pratique.score}/{seuils.pratique.sur}. {grille.atteint === null ? "Notez chaque critère pour obtenir le bilan." : grille.atteint ? "Seuil atteint (à valider par la fondatrice)." : "Seuil non atteint : complétez vos livrables puis réévaluez."}</div>
+        <div style={{ fontSize: 12, opacity: .7 }}>Auto-évaluation indicative, {sync === "compte" ? "synchronisée avec votre compte" : "gardée sur cet appareil"} ; aucune note n'est attribuée automatiquement.</div>
+      </div></>}
       <h3 style={{ marginTop: 18 }}>Livrables réellement produits</h3>
-      <div data-test="academy-livrables" style={carte}>{livrables === null ? <span data-test="academy-livrables-indispo">Suivi des livrables disponible après l'application de la migration 0180 (en attente de votre GO). Rien n'est simulé.</span> : <>
+      <div data-test="academy-livrables" style={carte}>{livrables === null ? <span data-test="academy-livrables-indispo">Suivi des livrables indisponible pour le moment (table non lisible : droits, réseau ou migration 0180 absente). Rien n'est simulé.</span> : <>
         {livrables.length ? livrables.map(x => <div key={x.id} style={{ fontSize: 13.5, padding: "4px 0" }}>{x.titre} · <span style={{ opacity: .75 }}>{x.statut === "verifie" ? "vérifié" : "déclaré"}</span> · <span style={{ wordBreak: "break-all", opacity: .75 }}>{x.preuve}</span></div>) : <div>Aucun livrable enregistré.</div>}
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 8 }}>
           <input data-test="academy-livrable-titre" placeholder="Titre (ex. fiche mission)" value={nouveauL.titre} onChange={e => setNouveauL({ ...nouveauL, titre: e.target.value })} style={{ ...champ, flex: "1 1 160px" }} />
