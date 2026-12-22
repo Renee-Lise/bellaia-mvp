@@ -154,3 +154,12 @@
 1. Déposer 6de01fc et vérifier la version servie.
 2. Relancer l'essai 0180 v2 (`supabase/tests/0180_essai_bellaia_test.sql`).
 3. Après GO : sauvegarde, application de 0180, puis import privé.
+
+## 22/12 : GO EXPLICITE (A2-ACAD, 0180, import privé)
+- A2-ACAD déployé : main 3d43d23 → 6de01fc, version servie, route quiz présente (POST seul), 0 erreur.
+- 0180 : bellaia-test 12/12 (2 passages, retour arrière, réapplication) ; copie restaurée (sauvegarde 16:28) : application ×2, retour arrière, structure identique, réapplication 1/1 ; sauvegarde AVANT COMPLET (266/266) ; appliquée ; contrôles 15/15 ; sauvegarde APRÈS COMPLET (272/272, auth 26/26).
+- Import privé : 9 contenus, 9 exercices, 9 corrigés (serveur seul), 4 critères = 20 pts ; Mini-DSA seul ; Digital School inchangée (4 leçons, S4 non inventé). Archive : Drive privé, dossier « Bellaïa Academy — imports privés » (empreinte 906ea824…). Rien dans le dépôt.
+- Parcours vérifié en production (session fondatrice, annulé) : contenus, exercices, quiz 27, corrigés illisibles, livrable et préférences écrits.
+- Lot A3-ACAD 72d093f (cours, exercice avec corrigé serveur après réponse, livrable, grille synchronisée) : unitaires 30/30, simulateur 68/68, non-régression OK. NON déployé : GO du code attendu.
+- Répétition : commits temporaires 463518b puis ac5ef09 (ordre complet rétabli).
+- Prochaine action : GO A3-ACAD → push /home/user/lot-acad (72d093f) sur main, vérifier la version ; recette iPhone physique.

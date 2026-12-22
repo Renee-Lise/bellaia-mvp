@@ -14,7 +14,7 @@ Avancement = étapes **prouvées et consécutives** sur 6. Aucun pourcentage. Un
 **Synthèse** : 38 projets ; 0 terminés, 36 en cours, 2 non commencés.
 Étapes atteintes : Développé 36 · Testé 31 · Déployé 22 · Vérifié en production 19 · Validé sur iPhone physique 1 · Prêt à commercialiser 0. Anomalies ouvertes : 38.
 
-**Migrations** (mesurées en production le 22/12/2026) : 30 appliquées depuis 0125, 24 préparées et non appliquées, 1 privée.
+**Migrations** (mesurées en production le 22/12/2026) : 31 appliquées depuis 0125, 23 préparées et non appliquées, 1 privée.
 
 ## En bref
 
@@ -70,7 +70,7 @@ Avancement = étapes **prouvées et consécutives** sur 6. Aucun pourcentage. Un
 | Voice Studio | Bella'Studio Éditions | 3 étapes sur 6 · Déployé | E3 | 0158 | Enregistrement serveur attend 0158 ; Vérification en production non consignée | GO 0158 | Inclure au lot E3 |
 | Print Studio | Bella'Studio Éditions | 4 étapes sur 6 · Vérifié en production | — | — | V3 Luxe non commencée | — | Recette iPhone ; V3 Luxe après le gel |
 | Livres et ebooks (Ti-Colibri, P'tit Lion, coloriage) | Bella'Studio Éditions | 1 étape sur 6 · Développé | — | — | Coloriage : 19 pages après validation du style | — | Validation du style de coloriage |
-| Bellaïa Academy (DSA, Mini-DSA BV, BellaInvest, Maman Femme Cheffe…) | Bella'Studio Éditions | 4 étapes sur 6 · Vérifié en production | — | 0179 | — | Recette iPhone physique ; Quiz Mini-DSA (27) : vague V11 n° 2 ; Support S4 Digital School introuvable ; Seuils 21/27 et 15/20 à valider par la fondatrice | Recette iPhone physique, puis vague V11 n° 2 (quiz, réponses côté serveur seulement) |
+| Bellaïa Academy (DSA, Mini-DSA BV, BellaInvest, Maman Femme Cheffe…) | Bella'Studio Éditions | 4 étapes sur 6 · Vérifié en production | — | 0179, 0180 | — | Recette iPhone physique ; Écran cours et exercice (A3-ACAD) : GO du code attendu ; Support S4 Digital School introuvable ; Seuils 21/27 et 15/20 et contenus rédigés à relire par la fondatrice | GO A3-ACAD, puis recette iPhone physique du parcours complet |
 
 ## V3
 
@@ -92,7 +92,8 @@ Avancement = étapes **prouvées et consécutives** sur 6. Aucun pourcentage. Un
 | E1 | Cahier GS-CP | Écrans fondatrice / famille / enfant, routes serveur, corrigés réservés aux adultes | 0172 | Déployé le 22/12 (main 9cb4a79, version servie vérifiée, 0 erreur) ; 117 fiches privées en brouillon ; PDF non déposés (secret manquant) | GO du 22/12 exécuté ; secret SUPABASE_SERVICE_KEY à enregistrer |
 | A1 | Bellaïa Academy | Formations, leçons, supports privés, quiz (réponses serveur seul), évaluations validées par la fondatrice, compétences, planning, actions professionnelles | 0179 | Déployé le 22/12 : 0179 appliquée (sauvegardes COMPLET 0524 et 1041, contrôles conformes, empreintes inchangées) ; code main 1b689a7 servi, 0 erreur ; espace confidentiel de la fondatrice | Recette iPhone physique ; vagues V11 suivantes (quiz) |
 | ONE-P2 | Bellaïa One phase 2 | Page fondatrice « one » (essai), neuf espaces reliés aux écrans réels ; accueil actuel inchangé | aucune | Déployé le 22/12 : main 3d43d23 servi, 0 erreur ; accueil actuel conservé pendant l'essai | Recette comparative sur iPhone physique |
-| A2-ACAD | Academy vague 2 | Correction des quiz côté serveur avec nouvelle tentative, seuils provisoires 21/27 et 15/20 personnalisables, compétences acquises, livrables, préférences synchronisées avec le compte | 0180 | Données : 27 quiz + 27 corrigés serveur, 3 compétences, 4 leçons Digital School distinctes importés en production ; code sur la branche (unitaires 26/26, simulateur 32/32) ; 0180 préparée (bellaia-test v1 13/13) | GO du code A2-ACAD ; GO 0180 (sauvegarde COMPLET avant) puis import privé des contenus et exercices |
+| A2-ACAD | Academy vague 2 | Correction des quiz côté serveur avec nouvelle tentative, seuils provisoires 21/27 et 15/20 personnalisables, compétences acquises, livrables, préférences synchronisées avec le compte | 0180 | Déployé le 22/12 : main 6de01fc servi, 0 erreur ; 0180 appliquée (bellaia-test 12/12, copie restaurée conforme, contrôles prod 15/15, sauvegardes COMPLET avant et après) ; import privé : 9 contenus, 9 exercices, 9 corrigés serveur, grille 20 pts (archive Drive privé) | Recette iPhone physique |
+| A3-ACAD | Academy : cours, exercice et grille | Cours de chaque leçon, exercice pratique avec corrigé serveur après réponse (/api/academy/exercice), réponse enregistrable comme livrable, grille 20 points synchronisée | aucune | Prêt (lot 72d093f sur main 6de01fc) : unitaires 30/30, simulateur 68/68 (parcours complet), non-régression 23/23, 26/26, 6/6 ; non déployé | GO du code A3-ACAD |
 | O1 | Bellaïa One phase 2 | Accueil intelligent, 4 verbes, 3 modes, recherche universelle (aperçu privé → accueil) | aucune | Testé (aperçu /apercu/one) | Validation de l'aperçu par la fondatrice, puis GO code |
 | S1 | Sécurité restante | Messagerie, droits par permission, fonctions durcies, correctif privé | 0142, 0133, 0138, 0156 | Testé (chaîne complète) | GO par migration |
 | C2 | Commerce V1 : boutique, caisse, fidélité | Boutique numérique, caisse, fidélité | 0148, 0165, 0161 | Testé | GO par migration ; caisse : réponse fiscale attendue |
@@ -130,4 +131,3 @@ Avancement = étapes **prouvées et consécutives** sur 6. Aucun pourcentage. Un
 | 0158 | Voice Studio : sessions et stockage privé | E3 |
 | 0161 | Fidélité (Loyalty) | C2 |
 | 0165 | Caisse | C2 |
-| 0180 | Academy vague 2 (préférences synchronisées, livrables, contenus de leçon, exercices et corrigés serveur, grille pratique) | A2-ACAD |

@@ -47,7 +47,7 @@
 **Mise à jour du 22/12/2026**
 - **Appliquées depuis le 16/12** : 0178 (16/12), puis le 21/12 : 0172, 0140, 0131 et 0139.
 - Chacune a eu une sauvegarde COMPLET avant et après (1348, 1444, 1707, 1917, 2045, 2054).
-- **0180 Academy vague 2 : préparée le 22/12/2026, NON appliquée.** 6 tables ajoutées : préférences synchronisées, livrables, contenus de leçon, exercices, corrigés réservés au serveur, grille pratique. Retour arrière : `rollback/0180_academy_vague2_rollback.sql`.
+- **0180 Academy vague 2 : APPLIQUÉE le 22/12/2026** (GO conditionnel : bellaia-test 12/12, copie restaurée conforme — 2 passages, retour arrière identique, réapplication —, sauvegardes COMPLET avant et après 272/272, contrôles prod 15/15, empreintes profils/rôles/permissions inchangées). Historique : préparée le 22/12/2026. 6 tables ajoutées : préférences synchronisées, livrables, contenus de leçon, exercices, corrigés réservés au serveur, grille pratique. Retour arrière : `rollback/0180_academy_vague2_rollback.sql`.
   - Essai v1 sur bellaia-test (4 tables) : 13/13 conformes.
   - Essai v2 (6 tables, double passage, retour arrière, réapplication) : à relancer, la demande d'approbation Supabase est restée sans réponse.
   - Avant application : sauvegarde COMPLET, répétition sur copie, GO explicite. Ensuite : import privé des 9 contenus, 9 exercices et corrigés, et de la grille 20 points (SQL hors dépôt).
