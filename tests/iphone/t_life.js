@@ -43,7 +43,7 @@ async function contexte(b, etat, page = 'life') {
     await T('life-onglet-routines').click();
     t('A routine : samedi non coché par défaut', !(await T('life-routine-samedi').isChecked()));
     await T('life-routine-titre').fill('Routine fictive'); await T('life-routine-ajouter').click();
-    t('A routine enregistrée lun→ven sans samedi', /lun mar mer jeu ven/.test(await T('life-routines').innerText()) && !/ sam/.test(await T('life-routines').innerText()));
+    const rt = await T('life-routines').innerText(); t('A routine enregistrée lun→ven sans samedi', /Routine fictive · matin · lun mar mer jeu ven(?! sam)/.test(rt));
     await p.reload(); await p.waitForSelector('[data-test="life-appareil"]', { timeout: 60000 }).catch(() => {});
     const stock = await p.evaluate(() => JSON.parse(localStorage.getItem('bellaia_life_v1') || '[]').length);
     t('A données conservées après rechargement (appareil)', stock === 4);
@@ -82,7 +82,7 @@ async function contexte(b, etat, page = 'life') {
   { const { c, p, T } = await contexte(b, { mode: 'absente' }, 'one');
     await p.goto(BASE + '/'); await p.waitForTimeout(8000);
     const html = await p.content();
-    t('D Bellaïa Life proposé dans One', /Bellaïa Life/.test(html));
+    t('D espace Life de One : famille, budget perso, courses, routines, démarches', /Famille, budget perso, courses, routines, démarches/.test(html));
     await c.close(); }
   await b.close(); console.log(`t_life (simulateur iPhone 13) : ${ok}/${n}`); process.exit(ok === n ? 0 : 1);
 })();

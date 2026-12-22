@@ -40,8 +40,8 @@ export const ENTREES: Entree[] = [
     R("compta", 3), R("reductions", 3), R("crm_central", 3), R("stock_central", 3), R("documents", 3), R("library", 3), R("biblio", 3), R("caisse", 3),
   ] },
   { id: "organiser", libelle: "Organiser", accroche: "Agenda, missions, équipe et messages", icone: "organisation", raccourcis: [
-    R("life", 1, "Bellaïa Life", "Famille, budget perso, courses, routines, démarches"), R("calendrier", 1), R("messagerie", 1), R("notifications", 1), R("erp_taches", 1),
-    R("planning", 2), R("erp_projets", 2), R("equipe", 2), R("repertoire", 2),
+    R("life", 1, "Bellaïa Life", "Famille, budget perso, courses, routines, démarches"), R("calendrier", 1), R("messagerie", 1), R("notifications", 1),
+    R("erp_taches", 2), R("planning", 2), R("erp_projets", 2), R("equipe", 2), R("repertoire", 2),
     R("candidatures", 3), R("acces", 3), R("disponibilite", 3, "Disponibilité et maintenance", "Ouverture, fermetures, messages, aperçus"),
   ] },
   { id: "developper", libelle: "Développer", accroche: "Pôles, pilotage, sécurité et automatisations", icone: "etoile", raccourcis: [

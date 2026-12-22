@@ -1,4 +1,4 @@
-# Inventaire de finalisation et de mise en service (22/12/2026)
+# Inventaire de finalisation et de mise en service (23/12/2026)
 
 Généré depuis `src/modules/pilotage/registreFinalisation.ts` (`node scripts/pilotage/generer_inventaire.js`). Ne pas modifier à la main.
 
@@ -11,16 +11,16 @@ Avancement = étapes **prouvées et consécutives** sur 6. Aucun pourcentage. Un
 5. **Validé sur iPhone physique** : Recette de la fondatrice sur son iPhone physique, consignée au registre.
 6. **Prêt à commercialiser** : Parcours client payant confirmé de bout en bout et accord écrit de la fondatrice.
 
-**Synthèse** : 38 projets ; 0 terminés, 36 en cours, 2 non commencés.
-Étapes atteintes : Développé 36 · Testé 31 · Déployé 22 · Vérifié en production 19 · Validé sur iPhone physique 1 · Prêt à commercialiser 0. Anomalies ouvertes : 38.
+**Synthèse** : 39 projets ; 0 terminés, 37 en cours, 2 non commencés.
+Étapes atteintes : Développé 37 · Testé 32 · Déployé 23 · Vérifié en production 19 · Validé sur iPhone physique 1 · Prêt à commercialiser 0. Anomalies ouvertes : 38.
 
-**Migrations** (mesurées en production le 22/12/2026) : 31 appliquées depuis 0125, 23 préparées et non appliquées, 1 privée.
+**Migrations** (mesurées en production le 23/12/2026) : 31 appliquées depuis 0125, 24 préparées et non appliquées, 2 privée.
 
 ## En bref
 
 - **Terminé (6 étapes)** : aucun projet.
 - **En service (vérifié en production)** : Sécurité des comptes et des rôles, Disponibilité et maintenance, Verrou des écritures en base (maintenance), Bibliothèque d'illustrations, Documents, devis, factures, signature, CRM 360°, Identity, notifications, Centre des actions (5 catégories), Brief du jour, brief vocal, raccourcis iOS, Bellaïa Guardian et sauvegardes, Application installée sur l'iPhone, Voix unique de Bellaïa, BSH Edit, L'Odyssée guyanaise V7, Bellaïa Library, Atelier pédagogique, Ti-Code Guyane V3 et Ti-Code Péyi, Print Studio, Bellaïa Academy (DSA, Mini-DSA BV, BellaInvest, Maman Femme Cheffe…), Bellaïa Voice.
-- **Reste à terminer** : 38 projets.
+- **Reste à terminer** : 39 projets.
 - **Prêt à déployer (testé, non déployé)** : Bellaïa One (accueil intelligent), Pilotage → Finalisation et mise en service, Paiements SumUp par entreprise, Caisse, Fidélité, BSH : Secret Agenda, Private Club, hôtes, Offre du jour, Vil'Dor : atelier et stocks, Mo Ti-Péyi : cartes et atelier.
 - **Blocages** : Bibliothèque d'illustrations (Images réalistes (ChatGPT) pas encore livrées) ; Bellaïa One (accueil intelligent) (Phase 2 sur la branche (9 espaces sur les écrans existants, simulateur 88/88) ; Academy à créer ; validation de l'aperçu par la fondatrice) ; Voix unique de Bellaïa (P0 ouvert : recette iPhone 4/8 ; P0-VOIX-2 en production (2d959e0, 22/12) : transcription, contexte, interruption, diagnostic Safari ; recette des 8 critères attendue) ; Paiements SumUp par entreprise (Application SumUp à enregistrer par la fondatrice ; 0149 dépend de 0136 et 0147) ; Caisse (Réponse fiscale (SIE ou comptable) attendue) ; BSH : boutique, panier, commandes, stock (Parcours complet non testé de bout en bout) ; Bella'Odyssée : prestations et réservations (Parcours de réservation non vérifié depuis le 25/11) ; Bella'Food : catalogue, recettes, commandes, allergènes (Parcours de commande non testé de bout en bout) ; Offre du jour (0143 antérieure à 0164 : à réviser avant tout GO) ; Cahier GS-CP (117 fiches) (Images à agrandir à 35–45 mm avant toute publication).
 - **Prochaines livraisons** : P1 Tableau Finalisation et mise en service ; C1 Commerce V1 : réservations, paiements, demandes ; A1 Bellaïa Academy ; ONE-P2 Bellaïa One phase 2.
@@ -71,6 +71,7 @@ Avancement = étapes **prouvées et consécutives** sur 6. Aucun pourcentage. Un
 | Print Studio | Bella'Studio Éditions | 4 étapes sur 6 · Vérifié en production | — | — | V3 Luxe non commencée | — | Recette iPhone ; V3 Luxe après le gel |
 | Livres et ebooks (Ti-Colibri, P'tit Lion, coloriage) | Bella'Studio Éditions | 1 étape sur 6 · Développé | — | — | Coloriage : 19 pages après validation du style | — | Validation du style de coloriage |
 | Bellaïa Academy (DSA, Mini-DSA BV, BellaInvest, Maman Femme Cheffe…) | Bella'Studio Éditions | 4 étapes sur 6 · Vérifié en production | — | 0179, 0180 | — | Recette iPhone physique ; IA du tuteur : désactivée, attend l'accord de la fondatrice sur la consommation ; Support S4 Digital School introuvable ; Seuils 21/27 et 15/20 et contenus rédigés à relire par la fondatrice | Recette iPhone physique (parcours, voix, questions orales) ; Academy opérationnelle, priorité au commerce |
+| Bellaïa Life (vie personnelle et familiale) | Commun | 3 étapes sur 6 · Déployé | L1-LIFE | 0182 | — | Recette iPhone physique ; 0182 à autoriser pour la synchronisation entre appareils (sinon données sur cet appareil seulement) | Autoriser 0182, puis recette iPhone ; ensuite liaison avec l'intelligence centrale (mémoire transversale) |
 
 ## V3
 
@@ -96,6 +97,8 @@ Avancement = étapes **prouvées et consécutives** sur 6. Aucun pourcentage. Un
 | A3-ACAD | Academy : cours, exercice et grille | Cours de chaque leçon, exercice pratique avec corrigé serveur après réponse (/api/academy/exercice), réponse enregistrable comme livrable, grille 20 points synchronisée | aucune | Déployé le 22/12 (main 72d093f, version servie vérifiée, 0 erreur) ; parcours de production contrôlé (transaction annulée) : contenus 9, exercices 9, critères 4, quiz 27, réponses et corrigés illisibles du navigateur, tentative client refusée, tentatives serveur, évaluation, livrable, action, seuils 21/27 et 15/20 synchronisés | Recette iPhone physique |
 | V-ACAD | Bellaïa Voice dans Academy (étape 1) | Lecture de la leçon, de la consigne puis du corrigé de l'exercice, révision à voix haute des seules questions manquées après correction ; service vocal unique direBellaia (identité inchangée, ton « explication »), déblocage iPhone pendant le toucher, arrêt immédiat | aucune | Déployé le 22/12 (main 827aef1, version servie vérifiée, 0 erreur) | Recette iPhone physique (lecture vocale) |
 | I-ACAD | Academy : accompagnement interactif | Questions orales (Bellaïa lit, écoute, comprend lettre / rang / texte, correction serveur enregistrée), révision ciblée des questions manquées (correction serveur partielle, non comptée dans le score officiel), suivi des acquis par leçon (seuils personnalisables) et bilan oral, tuteur : explication personnalisée via /api/chat existante (permission ia.utiliser, quotas 200/jour, budget plafonné 20 €/mois déjà en place), jamais de corrigé envoyé, secours sans IA signalé | aucune | Déployé le 22/12 (main fc10f60 = 3393f7b + IA du tuteur désactivée par défaut, activation manuelle synchronisée, consommation et budget restant, blocage strict au plafond via ia_reserver, réglages existants intégrés) : unitaires 42/42, simulateur 87/87, tsc 0 | Recette iPhone physique ; accord de la fondatrice avant toute activation de l'IA |
+| S-IA | Budget IA : réservations sûres | Code : réservation calculée sur un majorant réel des jetons, refus si plafond introuvable (5ee414a). Base : correctif privé 0181 (détails au Drive privé), appels simultanés et dépassement de plafond testés | 0181 | Code déployé le 22/12 (main 866660a) ; 0181 préparée et testée 28/28 (40 appels simultanés : plafond jamais dépassé), NON appliquée | Autorisation de la fondatrice requise pour appliquer 0181 (sauvegarde COMPLET avant) |
+| L1-LIFE | Bellaïa Life | Ma journée (lue par la voix), famille et rendez-vous, budget personnel séparé du professionnel, courses par rayon, routines (samedi libre), démarches et échéances ; agenda existant | 0182 | Code déployé le 22/12 (main 866660a) : fonctionne sur l'appareil tant que 0182 n'est pas appliquée ; 0182 testée 17/17 en base jetable, NON appliquée | Autorisation de la fondatrice requise pour appliquer 0182 (synchronisation entre appareils) |
 | O1 | Bellaïa One phase 2 | Accueil intelligent, 4 verbes, 3 modes, recherche universelle (aperçu privé → accueil) | aucune | Testé (aperçu /apercu/one) | Validation de l'aperçu par la fondatrice, puis GO code |
 | S1 | Sécurité restante | Messagerie, droits par permission, fonctions durcies, correctif privé | 0142, 0133, 0138, 0156 | Testé (chaîne complète) | GO par migration |
 | C2 | Commerce V1 : boutique, caisse, fidélité | Boutique numérique, caisse, fidélité | 0148, 0165, 0161 | Testé | GO par migration ; caisse : réponse fiscale attendue |
@@ -133,3 +136,5 @@ Avancement = étapes **prouvées et consécutives** sur 6. Aucun pourcentage. Un
 | 0158 | Voice Studio : sessions et stockage privé | E3 |
 | 0161 | Fidélité (Loyalty) | C2 |
 | 0165 | Caisse | C2 |
+| 0181 | Sécurité du budget IA (dossier privé, testé 28/28 en base jetable) | S-IA |
+| 0182 | Bellaïa Life (table privée de la fondatrice : famille, budget perso, courses, routines, démarches) | L1-LIFE |
