@@ -51,6 +51,9 @@ export async function journaliserIA(admin: any, e: { userId: string | null; rout
 // plusieurs analyses lancées en même temps ne peuvent pas dépasser le
 // quota du jour ni le budget du mois. Le coût maximal est réservé AVANT
 // l'appel IA, puis remplacé par le coût calculé sur les jetons réels.
+/** Majorant prudent des jetons d'entrée : au plus un jeton par caractère (+ marge de consignes). Jamais une estimation moyenne. */
+export const majorantJetons = (caracteres: number, marge = 1000): number => Math.ceil(Math.max(0, caracteres)) + marge;
+
 export async function reserverIA(admin: any, espace: string, userId: string | null, route: string, coutMaxEur: number): Promise<{ ok: true; id: string } | { ok: false; raison: string }> {
   const { data, error } = await admin.rpc("ia_reserver", { p_espace: espace, p_user: userId, p_route: route, p_cout_max: coutMaxEur });
   if (!error && data) return { ok: true, id: data };
@@ -58,6 +61,7 @@ export async function reserverIA(admin: any, espace: string, userId: string | nu
   if (m.includes("IA_SUSPENDUE")) return { ok: false, raison: "Traitement IA suspendu par la fondatrice (Coûts IA)." };
   if (m.includes("IA_QUOTA_JOUR")) return { ok: false, raison: "Limite quotidienne d'analyses IA atteinte." };
   if (m.includes("IA_BUDGET")) return { ok: false, raison: "Budget IA du mois atteint : rien n'est dépensé au-delà." };
+  if (m.includes("IA_LIMITES_ABSENTES")) return { ok: false, raison: "Plafond IA introuvable : rien n'est dépensé par prudence." };
   return { ok: false, raison: "Contrôle du budget IA indisponible : analyse non lancée par prudence." };
 }
 export async function solderIA(admin: any, id: string, e: { entree: number; sortie: number; cout: number; modele: string; cible?: string; ok: boolean }) {

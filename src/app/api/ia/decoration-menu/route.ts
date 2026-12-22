@@ -72,7 +72,7 @@ Propose 3 à 5 idées de plats/menu inspirées de cette photo, avec le service a
 "estimation_prix" est un nombre en euros, une estimation indicative (jamais un prix réel de catalogue) — mets null si tu ne peux pas estimer raisonnablement.`;
 
   // Plafond de consommation (quota du jour, budget du mois) réservé AVANT l'appel payant
-  const g = await ouvrirGardeIA({ route: "ia/decoration-menu", userId: user.id, entreeMax: 3000, sortieMax: 2048 });
+  const g = await ouvrirGardeIA({ route: "ia/decoration-menu", userId: user.id, entreeMax: 6000, sortieMax: 2048 });
   if (!g.ok) return NextResponse.json({ error: g.message }, { status: g.statut });
 
   try {

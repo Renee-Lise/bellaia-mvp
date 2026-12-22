@@ -68,7 +68,7 @@ export async function POST(req: NextRequest) {
   }
 
   // 4 bis. Plafond de consommation (quota du jour, budget du mois) réservé AVANT l'appel payant
-  const g = await ouvrirGardeIA({ route: "ia/chat", userId: user.id, entreeMax: 60000 / 3.5, sortieMax: 2048 });
+  const g = await ouvrirGardeIA({ route: "ia/chat", userId: user.id, entreeMax: JSON.stringify(messages).length + String(systemPrompt || "").length + JSON.stringify(contexte ?? "").length + 2000, sortieMax: 2048 });
   if (!g.ok) return NextResponse.json({ error: g.message }, { status: g.statut });
 
   // 5. Appel Anthropic avec le bon modèle et format
