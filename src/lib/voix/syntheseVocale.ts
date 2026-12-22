@@ -218,3 +218,5 @@ export function direBellaia(texte: string, o: { ton?: Ton; surDebut?: () => void
   return s.parler(texte, lireIdentite(o.stockage), o.surDebut, o.surFin, o.ton);
 }
 export function interrompreBellaia() { (instance = instance || new SyntheseVocale()).interrompre(); }
+/** iPhone : à appeler pendant le toucher, avant une lecture lancée par un module (même instance que direBellaia). */
+export function deverrouillerBellaia() { (instance = instance || new SyntheseVocale()).deverrouiller(); }
