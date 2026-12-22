@@ -167,3 +167,29 @@ export function livrableValide(l: Partial<Livrable>): string | null {
   if (titre.length > 200 || preuve.length > 2000) return "Texte trop long.";
   return null;
 }
+
+// ── Vague 2 bis (22/12/2026) : exercice pratique et grille d'évaluation (0180 appliquée) ──
+/** Réponse à un exercice pratique : un vrai essai (20 caractères au moins), sans dépasser 4 000 caractères. */
+export function reponseExerciceValide(t: unknown): string | null {
+  const s = typeof t === "string" ? t.trim() : "";
+  if (s.length < 20) return "Rédigez votre réponse (20 caractères au moins) avant de voir le corrigé.";
+  if (s.length > 4000) return "Réponse trop longue (4 000 caractères au plus).";
+  return null;
+}
+export type Critere = { code: string; titre: string; max_points: number; preuves?: string[] | null; ordre?: number };
+/** Auto-évaluation sur la grille : chaque note est bornée à 0..max ; le bilan n'est connu que si tous les critères sont notés. */
+export function bilanGrille(criteres: Critere[], notes: Record<string, unknown>, seuils: Seuils) {
+  let total = 0, sur = 0, notes_ok = 0;
+  for (const c of criteres) {
+    const max = Math.max(0, Number(c.max_points) || 0); sur += max;
+    const v = notes?.[c.code]; if (v === undefined || v === null || v === "") continue;
+    const n = Math.min(max, Math.max(0, Math.round(Number(v)))); if (!Number.isFinite(n)) continue;
+    total += n; notes_ok++;
+  }
+  const complet = criteres.length > 0 && notes_ok === criteres.length;
+  return { total, sur, complet, atteint: complet ? total >= seuils.pratique.score : null as boolean | null };
+}
+/** Découpe un cours en sections : bloc séparé par une ligne vide, première ligne = intertitre. */
+export function sectionsCours(cours: string | null | undefined): { titre: string; texte: string }[] {
+  return String(cours || "").split(/\n\s*\n/).map(b => b.trim()).filter(Boolean).map(b => { const [t, ...r] = b.split("\n"); return r.length ? { titre: t.trim(), texte: r.join("\n").trim() } : { titre: "", texte: t.trim() }; });
+}

@@ -4,7 +4,7 @@ const BASE = process.env.BASE || 'http://localhost:3160'; const MOCK = 'http://l
 let ok = 0, n = 0; const t = (nom, v) => { n++; if (v) ok++; console.log(v ? '✅' : '❌', nom); };
 const F = '00000000-0000-0000-0000-0000000000f0';
 const jwt = sub => { const b = o => Buffer.from(JSON.stringify(o)).toString('base64url'); return `${b({ alg: 'HS256' })}.${b({ role: 'authenticated', sub, iss: MOCK + '/auth/v1', exp: Math.floor(Date.now() / 1000) + 7200 })}.x`; };
-async function scenario(b, tablesPresentes) {
+async function scenario(b, tablesPresentes, v180 = false) {
   const c = await b.newContext({ ...devices['iPhone 13'] });
   await c.addInitScript(([u, tk]) => { if (window.top !== window) return; localStorage.setItem('bellaia_user', JSON.stringify(u)); localStorage.setItem('bellaia_token', tk); localStorage.setItem('bellaia_brief_vu', new Date().toISOString().slice(0, 10)); localStorage.setItem('bellaia_expiry', String(Math.floor(Date.now() / 1000) + 7000)); localStorage.setItem('bellaia-nav', JSON.stringify({ 'f:fondatrice': { v: 'academy', t: Date.now() } })); }, [{ id: F, role: 'fondatrice', prenom: 'Renée-Lise' }, jwt(F)]);
   const insertions = [];
@@ -13,6 +13,10 @@ async function scenario(b, tablesPresentes) {
     if (!tablesPresentes) return r.fulfill({ status: 404, contentType: 'application/json', body: '{"code":"42P01","message":"relation \\"public.' + table + '\\" does not exist"}' });
     if (r.request().method() === 'POST') { insertions.push({ table, corps: r.request().postDataJSON() }); return r.fulfill({ status: 201, body: '' }); }
     if (table === 'academy_lecons') return r.fulfill({ json: [{ id: 'l1', programme_id: 'academy-mini-dsa-bv', code: 'BV-L01', titre: 'Leçon fictive 1', ordre: 1, duree_min: 20 }, { id: 'l2', programme_id: 'academy-mini-dsa-bv', code: 'BV-L02', titre: 'Leçon fictive 2', ordre: 2, duree_min: 20 }] });
+    if (v180 && (table === 'academy_preferences' || table === 'academy_livrables')) return r.fulfill({ json: [] });   // 0180 appliquée (base vide)
+    if (v180 && table === 'academy_lecon_contenus') return r.fulfill({ json: [{ lecon_id: 'l1', objectif: 'Objectif fictif.', cours: 'Intertitre fictif\nTexte fictif un.\n\nSecond intertitre\nTexte fictif deux.', exemple: 'Exemple fictif.', etapes: ['Étape fictive 1', 'Étape fictive 2'], livrable_attendu: 'Livrable fictif attendu.', version: '3.0' }] });
+    if (v180 && table === 'academy_exercices') return r.fulfill({ json: [{ id: 'e1', lecon_id: 'l1', numero: 1, consigne: 'Consigne fictive de l\'exercice.', criteres: { livrable: 'Livrable fictif attendu.' } }] });
+    if (v180 && table === 'academy_criteres') return r.fulfill({ json: [{ code: 'bv-final-01', titre: 'Socle', max_points: 6, preuves: ['Preuve fictive'], ordre: 1 }, { code: 'bv-final-02', titre: 'Offre', max_points: 6, ordre: 2 }, { code: 'bv-final-03', titre: 'Visibilité', max_points: 6, ordre: 3 }, { code: 'bv-final-04', titre: 'Traçabilité', max_points: 2, ordre: 4 }] });
     if (table === 'academy_preferences' || table === 'academy_livrables') return r.fulfill({ status: 404, contentType: 'application/json', body: '{"code":"42P01","message":"relation does not exist"}' });   // 0180 non appliquée
     if (table === 'academy_quiz') return r.fulfill({ json: [{ id: 'q1', lecon_id: 'l2', numero: 1, question: 'Question fictive 1 ?', choix: [{ id: 'A', text: 'Choix A' }, { id: 'B', text: 'Choix B' }] }, { id: 'q2', lecon_id: 'l2', numero: 2, question: 'Question fictive 2 ?', choix: [{ id: 'A', text: 'Choix A' }, { id: 'B', text: 'Choix B' }] }] });
     if (table === 'academy_competences') return r.fulfill({ json: [{ id: 'c1', code: 'bv-m01', libelle: 'Compétence fictive 1' }] });
@@ -24,6 +28,8 @@ async function scenario(b, tablesPresentes) {
   await c.route('**/api/academy/quiz', async r => { const corps = r.request().postDataJSON(); envois.push({ corps, auth: r.request().headers()['authorization'] || '' });
     const bon = { q1: 'B', q2: 'A' }; const details = Object.entries(corps.reponses).map(([id, v]) => ({ quiz_id: id, reponse: v, correcte: v === bon[id], bonne: bon[id], explication: 'Explication fictive ' + id }));
     return r.fulfill({ json: { score: details.filter(d => d.correcte).length, sur: 2, le: new Date(Date.now() + envois.length * 1000).toISOString(), details } }); });
+  const envoisEx = [];
+  await c.route('**/api/academy/exercice', async r => { const corps = r.request().postDataJSON(); envoisEx.push({ corps, auth: r.request().headers()['authorization'] || '' }); return r.fulfill({ json: { solution: 'Corrigé fictif détaillé.', criteres: null } }); });
   const p = await c.newPage(); const err = []; p.on('pageerror', e => err.push(String(e)));
   const T = s => p.locator(`[data-test="${s}"]`);
   await p.goto(BASE + '/'); await p.waitForSelector('[data-test="academy"]', { timeout: 90000 }).catch(() => {});
@@ -69,11 +75,35 @@ async function scenario(b, tablesPresentes) {
     await T('academy-seuil-quiz').selectOption('24');
     t('C seuil personnalisé (24/27) enregistré, retour à 21/27 proposé', JSON.parse(await p.evaluate(() => localStorage.getItem('bellaia_academy_seuils'))).quiz.score === 24 && await T('academy-seuils-defaut').count() === 1);
     t('C compétence acquise (sa leçon est validée)', /Acquise/.test(await T('academy-competence-bv-m01').innerText()));
+    if (!v180) {
     t('C livrables : indisponibles avant 0180, rien de simulé', await T('academy-livrables-indispo').count() === 1);
     t('C préférences : appareil seulement tant que 0180 n\'est pas appliquée', /cet appareil uniquement/.test(await T('academy-sync').innerText()));
+    t('C sans contenus importés : aucun bouton « Cours et exercice » ni grille', await T('academy-cours-ouvrir-BV-L01').count() === 0 && await T('academy-grille').count() === 0);
+    } else {
+    // Parcours complet après 0180 : apprentissage → exercice → corrigé serveur → livrable → grille → synchronisation compte
+    t('D synchronisation : « Synchronisé avec votre compte »', /Synchronisé avec votre compte/.test(await T('academy-sync').innerText()));
+    t('D livrables disponibles (liste vide réelle, aucune donnée simulée)', await T('academy-livrables-indispo').count() === 0 && /Aucun livrable enregistré/.test(await T('academy-livrables').innerText()));
+    await T('academy-cours-ouvrir-BV-L01').click();
+    const cours = await T('academy-cours-BV-L01').innerText();
+    t('D apprentissage : objectif, 2 sections, exemple, 2 étapes, livrable attendu', /Objectif fictif/.test(cours) && /Intertitre fictif/.test(cours) && /Second intertitre/.test(cours) && /Exemple fictif/.test(cours) && await p.locator('[data-test="academy-etapes"] li').count() === 2 && /Livrable fictif attendu/.test(cours));
+    t('D exercice : corrigé absent avant réponse, bouton désactivé', await T('academy-exercice-corrige-BV-L01').count() === 0 && await T('academy-exercice-soumettre-BV-L01').isDisabled());
+    await T('academy-exercice-reponse-BV-L01').fill('Ma réponse fictive rédigée pour l\'exercice pratique.');
+    t('D brouillon de réponse gardé sur l\'appareil', /réponse fictive/.test(await p.evaluate(() => localStorage.getItem('bellaia_academy_ex_e1') || '')));
+    await T('academy-exercice-soumettre-BV-L01').click(); await p.waitForSelector('[data-test="academy-exercice-corrige-BV-L01"]', { timeout: 10000 }).catch(() => {});
+    t('D corrigé chargé par le serveur après la réponse (session envoyée)', /Corrigé fictif détaillé/.test(await T('academy-exercice-corrige-BV-L01').innerText()) && envoisEx.length === 1 && envoisEx[0].corps.exercice_id === 'e1' && /^Bearer /.test(envoisEx[0].auth));
+    t('D aucun corrigé lu directement par le navigateur', !insertions.some(i => /corriges/.test(i.table)));
+    await T('academy-exercice-livrable-BV-L01').click(); await p.waitForTimeout(500);
+    const liv = insertions.find(i => i.table === 'academy_livrables');
+    t('D réponse enregistrée comme livrable « déclaré », liée à la leçon', !!liv && liv.corps[0].lecon_id === 'l1' && /Exercice BV-L01/.test(liv.corps[0].titre) && !('statut' in liv.corps[0]));
+    t('D grille : 4 critères, bilan inconnu avant notation complète', await p.locator('[data-test^="academy-grille-bv-final-"]').count() === 4 && /Notez chaque critère/.test(await T('academy-grille-bilan').innerText()));
+    await T('academy-grille-bv-final-01').selectOption('5'); await T('academy-grille-bv-final-02').selectOption('5'); await T('academy-grille-bv-final-03').selectOption('4'); await T('academy-grille-bv-final-04').selectOption('1');
+    t('D grille : 15/20, seuil pratique 15/20 atteint (à valider)', /15\/20/.test(await T('academy-grille-bilan').innerText()) && /Seuil atteint/.test(await T('academy-grille-bilan').innerText()));
+    const syncs = insertions.filter(i => i.table === 'academy_preferences');
+    t('D grille et seuils synchronisés avec le compte', syncs.length > 0 && syncs[syncs.length - 1].corps[0].prefs.grille['bv-final-04'] === 1 && syncs[syncs.length - 1].corps[0].prefs.seuils.quiz.score === 24);
+    }
   }
   t(`${tablesPresentes ? 'B' : 'A'} aucun débordement horizontal`, await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
   t(`${tablesPresentes ? 'B' : 'A'} aucune erreur JavaScript`, err.length === 0 || (console.log(err), false));
   await c.close();
 }
-(async () => { const b = await chromium.launch(); await scenario(b, false); await scenario(b, true); await b.close(); console.log(`\nt_academy (simulateur) : ${ok}/${n}`); process.exit(ok === n ? 0 : 1); })();
+(async () => { const b = await chromium.launch(); await scenario(b, false); await scenario(b, true); await scenario(b, true, true); await b.close(); console.log(`\nt_academy (simulateur) : ${ok}/${n}`); process.exit(ok === n ? 0 : 1); })();
