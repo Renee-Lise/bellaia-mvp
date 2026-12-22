@@ -40,7 +40,14 @@ const CORRIGES = { [uid(11)]: [1, 4], [uid(21)]: [2, 2], [uid(31)]: ['caba'] }; 
   await p.waitForSelector('[data-test="gscp"]', { timeout: 30000 }); await p.waitForTimeout(800);
   t('chemin Accueil → Création → Pédagogie GS-CP', await T('gscp').count() === 1);
   t('fondatrice : vue Atelier et aperçu privé (rien de visible pour les autres avant publication)', await T('gscp-vue-atelier').count() === 1 && /Rien n'est visible des autres comptes/.test(await T('gscp-apercu').innerText()));
+  t('fondatrice : ouverture sur la vue Atelier (statuts visibles)', await T('gscp-vue-atelier').getAttribute('aria-selected') === 'true');
   t('3 fiches listées', await p.locator('[data-test^="gscp-fiche-"]').count() === 3);
+  // Vue Famille : seulement les fiches PUBLIÉES (ici 0) ; aperçu des brouillons explicite pour la fondatrice
+  await T('gscp-vue-famille').click(); await p.waitForTimeout(300);
+  t('vue Famille : brouillons non présentés comme publiés (0 fiche, « Aucune fiche publiée »)', await p.locator('[data-test^="gscp-fiche-"]').count() === 0 && await T('gscp-vide').count() === 1);
+  await T('gscp-apercu-brouillons').locator('input').check(); await p.waitForTimeout(300);
+  t('aperçu des brouillons : 3 fiches marquées « aperçu, non visible des familles »', await p.locator('[data-test^="gscp-fiche-"]').count() === 3 && /non visible des familles/.test(await p.locator('[data-test="gscp-fiche-001"]').innerText()));
+  await T('gscp-apercu-brouillons').locator('input').uncheck(); await T('gscp-vue-atelier').click(); await p.waitForTimeout(300);
   t('aucun débordement horizontal sur iPhone', await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
   await p.screenshot({ path: path.join(CAP, 'gscp_atelier.png') });
   await T('gscp-filtre-niveau').selectOption('CP'); await p.waitForTimeout(200);
@@ -62,7 +69,9 @@ const CORRIGES = { [uid(11)]: [1, 4], [uid(21)]: [2, 2], [uid(31)]: ['caba'] }; 
   await p.screenshot({ path: path.join(CAP, 'gscp_fiche.png') });
   // Vue enfant (depuis la liste : toutes les fiches filtrées, une activité à la fois ; depuis une fiche : ses activités)
   await p.getByRole('button', { name: '← Retour à la liste' }).click();
-  await T('gscp-vue-enfant').click(); await p.waitForSelector('[data-test="gscp-enfant"]');
+  await T('gscp-vue-enfant').click(); await p.waitForTimeout(300);
+  t('vue Enfant : aucune fiche en brouillon sans aperçu explicite', await T('gscp-enfant').count() === 0);
+  await T('gscp-apercu-brouillons').locator('input').check(); await p.waitForSelector('[data-test="gscp-enfant"]');
   t('enfant : une activité à la fois, consigne en grand, bouton d\'écoute', await T('gscp-consigne').count() === 1 && await T('gscp-ecouter').count() === 1);
   await T('gscp-case-2').click(); await T('gscp-valider').click(); await p.waitForTimeout(300);
   t('enfant : réponse incomplète → encouragement, sans la solution', /réessaie|Presque/.test(await T('gscp-retour').innerText()) && !/[1-4],\s*[1-4]/.test(await T('gscp-retour').innerText()));

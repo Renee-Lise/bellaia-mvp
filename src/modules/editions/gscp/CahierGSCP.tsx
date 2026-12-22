@@ -34,19 +34,21 @@ export default function CahierGSCP({ vueInitiale }: { vueInitiale?: Vue }) {
   const [favoris, setFavoris] = useState<string[]>([]); const [seulFav, setSeulFav] = useState(false);
   const [ouverte, setOuverte] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
+  // Vues Famille et Enfant : fiches PUBLIÉES seulement ; la fondatrice peut prévisualiser les brouillons, signalés comme tels (22/12).
+  const [apercuBrouillons, setApercuBrouillons] = useState(false);
 
   const charger = async () => {
     const { ok, j } = await api("/api/pedago/gscp");
     if (!ok) { setErreur(j?.error || "Cahier indisponible pour le moment."); setFiches(null); return; }
-    setErreur(null); setFiches(j.fiches || []); setFondatrice(!!j.fondatrice);
+    setErreur(null); setFiches(j.fiches || []); setFondatrice(!!j.fondatrice); if (j.fondatrice && !vueInitiale) setVue(v => v === "famille" ? "atelier" : v); // fondatrice : Atelier (statuts visibles) par défaut
     if (j.fondatrice && !vueInitiale) setVue("atelier");
   };
   useEffect(() => { setFavoris(lireFav()); charger(); }, []);
 
   const liste = useMemo(() => (fiches || []).filter(f =>
-    (!niveau || f.niveau === niveau) && (!domaine || f.domaines.includes(domaine)) && (!statut || f.statut === statut) &&
+    (vue === "atelier" || f.statut === "publie" || apercuBrouillons) && (!niveau || f.niveau === niveau) && (!domaine || f.domaines.includes(domaine)) && (!statut || f.statut === statut) &&
     (!seulFav || favoris.includes(f.id)) &&
-    (!q || (f.titre + " " + f.id + " " + f.domaine_editorial).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").includes(q.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "")))), [fiches, niveau, domaine, statut, q, seulFav, favoris]);
+    (!q || (f.titre + " " + f.id + " " + f.domaine_editorial).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").includes(q.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "")))), [fiches, niveau, domaine, statut, q, seulFav, favoris, vue, apercuBrouillons]);
 
   const basculerFav = (id: string) => { const n = favoris.includes(id) ? favoris.filter(x => x !== id) : [...favoris, id]; setFavoris(n); try { localStorage.setItem(LS_FAV, JSON.stringify(n)); } catch { /* favoris non mémorisés */ } };
   const ouvrirPdf = async (param: string) => {
@@ -79,7 +81,8 @@ export default function CahierGSCP({ vueInitiale }: { vueInitiale?: Vue }) {
     {fondatrice && <div data-test="gscp-apercu" style={{ ...carte, borderColor: C.or, fontSize: 13 }}>Aperçu fondatrice : {fiches?.length ?? 0} fiches importées, {nbPubliees} publiée(s). Rien n'est visible des autres comptes tant que vous ne publiez pas.</div>}
     {erreur && <div data-test="gscp-erreur" role="alert" style={{ ...carte, borderColor: C.rouge }}>{erreur}</div>}
     {msg && <div data-test="gscp-message" role="status" style={{ ...carte, borderColor: C.or }}>{msg}</div>}
-    {fiches && !erreur && fiches.length === 0 && <div data-test="gscp-vide" style={carte}>Aucune fiche publiée pour le moment.</div>}
+    {fondatrice && vue !== "atelier" && <label data-test="gscp-apercu-brouillons" style={{ ...carte, display: "flex", gap: 10, alignItems: "center", fontSize: 13.5 }}><input type="checkbox" checked={apercuBrouillons} onChange={e => setApercuBrouillons(e.target.checked)} style={{ width: 22, height: 22 }} />Prévisualiser les brouillons (invisibles des familles et des enfants)</label>}
+    {fiches && !erreur && (fiches.length === 0 || (vue !== "atelier" && !liste.length && !q && !niveau && !domaine && !seulFav)) && <div data-test="gscp-vide" style={carte}>Aucune fiche publiée pour le moment.</div>}
 
     {fiches && fiches.length > 0 && vue !== "enfant" && !fiche && <>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12 }}>
@@ -97,7 +100,7 @@ export default function CahierGSCP({ vueInitiale }: { vueInitiale?: Vue }) {
       <ul style={{ listStyle: "none", padding: 0, margin: 0 }}>
         {liste.map(f => <li key={f.id} data-test={`gscp-fiche-${f.id}`} style={{ ...carte, display: "flex", alignItems: "center", gap: 10 }}>
           <button aria-label={`Ouvrir la fiche ${f.id}`} onClick={() => setOuverte(f.id)} style={{ flex: 1, minWidth: 0, textAlign: "left", background: "none", border: "none", color: C.texte, padding: 0, minHeight: 44 }}>
-            <div style={{ fontSize: 12, color: C.or }}>{f.id} · {f.niveau}{vue === "atelier" ? ` · ${LIB_STATUT[f.statut]}` : ""}</div>
+            <div style={{ fontSize: 12, color: C.or }}>{f.id} · {f.niveau}{vue === "atelier" || f.statut !== "publie" ? ` · ${LIB_STATUT[f.statut]}${vue !== "atelier" ? " (aperçu, non visible des familles)" : ""}` : ""}</div>
             <div style={{ fontWeight: 600, overflowWrap: "anywhere" }}>{f.titre}</div>
             <div style={{ fontSize: 12, color: C.doux }}>{f.domaines.map(d => LIBELLE_DOMAINE[d as keyof typeof LIBELLE_DOMAINE] || d).join(" · ")}</div>
           </button>
@@ -127,7 +130,7 @@ export default function CahierGSCP({ vueInitiale }: { vueInitiale?: Vue }) {
       </div>}
     </div>}
 
-    {vue === "enfant" && fiches && fiches.length > 0 && <VueEnfant fiches={fiche ? [fiche] : liste.length ? liste : fiches} carte={carte} btn={btn} />}
+    {vue === "enfant" && liste.length > 0 && <VueEnfant fiches={fiche ? [fiche] : liste} carte={carte} btn={btn} />}
   </div>;
 }
 
