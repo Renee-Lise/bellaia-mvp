@@ -7,6 +7,8 @@ const jwt = sub => { const b = o => Buffer.from(JSON.stringify(o)).toString('bas
 async function scenario(b, tablesPresentes, v180 = false) {
   const c = await b.newContext({ ...devices['iPhone 13'] });
   await c.addInitScript(([u, tk]) => { if (window.top !== window) return; localStorage.setItem('bellaia_user', JSON.stringify(u)); localStorage.setItem('bellaia_token', tk); localStorage.setItem('bellaia_brief_vu', new Date().toISOString().slice(0, 10)); localStorage.setItem('bellaia_expiry', String(Math.floor(Date.now() / 1000) + 7000)); localStorage.setItem('bellaia-nav', JSON.stringify({ 'f:fondatrice': { v: 'academy', t: Date.now() } })); }, [{ id: F, role: 'fondatrice', prenom: 'Renée-Lise' }, jwt(F)]);
+  // Synthèse vocale simulée (simulateur : aucune voix réelle) : on enregistre ce que Bellaïa lirait.
+  await c.addInitScript(() => { window.__dits = []; window.SpeechSynthesisUtterance = function (t) { this.text = t; }; Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: { getVoices: () => [{ name: 'Amélie', lang: 'fr-FR', voiceURI: 'Amélie' }], speak(u) { if (u.text.trim()) window.__dits.push(u.text); setTimeout(() => u.onend && u.onend(), 5); }, cancel() {}, addEventListener() {}, removeEventListener() {} } }); });
   const insertions = [];
   await c.route('**/rest/v1/academy_**', async r => {
     const u = new URL(r.request().url()); const table = u.pathname.split('/').pop();
@@ -66,6 +68,9 @@ async function scenario(b, tablesPresentes, v180 = false) {
     await p.waitForSelector('[data-test="academy-quiz-score"]', { timeout: 10000 }).catch(() => {});
     t('C correction serveur : 1/2, explications affichées, session envoyée', /1\/2/.test(await T('academy-quiz-score').innerText()) && await T('academy-explication').count() === 2 && /^Bearer /.test(envois[0]?.auth || ''));
     t('C la tentative n\'est jamais écrite directement par le navigateur', !insertions.some(i => i.table === 'academy_tentatives'));
+    await T('academy-voix-revision-BV-L02').click(); await p.waitForTimeout(1500);
+    const ditsRev = await p.evaluate(() => window.__dits.join(' | '));
+    t('C voix : révision après correction (question manquée, bonne réponse, explication)', /1 question à revoir sur 2/.test(ditsRev) && /bonne réponse est B/.test(ditsRev) && /Explication fictive q1/.test(ditsRev) && !/Question 2/.test(ditsRev));
     await T('academy-quiz-retenter-BV-L02').click();
     t('C nouvelle tentative : réponses remises à zéro, correction masquée', !(await T('academy-choix-BV-L02-1-A').isChecked()) && await T('academy-explication').count() === 0);
     await T('academy-choix-BV-L02-1-B').check(); await T('academy-choix-BV-L02-2-A').check(); await T('academy-quiz-soumettre-BV-L02').click();
@@ -86,6 +91,11 @@ async function scenario(b, tablesPresentes, v180 = false) {
     await T('academy-cours-ouvrir-BV-L01').click();
     const cours = await T('academy-cours-BV-L01').innerText();
     t('D apprentissage : objectif, 2 sections, exemple, 2 étapes, livrable attendu', /Objectif fictif/.test(cours) && /Intertitre fictif/.test(cours) && /Second intertitre/.test(cours) && /Exemple fictif/.test(cours) && await p.locator('[data-test="academy-etapes"] li').count() === 2 && /Livrable fictif attendu/.test(cours));
+    await p.evaluate(() => { window.__dits = []; }); await T('academy-voix-lecon-BV-L01').click(); await p.waitForTimeout(2500);
+    const ditsL = await p.evaluate(() => window.__dits);
+    t('D voix : leçon lue dans l\'ordre (titre, objectif, sections, exemple, étapes, livrable)', ditsL.length === 8 && /Leçon fictive 1/.test(ditsL[0]) && /Objectif fictif/.test(ditsL[1]) && /Livrable fictif attendu/.test(ditsL[7]));
+    await p.evaluate(() => { window.__dits = []; }); await T('academy-voix-exercice-BV-L01').click(); await p.waitForTimeout(800);
+    t('D voix : consigne lue, corrigé jamais lu avant la réponse', await p.evaluate(() => window.__dits.some(d => /Consigne fictive/.test(d)) && !window.__dits.some(d => /Corrigé/.test(d))));
     t('D exercice : corrigé absent avant réponse, bouton désactivé', await T('academy-exercice-corrige-BV-L01').count() === 0 && await T('academy-exercice-soumettre-BV-L01').isDisabled());
     await T('academy-exercice-reponse-BV-L01').fill('Ma réponse fictive rédigée pour l\'exercice pratique.');
     t('D brouillon de réponse gardé sur l\'appareil', /réponse fictive/.test(await p.evaluate(() => localStorage.getItem('bellaia_academy_ex_e1') || '')));

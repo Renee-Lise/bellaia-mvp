@@ -193,3 +193,35 @@ export function bilanGrille(criteres: Critere[], notes: Record<string, unknown>,
 export function sectionsCours(cours: string | null | undefined): { titre: string; texte: string }[] {
   return String(cours || "").split(/\n\s*\n/).map(b => b.trim()).filter(Boolean).map(b => { const [t, ...r] = b.split("\n"); return r.length ? { titre: t.trim(), texte: r.join("\n").trim() } : { titre: "", texte: t.trim() }; });
 }
+
+// ── Bellaïa Voice × Academy, étape 1 (22/12/2026) : lecture, explications et révisions, sans IA ni dépense ──
+// Les textes sont lus par le service vocal UNIQUE (direBellaia) : identité vocale inchangée. Aucune réponse n'est lue avant correction.
+/** Segments d'une leçon dans l'ordre d'apprentissage : objectif, sections du cours, exemple, étapes, livrable. */
+export function scriptLecon(titre: string, c: { objectif?: string | null; cours?: string | null; exemple?: string | null; etapes?: string[] | null; livrable_attendu?: string | null } | null | undefined): string[] {
+  if (!c) return [];
+  const s: string[] = [`Leçon : ${titre}.`];
+  if (c.objectif) s.push(`Objectif : ${c.objectif}`);
+  for (const sx of sectionsCours(c.cours)) s.push(sx.titre ? `${sx.titre}. ${sx.texte}` : sx.texte);
+  if (c.exemple) s.push(`Exemple : ${c.exemple}`);
+  (Array.isArray(c.etapes) ? c.etapes : []).forEach((e, i) => s.push(`Étape ${i + 1} : ${e}`));
+  if (c.livrable_attendu) s.push(`Livrable attendu : ${c.livrable_attendu}`);
+  return s.map(x => x.replace(/\s+/g, " ").trim()).filter(Boolean);
+}
+/** Révision après correction seulement : les questions manquées, la bonne réponse et l'explication ; sinon un encouragement. */
+export function scriptRevision(questions: { id: string; numero: number; question: string; choix?: { id: string; text: string }[] | null }[], details: { quiz_id: string; correcte: boolean | null; bonne: string | null; explication: string | null }[] | null | undefined): string[] {
+  if (!details?.length) return [];
+  const rates = details.filter(d => d.correcte === false);
+  if (!rates.length) return [`Toutes les réponses sont justes : ${details.length} sur ${details.length}. Bravo, vous pouvez passer à l'exercice pratique.`];
+  const s = [`Révision : ${rates.length} question${rates.length > 1 ? "s" : ""} à revoir sur ${details.length}.`];
+  for (const d of rates) {
+    const q = questions.find(x => x.id === d.quiz_id); if (!q) continue;
+    const bonne = (q.choix || []).find(c => c.id === d.bonne);
+    s.push(`Question ${q.numero} : ${q.question} La bonne réponse est ${d.bonne}${bonne ? `, ${bonne.text}` : ""}.${d.explication ? ` ${d.explication}` : ""}`);
+  }
+  s.push("Relisez ces points, puis faites une nouvelle tentative quand vous êtes prête.");
+  return s;
+}
+/** Explication de l'exercice : consigne avant la réponse ; corrigé seulement s'il a été obtenu après la réponse. */
+export function scriptExercice(consigne: string, corrige?: string | null): string[] {
+  return corrige ? [`Corrigé proposé : ${corrige}`, "Comparez avec votre réponse ; la validation reste votre décision."] : [`Exercice pratique : ${consigne}`, "Rédigez votre réponse, puis demandez le corrigé."];
+}

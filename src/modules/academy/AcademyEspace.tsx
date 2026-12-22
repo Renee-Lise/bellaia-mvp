@@ -2,9 +2,10 @@
 // Bellaïa Academy — espace confidentiel de la fondatrice (22/12/2026). Lit les tables de 0179 quand elle est appliquée ; sinon, affiche honnêtement
 // les programmes de référence (métadonnées du pack V11) et un planning PROPOSÉ, rien n'étant enregistré.
 // Quiz : jamais de réponse côté navigateur (table serveur seul) ; évaluations « brouillon » jusqu'à validation fondatrice.
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { direBellaia, interrompreBellaia, deverrouillerBellaia } from "@/lib/voix/syntheseVocale";
 import { sbSelect, sbInsert, jeton } from "../events/eventsAtelierLib";
-import { PROGRAMMES_REFERENCE, progression, planifier, actionDepuisLecon, etatLecon, normaliserPreferences, PREFERENCES_DEFAUT, JOURS, SABBAT, SEUILS_DEFAUT, normaliserSeuils, tentativesParLecon, bilanQuiz, competencesAcquises, livrableValide, reponseExerciceValide, bilanGrille, sectionsCours, type Critere, type EvaluationLue, type PreferencesPlanning, type Seuils, type TentativeLue } from "./regles";
+import { PROGRAMMES_REFERENCE, progression, planifier, actionDepuisLecon, etatLecon, normaliserPreferences, PREFERENCES_DEFAUT, JOURS, SABBAT, SEUILS_DEFAUT, normaliserSeuils, tentativesParLecon, bilanQuiz, competencesAcquises, livrableValide, reponseExerciceValide, bilanGrille, sectionsCours, scriptLecon, scriptRevision, scriptExercice, type Critere, type EvaluationLue, type PreferencesPlanning, type Seuils, type TentativeLue } from "./regles";
 
 const CLE_PREFS = "bellaia_academy_planning_prefs"; // préférences enregistrées sur CET appareil seulement
 const lirePrefs = (): PreferencesPlanning => { try { return normaliserPreferences(JSON.parse(localStorage.getItem(CLE_PREFS) || "null") || PREFERENCES_DEFAUT); } catch { return normaliserPreferences(PREFERENCES_DEFAUT); } };
@@ -39,6 +40,18 @@ export default function AcademyEspace() {
   const [seuils, setSeuils] = useState<Seuils>(SEUILS_DEFAUT); const [sync, setSync] = useState<"local" | "compte">("local");
   const [livrables, setLivrables] = useState<Livrable[] | null>(null); const [nouveauL, setNouveauL] = useState({ titre: "", preuve: "" });
   const [contenus, setContenus] = useState<Record<string, Contenu>>({}); const [exercices, setExercices] = useState<Exercice[]>([]); const [criteres, setCriteres] = useState<Critere[] | null>(null);
+  const [lecture, setLecture] = useState<string | null>(null); const jetonLecture = useRef(0);
+  useEffect(() => () => { jetonLecture.current++; interrompreBellaia(); }, []);
+  // Bellaïa Voice : lecture segment par segment par le service vocal UNIQUE (identité enregistrée, ton « explication »).
+  const lire = (cle: string, segments: string[]) => {
+    deverrouillerBellaia(); const j = ++jetonLecture.current; interrompreBellaia();
+    if (lecture === cle || !segments.length) { setLecture(null); return; }
+    setLecture(cle);
+    const suite = (i: number) => { if (j !== jetonLecture.current) return; if (i >= segments.length) { setLecture(null); return; }
+      direBellaia(segments[i], { ton: "explication", surFin: () => setTimeout(() => suite(i + 1), 250) }).then(r => { if (j === jetonLecture.current && r.statut !== "choisie" && r.statut !== "officielle" && r.statut !== "secours") { setLecture(null); if (r.motif) setMsg(r.motif); } }); };
+    suite(0);
+  };
+  const boutonVoix = (cle: string, libelle: string, segments: string[]) => <button data-test={`academy-voix-${cle}`} onClick={() => lire(cle, segments)} aria-pressed={lecture === cle} style={{ minHeight: 44, borderRadius: 999, padding: "0 14px" }}>{lecture === cle ? "Arrêter la lecture" : libelle}</button>;
   const [cours, setCours] = useState<string | null>(null); const [repEx, setRepEx] = useState<Record<string, string>>({}); const [corrigeEx, setCorrigeEx] = useState<Record<string, string>>({}); const [notes, setNotes] = useState<Record<string, number>>({});
   useEffect(() => { setPrefs(lirePrefs()); setSeuils(lireSeuils()); setNotes(lireLocal(CLE_GRILLE, {}) || {}); }, []);
   // Synchronisation sécurisée avec le compte (0180 : academy_preferences, fondatrice seule) ; sinon, cet appareil seulement.
@@ -146,6 +159,7 @@ export default function AcademyEspace() {
           </div>
           {cours === l.id && (() => { const ct = contenus[l.id]; const exs = exercices.filter(e => e.lecon_id === l.id); return <div data-test={`academy-cours-${l.code}`} style={{ marginTop: 10, display: "grid", gap: 10 }}>
             {ct ? <>
+              <div>{boutonVoix(`lecon-${l.code}`, "Écouter la leçon avec Bellaïa", scriptLecon(l.titre, ct))}</div>
               {ct.objectif && <div data-test="academy-objectif"><b>Objectif :</b> {ct.objectif}</div>}
               {sectionsCours(ct.cours).map((sx, k) => <div key={k}>{sx.titre && <div style={{ fontWeight: 700, marginBottom: 2 }}>{sx.titre}</div>}<div style={{ fontSize: 14.5, lineHeight: 1.5, whiteSpace: "pre-wrap" }}>{sx.texte}</div></div>)}
               {ct.exemple && <div data-test="academy-exemple" style={{ borderLeft: "3px solid #c9a227", paddingLeft: 10, fontSize: 14 }}><b>Exemple :</b> {ct.exemple}</div>}
@@ -154,7 +168,7 @@ export default function AcademyEspace() {
               <div style={{ fontSize: 12, opacity: .7 }}>Contenu rédigé à partir du support, en attente de votre relecture{ct.version ? ` (version ${ct.version})` : ""}.</div>
             </> : <div>Contenu de cette leçon non importé (aucun texte inventé).</div>}
             {exs.map(ex => <div key={ex.id} data-test={`academy-exercice-${l.code}`} style={{ borderTop: "1px solid rgba(201,162,39,.35)", paddingTop: 10 }}>
-              <div style={{ fontWeight: 700 }}>Exercice pratique</div><div style={{ fontSize: 14.5, margin: "4px 0 8px" }}>{ex.consigne}</div>
+              <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}><div style={{ fontWeight: 700, flex: "1 1 auto" }}>Exercice pratique</div>{boutonVoix(`exercice-${l.code}`, corrigeEx[ex.id] ? "Écouter le corrigé" : "Écouter la consigne", scriptExercice(ex.consigne, corrigeEx[ex.id]))}</div><div style={{ fontSize: 14.5, margin: "4px 0 8px" }}>{ex.consigne}</div>
               <textarea data-test={`academy-exercice-reponse-${l.code}`} value={repEx[ex.id] || ""} onChange={e => majRepEx(ex.id, e.target.value)} disabled={!!corrigeEx[ex.id]} rows={6} placeholder="Votre réponse (gardée sur cet appareil tant que vous ne l'enregistrez pas comme livrable)" style={{ width: "100%", boxSizing: "border-box", fontSize: 16, borderRadius: 10, padding: 8 }} />
               {corrigeEx[ex.id] ? <div data-test={`academy-exercice-corrige-${l.code}`} style={{ marginTop: 8, display: "grid", gap: 8 }}>
                 <div style={{ fontSize: 14 }}><b>Corrigé proposé :</b> {corrigeEx[ex.id]}</div>
@@ -174,7 +188,7 @@ export default function AcademyEspace() {
                 <span>{c.id}. {c.text}{d && d.bonne === c.id ? " ✓ bonne réponse" : ""}{d && d.reponse === c.id && !d.correcte ? " ✗ votre réponse" : ""}</span></label>)}
               {d && <div data-test="academy-explication" style={{ fontSize: 13, opacity: .85 }}>{d.correcte ? "Correct." : "À revoir."} {d.explication}</div>}
             </fieldset>; })}
-            {cor ? <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}><b data-test="academy-quiz-score">Résultat : {cor.score}/{cor.sur}</b><button data-test={`academy-quiz-retenter-${l.code}`} onClick={() => nouvelleTentative(l)} style={{ minHeight: 44, borderRadius: 999, padding: "0 14px" }}>Nouvelle tentative</button></div>
+            {cor ? <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}><b data-test="academy-quiz-score">Résultat : {cor.score}/{cor.sur}</b>{boutonVoix(`revision-${l.code}`, "Réviser à voix haute", scriptRevision(qs, cor.details))}<button data-test={`academy-quiz-retenter-${l.code}`} onClick={() => nouvelleTentative(l)} style={{ minHeight: 44, borderRadius: 999, padding: "0 14px" }}>Nouvelle tentative</button></div>
               : <button data-test={`academy-quiz-soumettre-${l.code}`} disabled={envoi || qs.some(q => !choix[q.id])} onClick={() => soumettre(l)} style={{ minHeight: 44, borderRadius: 999, padding: "0 14px", justifySelf: "start" }}>{envoi ? "Correction…" : "Soumettre mes réponses"}</button>}
             <div style={{ fontSize: 12, opacity: .7 }}>Les réponses sont corrigées sur le serveur ; chaque tentative est conservée.</div>
           </div>}
