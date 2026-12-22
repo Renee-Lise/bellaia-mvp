@@ -98,3 +98,72 @@ export function planifier(lecons: { id: string; titre: string; duree_min?: numbe
 export function actionDepuisLecon(lecon: { id: string; titre: string }, pole = "Bella'Studio"): { lecon_id: string; titre: string; pole: string; statut: "proposee" } {
   return { lecon_id: lecon.id, titre: `Appliquer « ${lecon.titre} » à ${pole}`.slice(0, 200), pole, statut: "proposee" };
 }
+
+// ——— Vague 2 (22/12/2026) : correction côté serveur, nouvelles tentatives, seuils personnalisables, compétences, livrables ———
+
+/** Seuils retenus PROVISOIREMENT (conformes au support : final_assessment du pack V11, revue fondatrice requise).
+ *  Personnalisables : seule la note minimale change, le barème (sur) reste celui du support. */
+export type Seuils = { quiz: { score: number; sur: number }; pratique: { score: number; sur: number } };
+export const SEUILS_DEFAUT: Seuils = { quiz: { score: 21, sur: 27 }, pratique: { score: 15, sur: 20 } };
+export function normaliserSeuils(s: any): Seuils {
+  const borne = (v: any, sur: number, def: number) => Number.isFinite(+v) ? Math.max(1, Math.min(Math.round(+v), sur)) : def;
+  return { quiz: { score: borne(s?.quiz?.score, 27, 21), sur: 27 }, pratique: { score: borne(s?.pratique?.score, 20, 15), sur: 20 } };
+}
+
+/** Identifiant de choix : uniquement ceux proposés par la question (A, B, C…). */
+export const idChoix = (v: unknown): string | null => (typeof v === "string" && /^[A-Z]$/.test(v) ? v : null);
+
+/** Correction (exécutée sur le serveur) : renvoie la bonne réponse et l'explication SEULEMENT après soumission. */
+export function corriger(questions: { id: string; choix?: any }[], reponses: Record<string, unknown>, corriges: { quiz_id: string; reponse: unknown; explication?: string | null }[]) {
+  const parId = new Map(corriges.map(c => [c.quiz_id, c]));
+  const details = questions.map(q => {
+    const c = parId.get(q.id); const donnee = idChoix(reponses[q.id]);
+    const ids = Array.isArray(q.choix) ? q.choix.map((x: any) => x?.id) : [];
+    const valide = donnee !== null && ids.includes(donnee);
+    const bonne = c ? idChoix(c.reponse) : null;
+    return { quiz_id: q.id, reponse: valide ? donnee : null, correcte: valide && bonne !== null ? donnee === bonne : (c ? false : null), bonne, explication: c?.explication ?? null };
+  });
+  const complet = details.every(d => d.reponse !== null);
+  return { details, score: details.filter(d => d.correcte === true).length, sur: questions.length, complet };
+}
+
+export type TentativeLue = { quiz_id: string; correcte: boolean | null; created_at: string };
+/** Tentatives regroupées : une soumission = un même instant d'enregistrement (insertion groupée côté serveur).
+ *  Historique conservé (jamais réécrit) ; la DERNIÈRE tentative de chaque leçon compte pour le score global. */
+export function tentativesParLecon(tentatives: TentativeLue[], quizLecon: Record<string, string>) {
+  const m = new Map<string, Map<string, { score: number; sur: number; le: string }>>();
+  for (const t of tentatives) {
+    const lecon = quizLecon[t.quiz_id]; if (!lecon) continue;
+    const parDate = m.get(lecon) || new Map(); const k = t.created_at;
+    const e = parDate.get(k) || { score: 0, sur: 0, le: k }; e.sur++; if (t.correcte === true) e.score++; parDate.set(k, e); m.set(lecon, parDate);
+  }
+  const res: Record<string, { tentatives: { score: number; sur: number; le: string }[]; derniere: { score: number; sur: number; le: string } }> = {};
+  m.forEach((parDate, lecon) => { const l = Array.from(parDate.values()).sort((a, b) => a.le.localeCompare(b.le)); res[lecon] = { tentatives: l, derniere: l[l.length - 1] }; });
+  return res;
+}
+/** Score global du questionnaire (dernière tentative par leçon) comparé au seuil ; « null » tant que tout n'a pas été tenté. */
+export function bilanQuiz(parLecon: ReturnType<typeof tentativesParLecon>, nbQuestions: number, seuils: Seuils) {
+  const score = Object.values(parLecon).reduce((a, x) => a + x.derniere.score, 0);
+  const faites = Object.values(parLecon).reduce((a, x) => a + x.derniere.sur, 0);
+  return { score, sur: nbQuestions, faites, atteint: faites >= nbQuestions && nbQuestions > 0 ? score >= seuils.quiz.score * nbQuestions / seuils.quiz.sur - 1e-9 : null };
+}
+
+/** Compétence ACQUISE seulement si toutes ses leçons liées sont acquises (évaluation validée par la fondatrice). */
+export function competencesAcquises(competences: { id: string; code: string; libelle: string }[], liens: { lecon_id: string; competence_id: string }[], evaluations: EvaluationLue[]) {
+  return competences.map(c => {
+    const lecons = liens.filter(l => l.competence_id === c.id).map(l => l.lecon_id);
+    const acquises = lecons.filter(id => etatLecon(id, evaluations) === "acquise").length;
+    return { ...c, lecons: lecons.length, acquises, acquise: lecons.length > 0 && acquises === lecons.length };
+  });
+}
+
+/** Livrable réellement produit : titre et preuve (lien https ou description) obligatoires ; « déclaré » jusqu'à vérification. */
+export type Livrable = { titre: string; preuve: string; lecon_id?: string | null; statut: "declare" | "verifie" };
+export function livrableValide(l: Partial<Livrable>): string | null {
+  const titre = String(l.titre || "").trim(), preuve = String(l.preuve || "").trim();
+  if (titre.length < 3) return "Titre trop court.";
+  if (preuve.length < 3) return "Indiquez une preuve (lien ou description du fichier réellement produit).";
+  if (/^https?:\/\//i.test(preuve) && !/^https:\/\//i.test(preuve)) return "Lien non sécurisé (https requis).";
+  if (titre.length > 200 || preuve.length > 2000) return "Texte trop long.";
+  return null;
+}
