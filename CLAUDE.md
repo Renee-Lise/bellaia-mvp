@@ -51,8 +51,8 @@ Ce fichier est la **source unique des règles de travail**. Les détails restent
   - `lib/actionsRequises.ts` : compteur, vues et badge hors ligne.
   - `lib/voix/` : voix unique (O2), lecture naturelle et synchronisation avec le compte (O3, en production 884e7fb) ;
   - `editions/gscp/` : cahier GS-CP, 0172 et écrans E1 en production (fiches en brouillon privé) ;
-  - `academy/` : Bellaïa Academy, espace confidentiel de la fondatrice, 0179 et code en production (1b689a7) ; planning : sabbat du samedi verrouillé, aucun ajout sans accord ;
-  - `one/` : Bellaïa One phase 2, lot ONE-P2 prêt et non déployé.
+  - `academy/` : Bellaïa Academy, espace confidentiel de la fondatrice, 0179 en production ; vague 2 (quiz corrigés côté serveur `/api/academy/quiz`, nouvelle tentative, seuils 21/27 et 15/20 personnalisables, compétences, livrables) : lot A2-ACAD 6de01fc prêt ; 0180 préparée, non appliquée ; sources de cours jamais dans le dépôt ; planning : sabbat du samedi verrouillé, aucun ajout sans accord ;
+  - `one/` : Bellaïa One phase 2, en production (3d43d23), accueil actuel conservé pendant l'essai.
 - Pages d'aperçu `/apercu/*`, réservées à la fondatrice et désactivées en production.
 - Règle réseau : une erreur réseau n'est **jamais** « 0 ». Afficher les dernières données connues, datées.
 

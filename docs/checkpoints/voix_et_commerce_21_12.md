@@ -125,3 +125,32 @@
 6. **Espace confidentiel**
    - Formations, évaluations, planning, actions et tentatives réservés à la fondatrice : règles d'accès en base, page dans l'espace fondatrice seulement.
 - **Prochaine action** : GO du lot ONE-P2 ; recette iPhone Academy ; vague V11 n° 2 (27 quiz, réponses côté serveur). P0-VOIX reste ouvert (4/8).
+
+## 22/12 : GO EXPLICITE (One P2, Academy vague 2)
+
+**Fait**
+- **One P2 déployé.** main 3d43d23 servi, 0 erreur d'exécution. L'accueil actuel est conservé pendant l'essai.
+- **Academy vague 2, données en production** (import idempotent, sans doublon) :
+  - 27 questions du Mini-DSA BV, avec choix seulement ; 27 corrigés lisibles par le serveur seul ;
+  - 3 compétences (modules) et 9 liens leçon → compétence ;
+  - Digital School : 4 leçons S1 à S4, distinctes du Mini-DSA ; S4 bloquée faute de support ; aucun quiz inventé.
+- **Seuils.** 21/27 et 15/20 correspondent aux supports. La grille pratique compte 6 + 6 + 6 + 2 = 20 points ; la revue de la fondatrice est requise.
+- **Code, lot A2-ACAD 6de01fc** (à partir de main, sans migration) :
+  - route `/api/academy/quiz` : correction côté serveur, chaque tentative est ajoutée sans jamais être réécrite ;
+  - interface : nouvelle tentative, seuils personnalisables, compétences acquises ;
+  - livrables et synchronisation des préférences : actifs après 0180, sinon un message honnête s'affiche.
+- **0180 préparée.** Retour arrière écrit, essai v1 13/13. L'import privé est prêt hors dépôt.
+
+**Tests**
+- tsc 0 ; unitaires Academy 26/26 ; pilotage 35/35.
+- Simulateur : Academy 32/32, signature 23/23, GS-CP 26/26, One 6/6 et 88/88.
+
+**Blocages**
+- Dépôt du lot A2-ACAD sur main : en attente d'approbation.
+- Essai 0180 v2 : la demande d'approbation Supabase est restée sans réponse.
+- 0180 : GO explicite requis, après une sauvegarde COMPLET.
+
+**Prochaine action**
+1. Déposer 6de01fc et vérifier la version servie.
+2. Relancer l'essai 0180 v2 (`supabase/tests/0180_essai_bellaia_test.sql`).
+3. Après GO : sauvegarde, application de 0180, puis import privé.

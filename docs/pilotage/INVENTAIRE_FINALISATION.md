@@ -14,7 +14,7 @@ Avancement = étapes **prouvées et consécutives** sur 6. Aucun pourcentage. Un
 **Synthèse** : 38 projets ; 0 terminés, 36 en cours, 2 non commencés.
 Étapes atteintes : Développé 36 · Testé 31 · Déployé 22 · Vérifié en production 19 · Validé sur iPhone physique 1 · Prêt à commercialiser 0. Anomalies ouvertes : 38.
 
-**Migrations** (mesurées en production le 22/12/2026) : 30 appliquées depuis 0125, 23 préparées et non appliquées, 1 privée.
+**Migrations** (mesurées en production le 22/12/2026) : 30 appliquées depuis 0125, 24 préparées et non appliquées, 1 privée.
 
 ## En bref
 
@@ -91,7 +91,8 @@ Avancement = étapes **prouvées et consécutives** sur 6. Aucun pourcentage. Un
 | O3 | Voix : lecture naturelle et synchronisation | Marques, montants, dates et heures lus naturellement (Bellaïa et raccourcis Siri) ; voix synchronisée avec le compte sans migration | aucune | Déployé le 21/12 (main 884e7fb, version servie vérifiée) avec la conservation des PDF de factures | GO du 21/12 exécuté |
 | E1 | Cahier GS-CP | Écrans fondatrice / famille / enfant, routes serveur, corrigés réservés aux adultes | 0172 | Déployé le 22/12 (main 9cb4a79, version servie vérifiée, 0 erreur) ; 117 fiches privées en brouillon ; PDF non déposés (secret manquant) | GO du 22/12 exécuté ; secret SUPABASE_SERVICE_KEY à enregistrer |
 | A1 | Bellaïa Academy | Formations, leçons, supports privés, quiz (réponses serveur seul), évaluations validées par la fondatrice, compétences, planning, actions professionnelles | 0179 | Déployé le 22/12 : 0179 appliquée (sauvegardes COMPLET 0524 et 1041, contrôles conformes, empreintes inchangées) ; code main 1b689a7 servi, 0 erreur ; espace confidentiel de la fondatrice | Recette iPhone physique ; vagues V11 suivantes (quiz) |
-| ONE-P2 | Bellaïa One phase 2 | Page fondatrice « one » (essai), neuf espaces reliés aux écrans réels ; accueil actuel inchangé | aucune | Prêt, non déployé : lot 3d43d23 (correctif docs/deploiement/lots/LOT_ONE_P2.patch), tests simulateur 6/6 + non-régression | GO PRODUCTION du lot ONE-P2 (fiche LOT_ONE_P2.md) |
+| ONE-P2 | Bellaïa One phase 2 | Page fondatrice « one » (essai), neuf espaces reliés aux écrans réels ; accueil actuel inchangé | aucune | Déployé le 22/12 : main 3d43d23 servi, 0 erreur ; accueil actuel conservé pendant l'essai | Recette comparative sur iPhone physique |
+| A2-ACAD | Academy vague 2 | Correction des quiz côté serveur avec nouvelle tentative, seuils provisoires 21/27 et 15/20 personnalisables, compétences acquises, livrables, préférences synchronisées avec le compte | 0180 | Données : 27 quiz + 27 corrigés serveur, 3 compétences, 4 leçons Digital School distinctes importés en production ; code sur la branche (unitaires 26/26, simulateur 32/32) ; 0180 préparée (bellaia-test v1 13/13) | GO du code A2-ACAD ; GO 0180 (sauvegarde COMPLET avant) puis import privé des contenus et exercices |
 | O1 | Bellaïa One phase 2 | Accueil intelligent, 4 verbes, 3 modes, recherche universelle (aperçu privé → accueil) | aucune | Testé (aperçu /apercu/one) | Validation de l'aperçu par la fondatrice, puis GO code |
 | S1 | Sécurité restante | Messagerie, droits par permission, fonctions durcies, correctif privé | 0142, 0133, 0138, 0156 | Testé (chaîne complète) | GO par migration |
 | C2 | Commerce V1 : boutique, caisse, fidélité | Boutique numérique, caisse, fidélité | 0148, 0165, 0161 | Testé | GO par migration ; caisse : réponse fiscale attendue |
@@ -129,3 +130,4 @@ Avancement = étapes **prouvées et consécutives** sur 6. Aucun pourcentage. Un
 | 0158 | Voice Studio : sessions et stockage privé | E3 |
 | 0161 | Fidélité (Loyalty) | C2 |
 | 0165 | Caisse | C2 |
+| 0180 | Academy vague 2 (préférences synchronisées, livrables, contenus de leçon, exercices et corrigés serveur, grille pratique) | A2-ACAD |
