@@ -54,7 +54,9 @@ function useDictee(onTexte: (t: string) => void) {
 }
 function lireAVoixHaute(texte: string) {
   if (typeof window === "undefined" || !window.speechSynthesis) return false;
-  void direBellaia(texte, { ton: "explication" }); return true; // voix unique de Bellaïa (service central)
+  // Voix unique de Bellaïa (service central). Voix indisponible : la raison est affichée, jamais un échec silencieux.
+  void direBellaia(texte, { ton: "explication" }).then(r => { if (r.statut === "indisponible" || r.statut === "synthese_absente") window.alert(r.motif); });
+  return true;
 }
 
 /** Ouvre un fichier privé : l'onglet est ouvert pendant le geste (Safari bloque window.open après une attente), puis reçoit le lien signé. */

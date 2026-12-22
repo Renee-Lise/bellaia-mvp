@@ -208,7 +208,8 @@ const onglet = async (p, k) => { await p.locator(`[data-testid="onglet-${k}"]`).
   await onglet(p, 'missions'); corps = await p.locator('body').innerText();
   t('assistante : corrections de la fondatrice visibles', /Corrections demandées/.test(corps) && /agrandir le lignage/.test(corps));
   t('assistante : mission créée par la fondatrice reçue avec consignes', /Éditions : Loto des fruits de Guyane/.test(corps));
-  await p.evaluate(() => { window.__lu = []; window.speechSynthesis.speak = u => window.__lu.push(u.text); });
+  // Voix officielle de Bellaïa simulée (Chromium sans voix française) : le service central (O2) ne parle qu'avec elle.
+  await p.evaluate(() => { window.__lu = []; window.speechSynthesis.getVoices = () => [{ name: 'Amélie', lang: 'fr-FR' }]; window.SpeechSynthesisUtterance = function (x) { this.text = x; }; window.speechSynthesis.speak = u => window.__lu.push(u.text); });
   await p.locator('[data-testid="ecouter-consignes"]').first().click();
   t('assistante : consignes lues à voix haute (synthèse de l\'appareil)', (await p.evaluate(() => window.__lu.join(' '))).includes('12 cartes'));
   await cap(p, '10_assistante_missions');
