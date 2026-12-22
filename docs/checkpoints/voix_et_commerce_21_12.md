@@ -163,3 +163,10 @@
 - Lot A3-ACAD 72d093f (cours, exercice avec corrigé serveur après réponse, livrable, grille synchronisée) : unitaires 30/30, simulateur 68/68, non-régression OK. NON déployé : GO du code attendu.
 - Répétition : commits temporaires 463518b puis ac5ef09 (ordre complet rétabli).
 - Prochaine action : GO A3-ACAD → push /home/user/lot-acad (72d093f) sur main, vérifier la version ; recette iPhone physique.
+
+## 22/12 (soir) : GO A3-ACAD + voix dans les formations
+- A3-ACAD déployé : main 6de01fc → 72d093f ; /api/version = 72d093f ; /api/academy/exercice présent (405 en GET) ; 0 erreur d'exécution.
+- Parcours de production contrôlé en transaction annulée (session fondatrice) : contenus 9, exercices 9, critères 4, quiz 27 ; réponses de quiz et corrigés illisibles du navigateur ; tentative écrite par le navigateur REFUSÉE (seul le serveur enregistre une tentative corrigée) ; tentatives serveur 1 juste / 1 fausse ; évaluation, livrable (avec preuve), action professionnelle, seuils 21/27 et 15/20 synchronisés.
+- V-ACAD (étape 1 de Bellaïa Voice dans Academy) : lot 827aef1 (worktree /home/user/lot-acad), sur main 72d093f. Règles scriptLecon / scriptRevision / scriptExercice ; boutons « Écouter la leçon », « Écouter la consigne / le corrigé », « Réviser à voix haute » ; service vocal unique direBellaia + deverrouillerBellaia (iPhone). Le corrigé n'est jamais lu avant la réponse ; la révision ne lit que les questions manquées, après correction.
+  Tests : unitaires 33/33 ; simulateur 72/72 ; voix 113/113, 29/29, 26/26, 36/36, 20/20, 13/13, 17/17 ; signature 23/23 ; One 6/6 ; tsc 0. NON déployé (GO requis).
+- Prochaine action : GO V-ACAD (`git push origin 827aef1:refs/heads/main` depuis lot-acad après contrôle d'ascendance) ; étape 2 voix : accompagnement interactif ; puis parcours commerciaux, Bellaïa Life, intelligence centrale.
