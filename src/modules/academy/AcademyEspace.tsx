@@ -5,8 +5,11 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { direBellaia, interrompreBellaia, deverrouillerBellaia } from "@/lib/voix/syntheseVocale";
 import { constructeurReconnaissance } from "@/lib/voix/moteurVocal";
+import dynamic from "next/dynamic";
+const CoutsIA = dynamic(() => import("../food/CoutsIA"), { ssr: false, loading: () => <div>Chargement des réglages IA…</div> });
+const CLE_IA = "bellaia_academy_ia_tuteur";
 import { sbSelect, sbInsert, jeton } from "../events/eventsAtelierLib";
-import { PROGRAMMES_REFERENCE, progression, planifier, actionDepuisLecon, etatLecon, normaliserPreferences, PREFERENCES_DEFAUT, JOURS, SABBAT, SEUILS_DEFAUT, normaliserSeuils, tentativesParLecon, bilanQuiz, competencesAcquises, livrableValide, reponseExerciceValide, bilanGrille, sectionsCours, scriptLecon, scriptRevision, scriptExercice, reponseOrale, questionsARevoir, suiviAcquis, phraseSuivi, contexteTuteur, explicationSecours, type Critere, type EvaluationLue, type PreferencesPlanning, type Seuils, type TentativeLue } from "./regles";
+import { PROGRAMMES_REFERENCE, progression, planifier, actionDepuisLecon, etatLecon, normaliserPreferences, PREFERENCES_DEFAUT, JOURS, SABBAT, SEUILS_DEFAUT, normaliserSeuils, tentativesParLecon, bilanQuiz, competencesAcquises, livrableValide, reponseExerciceValide, bilanGrille, sectionsCours, scriptLecon, scriptRevision, scriptExercice, reponseOrale, questionsARevoir, suiviAcquis, phraseSuivi, contexteTuteur, explicationSecours, etatIA, type Critere, type EvaluationLue, type PreferencesPlanning, type Seuils, type TentativeLue } from "./regles";
 
 const CLE_PREFS = "bellaia_academy_planning_prefs"; // préférences enregistrées sur CET appareil seulement
 const lirePrefs = (): PreferencesPlanning => { try { return normaliserPreferences(JSON.parse(localStorage.getItem(CLE_PREFS) || "null") || PREFERENCES_DEFAUT); } catch { return normaliserPreferences(PREFERENCES_DEFAUT); } };
@@ -31,6 +34,9 @@ export default function AcademyEspace() {
   const [etat, setEtat] = useState<"chargement" | "absente" | "ok" | "erreur">("chargement");
   const [lecons, setLecons] = useState<Lecon[]>([]); const [evals, setEvals] = useState<EvaluationLue[]>([]);
   const [msg, setMsg] = useState("");
+  // IA du tuteur : désactivée par défaut ; activation manuelle uniquement (préférence du compte + appareil).
+  const [iaActive, setIaActive] = useState<boolean>(() => { try { return localStorage.getItem(CLE_IA) === "1"; } catch { return false; } }); const iaRef = useRef<boolean>(iaActive);
+  const [iaBudget, setIaBudget] = useState<{ limites: any; depense: number | null } | null>(null); const [iaReglages, setIaReglages] = useState(false);
   const [prefs, setPrefs] = useState<PreferencesPlanning>(PREFERENCES_DEFAUT); const [reglages, setReglages] = useState(false);
   const [accepte, setAccepte] = useState<Record<string, boolean>>({});
   const [nouvelle, setNouvelle] = useState({ jour: 1, minutes: 30, libelle: "" }); const [dateIndispo, setDateIndispo] = useState("");
@@ -58,11 +64,11 @@ export default function AcademyEspace() {
   // Synchronisation sécurisée avec le compte (0180 : academy_preferences, fondatrice seule) ; sinon, cet appareil seulement.
   useEffect(() => { (async () => { try {
     const r = await sbSelect<{ prefs: any }>("academy_preferences", "select=prefs&limit=1"); setSync("compte");
-    if (r[0]?.prefs) { if (r[0].prefs.planning) setPrefs(normaliserPreferences(r[0].prefs.planning)); if (r[0].prefs.seuils) setSeuils(normaliserSeuils(r[0].prefs.seuils)); if (r[0].prefs.grille && typeof r[0].prefs.grille === "object") setNotes(r[0].prefs.grille); }
+    if (r[0]?.prefs) { if (r[0].prefs.ia_tuteur === true || r[0].prefs.ia_tuteur === false) { iaRef.current = r[0].prefs.ia_tuteur; setIaActive(r[0].prefs.ia_tuteur); } if (r[0].prefs.planning) setPrefs(normaliserPreferences(r[0].prefs.planning)); if (r[0].prefs.seuils) setSeuils(normaliserSeuils(r[0].prefs.seuils)); if (r[0].prefs.grille && typeof r[0].prefs.grille === "object") setNotes(r[0].prefs.grille); }
   } catch { setSync("local"); } try { setLivrables(await sbSelect<Livrable>("academy_livrables", "select=id,titre,preuve,statut,created_at&order=created_at.desc")); } catch { setLivrables(null); } })(); }, []);
   const enregistrerCompte = async (planning: PreferencesPlanning, s: Seuils, g: Record<string, number> = notes) => {
     if (sync !== "compte") return;
-    try { await sbInsert("academy_preferences", [{ prefs: { planning, seuils: s, grille: g }, maj: new Date().toISOString() }], "resolution=merge-duplicates,return=minimal"); }
+    try { await sbInsert("academy_preferences", [{ prefs: { planning, seuils: s, grille: g, ia_tuteur: iaRef.current }, maj: new Date().toISOString() }], "resolution=merge-duplicates,return=minimal"); }
     catch { setMsg("Préférences gardées sur cet appareil : synchronisation avec le compte impossible pour le moment."); }
   };
   const majSeuils = (q: number, pr: number) => { const n = normaliserSeuils({ quiz: { score: q }, pratique: { score: pr } }); setSeuils(n); try { localStorage.setItem(CLE_SEUILS, JSON.stringify(n)); } catch {} enregistrerCompte(prefs, n); };
@@ -124,12 +130,25 @@ export default function AcademyEspace() {
     const segs = [fin, ...scriptRevision(o.qs, details).slice(details.every(d => d.correcte) ? 1 : 0)];
     lire(`oral-fin`, segs);
   };
+  const chargerBudgetIA = async () => {
+    const debut = new Date(); debut.setDate(1); debut.setHours(0, 0, 0, 0);
+    try {
+      const [lim, conso] = await Promise.all([sbSelect<any>("ia_limites", "espace=eq.GENERAL&select=budget_mensuel_eur,appels_jour,suspendu&limit=1"), sbSelect<any>("ia_consommation", `created_at=gte.${debut.toISOString()}&statut=neq.annule&select=cout_estime_eur&limit=20000`)]);
+      const b = { limites: lim[0] || null, depense: Math.round(conso.reduce((a, x) => a + (Number(x.cout_estime_eur) || 0), 0) * 100) / 100 }; setIaBudget(b); return b;
+    } catch { const b = { limites: null, depense: null }; setIaBudget(b); return b; }
+  };
+  useEffect(() => { chargerBudgetIA(); }, []);
+  const etatIa = etatIA({ active: iaActive, limites: iaBudget?.limites, depenseMois: iaBudget?.depense });
+  const basculerIA = (v: boolean) => { iaRef.current = v; setIaActive(v); try { localStorage.setItem(CLE_IA, v ? "1" : "0"); } catch {} enregistrerCompte(prefs, seuils, notes); };
   const demanderTuteur = async (l: Lecon) => {
     const question = (tuteurQ[l.id] || "").trim(); if (question.length < 3) { setMsg("Posez votre question en quelques mots."); return; }
     deverrouillerBellaia(); setTuteurEnvoi(l.id);
     const cor = correction[l.id]; const ratees = (cor?.details || []).filter((d: any) => d.correcte === false).map((d: any) => ({ question: quiz.find(q => q.id === d.quiz_id)?.question || "", bonne: d.bonne, explication: d.explication }));
     const ctx = contexteTuteur({ lecon: l.titre, contenu: contenus[l.id], ratees, question });
     let texte = "", secours = false;
+    const b = iaRef.current ? await chargerBudgetIA() : { limites: null, depense: null };
+    const e = etatIA({ active: iaRef.current, limites: b.limites, depenseMois: b.depense });
+    if (!e.autorisee) { const t = explicationSecours(question, contenus[l.id]?.cours); setTuteurR(x => ({ ...x, [l.id]: { texte: t, secours: true } })); setTuteurEnvoi(null); dire(t); return; }
     try {
       const r = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${await jeton()}` }, body: JSON.stringify(ctx) });
       const j = await r.json().catch(() => ({})); const t = String(j?.content?.[0]?.text || "").trim();
@@ -221,7 +240,7 @@ export default function AcademyEspace() {
                 <div style={{ fontWeight: 700 }}>Demander une explication à Bellaïa</div>
                 <textarea data-test={`academy-tuteur-question-${l.code}`} value={tuteurQ[l.id] || ""} onChange={e => setTuteurQ(x => ({ ...x, [l.id]: e.target.value }))} rows={2} placeholder="Ex. : je ne comprends pas la différence entre marge et bénéfice" style={{ width: "100%", borderRadius: 10, padding: 8, fontSize: 16 }} />
                 <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}><button data-test={`academy-tuteur-dicter-${l.code}`} onClick={() => dicterTuteur(l)} style={{ minHeight: 44, borderRadius: 999, padding: "0 14px" }}>Dicter</button><button data-test={`academy-tuteur-demander-${l.code}`} disabled={tuteurEnvoi === l.id} onClick={() => demanderTuteur(l)} style={{ minHeight: 44, borderRadius: 999, padding: "0 14px" }}>{tuteurEnvoi === l.id ? "Bellaïa réfléchit…" : "Expliquer"}</button></div>
-                {tuteurR[l.id] && <div data-test={`academy-tuteur-reponse-${l.code}`} style={{ whiteSpace: "pre-wrap", fontSize: 14 }}>{tuteurR[l.id].secours && <div data-test="academy-tuteur-secours" style={{ fontSize: 12, opacity: .75 }}>Réponse personnalisée indisponible (quota, réseau ou service) : passage du cours le plus proche.</div>}{tuteurR[l.id].texte}</div>}
+                {tuteurR[l.id] && <div data-test={`academy-tuteur-reponse-${l.code}`} style={{ whiteSpace: "pre-wrap", fontSize: 14 }}>{tuteurR[l.id].secours && <div data-test="academy-tuteur-secours" style={{ fontSize: 12, opacity: .75 }}>{iaActive ? "Réponse personnalisée indisponible (budget, quota, réseau ou service)" : "IA désactivée"} : passage du cours le plus proche.</div>}{tuteurR[l.id].texte}</div>}
               </div>
               {ct.objectif && <div data-test="academy-objectif"><b>Objectif :</b> {ct.objectif}</div>}
               {sectionsCours(ct.cours).map((sx, k) => <div key={k}>{sx.titre && <div style={{ fontWeight: 700, marginBottom: 2 }}>{sx.titre}</div>}<div style={{ fontSize: 14.5, lineHeight: 1.5, whiteSpace: "pre-wrap" }}>{sx.texte}</div></div>)}
@@ -263,6 +282,14 @@ export default function AcademyEspace() {
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
           <button data-test="academy-suivi-ecouter" onClick={() => { deverrouillerBellaia(); dire(phraseSuivi(suivi.filter(x => x.sur > 0))); }} style={{ minHeight: 44, borderRadius: 999, padding: "0 14px" }}>Où en suis-je ?</button>
           <button data-test="academy-revision-ciblee" disabled={!!oral} onClick={() => demarrerOral("Révision ciblée", aRevoir, true)} style={{ minHeight: 44, borderRadius: 999, padding: "0 14px" }}>Révision ciblée ({aRevoir.length})</button>
+        </div>
+        <div data-test="academy-ia" style={{ marginTop: 10, borderTop: "1px solid rgba(201,162,39,.25)", paddingTop: 8, display: "grid", gap: 6, fontSize: 13.5 }}>
+          <label style={{ display: "flex", gap: 8, alignItems: "center", minHeight: 44 }}><input type="checkbox" data-test="academy-ia-activer" checked={iaActive} onChange={e => basculerIA(e.target.checked)} style={{ width: 22, height: 22 }} />Explications personnalisées par IA (désactivées par défaut)</label>
+          <div data-test="academy-ia-conso">{iaBudget === null ? "Consommation IA : chargement…" : iaBudget.limites && iaBudget.depense !== null ? `Consommation IA du mois : ${iaBudget.depense.toFixed(2)} € sur ${Number(iaBudget.limites.budget_mensuel_eur).toFixed(2)} € · restant ${(etatIa.restant ?? 0).toFixed(2)} €` : "Consommation IA illisible pour le moment (dernière valeur inconnue) : fonctionnement sans IA."}</div>
+          <div data-test="academy-ia-etat" style={{ fontWeight: 600 }}>{etatIa.raison}</div>
+          <div style={{ fontSize: 12, opacity: .75 }}>Montants calculés sur les jetons réellement consommés et le prix saisi ; la facture du fournisseur fait foi. Au plafond, le serveur refuse tout appel (blocage strict).</div>
+          <button data-test="academy-ia-reglages" onClick={() => setIaReglages(v => !v)} style={{ minHeight: 44, borderRadius: 999, padding: "0 14px", justifySelf: "start" }}>{iaReglages ? "Masquer les réglages IA" : "Plafond, suspension et historique IA"}</button>
+          {iaReglages && <div data-test="academy-ia-couts"><CoutsIA /></div>}
         </div>
         {oral && <div data-test="academy-oral" style={{ marginTop: 10, display: "grid", gap: 6 }}>
           <div style={{ fontWeight: 600 }}>{oral.titre} · {Math.min(oral.i + 1, oral.qs.length)}/{oral.qs.length}{ecoute ? " · Bellaïa vous écoute…" : ""}</div>
