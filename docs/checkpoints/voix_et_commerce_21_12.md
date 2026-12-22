@@ -170,3 +170,9 @@
 - V-ACAD (étape 1 de Bellaïa Voice dans Academy) : lot 827aef1 (worktree /home/user/lot-acad), sur main 72d093f. Règles scriptLecon / scriptRevision / scriptExercice ; boutons « Écouter la leçon », « Écouter la consigne / le corrigé », « Réviser à voix haute » ; service vocal unique direBellaia + deverrouillerBellaia (iPhone). Le corrigé n'est jamais lu avant la réponse ; la révision ne lit que les questions manquées, après correction.
   Tests : unitaires 33/33 ; simulateur 72/72 ; voix 113/113, 29/29, 26/26, 36/36, 20/20, 13/13, 17/17 ; signature 23/23 ; One 6/6 ; tsc 0. NON déployé (GO requis).
 - Prochaine action : GO V-ACAD (`git push origin 827aef1:refs/heads/main` depuis lot-acad après contrôle d'ascendance) ; étape 2 voix : accompagnement interactif ; puis parcours commerciaux, Bellaïa Life, intelligence centrale.
+
+## 22/12 (nuit) : GO V-ACAD + accompagnement interactif
+- V-ACAD déployé : main 72d093f → 827aef1 ; /api/version = 827aef1 ; 0 erreur.
+- I-ACAD (lot 3393f7b, worktree lot-acad, sur main 827aef1) : questions orales (lecture, écoute, reponseOrale lettre/rang/texte, correction serveur enregistrée) ; révision ciblée (questionsARevoir ; /api/academy/quiz `partiel: true` corrige sans enregistrer : score officiel inchangé) ; suiviAcquis + phraseSuivi (« Où en suis-je ? ») ; tuteur contexteTuteur → /api/chat existante (ia.utiliser, 200 appels/jour, budget 20 €/mois déjà en place) ; explicationSecours si quota/réseau ; aucun corrigé d'exercice envoyé.
+  Tests : unitaires 39/39 ; simulateur 82/82 (scénario E : oral, révision, suivi, tuteur, secours) ; voix 113/113, 29/29, 36/36 ; tsc 0. NON déployé.
+- Prochaine action : GO I-ACAD ; puis priorité 1 parcours commerciaux et paiements, 2 Bellaïa Life, 3 intelligence centrale, 4 productions Bella'Studio.
