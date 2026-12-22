@@ -3,13 +3,19 @@
 // les programmes de référence (métadonnées du pack V11) et un planning PROPOSÉ, rien n'étant enregistré.
 // Quiz : jamais de réponse côté navigateur (table serveur seul) ; évaluations « brouillon » jusqu'à validation fondatrice.
 import React, { useEffect, useMemo, useState } from "react";
-import { sbSelect, sbInsert } from "../events/eventsAtelierLib";
-import { PROGRAMMES_REFERENCE, SEUILS_PROPOSES, progression, planifier, actionDepuisLecon, etatLecon, normaliserPreferences, PREFERENCES_DEFAUT, JOURS, SABBAT, type EvaluationLue, type PreferencesPlanning } from "./regles";
+import { sbSelect, sbInsert, jeton } from "../events/eventsAtelierLib";
+import { PROGRAMMES_REFERENCE, progression, planifier, actionDepuisLecon, etatLecon, normaliserPreferences, PREFERENCES_DEFAUT, JOURS, SABBAT, SEUILS_DEFAUT, normaliserSeuils, tentativesParLecon, bilanQuiz, competencesAcquises, livrableValide, type EvaluationLue, type PreferencesPlanning, type Seuils, type TentativeLue } from "./regles";
 
 const CLE_PREFS = "bellaia_academy_planning_prefs"; // préférences enregistrées sur CET appareil seulement
 const lirePrefs = (): PreferencesPlanning => { try { return normaliserPreferences(JSON.parse(localStorage.getItem(CLE_PREFS) || "null") || PREFERENCES_DEFAUT); } catch { return normaliserPreferences(PREFERENCES_DEFAUT); } };
 const ecrirePrefs = (p: PreferencesPlanning) => { try { localStorage.setItem(CLE_PREFS, JSON.stringify(p)); return true; } catch { return false; } };
 
+const CLE_SEUILS = "bellaia_academy_seuils";
+const lireSeuils = (): Seuils => { try { return normaliserSeuils(JSON.parse(localStorage.getItem(CLE_SEUILS) || "null") || SEUILS_DEFAUT); } catch { return SEUILS_DEFAUT; } };
+type Quiz = { id: string; lecon_id: string; numero: number; question: string; choix: { id: string; text: string }[] | null };
+type Correction = { score: number; sur: number; details: { quiz_id: string; reponse: string; correcte: boolean | null; bonne: string | null; explication: string | null }[] };
+type Livrable = { id: string; titre: string; preuve: string; statut: string; created_at: string };
+const PROGRAMMES_SEPARES: Record<string, string> = { "academy-mini-dsa-bv": "Mini-DSA BV Académie", "academy-digital-school": "Digital School Académie (programme distinct)" };
 type Lecon = { id: string; programme_id: string; code: string; titre: string; ordre: number; duree_min: number | null };
 const LIB_SOURCE = { declare: "Déclaré", support_manquant: "Support manquant", verifie: "Vérifié" } as const;
 const LIB_ETAT = { a_faire: "À faire", en_cours: "En cours", a_valider: "À valider", acquise: "Acquise", a_reprendre: "À reprendre" } as const;
@@ -21,15 +27,54 @@ export default function AcademyEspace() {
   const [prefs, setPrefs] = useState<PreferencesPlanning>(PREFERENCES_DEFAUT); const [reglages, setReglages] = useState(false);
   const [accepte, setAccepte] = useState<Record<string, boolean>>({});
   const [nouvelle, setNouvelle] = useState({ jour: 1, minutes: 30, libelle: "" }); const [dateIndispo, setDateIndispo] = useState("");
-  useEffect(() => { setPrefs(lirePrefs()); }, []);
-  const majPrefs = (p: Partial<PreferencesPlanning>) => { const n = normaliserPreferences({ ...prefs, ...p }); setPrefs(n); if (!ecrirePrefs(n)) setMsg("Préférences appliquées pour cette visite seulement (enregistrement impossible sur cet appareil)."); };
+  const [quiz, setQuiz] = useState<Quiz[]>([]); const [tentatives, setTentatives] = useState<TentativeLue[]>([]);
+  const [comp, setComp] = useState<{ id: string; code: string; libelle: string }[]>([]); const [liens, setLiens] = useState<{ lecon_id: string; competence_id: string }[]>([]);
+  const [ouvert, setOuvert] = useState<string | null>(null); const [choix, setChoix] = useState<Record<string, string>>({});
+  const [correction, setCorrection] = useState<Record<string, Correction>>({}); const [envoi, setEnvoi] = useState(false);
+  const [seuils, setSeuils] = useState<Seuils>(SEUILS_DEFAUT); const [sync, setSync] = useState<"local" | "compte">("local");
+  const [livrables, setLivrables] = useState<Livrable[] | null>(null); const [nouveauL, setNouveauL] = useState({ titre: "", preuve: "" });
+  useEffect(() => { setPrefs(lirePrefs()); setSeuils(lireSeuils()); }, []);
+  // Synchronisation sécurisée avec le compte (0180 : academy_preferences, fondatrice seule) ; sinon, cet appareil seulement.
+  useEffect(() => { (async () => { try {
+    const r = await sbSelect<{ prefs: any }>("academy_preferences", "select=prefs&limit=1"); setSync("compte");
+    if (r[0]?.prefs) { if (r[0].prefs.planning) setPrefs(normaliserPreferences(r[0].prefs.planning)); if (r[0].prefs.seuils) setSeuils(normaliserSeuils(r[0].prefs.seuils)); }
+  } catch { setSync("local"); } try { setLivrables(await sbSelect<Livrable>("academy_livrables", "select=id,titre,preuve,statut,created_at&order=created_at.desc")); } catch { setLivrables(null); } })(); }, []);
+  const enregistrerCompte = async (planning: PreferencesPlanning, s: Seuils) => {
+    if (sync !== "compte") return;
+    try { await sbInsert("academy_preferences", [{ prefs: { planning, seuils: s }, maj: new Date().toISOString() }], "resolution=merge-duplicates,return=minimal"); }
+    catch { setMsg("Préférences gardées sur cet appareil : synchronisation avec le compte impossible pour le moment."); }
+  };
+  const majSeuils = (q: number, pr: number) => { const n = normaliserSeuils({ quiz: { score: q }, pratique: { score: pr } }); setSeuils(n); try { localStorage.setItem(CLE_SEUILS, JSON.stringify(n)); } catch {} enregistrerCompte(prefs, n); };
+  const majPrefs = (p: Partial<PreferencesPlanning>) => { const n = normaliserPreferences({ ...prefs, ...p }); setPrefs(n); if (!ecrirePrefs(n)) setMsg("Préférences appliquées pour cette visite seulement (enregistrement impossible sur cet appareil)."); enregistrerCompte(n, seuils); };
   useEffect(() => { let fin = false; (async () => {
     try {
       const [l, e] = await Promise.all([sbSelect<Lecon>("academy_lecons", "select=id,programme_id,code,titre,ordre,duree_min&order=programme_id,ordre"), sbSelect<EvaluationLue>("academy_evaluations", "select=lecon_id,nature,score,sur,statut")]);
       if (!fin) { setLecons(l); setEvals(e); setEtat("ok"); }
+      const [q, t, c, li] = await Promise.all([sbSelect<Quiz>("academy_quiz", "select=id,lecon_id,numero,question,choix&order=numero"), sbSelect<TentativeLue>("academy_tentatives", "select=quiz_id,correcte,created_at&order=created_at"), sbSelect<any>("academy_competences", "select=id,code,libelle&order=code"), sbSelect<any>("academy_lecon_competences", "select=lecon_id,competence_id")]).catch(() => [[], [], [], []] as any);
+      if (!fin) { setQuiz(q); setTentatives(t); setComp(c); setLiens(li); }
     } catch (x: any) { if (!fin) setEtat(/does not exist|42P01|404|schema cache/i.test(String(x?.message || x)) ? "absente" : "erreur"); }
   })(); return () => { fin = true; }; }, []);
 
+  const quizLecon = useMemo(() => Object.fromEntries(quiz.map(q => [q.id, q.lecon_id])), [quiz]);
+  const parLecon = useMemo(() => tentativesParLecon(tentatives, quizLecon), [tentatives, quizLecon]);
+  const bilan = useMemo(() => bilanQuiz(parLecon, quiz.length, seuils), [parLecon, quiz.length, seuils]);
+  const competences = useMemo(() => competencesAcquises(comp, liens, evals), [comp, liens, evals]);
+  const soumettre = async (l: Lecon) => {
+    setEnvoi(true);
+    try {
+      const qs = quiz.filter(q => q.lecon_id === l.id);
+      const r = await fetch("/api/academy/quiz", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${await jeton()}` }, body: JSON.stringify({ lecon_id: l.id, reponses: Object.fromEntries(qs.map(q => [q.id, choix[q.id]])) }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) { setMsg(j.error || "Correction impossible pour le moment. Rien n'a été enregistré."); return; }
+      setCorrection(c => ({ ...c, [l.id]: j })); setTentatives(t => [...t, ...j.details.map((d: any) => ({ quiz_id: d.quiz_id, correcte: d.correcte, created_at: j.le }))]);
+    } catch { setMsg("Réseau indisponible : tentative non envoyée, rien n'a été enregistré."); } finally { setEnvoi(false); }
+  };
+  const nouvelleTentative = (l: Lecon) => { setCorrection(c => { const n = { ...c }; delete n[l.id]; return n; }); setChoix(ch => { const n = { ...ch }; quiz.filter(q => q.lecon_id === l.id).forEach(q => delete n[q.id]); return n; }); };
+  const ajouterLivrable = async () => {
+    const err = livrableValide({ ...nouveauL, statut: "declare" }); if (err) { setMsg(err); return; }
+    try { const r = await sbInsert<Livrable>("academy_livrables", [{ titre: nouveauL.titre.trim(), preuve: nouveauL.preuve.trim() }]); setLivrables(x => [...(r || []), ...(x || [])]); setNouveauL({ titre: "", preuve: "" }); setMsg("Livrable enregistré (statut « déclaré » jusqu'à vérification)."); }
+    catch { setMsg("Livrable non enregistré (droits ou réseau). Rien n'a été créé."); }
+  };
   const prog = useMemo(() => progression(lecons, evals), [lecons, evals]);
   const plan = useMemo(() => planifier((etat === "ok" ? lecons : []).filter(l => etatLecon(l.id, evals) !== "acquise").slice(0, 6), new Date(), prefs), [lecons, evals, etat, prefs]);
   const proposer = async (l: Lecon) => {
@@ -60,10 +105,39 @@ export default function AcademyEspace() {
     {etat === "ok" && <>
       <h3 style={{ marginTop: 18 }}>Progression</h3>
       <div data-test="academy-progression" style={carte}>{prog.acquises} leçon(s) acquise(s) sur {prog.total} ({prog.pourcentage} %). Une leçon n'est acquise qu'après validation de la fondatrice.</div>
-      {lecons.map(l => <div key={l.id} data-test={`academy-lecon-${l.code}`} style={{ ...carte, display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-        <div style={{ flex: "1 1 200px" }}><b>{l.code}</b> · {l.titre} <span style={{ fontSize: 12, opacity: .75 }}>({LIB_ETAT[etatLecon(l.id, evals)]})</span></div>
-        {etatLecon(l.id, evals) === "acquise" && <button data-test={`academy-action-${l.code}`} onClick={() => proposer(l)} style={{ minHeight: 44, borderRadius: 999, padding: "0 14px" }}>Proposer une action professionnelle</button>}
+      <div data-test="academy-bilan-quiz" style={carte}>Questionnaire : {bilan.score}/{bilan.sur} (dernière tentative de chaque leçon ; {bilan.faites} question(s) tentée(s)). Seuil provisoire : {seuils.quiz.score}/{seuils.quiz.sur}. {bilan.atteint === null ? "Bilan disponible quand toutes les questions auront été tentées." : bilan.atteint ? "Seuil atteint (à valider par la fondatrice)." : "Seuil non atteint : nouvelle tentative possible."}</div>
+      {Array.from(new Set(lecons.map(l => l.programme_id))).map(pid => <div key={pid} data-test={`academy-groupe-${pid}`}>
+        <h4 style={{ margin: "14px 0 4px" }}>{PROGRAMMES_SEPARES[pid] || pid}</h4>
+        {lecons.filter(l => l.programme_id === pid).map(l => { const qs = quiz.filter(q => q.lecon_id === l.id); const cor = correction[l.id]; const der = parLecon[l.id]?.derniere; return <div key={l.id} data-test={`academy-lecon-${l.code}`} style={carte}>
+          <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+            <div style={{ flex: "1 1 200px" }}><b>{l.code}</b> · {l.titre} <span style={{ fontSize: 12, opacity: .75 }}>({LIB_ETAT[etatLecon(l.id, evals)]}){der ? ` · quiz ${der.score}/${der.sur} (${parLecon[l.id].tentatives.length} tentative(s))` : ""}</span></div>
+            {qs.length > 0 && <button data-test={`academy-quiz-ouvrir-${l.code}`} onClick={() => setOuvert(o => o === l.id ? null : l.id)} aria-expanded={ouvert === l.id} style={{ minHeight: 44, borderRadius: 999, padding: "0 14px" }}>{ouvert === l.id ? "Fermer le quiz" : `Quiz (${qs.length} questions)`}</button>}
+            {etatLecon(l.id, evals) === "acquise" && <button data-test={`academy-action-${l.code}`} onClick={() => proposer(l)} style={{ minHeight: 44, borderRadius: 999, padding: "0 14px" }}>Proposer une action professionnelle</button>}
+          </div>
+          {ouvert === l.id && <div data-test={`academy-quiz-${l.code}`} style={{ marginTop: 10, display: "grid", gap: 12 }}>
+            {qs.map(q => { const d = cor?.details.find(x => x.quiz_id === q.id); return <fieldset key={q.id} style={{ border: "none", padding: 0, margin: 0 }}>
+              <legend style={{ fontWeight: 600, marginBottom: 4 }}>{q.numero}. {q.question}</legend>
+              {(q.choix || []).map(c => <label key={c.id} style={{ display: "flex", gap: 8, alignItems: "flex-start", minHeight: 40, padding: "4px 0", fontWeight: d && d.bonne === c.id ? 700 : 400 }}>
+                <input type="radio" name={q.id} data-test={`academy-choix-${l.code}-${q.numero}-${c.id}`} checked={choix[q.id] === c.id} disabled={!!cor} onChange={() => setChoix(ch => ({ ...ch, [q.id]: c.id }))} style={{ width: 22, height: 22 }} />
+                <span>{c.id}. {c.text}{d && d.bonne === c.id ? " ✓ bonne réponse" : ""}{d && d.reponse === c.id && !d.correcte ? " ✗ votre réponse" : ""}</span></label>)}
+              {d && <div data-test="academy-explication" style={{ fontSize: 13, opacity: .85 }}>{d.correcte ? "Correct." : "À revoir."} {d.explication}</div>}
+            </fieldset>; })}
+            {cor ? <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}><b data-test="academy-quiz-score">Résultat : {cor.score}/{cor.sur}</b><button data-test={`academy-quiz-retenter-${l.code}`} onClick={() => nouvelleTentative(l)} style={{ minHeight: 44, borderRadius: 999, padding: "0 14px" }}>Nouvelle tentative</button></div>
+              : <button data-test={`academy-quiz-soumettre-${l.code}`} disabled={envoi || qs.some(q => !choix[q.id])} onClick={() => soumettre(l)} style={{ minHeight: 44, borderRadius: 999, padding: "0 14px", justifySelf: "start" }}>{envoi ? "Correction…" : "Soumettre mes réponses"}</button>}
+            <div style={{ fontSize: 12, opacity: .7 }}>Les réponses sont corrigées sur le serveur ; chaque tentative est conservée.</div>
+          </div>}
+        </div>; })}
       </div>)}
+      <h3 style={{ marginTop: 18 }}>Compétences</h3>
+      {competences.length ? competences.map(c => <div key={c.id} data-test={`academy-competence-${c.code}`} style={{ ...carte, fontSize: 13.5 }}><b>{c.acquise ? "Acquise" : `${c.acquises}/${c.lecons} leçon(s) validée(s)`}</b> · {c.libelle}</div>) : <div style={carte}>Aucune compétence enregistrée.</div>}
+      <h3 style={{ marginTop: 18 }}>Livrables réellement produits</h3>
+      <div data-test="academy-livrables" style={carte}>{livrables === null ? <span data-test="academy-livrables-indispo">Suivi des livrables disponible après l'application de la migration 0180 (en attente de votre GO). Rien n'est simulé.</span> : <>
+        {livrables.length ? livrables.map(x => <div key={x.id} style={{ fontSize: 13.5, padding: "4px 0" }}>{x.titre} · <span style={{ opacity: .75 }}>{x.statut === "verifie" ? "vérifié" : "déclaré"}</span> · <span style={{ wordBreak: "break-all", opacity: .75 }}>{x.preuve}</span></div>) : <div>Aucun livrable enregistré.</div>}
+        <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 8 }}>
+          <input data-test="academy-livrable-titre" placeholder="Titre (ex. fiche mission)" value={nouveauL.titre} onChange={e => setNouveauL({ ...nouveauL, titre: e.target.value })} style={{ ...champ, flex: "1 1 160px" }} />
+          <input data-test="academy-livrable-preuve" placeholder="Preuve : lien https ou description" value={nouveauL.preuve} onChange={e => setNouveauL({ ...nouveauL, preuve: e.target.value })} style={{ ...champ, flex: "2 1 200px" }} />
+          <button data-test="academy-livrable-ajouter" onClick={ajouterLivrable} style={{ minHeight: 40, borderRadius: 999, padding: "0 12px" }}>Ajouter</button>
+        </div></>}</div>
       <h3 style={{ marginTop: 18 }}>Planning proposé</h3>
       <div data-test="academy-planning" style={carte}>
         <div data-test="academy-planning-resume" style={{ fontSize: 12.5, opacity: .8, marginBottom: 8 }}>{resumePrefs}</div>
@@ -90,10 +164,15 @@ export default function AcademyEspace() {
           <div><div style={{ fontSize: 13, marginBottom: 4 }}>Dates indisponibles</div>
             {prefs.datesIndisponibles.map(d => <span key={d} style={{ display: "inline-flex", gap: 4, alignItems: "center", marginRight: 8, fontSize: 13 }}>{d}<button aria-label={`Retirer ${d}`} onClick={() => majPrefs({ datesIndisponibles: prefs.datesIndisponibles.filter(x => x !== d) })} style={{ minHeight: 32, borderRadius: 999 }}>×</button></span>)}
             <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 4 }}><input type="date" data-test="academy-date-indispo" value={dateIndispo} onChange={e => setDateIndispo(e.target.value)} style={champ} /><button data-test="academy-date-ajouter" disabled={!dateIndispo} onClick={() => { majPrefs({ datesIndisponibles: [...prefs.datesIndisponibles, dateIndispo] }); setDateIndispo(""); }} style={{ minHeight: 40, borderRadius: 999, padding: "0 12px" }}>Ajouter</button></div></div>
-          <div style={{ fontSize: 12, opacity: .7 }}>Enregistré sur cet appareil uniquement. Ces réglages servent seulement à proposer des séances.</div>
+          <div data-test="academy-sync" style={{ fontSize: 12, opacity: .7 }}>{sync === "compte" ? "Synchronisé avec votre compte (espace confidentiel)." : "Enregistré sur cet appareil uniquement (synchronisation avec le compte après la migration 0180)."} Ces réglages servent seulement à proposer des séances.</div>
         </div>}
       </div>
     </>}
-    <div data-test="academy-seuils" style={{ ...carte, fontSize: 12.5 }}>Seuils de réussite proposés (à valider) : quiz {SEUILS_PROPOSES.quiz.score}/{SEUILS_PROPOSES.quiz.sur}, pratique {SEUILS_PROPOSES.pratique.score}/{SEUILS_PROPOSES.pratique.sur}.</div>
+    <div data-test="academy-seuils" style={{ ...carte, fontSize: 12.5 }}>Seuils provisoires, conformes au support (à valider) : questionnaire {seuils.quiz.score}/{seuils.quiz.sur}, pratique {seuils.pratique.score}/{seuils.pratique.sur} (grille : Socle 6, Offre 6, Visibilité 6, Traçabilité 2).
+      <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 6 }}>
+        <label>Questionnaire{" "}<select data-test="academy-seuil-quiz" value={seuils.quiz.score} onChange={e => majSeuils(+e.target.value, seuils.pratique.score)} style={champ}>{Array.from({ length: 27 }, (_, i) => i + 1).map(v => <option key={v} value={v}>{v}/27</option>)}</select></label>
+        <label>Pratique{" "}<select data-test="academy-seuil-pratique" value={seuils.pratique.score} onChange={e => majSeuils(seuils.quiz.score, +e.target.value)} style={champ}>{Array.from({ length: 20 }, (_, i) => i + 1).map(v => <option key={v} value={v}>{v}/20</option>)}</select></label>
+        {(seuils.quiz.score !== SEUILS_DEFAUT.quiz.score || seuils.pratique.score !== SEUILS_DEFAUT.pratique.score) && <button data-test="academy-seuils-defaut" onClick={() => majSeuils(SEUILS_DEFAUT.quiz.score, SEUILS_DEFAUT.pratique.score)} style={{ minHeight: 40, borderRadius: 999, padding: "0 12px" }}>Revenir à 21/27 et 15/20</button>}
+      </div></div>
   </div>;
 }

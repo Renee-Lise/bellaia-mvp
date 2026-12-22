@@ -29,4 +29,19 @@ t('16 capacité par jour : samedi 0, mercredi 0, lundi 15, mardi 30', A.capacite
 t('17 aucun jour disponible : aucune proposition (pas de boucle infinie)', A.planifier(long, new Date('2026-12-21T08:00:00Z'), { joursLibres: [0, 1, 2, 3, 4, 5] }).length === 0);
 t('18 préférences corrompues : valeurs par défaut sûres (30 min, samedi libre)', (p => p.minutesParJour === 30 && p.joursLibres.join() === '6' && p.obligations.length === 0)(A.normaliserPreferences('n\'importe quoi')));
 t('19 défaut : jamais plus de 30 min par jour, dimanche travaillé possible, samedi jamais', (r => r.every(x => jour(x) !== 6) && r.some(x => jour(x) === 0))(A.planifier(long, new Date('2026-12-21T08:00:00Z'))));
+// Vague 2 : correction serveur, tentatives, seuils, compétences, livrables
+const Q = [{ id: 'q1', choix: [{ id: 'A' }, { id: 'B' }] }, { id: 'q2', choix: [{ id: 'A' }, { id: 'B' }, { id: 'C' }] }];
+const K = [{ quiz_id: 'q1', reponse: 'B', explication: 'e1' }, { quiz_id: 'q2', reponse: 'C', explication: 'e2' }];
+const c1 = A.corriger(Q, { q1: 'B', q2: 'A' }, K);
+t('20 correction : 1/2, bonne réponse et explication renvoyées après soumission', c1.score === 1 && c1.sur === 2 && c1.complet && c1.details[1].bonne === 'C' && c1.details[1].explication === 'e2');
+t('21 correction : choix hors liste ou absent → incomplet (rien enregistré)', A.corriger(Q, { q1: 'Z' }, K).complet === false && A.corriger(Q, { q1: 'B', q2: '<script>' }, K).complet === false);
+const qL = { q1: 'L1', q2: 'L1' };
+const tp = A.tentativesParLecon([{ quiz_id: 'q1', correcte: false, created_at: '2026-12-22T10:00:00Z' }, { quiz_id: 'q2', correcte: false, created_at: '2026-12-22T10:00:00Z' }, { quiz_id: 'q1', correcte: true, created_at: '2026-12-22T11:00:00Z' }, { quiz_id: 'q2', correcte: true, created_at: '2026-12-22T11:00:00Z' }], qL);
+t('22 nouvelle tentative : historique conservé (2), la dernière compte (2/2)', tp.L1.tentatives.length === 2 && tp.L1.tentatives[0].score === 0 && tp.L1.derniere.score === 2);
+const S = A.normaliserSeuils({ quiz: { score: 99 }, pratique: { score: 'x' } });
+t('23 seuils personnalisables bornés : 27/27 max, valeur invalide → 15/20', S.quiz.score === 27 && S.quiz.sur === 27 && S.pratique.score === 15 && S.pratique.sur === 20 && A.SEUILS_DEFAUT.quiz.score === 21);
+t('24 bilan quiz : inconnu tant que les 27 questions ne sont pas tentées', A.bilanQuiz(tp, 27, A.SEUILS_DEFAUT).atteint === null && A.bilanQuiz(tp, 2, A.normaliserSeuils({ quiz: { score: 27 } })).atteint === true);
+const cp = A.competencesAcquises([{ id: 'c1', code: 'bv-m01', libelle: 'M1' }, { id: 'c2', code: 'bv-m02', libelle: 'M2' }], [{ lecon_id: 'L3', competence_id: 'c1' }, { lecon_id: 'L1', competence_id: 'c2' }, { lecon_id: 'L3', competence_id: 'c2' }], ev);
+t('25 compétence acquise seulement si toutes ses leçons sont validées', cp[0].acquise === true && cp[1].acquise === false && cp[1].acquises === 1);
+t('26 livrable : preuve obligatoire, http refusé, https accepté', A.livrableValide({ titre: 'Fiche mission', preuve: '' }) !== null && A.livrableValide({ titre: 'Fiche mission', preuve: 'http://x.fr' }) !== null && A.livrableValide({ titre: 'Fiche mission', preuve: 'https://x.fr/f.pdf' }) === null);
 console.log(`\nt_academy : ${ok}/${n}`); process.exit(ok === n ? 0 : 1);
