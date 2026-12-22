@@ -225,3 +225,65 @@ export function scriptRevision(questions: { id: string; numero: number; question
 export function scriptExercice(consigne: string, corrige?: string | null): string[] {
   return corrige ? [`Corrigé proposé : ${corrige}`, "Comparez avec votre réponse ; la validation reste votre décision."] : [`Exercice pratique : ${consigne}`, "Rédigez votre réponse, puis demandez le corrigé."];
 }
+
+// ── Accompagnement interactif, étape 2 (22/12/2026) : questions orales, révision ciblée, suivi des acquis, tuteur ──
+const sansAccents = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
+const LETTRES_ORALES: Record<string, string> = { a: "A", ah: "A", b: "B", be: "B", bee: "B", c: "C", ce: "C", ces: "C", d: "D", de: "D", des: "D", e: "E", eu: "E" };
+const RANGS: Record<string, number> = { premiere: 0, premier: 0, un: 0, "1": 0, deuxieme: 1, seconde: 1, second: 1, deux: 1, "2": 1, troisieme: 2, trois: 2, "3": 2, quatrieme: 3, quatre: 3, "4": 3, cinquieme: 4, cinq: 4, "5": 4 };
+/** Réponse orale → identifiant de choix : lettre (« B », « bé », « réponse C »), rang (« la deuxième ») ou texte du choix. null si ambigu. */
+export function reponseOrale(entendu: string, choix: { id: string; text: string }[] | null | undefined): string | null {
+  const ch = Array.isArray(choix) ? choix : []; if (!ch.length) return null;
+  const t = sansAccents(entendu || ""); if (!t) return null;
+  const mots = t.split(" ").filter(m => !["la", "le", "reponse", "lettre", "c'est", "cest", "je", "dis", "choisis", "plutot", "euh", "est", "ce"].includes(m));
+  if (mots.length <= 2) {
+    for (const m of mots) { const l = LETTRES_ORALES[m]; if (l && ch.some(c => c.id.toUpperCase() === l)) return ch.find(c => c.id.toUpperCase() === l)!.id; }
+    for (const m of mots) if (m in RANGS && ch[RANGS[m]]) return ch[RANGS[m]].id;
+  }
+  const trouves = ch.filter(c => { const x = sansAccents(c.text); return x.length >= 3 && (t.includes(x) || (x.includes(t) && t.length >= 4)); });
+  return trouves.length === 1 ? trouves[0].id : null;
+}
+/** Questions à réviser : dernière tentative fausse (ou jamais réussie), dans l'ordre des leçons puis des numéros. */
+export function questionsARevoir<Q extends { id: string; lecon_id: string; numero: number }>(questions: Q[], tentatives: TentativeLue[], ordreLecon: Record<string, number> = {}): Q[] {
+  const der: Record<string, { c: boolean | null; t: string }> = {};
+  for (const x of tentatives) { const p = der[x.quiz_id]; if (!p || String(x.created_at) >= p.t) der[x.quiz_id] = { c: x.correcte, t: String(x.created_at) }; }
+  return questions.filter(q => der[q.id] && der[q.id].c === false).sort((a, b) => (ordreLecon[a.lecon_id] ?? 0) - (ordreLecon[b.lecon_id] ?? 0) || a.numero - b.numero);
+}
+export type EtatAcquis = "acquise" | "a_revoir" | "en_cours" | "non_commencee";
+/** Suivi des acquis par leçon : seuil appliqué à la dernière réponse de chaque question (seuil proportionnel au quiz complet). */
+export function suiviAcquis(lecons: { id: string; titre: string }[], questions: { id: string; lecon_id: string }[], tentatives: TentativeLue[], seuils: Seuils) {
+  const ratio = seuils.quiz.score / Math.max(1, seuils.quiz.sur);
+  return lecons.map(l => {
+    const qs = questions.filter(q => q.lecon_id === l.id); const der: Record<string, boolean | null> = {}; const t: Record<string, string> = {};
+    for (const x of tentatives) if (qs.some(q => q.id === x.quiz_id) && (!t[x.quiz_id] || String(x.created_at) >= t[x.quiz_id])) { der[x.quiz_id] = x.correcte; t[x.quiz_id] = String(x.created_at); }
+    const faites = Object.keys(der).length, justes = Object.values(der).filter(v => v === true).length;
+    const etat: EtatAcquis = !qs.length || !faites ? "non_commencee" : faites < qs.length ? "en_cours" : justes / qs.length >= ratio ? "acquise" : "a_revoir";
+    return { lecon_id: l.id, titre: l.titre, justes, sur: qs.length, etat };
+  });
+}
+/** Phrase orale du suivi (pas de chiffre inventé : seulement les tentatives enregistrées). */
+export function phraseSuivi(s: ReturnType<typeof suiviAcquis>): string {
+  const n = (e: EtatAcquis) => s.filter(x => x.etat === e).length;
+  if (!s.some(x => x.etat !== "non_commencee")) return "Aucune tentative enregistrée pour l'instant. Commençons par la première leçon.";
+  const rev = s.filter(x => x.etat === "a_revoir").map(x => x.titre);
+  return `Leçons acquises : ${n("acquise")} sur ${s.length}. En cours : ${n("en_cours")}. À revoir : ${n("a_revoir")}.` + (rev.length ? ` Je vous propose de revoir d'abord : ${rev.slice(0, 3).join(", ")}.` : "");
+}
+/** Tuteur : consigne et contexte pour la route IA existante (quotas et budget plafonnés). Jamais de corrigé d'exercice ni de réponse de quiz non corrigée. */
+export function contexteTuteur(o: { lecon: string; contenu?: { objectif?: string | null; cours?: string | null; exemple?: string | null } | null; ratees?: { question: string; bonne?: string | null; explication?: string | null }[]; question: string; prenom?: string }) {
+  const c = o.contenu || {};
+  const support = [c.objectif && `Objectif : ${c.objectif}`, c.cours && `Cours :\n${c.cours}`, c.exemple && `Exemple : ${c.exemple}`].filter(Boolean).join("\n\n").slice(0, 6000);
+  const erreurs = (o.ratees || []).slice(0, 5).map((r, i) => `${i + 1}. ${r.question}${r.bonne ? ` (bonne réponse : ${r.bonne})` : ""}${r.explication ? ` — ${r.explication}` : ""}`).join("\n");
+  const system = "Tu es Bellaïa, tutrice bienveillante de Bellaïa Academy. Réponds en français, à l'oral : 3 à 6 phrases simples, sans liste ni symbole, en vouvoyant (vouvoiement, jamais de tutoiement). "
+    + "Appuie-toi d'abord sur le support de la leçon ; si tu complètes avec une connaissance générale, dis-le. N'invente ni chiffre, ni source, ni donnée juridique ou d'entreprise. "
+    + "Adapte l'explication aux erreurs de l'apprenante, donne un exemple concret lié à son activité (Bella'Studio) et termine par une courte question pour vérifier la compréhension. "
+    + "Ne donne jamais la solution d'un exercice pratique ni la réponse d'une question de quiz qui n'a pas encore été corrigée.";
+  const user = `Leçon : ${o.lecon}\n\n${support || "(support de cours non disponible)"}${erreurs ? `\n\nErreurs récentes de l'apprenante :\n${erreurs}` : ""}\n\nSa question : ${o.question.trim().slice(0, 800)}`;
+  return { system, messages: [{ role: "user", content: user }] };
+}
+/** Secours sans IA (quota atteint, réseau, clé absente) : section du cours la plus proche de la question, clairement signalée. */
+export function explicationSecours(question: string, cours: string | null | undefined): string {
+  const secs = sectionsCours(cours); if (!secs.length) return "Je ne peux pas répondre pour le moment, et cette leçon n'a pas encore de support écrit. Réessayez plus tard.";
+  const mots = sansAccents(question).split(" ").filter(m => m.length > 3);
+  const score = (s: { titre: string; texte: string }) => { const x = sansAccents(s.titre + " " + s.texte); return mots.reduce((a, m) => a + (x.includes(m) ? 1 : 0), 0); };
+  const best = secs.reduce((a, s) => (score(s) > score(a) ? s : a), secs[0]);
+  return `Réponse personnalisée indisponible pour le moment ; voici le passage du cours le plus proche. ${best.titre ? best.titre + ". " : ""}${best.texte}`;
+}
