@@ -40,7 +40,7 @@ export const ENTREES: Entree[] = [
     R("compta", 3), R("reductions", 3), R("crm_central", 3), R("stock_central", 3), R("documents", 3), R("library", 3), R("biblio", 3), R("caisse", 3),
   ] },
   { id: "organiser", libelle: "Organiser", accroche: "Agenda, missions, équipe et messages", icone: "organisation", raccourcis: [
-    R("calendrier", 1), R("messagerie", 1), R("notifications", 1), R("erp_taches", 1),
+    R("life", 1, "Bellaïa Life", "Famille, budget perso, courses, routines, démarches"), R("calendrier", 1), R("messagerie", 1), R("notifications", 1), R("erp_taches", 1),
     R("planning", 2), R("erp_projets", 2), R("equipe", 2), R("repertoire", 2),
     R("candidatures", 3), R("acces", 3), R("disponibilite", 3, "Disponibilité et maintenance", "Ouverture, fermetures, messages, aperçus"),
   ] },
@@ -172,7 +172,7 @@ export type EspaceId = "business" | "life" | "academy" | "finance" | "projects" 
 export type EspaceOne = { id: EspaceId; libelle: string; accroche: string; icone: string; pages: string[]; etat: "disponible" | "partiel" | "a_creer"; note?: string };
 export const ESPACES_ONE: EspaceOne[] = [
   { id: "business", libelle: "Business", accroche: "Clientes, catalogue, stocks, pôles", icone: "pilotage", pages: ["actions", "crm", "crm_central", "administratif", "catalogue_admin", "stocks", "sig_poles", "caisse"], etat: "disponible" },
-  { id: "life", libelle: "Life", accroche: "Ma journée, agenda, messages", icone: "organisation", pages: ["brief", "calendrier", "messagerie", "notifications", "repertoire"], etat: "disponible" },
+  { id: "life", libelle: "Life", accroche: "Famille, budget perso, courses, routines, démarches, agenda", icone: "organisation", pages: ["life", "brief", "calendrier", "messagerie", "notifications", "repertoire"], etat: "disponible" },
   { id: "academy", libelle: "Academy", accroche: "Formations, leçons, quiz, planning, actions", icone: "livre", pages: ["academy"], etat: "disponible", note: "En production le 22/12 (0179 appliquée, espace confidentiel de la fondatrice) ; quiz du pack V11 à importer par vagues." },
   { id: "finance", libelle: "Finance", accroche: "Ventes, comptabilité, fiscalité", icone: "pilotage", pages: ["finances", "compta", "courrier_fiscal", "reductions"], etat: "disponible" },
   { id: "projects", libelle: "Projects", accroche: "Projets, tâches, équipe, mise en service", icone: "etoile", pages: ["erp_projets", "erp_taches", "planning", "equipe", "finalisation"], etat: "disponible" },
