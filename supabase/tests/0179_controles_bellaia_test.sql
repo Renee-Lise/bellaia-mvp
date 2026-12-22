@@ -1,0 +1,44 @@
+  -- Contrôles 0179 (bellaia-test, transaction ANNULÉE). Fondatrice cddc9e66…, cliente c1b65cc2….
+  select count(*) into n from pg_tables where schemaname = 'public' and tablename like 'academy\_%'; r := r || ('A tables : ' || n || '/11');
+  select count(*) into n from pg_class where relnamespace = 'public'::regnamespace and relname like 'academy\_%' and relkind = 'r' and relrowsecurity; r := r || ('B RLS : ' || n || '/11');
+  select count(*) into n from pg_tables t where schemaname = 'public' and tablename like 'academy\_%' and has_table_privilege('anon', 'public.' || tablename, 'select'); r := r || ('C lecture anonyme : ' || n || ' (attendu 0)');
+  r := r || ('D réponses des quiz lisibles (auth/anon, attendu f/f) : ' || has_table_privilege('authenticated','public.academy_quiz_reponses','select') || '/' || has_table_privilege('anon','public.academy_quiz_reponses','select'));
+  -- Fondatrice : crée un programme, une leçon, un quiz et sa réponse
+  perform set_config('request.jwt.claims', json_build_object('sub','cddc9e66-6e0f-4cd9-b7ba-b7d2b4c823d7','role','authenticated')::text, true);
+  perform set_config('request.jwt.claim.sub', 'cddc9e66-6e0f-4cd9-b7ba-b7d2b4c823d7', true);
+  execute 'set local role authenticated';
+  insert into public.academy_programmes(id, titre) values ('essai-prog', 'Programme fictif');
+  insert into public.academy_lecons(programme_id, code, titre) values ('essai-prog', 'L1', 'Leçon fictive');
+  insert into public.academy_quiz(lecon_id, numero, question, choix) select id, 1, 'Question fictive ?', '["a","b"]' from public.academy_lecons where code = 'L1';
+  r := r || text 'E fondatrice : programme, leçon et quiz créés';
+  execute 'reset role';
+  insert into public.academy_quiz_reponses(quiz_id, reponse) select id, '"a"' from public.academy_quiz where numero = 1;
+  select (select id::text from public.academy_lecons where code = 'L1') || '|' || (select id::text from public.academy_quiz where numero = 1) into x;
+  -- Cliente
+  perform set_config('request.jwt.claims', json_build_object('sub','c1b65cc2-53e8-4c31-86f6-c0e4285a469b','role','authenticated')::text, true);
+  perform set_config('request.jwt.claim.sub', 'c1b65cc2-53e8-4c31-86f6-c0e4285a469b', true);
+  execute 'set local role authenticated';
+  select count(*) into n from public.academy_programmes; r := r || ('F cliente voit le catalogue en brouillon : ' || n || ' (attendu 0)');
+  begin perform 1 from public.academy_quiz_reponses; r := r || text 'G ÉCHEC : réponses lisibles';
+  exception when insufficient_privilege then r := r || text 'G réponses des quiz refusées OK'; end;
+  begin insert into public.academy_tentatives(quiz_id, reponse, correcte) values (split_part(x, '|', 2)::uuid, '"a"', true); r := r || text 'H ÉCHEC : auto-correction acceptée';
+  exception when others then r := r || text 'H auto-correction (correcte = vrai) refusée OK'; end;
+  insert into public.academy_tentatives(quiz_id, reponse) values (split_part(x, '|', 2)::uuid, '"b"'); r := r || text 'H2 tentative sans correction acceptée OK';
+  begin update public.academy_tentatives set correcte = true; get diagnostics n = row_count; r := r || ('H3 tentative modifiable : ' || n || ' ligne(s) (attendu 0)');
+  exception when others then r := r || text 'H3 modification de tentative refusée OK'; end;
+  insert into public.academy_planning(titre, prevu_le) values ('Révision fictive', current_date);
+  insert into public.academy_actions(titre) values ('Action fictive issue d''une leçon');
+  select count(*) into n from public.academy_planning; r := r || ('I cliente : son planning (' || n || ')');
+  begin insert into public.academy_evaluations(lecon_id, nature, score, sur, statut) values (split_part(x, '|', 1)::uuid, 'quiz', 3, 3, 'validee'); r := r || text 'J ÉCHEC : auto-validation (ou leçon invisible)';
+  exception when others then r := r || text 'J auto-validation refusée OK'; end;
+  insert into public.academy_evaluations(lecon_id, nature, score, sur) values (split_part(x, '|', 1)::uuid, 'quiz', 2, 3); r := r || text 'J2 évaluation en brouillon acceptée OK';
+  execute 'reset role';
+  perform set_config('request.jwt.claims', json_build_object('sub','cddc9e66-6e0f-4cd9-b7ba-b7d2b4c823d7','role','authenticated')::text, true);
+  perform set_config('request.jwt.claim.sub', 'cddc9e66-6e0f-4cd9-b7ba-b7d2b4c823d7', true);
+  execute 'set local role authenticated';
+  update public.academy_evaluations set statut = 'validee' where nature = 'quiz'; get diagnostics n = row_count; r := r || ('J3 fondatrice valide l''évaluation : ' || n || ' (attendu 1)');
+  execute 'reset role';
+  select count(*) into n from information_schema.triggers where trigger_name = 'bellaia_verrou_maintenance' and event_manipulation = 'INSERT' and event_object_table like 'academy\_%';
+  r := r || ('K verrou de maintenance : ' || n || '/11 (0 si 0178 absente)');
+  select count(*) into n from storage.buckets where id = 'academy-supports' and not public; r := r || ('L compartiment privé : ' || n);
+  raise exception 'ESSAI_0179_ANNULE %', array_to_string(r, ' | ');
