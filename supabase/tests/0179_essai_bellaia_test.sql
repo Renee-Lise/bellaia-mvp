@@ -11,7 +11,8 @@ begin
 --  • AJOUTS seulement (11 tables, 1 compartiment privé) ; aucune table existante modifiée ;
 --  • catalogue (programmes, leçons, supports, quiz, compétences) réservé à la fondatrice tant qu'il n'est pas ouvert ;
 --  • RÉPONSES des quiz : table sans aucune règle navigateur (serveur seul) → jamais visibles avant soumission ;
---  • données personnelles (tentatives, évaluations, planning, actions) : chaque compte ne voit que les siennes ;
+--  • ESPACE CONFIDENTIEL DE LA FONDATRICE (GO du 22/12) : formations, évaluations, compétences, planning et actions
+--    sont réservés à la fondatrice (aucun autre compte, même authentifié, ne lit ni n'écrit) ;
 --    les tentatives ne sont jamais modifiées ni effacées (historique de preuve) ; aucune fausse validation :
 --    une évaluation reste « brouillon » tant que la fondatrice ne l'a pas validée ;
 --  • aucun contenu de cours dans ce dépôt public : les supports restent dans le compartiment privé.
@@ -127,19 +128,19 @@ do $$ declare t text; begin
     execute format('drop policy if exists %I on public.%I', t || '_fondatrice', t);
     execute format('create policy %I on public.%I for all to authenticated using (public.is_fondatrice()) with check (public.is_fondatrice())', t || '_fondatrice', t);
   end loop;
-  -- Données personnelles : chaque compte les siennes.
+  -- Données d'apprentissage : espace confidentiel de la fondatrice (ses propres lignes, et elle seule).
   foreach t in array array['academy_evaluations','academy_planning','academy_actions'] loop
-    execute format('grant select, insert, update on public.%I to authenticated', t);
-    execute format('drop policy if exists %I on public.%I', t || '_soi', t);
-    execute format('create policy %I on public.%I for all to authenticated using (profil_id = auth.uid() or public.is_fondatrice()) with check (profil_id = auth.uid() or public.is_fondatrice())', t || '_soi', t);
+    execute format('grant select, insert, update, delete on public.%I to authenticated', t);
+    execute format('drop policy if exists %I on public.%I', t || '_fondatrice', t);
+    execute format('create policy %I on public.%I for all to authenticated using (public.is_fondatrice() and profil_id = auth.uid()) with check (public.is_fondatrice() and profil_id = auth.uid())', t || '_fondatrice', t);
   end loop;
 end $$;
 revoke all on public.academy_quiz_reponses from authenticated;          -- réponses : serveur seul, aucune règle
 grant select, insert on public.academy_tentatives to authenticated;      -- tentatives : ajout et lecture, jamais modifiées
 drop policy if exists academy_tentatives_lecture on public.academy_tentatives;
-create policy academy_tentatives_lecture on public.academy_tentatives for select to authenticated using (profil_id = auth.uid() or public.is_fondatrice());
+create policy academy_tentatives_lecture on public.academy_tentatives for select to authenticated using (public.is_fondatrice() and profil_id = auth.uid());
 drop policy if exists academy_tentatives_ajout on public.academy_tentatives;
-create policy academy_tentatives_ajout on public.academy_tentatives for insert to authenticated with check (profil_id = auth.uid() and correcte is null);
+create policy academy_tentatives_ajout on public.academy_tentatives for insert to authenticated with check (public.is_fondatrice() and profil_id = auth.uid() and correcte is null);
 
 -- Compartiment PRIVÉ des supports : fondatrice seule (liens signés courts émis par le serveur pour les autres).
 insert into storage.buckets (id, name, public) values ('academy-supports', 'academy-supports', false) on conflict (id) do update set public = false;
@@ -160,49 +161,48 @@ begin
 end $VERROU$;
 
 $MIG$;
-  -- Contrôles 0179 (bellaia-test, transaction ANNULÉE). Fondatrice cddc9e66…, cliente c1b65cc2….
+  -- Contrôles 0179 v2 (espace confidentiel fondatrice ; bellaia-test, transaction ANNULÉE). Fondatrice cddc9e66…, cliente c1b65cc2….
   select count(*) into n from pg_tables where schemaname = 'public' and tablename like 'academy\_%'; r := r || ('A tables : ' || n || '/11');
   select count(*) into n from pg_class where relnamespace = 'public'::regnamespace and relname like 'academy\_%' and relkind = 'r' and relrowsecurity; r := r || ('B RLS : ' || n || '/11');
-  select count(*) into n from pg_tables t where schemaname = 'public' and tablename like 'academy\_%' and has_table_privilege('anon', 'public.' || tablename, 'select'); r := r || ('C lecture anonyme : ' || n || ' (attendu 0)');
+  select count(*) into n from pg_tables where schemaname = 'public' and tablename like 'academy\_%' and has_table_privilege('anon', 'public.' || tablename, 'select'); r := r || ('C lecture anonyme : ' || n || ' (attendu 0)');
   r := r || ('D réponses des quiz lisibles (auth/anon, attendu f/f) : ' || has_table_privilege('authenticated','public.academy_quiz_reponses','select') || '/' || has_table_privilege('anon','public.academy_quiz_reponses','select'));
-  -- Fondatrice : crée un programme, une leçon, un quiz et sa réponse
+  -- Fondatrice : catalogue, quiz, puis ses propres données d'apprentissage
   perform set_config('request.jwt.claims', json_build_object('sub','cddc9e66-6e0f-4cd9-b7ba-b7d2b4c823d7','role','authenticated')::text, true);
   perform set_config('request.jwt.claim.sub', 'cddc9e66-6e0f-4cd9-b7ba-b7d2b4c823d7', true);
   execute 'set local role authenticated';
   insert into public.academy_programmes(id, titre) values ('essai-prog', 'Programme fictif');
   insert into public.academy_lecons(programme_id, code, titre) values ('essai-prog', 'L1', 'Leçon fictive');
   insert into public.academy_quiz(lecon_id, numero, question, choix) select id, 1, 'Question fictive ?', '["a","b"]' from public.academy_lecons where code = 'L1';
-  r := r || text 'E fondatrice : programme, leçon et quiz créés';
+  insert into public.academy_tentatives(quiz_id, reponse) select id, '"b"' from public.academy_quiz where numero = 1;
+  insert into public.academy_planning(titre, prevu_le) values ('Révision fictive', current_date);
+  insert into public.academy_actions(titre) values ('Action fictive issue d''une leçon');
+  insert into public.academy_evaluations(lecon_id, nature, score, sur, statut) select id, 'quiz', 3, 3, 'validee' from public.academy_lecons where code = 'L1';
+  r := r || text 'E fondatrice : catalogue, tentative, planning, action et évaluation validée créés';
+  begin update public.academy_tentatives set correcte = true; get diagnostics n = row_count; r := r || ('F tentative modifiable même par la fondatrice : ' || n || ' (attendu 0)');
+  exception when others then r := r || text 'F tentative non modifiable OK'; end;
   execute 'reset role';
   insert into public.academy_quiz_reponses(quiz_id, reponse) select id, '"a"' from public.academy_quiz where numero = 1;
   select (select id::text from public.academy_lecons where code = 'L1') || '|' || (select id::text from public.academy_quiz where numero = 1) into x;
-  -- Cliente
+  -- Cliente : rien à lire, rien à écrire
   perform set_config('request.jwt.claims', json_build_object('sub','c1b65cc2-53e8-4c31-86f6-c0e4285a469b','role','authenticated')::text, true);
   perform set_config('request.jwt.claim.sub', 'c1b65cc2-53e8-4c31-86f6-c0e4285a469b', true);
   execute 'set local role authenticated';
-  select count(*) into n from public.academy_programmes; r := r || ('F cliente voit le catalogue en brouillon : ' || n || ' (attendu 0)');
-  begin perform 1 from public.academy_quiz_reponses; r := r || text 'G ÉCHEC : réponses lisibles';
-  exception when insufficient_privilege then r := r || text 'G réponses des quiz refusées OK'; end;
-  begin insert into public.academy_tentatives(quiz_id, reponse, correcte) values (split_part(x, '|', 2)::uuid, '"a"', true); r := r || text 'H ÉCHEC : auto-correction acceptée';
-  exception when others then r := r || text 'H auto-correction (correcte = vrai) refusée OK'; end;
-  insert into public.academy_tentatives(quiz_id, reponse) values (split_part(x, '|', 2)::uuid, '"b"'); r := r || text 'H2 tentative sans correction acceptée OK';
-  begin update public.academy_tentatives set correcte = true; get diagnostics n = row_count; r := r || ('H3 tentative modifiable : ' || n || ' ligne(s) (attendu 0)');
-  exception when others then r := r || text 'H3 modification de tentative refusée OK'; end;
-  insert into public.academy_planning(titre, prevu_le) values ('Révision fictive', current_date);
-  insert into public.academy_actions(titre) values ('Action fictive issue d''une leçon');
-  select count(*) into n from public.academy_planning; r := r || ('I cliente : son planning (' || n || ')');
-  begin insert into public.academy_evaluations(lecon_id, nature, score, sur, statut) values (split_part(x, '|', 1)::uuid, 'quiz', 3, 3, 'validee'); r := r || text 'J ÉCHEC : auto-validation (ou leçon invisible)';
-  exception when others then r := r || text 'J auto-validation refusée OK'; end;
-  insert into public.academy_evaluations(lecon_id, nature, score, sur) values (split_part(x, '|', 1)::uuid, 'quiz', 2, 3); r := r || text 'J2 évaluation en brouillon acceptée OK';
-  execute 'reset role';
-  perform set_config('request.jwt.claims', json_build_object('sub','cddc9e66-6e0f-4cd9-b7ba-b7d2b4c823d7','role','authenticated')::text, true);
-  perform set_config('request.jwt.claim.sub', 'cddc9e66-6e0f-4cd9-b7ba-b7d2b4c823d7', true);
-  execute 'set local role authenticated';
-  update public.academy_evaluations set statut = 'validee' where nature = 'quiz'; get diagnostics n = row_count; r := r || ('J3 fondatrice valide l''évaluation : ' || n || ' (attendu 1)');
+  select (select count(*) from public.academy_programmes) + (select count(*) from public.academy_lecons) + (select count(*) from public.academy_quiz) + (select count(*) from public.academy_tentatives) + (select count(*) from public.academy_evaluations) + (select count(*) from public.academy_planning) + (select count(*) from public.academy_actions) + (select count(*) from public.academy_competences) into n;
+  r := r || ('G cliente : lignes Academy visibles ' || n || ' (attendu 0)');
+  begin perform 1 from public.academy_quiz_reponses; r := r || text 'H ÉCHEC : réponses lisibles';
+  exception when insufficient_privilege then r := r || text 'H réponses des quiz refusées OK'; end;
+  begin insert into public.academy_tentatives(quiz_id, reponse) values (split_part(x, '|', 2)::uuid, '"a"'); r := r || text 'I ÉCHEC : tentative cliente acceptée';
+  exception when others then r := r || text 'I tentative cliente refusée OK'; end;
+  begin insert into public.academy_planning(titre, prevu_le) values ('Intrusion', current_date); r := r || text 'J ÉCHEC : planning client accepté';
+  exception when others then r := r || text 'J planning client refusé OK'; end;
+  begin insert into public.academy_evaluations(lecon_id, nature, score, sur) values (split_part(x, '|', 1)::uuid, 'quiz', 1, 3); r := r || text 'K ÉCHEC : évaluation cliente acceptée';
+  exception when others then r := r || text 'K évaluation cliente refusée OK'; end;
+  begin insert into public.academy_actions(titre) values ('Intrusion action'); r := r || text 'L ÉCHEC : action cliente acceptée';
+  exception when others then r := r || text 'L action cliente refusée OK'; end;
   execute 'reset role';
   select count(*) into n from information_schema.triggers where trigger_name = 'bellaia_verrou_maintenance' and event_manipulation = 'INSERT' and event_object_table like 'academy\_%';
-  r := r || ('K verrou de maintenance : ' || n || '/11 (0 si 0178 absente)');
-  select count(*) into n from storage.buckets where id = 'academy-supports' and not public; r := r || ('L compartiment privé : ' || n);
+  r := r || ('M verrou de maintenance : ' || n || '/11 (0 si 0178 absente)');
+  select count(*) into n from storage.buckets where id = 'academy-supports' and not public; r := r || ('N compartiment privé : ' || n);
   raise exception 'ESSAI_0179_ANNULE %', array_to_string(r, ' | ');
 
 end $ESSAI$;

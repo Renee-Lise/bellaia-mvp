@@ -7,7 +7,8 @@
 --  • AJOUTS seulement (11 tables, 1 compartiment privé) ; aucune table existante modifiée ;
 --  • catalogue (programmes, leçons, supports, quiz, compétences) réservé à la fondatrice tant qu'il n'est pas ouvert ;
 --  • RÉPONSES des quiz : table sans aucune règle navigateur (serveur seul) → jamais visibles avant soumission ;
---  • données personnelles (tentatives, évaluations, planning, actions) : chaque compte ne voit que les siennes ;
+--  • ESPACE CONFIDENTIEL DE LA FONDATRICE (GO du 22/12) : formations, évaluations, compétences, planning et actions
+--    sont réservés à la fondatrice (aucun autre compte, même authentifié, ne lit ni n'écrit) ;
 --    les tentatives ne sont jamais modifiées ni effacées (historique de preuve) ; aucune fausse validation :
 --    une évaluation reste « brouillon » tant que la fondatrice ne l'a pas validée ;
 --  • aucun contenu de cours dans ce dépôt public : les supports restent dans le compartiment privé.
@@ -124,19 +125,19 @@ do $$ declare t text; begin
     execute format('drop policy if exists %I on public.%I', t || '_fondatrice', t);
     execute format('create policy %I on public.%I for all to authenticated using (public.is_fondatrice()) with check (public.is_fondatrice())', t || '_fondatrice', t);
   end loop;
-  -- Données personnelles : chaque compte les siennes.
+  -- Données d'apprentissage : espace confidentiel de la fondatrice (ses propres lignes, et elle seule).
   foreach t in array array['academy_evaluations','academy_planning','academy_actions'] loop
-    execute format('grant select, insert, update on public.%I to authenticated', t);
-    execute format('drop policy if exists %I on public.%I', t || '_soi', t);
-    execute format('create policy %I on public.%I for all to authenticated using (profil_id = auth.uid() or public.is_fondatrice()) with check (profil_id = auth.uid() or public.is_fondatrice())', t || '_soi', t);
+    execute format('grant select, insert, update, delete on public.%I to authenticated', t);
+    execute format('drop policy if exists %I on public.%I', t || '_fondatrice', t);
+    execute format('create policy %I on public.%I for all to authenticated using (public.is_fondatrice() and profil_id = auth.uid()) with check (public.is_fondatrice() and profil_id = auth.uid())', t || '_fondatrice', t);
   end loop;
 end $$;
 revoke all on public.academy_quiz_reponses from authenticated;          -- réponses : serveur seul, aucune règle
 grant select, insert on public.academy_tentatives to authenticated;      -- tentatives : ajout et lecture, jamais modifiées
 drop policy if exists academy_tentatives_lecture on public.academy_tentatives;
-create policy academy_tentatives_lecture on public.academy_tentatives for select to authenticated using (profil_id = auth.uid() or public.is_fondatrice());
+create policy academy_tentatives_lecture on public.academy_tentatives for select to authenticated using (public.is_fondatrice() and profil_id = auth.uid());
 drop policy if exists academy_tentatives_ajout on public.academy_tentatives;
-create policy academy_tentatives_ajout on public.academy_tentatives for insert to authenticated with check (profil_id = auth.uid() and correcte is null);
+create policy academy_tentatives_ajout on public.academy_tentatives for insert to authenticated with check (public.is_fondatrice() and profil_id = auth.uid() and correcte is null);
 
 -- Compartiment PRIVÉ des supports : fondatrice seule (liens signés courts émis par le serveur pour les autres).
 insert into storage.buckets (id, name, public) values ('academy-supports', 'academy-supports', false) on conflict (id) do update set public = false;
