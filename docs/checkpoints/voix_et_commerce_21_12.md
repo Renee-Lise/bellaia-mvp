@@ -72,3 +72,18 @@
 - Lot **E1** prêt (44f7d76, local `lot-e1`) : écrans du cahier GS-CP. t_gscp 22/22, signature 23/23. **GO requis.** Fiche : docs/deploiement/LOT_E1_GSCP.md.
 - Anomalie antérieure relevée : t_atelier_pedagogique, 5 échecs aussi sur la production a5f6fd7 (données simulées de collection). À traiter à part.
 - Bellaïa One phase 2 et espace Academy : non commencés dans ce tour (priorité donnée au P0 et à E1).
+
+## 22/12 : déploiements et suite
+- **P0-VOIX-2 en production** : main 2d959e0, version servie et 0 erreur vérifiées. P0 ouvert jusqu'à la recette des 8 critères sur l'iPhone.
+- **E1 en production**, lot distinct : main 9cb4a79 (posé sur 2d959e0, revalidé : gscp 22/22, signature 23/23, voix iOS 17/17, voix 21/21, conversation 11/11), 0 erreur.
+  - Contrôle en production : 117 fiches, 0 hors brouillon ; collection en brouillon ; compartiment privé ; corrigés f/f.
+- **Atelier pédagogique** : les « 5 anomalies » venaient d'un lancement sans `MOCK_ATELIER=1`, la base simulée attendue par le test.
+  - Une vraie anomalie restait : la lecture vocale d'une consigne échouait en silence depuis la voix unique. Elle est maintenant expliquée.
+  - Test 59/59. Lot prêt c5fd380 (local `lot-atelier`), **non déployé**.
+- **Bellaïa One phase 2** (branche) :
+  - 9 espaces (Business, Life, Academy, Finance, Projects, Drive, Voice, Memory, Automations) posés sur les écrans existants ;
+  - Academy signalé « à créer » ; Memory = panneau Mémoire de Voice ;
+  - écrans hors espaces : les pôles, accessibles par « Mes pôles » ;
+  - tests : unitaires 29/29, simulateurs 88/88 (iPhone 13 sombre/clair, Pixel 7 hors ligne, 320 px).
+- Sprint Academy réimporté par la fondatrice : identique octet pour octet (e0417e27…), donc pas de doublon.
+- **Academy fonctionnelle** : demande une migration (programmes, leçons, preuves en brouillon, quiz sans réponses avant soumission). À préparer, puis GO.

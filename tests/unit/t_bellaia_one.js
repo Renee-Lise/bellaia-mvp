@@ -40,4 +40,13 @@ const r5 = I.interpreter('mo ti peyi');
 t('23 repli sur la recherche (fonctions proposées)', (r5.page === 'motipy') || (r5.resultats || []).some(x => x.page === 'motipy'));
 const r6 = I.interpreter('');
 t('24 demande vide : invitation, aucune action', !r6.page && !r6.brief);
+// Phase 2 : neuf espaces sur les écrans existants
+const NV = charger(require('path').join(__dirname, '../../src/modules/signature/navigation.ts'));
+const tous = new Set([...O.catalogue().map(l => l.page), ...NV.PAGES_SIGNATURE, 'voix']);
+t('25 neuf espaces (Business, Life, Academy, Finance, Projects, Drive, Voice, Memory, Automations)', O.ESPACES_ONE.map(e => e.libelle).join(',') === 'Business,Life,Academy,Finance,Projects,Drive,Voice,Memory,Automations');
+t('26 chaque écran d\'espace existe déjà (aucun écran inventé)', O.ESPACES_ONE.every(e => e.pages.every(p => tous.has(p))));
+t('27 Academy honnête : aucun écran, marqué « à créer »', (a => a.pages.length === 0 && a.etat === 'a_creer')(O.ESPACES_ONE.find(e => e.id === 'academy')));
+const ev = O.espacesOne(new Set(['brief', 'voix', 'finances']));
+t('28 droits : seuls les écrans joignables sont proposés', ev.find(e => e.id === 'life').liens.map(l => l.page).join() === 'brief' && ev.find(e => e.id === 'business').liens.length === 0);
+t('29 comparaison avec l\'existant : liste des écrans hors espaces calculée (rien supprimé)', Array.isArray(O.horsEspaces(tous)));
 console.log(`t_bellaia_one : ${ok}/${n}`); if (ok !== n) process.exit(1);

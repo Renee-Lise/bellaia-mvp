@@ -5,7 +5,7 @@
 // Les droits ne changent jamais ici : chaque écran ouvert applique ses propres contrôles (base + mes_acces).
 import React, { useEffect, useMemo, useState } from "react";
 import { IconeSignature } from "../signature/IconeSignature";
-import { ENTREES, MODES, CLE_MODE, modeValide, raccourcisVisibles, chercher, aReprendre, salutationOne, type Mode, type EntreeId } from "./one";
+import { ENTREES, MODES, CLE_MODE, modeValide, raccourcisVisibles, chercher, aReprendre, salutationOne, espacesOne, type Mode, type EntreeId } from "./one";
 import { interpreter, type Reponse } from "./interpreter";
 import { composerBrief, lireBrief, texteBrief } from "../autopilot/brief";
 import { lecteurSupabase } from "@/lib/moteurInterne";
@@ -194,6 +194,21 @@ export default function AccueilOne({ prenom = "", onOuvrir, maintenant }: { pren
               <p style={{ margin: "8px 0 6px", font: `400 11.5px ${SANS}`, color: P.tresDoux }}>Mode {MODES.find(m => m.id === mode)?.libelle} : d'autres outils apparaissent en mode {mode === "expert" ? "—" : mode === "essentiel" ? "Professionnel ou Expert" : "Expert"}.</p>
             </div>
           )}
+        </section>
+
+        {/* Phase 2 : neuf espaces (carte sur les écrans existants ; un espace sans écran est signalé, jamais simulé) */}
+        <section data-testid="one-espaces" style={{ marginTop: 22 }}>
+          <h2 style={{ margin: 0, font: `500 22px ${SERIF}` }}>Mes espaces</h2>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8, marginTop: 10 }}>
+            {espacesOne().map(e => (
+              <button key={e.id} data-testid={`one-espace-${e.id}`} disabled={!e.liens.length} title={e.note || e.accroche}
+                onClick={() => { if (e.liens[0]) ouvrir(e.liens[0].page); }}
+                style={{ ...carte, minHeight: 84, padding: 10, textAlign: "left", color: P.texte, cursor: e.liens.length ? "pointer" : "default", opacity: e.liens.length ? 1 : 0.55 }}>
+                <span style={{ display: "block", font: `500 15px ${SERIF}` }}>{e.libelle}</span>
+                <span style={{ display: "block", font: `400 11px/1.3 ${SANS}`, color: P.doux, marginTop: 2 }}>{e.liens.length ? e.accroche : "À créer"}</span>
+              </button>
+            ))}
+          </div>
         </section>
 
         {/* Modes d'affichage */}

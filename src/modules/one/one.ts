@@ -166,3 +166,27 @@ export function salutationOne(maintenant: Date): string {
   const h = (maintenant.getUTCHours() + 21) % 24;
   return h >= 18 || h < 5 ? "Bonsoir" : "Bonjour";
 }
+
+// ── Phase 2 (GO du 21/12) : neuf espaces, une CARTE sur les écrans existants (aucun écran redéveloppé) ──
+export type EspaceId = "business" | "life" | "academy" | "finance" | "projects" | "drive" | "voice" | "memory" | "automations";
+export type EspaceOne = { id: EspaceId; libelle: string; accroche: string; icone: string; pages: string[]; etat: "disponible" | "partiel" | "a_creer"; note?: string };
+export const ESPACES_ONE: EspaceOne[] = [
+  { id: "business", libelle: "Business", accroche: "Clientes, catalogue, stocks, pôles", icone: "pilotage", pages: ["actions", "crm", "crm_central", "administratif", "catalogue_admin", "stocks", "sig_poles", "caisse"], etat: "disponible" },
+  { id: "life", libelle: "Life", accroche: "Ma journée, agenda, messages", icone: "organisation", pages: ["brief", "calendrier", "messagerie", "notifications", "repertoire"], etat: "disponible" },
+  { id: "academy", libelle: "Academy", accroche: "Formations, leçons, preuves d'apprentissage", icone: "livre", pages: [], etat: "a_creer", note: "Programmes du pack V11 vérifiés ; écran et tables à créer (migration à préparer, GO requis)." },
+  { id: "finance", libelle: "Finance", accroche: "Ventes, comptabilité, fiscalité", icone: "pilotage", pages: ["finances", "compta", "courrier_fiscal", "reductions"], etat: "disponible" },
+  { id: "projects", libelle: "Projects", accroche: "Projets, tâches, équipe, mise en service", icone: "etoile", pages: ["erp_projets", "erp_taches", "planning", "equipe", "finalisation"], etat: "disponible" },
+  { id: "drive", libelle: "Drive", accroche: "Fichiers, documents, bibliothèques", icone: "livre", pages: ["import_studio", "sig_fichiers", "documents_bib", "documents", "library", "biblio"], etat: "disponible" },
+  { id: "voice", libelle: "Voice", accroche: "Parler à Bellaïa, réglages de la voix, Voice Studio", icone: "creation", pages: ["voix", "reglages_voix", "voice_studio"], etat: "disponible" },
+  { id: "memory", libelle: "Memory", accroche: "Ce que Bellaïa retient pour vous", icone: "idee", pages: ["voix"], etat: "partiel", note: "La mémoire est consultable dans Bellaïa Voice (panneau Mémoire) ; pas d'écran dédié." },
+  { id: "automations", libelle: "Automations", accroche: "Automatisations, sauvegardes, consignes, maintenance", icone: "reglages", pages: ["sig_automatisations", "guardian", "consignes", "disponibilite"], etat: "disponible" },
+];
+/** Espaces avec leurs seuls écrans joignables (droits et pages existantes) ; un espace sans écran reste listé, marqué « à créer ». */
+export function espacesOne(joignables: Set<string> = pagesJoignables()) {
+  return ESPACES_ONE.map(e => ({ ...e, liens: e.pages.filter(p => joignables.has(p)).map(p => fiche(p) || { page: p, libelle: p, detail: "", icone: e.icone }) }));
+}
+/** Comparaison avec l'existant : écrans du catalogue Signature qui ne sont rangés dans aucun espace (rien n'est supprimé). */
+export function horsEspaces(joignables: Set<string> = pagesJoignables()): string[] {
+  const ranges = new Set(ESPACES_ONE.flatMap(e => e.pages)); ENTREES.forEach(en => en.raccourcis.forEach(r => ranges.add(r.page)));
+  return [...new Set(catalogue().map(l => l.page))].filter(p => joignables.has(p) && !ranges.has(p));
+}
