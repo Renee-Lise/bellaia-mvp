@@ -79,7 +79,7 @@ export const POLES: { code: string; nom: string; accroche: string; adulte?: bool
 ];
 
 /** Pages propres à Signature (hubs, Import Studio, Bellaïa Play). */
-export const PAGES_SIGNATURE = ["reglages_voix", "brief", "sig_poles", "sig_fichiers", "sig_compte", "sig_pilotage", "sig_organisation", "sig_creation", "sig_automatisations", "import_studio", "jeux", "voix", "guardian", "caisse", "courrier_fiscal", "print_studio", "atelier_papeterie", "cahier_gscp", "illustrations", "disponibilite", "finalisation"];
+export const PAGES_SIGNATURE = ["reglages_voix", "brief", "sig_poles", "sig_fichiers", "sig_compte", "sig_pilotage", "sig_organisation", "sig_creation", "sig_automatisations", "import_studio", "jeux", "voix", "guardian", "caisse", "courrier_fiscal", "print_studio", "atelier_papeterie", "cahier_gscp", "illustrations", "disponibilite", "finalisation", "academy"];
 
 /** Toutes les pages joignables depuis la navigation Signature. */
 export function pagesJoignables(): Set<string> {

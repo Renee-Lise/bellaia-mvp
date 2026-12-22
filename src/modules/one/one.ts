@@ -46,7 +46,7 @@ export const ENTREES: Entree[] = [
   ] },
   { id: "developper", libelle: "Développer", accroche: "Pôles, pilotage, sécurité et automatisations", icone: "etoile", raccourcis: [
     R("brief", 1), R("sig_poles", 1, "Mes pôles", "BSH, Odyssée, Éditions, Food, Events…"), R("guardian", 1),
-    R("finalisation", 2, "Finalisation et mise en service", "Projets, étapes prouvées, lots, décisions"), R("exigences", 2), R("core_rapports", 2), R("consignes", 2), R("recherche", 2),
+    R("finalisation", 2, "Finalisation et mise en service", "Projets, étapes prouvées, lots, décisions"), R("academy", 2, "Bellaïa Academy", "Formations, quiz, planning, actions"), R("exigences", 2), R("core_rapports", 2), R("consignes", 2), R("recherche", 2),
     R("parametres", 3), R("ia", 3, "Conversation écrite", "Bellaïa par écrit"), R("apercu_ux", 3),
   ] },
 ];
@@ -173,7 +173,7 @@ export type EspaceOne = { id: EspaceId; libelle: string; accroche: string; icone
 export const ESPACES_ONE: EspaceOne[] = [
   { id: "business", libelle: "Business", accroche: "Clientes, catalogue, stocks, pôles", icone: "pilotage", pages: ["actions", "crm", "crm_central", "administratif", "catalogue_admin", "stocks", "sig_poles", "caisse"], etat: "disponible" },
   { id: "life", libelle: "Life", accroche: "Ma journée, agenda, messages", icone: "organisation", pages: ["brief", "calendrier", "messagerie", "notifications", "repertoire"], etat: "disponible" },
-  { id: "academy", libelle: "Academy", accroche: "Formations, leçons, preuves d'apprentissage", icone: "livre", pages: [], etat: "a_creer", note: "Programmes du pack V11 vérifiés ; écran et tables à créer (migration à préparer, GO requis)." },
+  { id: "academy", libelle: "Academy", accroche: "Formations, leçons, quiz, planning, actions", icone: "livre", pages: ["academy"], etat: "partiel", note: "Écran prêt ; tables 0179 préparées et testées, non appliquées (GO requis)." },
   { id: "finance", libelle: "Finance", accroche: "Ventes, comptabilité, fiscalité", icone: "pilotage", pages: ["finances", "compta", "courrier_fiscal", "reductions"], etat: "disponible" },
   { id: "projects", libelle: "Projects", accroche: "Projets, tâches, équipe, mise en service", icone: "etoile", pages: ["erp_projets", "erp_taches", "planning", "equipe", "finalisation"], etat: "disponible" },
   { id: "drive", libelle: "Drive", accroche: "Fichiers, documents, bibliothèques", icone: "livre", pages: ["import_studio", "sig_fichiers", "documents_bib", "documents", "library", "biblio"], etat: "disponible" },

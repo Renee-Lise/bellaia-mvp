@@ -1,0 +1,22 @@
+// Bellaïa Academy — règles pures. node tests/unit/t_academy.js
+const path = require('path'); const { charger } = require('./charger_ts');
+const A = charger(path.join(__dirname, '../../src/modules/academy/regles.ts'));
+let ok = 0, n = 0; const t = (nom, v) => { n++; if (v) ok++; console.log(v ? '✅' : '❌', nom); };
+t('1 quatre programmes de référence, statuts déclarés (aucun contenu)', A.PROGRAMMES_REFERENCE.length === 4 && A.PROGRAMMES_REFERENCE.every(p => p.id && p.titre && p.note && !('contenu' in p)));
+t('2 Mini-DSA : 3 modules, 9 leçons, 27 quiz', (p => p.modules === 3 && p.lecons === 9 && p.quiz === 27)(A.PROGRAMMES_REFERENCE.find(p => p.id === 'academy-mini-dsa-bv')));
+t('3 Digital School : S4 support manquant (rien reconstitué)', A.PROGRAMMES_REFERENCE.find(p => p.id === 'academy-digital-school').statutSource === 'support_manquant');
+t('4 seuils marqués « proposés, non validés »', A.SEUILS_PROPOSES.valide === false && A.SEUILS_PROPOSES.quiz.score === 21);
+t('5 réussite : 21/27 oui, 20/27 non', A.reussite(21, 27, A.SEUILS_PROPOSES.quiz) === true && A.reussite(20, 27, A.SEUILS_PROPOSES.quiz) === false);
+t('6 réussite : données incohérentes → inconnu (jamais « réussi » par défaut)', A.reussite(null, 27, A.SEUILS_PROPOSES.quiz) === null && A.reussite(30, 27, A.SEUILS_PROPOSES.quiz) === null);
+const q = A.quizAffichable({ id: 'q', numero: 1, question: 'Q ?', choix: ['a', 'b'], reponse: 'a', explication: 'car' });
+t('7 quiz avant soumission : ni réponse ni explication', !('reponse' in q) && !('explication' in q) && q.question === 'Q ?');
+const ev = [{ lecon_id: 'L1', nature: 'quiz', statut: 'brouillon' }, { lecon_id: 'L2', nature: 'quiz', statut: 'soumise' }, { lecon_id: 'L3', nature: 'pratique', statut: 'validee' }];
+t('8 états : brouillon = en cours, soumise = à valider, validée = acquise', A.etatLecon('L1', ev) === 'en_cours' && A.etatLecon('L2', ev) === 'a_valider' && A.etatLecon('L3', ev) === 'acquise' && A.etatLecon('L4', ev) === 'a_faire');
+t('9 progression : 1 acquise sur 4 (25 %)', (p => p.acquises === 1 && p.pourcentage === 25)(A.progression([{ id: 'L1' }, { id: 'L2' }, { id: 'L3' }, { id: 'L4' }], ev)));
+const pl = A.planifier([{ id: 'a', titre: 'L1', duree_min: 20 }, { id: 'b', titre: 'L2', duree_min: 20 }, { id: 'c', titre: 'L3', duree_min: 15 }], new Date('2026-12-23T08:00:00Z'), { minutesParJour: 30, joursExclus: ['2026-12-24', '2026-12-25', '2026-12-26'] });
+t('10 planning : jamais plus de 30 min par jour', Object.values(pl.reduce((m, x) => (m[x.prevu_le] = (m[x.prevu_le] || 0) + x.duree_min, m), {})).every(v => v <= 30));
+t('11 planning : 24, 25, 26/12 et dimanches respectés', pl.every(x => !['2026-12-24', '2026-12-25', '2026-12-26'].includes(x.prevu_le) && new Date(x.prevu_le + 'T00:00:00Z').getUTCDay() !== 0));
+t('12 planning : première session le 23/12', pl[0].prevu_le === '2026-12-23');
+const ac = A.actionDepuisLecon({ id: 'L3', titre: 'Construire son offre' });
+t('13 action professionnelle proposée (titre de la leçon seulement, statut « proposée »)', ac.statut === 'proposee' && /Construire son offre/.test(ac.titre) && /Bella'Studio/.test(ac.titre));
+console.log(`\nt_academy : ${ok}/${n}`); process.exit(ok === n ? 0 : 1);

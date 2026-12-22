@@ -43,6 +43,13 @@
 **Mesure en production du 16/12/2026** (lecture seule, marqueurs de structure). La colonne « Appliquée » ci-dessus est en retard pour 0134 et 0155. Ces deux migrations sont appliquées, comme 0157, 0159, 0162 à 0164, 0166 à 0171, 0173 à 0177 et 0134a.
 - **Non appliquées (28 dans le dépôt)** : 0130 à 0133, 0135 à 0141, 0143 à 0153, 0156, 0158, 0161, 0165, 0172 et 0178.
 - **Privée** : 0142.
+
+**Mise à jour du 22/12/2026**
+- **Appliquées depuis le 16/12** : 0178 (16/12), puis le 21/12 : 0172, 0140, 0131 et 0139.
+- Chacune a eu une sauvegarde COMPLET avant et après (1348, 1444, 1707, 1917, 2045, 2054).
+- **Préparée, non appliquée** : **0179 Academy**, testée sur bellaia-test (16/16, transaction annulée) et sur une copie de production (application x2, retour arrière identique, réapplication).
+- **Suspendue** : 0143 v2, jusqu'à ce qu'une offre Bella'Food soit prête à publier.
+- **0149** : chaîne de dépendances 0136 → 0145 → 0147 → 0149 répétée 4/4. GO spécifique requis.
 - **Source tenue à jour** : `src/modules/pilotage/registreFinalisation.ts`, avec l'inventaire généré `docs/pilotage/INVENTAIRE_FINALISATION.md`.
 
 **27 migrations en attente** (25 dans le dépôt + 0142 et 0134a dans le Drive privé ; 0154 non utilisée). Rapprochement détaillé : `RAPPROCHEMENT_MIGRATIONS.md`. Chaîne de 25 migrations du dépôt testée le 30/11 au soir : application, retour arrière et réapplication sans échec, écarts inchangés (131) ; scénarios 0153 (44/44) et 0155 (59/59) dans leurs scripts dédiés.

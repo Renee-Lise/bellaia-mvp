@@ -87,3 +87,22 @@
   - tests : unitaires 29/29, simulateurs 88/88 (iPhone 13 sombre/clair, Pixel 7 hors ligne, 320 px).
 - Sprint Academy réimporté par la fondatrice : identique octet pour octet (e0417e27…), donc pas de doublon.
 - **Academy fonctionnelle** : demande une migration (programmes, leçons, preuves en brouillon, quiz sans réponses avant soumission). À préparer, puis GO.
+
+## 22/12 (suite) : atelier, GS-CP, Academy, One
+- **Atelier pédagogique en production** : main c5fd380, version servie vérifiée, 0 erreur.
+- **GS-CP, incohérence « 117 publiées »**
+  - Cause : la vue par défaut était « Famille », même pour la fondatrice. Les brouillons y apparaissaient sans statut.
+  - Confidentialité vérifiée en production :
+    - anonyme refusé (API en 401, privilèges de table refusés) ;
+    - compte cliente : 0 fiche, 0 exercice, 0 collection, 0 fichier ;
+    - corrigés f/f ; compartiment privé avec une seule règle, réservée à la fondatrice ; 0 fiche publiée.
+  - Correctif d'affichage (vue Atelier par défaut, Famille/Enfant limitées aux fiches publiées, aperçu signalé) : t_gscp 26/26. Lot local `lot-gscp-vues` (4c7892f), **déploiement refusé sans accord explicite**.
+- **Migration 0179 Academy** (préparée, non appliquée) : 11 tables, compartiment privé, réponses des quiz côté serveur seul, tentatives jamais modifiées, validation réservée à la fondatrice, verrou de maintenance.
+  - Essai bellaia-test 16/16 (annulé).
+  - Copie de production : application x2, retour arrière avec structure identique, réapplication.
+- **Academy (branche)** :
+  - règles (t_academy 13/13) ;
+  - écran AcademyEspace (simulateur 14/14 : tables absentes ou présentes) ;
+  - page `academy` ;
+  - espace One Academy à l'état « partiel ».
+- **Bellaïa One** : 29/29 unitaires, 88/88 simulateurs.

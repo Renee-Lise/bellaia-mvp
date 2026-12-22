@@ -83,7 +83,7 @@ async function scenario(nom, ctxOpts, opts = {}) {
   await p.fill('[data-testid="one-demande"]', ''); await p.click('[data-testid="one-entree-creer"]');
   // Phase 2 : neuf espaces, Academy signalé « à créer », aucun débordement horizontal
   t(T('neuf espaces affichés'), (await p.$$('[data-testid^="one-espace-"]')).length === 9);
-  t(T('Academy : désactivé et marqué « À créer » (aucun écran simulé)'), await p.$eval('[data-testid="one-espace-academy"]', el => el.disabled && /À créer/.test(el.innerText)));
+  t(T('Academy : espace actif (écran Academy ; tables 0179 non appliquées signalées dans l\'écran)'), await p.$eval('[data-testid="one-espace-academy"]', el => !el.disabled));
   t(T('espaces : pas de débordement horizontal'), await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
   await p.click('[data-testid="one-lien-motipy"]'); await p.waitForURL(u => new URL(u).pathname === '/', { timeout: 20000 });
   const nav = await p.evaluate(() => JSON.parse(localStorage.getItem('bellaia-nav') || '{}')['f:fondatrice']?.v);
