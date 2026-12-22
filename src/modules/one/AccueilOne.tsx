@@ -94,7 +94,7 @@ export default function AccueilOne({ prenom = "", onOuvrir, maintenant }: { pren
             <span style={{ width: 34, height: 34, borderRadius: 999, border: `1px solid ${P.ligneForte}`, display: "grid", placeItems: "center", color: P.or }}><IconeSignature nom="bellaia" taille={18} /></span>
             <div>
               <div style={{ font: `600 11px ${SANS}`, letterSpacing: "0.22em", color: P.or }}>BELLAÏA ONE</div>
-              <div data-testid="one-badge-apercu" style={{ font: `400 11px ${SANS}`, color: P.tresDoux }}>Aperçu privé · non déployé</div>
+              <div data-testid="one-badge-apercu" style={{ font: `400 11px ${SANS}`, color: P.tresDoux }}>Essai · à comparer avec l’accueil actuel</div>
             </div>
           </div>
           <button data-testid="one-theme" onClick={changerTheme} aria-label={theme === "sombre" ? "Passer en mode clair" : "Passer en mode sombre"} style={{ ...bouton, width: 44, padding: 0, justifyContent: "center" }}>

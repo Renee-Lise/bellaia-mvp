@@ -106,3 +106,22 @@
   - page `academy` ;
   - espace One Academy à l'état « partiel ».
 - **Bellaïa One** : 29/29 unitaires, 88/88 simulateurs.
+
+## 22/12 : GO EXPLICITE (6 points)
+1. **GS-CP, correctif d'affichage** : main 4c7892f, version servie vérifiée, 0 erreur. Aucune fiche publiée.
+2. **0179 Academy appliquée en production** (version v2, espace confidentiel)
+   - Essais : bellaia-test 14/14 ; copie de production identique au retour arrière.
+   - Sauvegardes COMPLET : avant 0524 (255/255), après 1041 (266/266).
+   - Contrôles conformes ; empreintes profils, rôles et permissions inchangées.
+3. **Code Academy en production** : main 1b689a7, version servie, 0 erreur.
+   - Non-régression : t_academy 21/21, t_signature 23/23, t_gscp 26/26.
+   - Vague V11 n° 1 : 4 programmes et 9 leçons Mini-DSA (métadonnées, sans doublon). 0 quiz, 0 évaluation.
+4. **One phase 2** : lot ONE-P2 prêt, non déployé (3d43d23, correctif `docs/deploiement/lots/LOT_ONE_P2.patch`, fiche `LOT_ONE_P2.md`).
+   - Page fondatrice « one » ; accueil actuel inchangé.
+   - Tests : t_one_page 6/6, One 29/29.
+5. **Planning personnalisable**
+   - Sabbat du samedi verrouillé ; jours libres, obligations hebdomadaires, dates indisponibles. Réglages enregistrés sur l'appareil.
+   - Aucune séance ajoutée sans un geste d'accord, séance par séance.
+6. **Espace confidentiel**
+   - Formations, évaluations, planning, actions et tentatives réservés à la fondatrice : règles d'accès en base, page dans l'espace fondatrice seulement.
+- **Prochaine action** : GO du lot ONE-P2 ; recette iPhone Academy ; vague V11 n° 2 (27 quiz, réponses côté serveur). P0-VOIX reste ouvert (4/8).

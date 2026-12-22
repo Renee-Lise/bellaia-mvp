@@ -1,0 +1,662 @@
+From 3d43d231913717b965f9567406510d9dad911fb4 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 22 Dec 2026 10:53:09 +0000
+Subject: [PATCH] =?UTF-8?q?Lot=20ONE-P2=20:=20Bella=C3=AFa=20One=20phase?=
+ =?UTF-8?q?=202=20en=20page=20fondatrice=20=C2=AB=20one=20=C2=BB=20(Pilota?=
+ =?UTF-8?q?ge=20=E2=86=92=20Bella=C3=AFa),=20neuf=20espaces=20reli=C3=A9s?=
+ =?UTF-8?q?=20aux=20=C3=A9crans=20r=C3=A9els=20;=20accueil=20actuel=20inch?=
+ =?UTF-8?q?ang=C3=A9?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_011dUoRTpeNEWd2mYPTAH8uJ
+---
+ src/components/BellaiaApp.tsx            |   3 +-
+ src/modules/one/AccueilOne.tsx           | 234 +++++++++++++++++++++++
+ src/modules/one/interpreter.ts           |  35 ++++
+ src/modules/one/one.ts                   | 192 +++++++++++++++++++
+ src/modules/signature/IconeSignature.tsx |   2 +
+ src/modules/signature/navigation.ts      |   4 +-
+ tests/iphone/t_one_page.js               |  30 +++
+ tests/unit/t_bellaia_one.js              |  52 +++++
+ 8 files changed, 549 insertions(+), 3 deletions(-)
+ create mode 100644 src/modules/one/AccueilOne.tsx
+ create mode 100644 src/modules/one/interpreter.ts
+ create mode 100644 src/modules/one/one.ts
+ create mode 100644 tests/iphone/t_one_page.js
+ create mode 100644 tests/unit/t_bellaia_one.js
+
+diff --git a/src/components/BellaiaApp.tsx b/src/components/BellaiaApp.tsx
+index 085bd0f..936cef8 100644
+--- a/src/components/BellaiaApp.tsx
++++ b/src/components/BellaiaApp.tsx
+@@ -14781,7 +14781,7 @@ function MessagerieWrapper({ user }: any) {
+ function ModuleEquipe({ nom, props, libelle }: { nom: string; props: any; libelle: string }) {
+   const [Comp, setComp] = React.useState<any>(null);
+   React.useEffect(() => {
+-    const charge = nom === "EspaceVildor" ? import("../modules/equipe/EspaceVildor") : nom === "BellaiaDocuments" ? import("../modules/documents/BellaiaDocuments") : nom === "BellaiaLibrary" ? import("../modules/bibliotheque/BellaiaLibrary") : nom === "ValidationRapports" ? import("../modules/core/ValidationRapports") : nom === "ReductionsF" ? import("../modules/admin/ReductionsF") : nom === "Candidatures" ? import("../modules/equipe/Candidatures") : nom === "BibliothequeConsignes" ? import("../modules/equipe/BibliothequeConsignes") : nom === "Repertoire" ? import("../modules/repertoire/Repertoire") : nom === "VoiceStudio" ? import("../modules/voix/VoiceStudio") : nom === "CahierGSCP" ? import("../modules/editions/gscp/CahierGSCP") : nom === "AcademyEspace" ? import("../modules/academy/AcademyEspace") : nom === "AtelierPedagogique" ? import("../modules/editions/atelier/AtelierPedagogique") : nom === "ImportStudio" ? import("../modules/core/importStudio/ImportStudio") : nom === "CentreJeux" ? import("../modules/jeux/CentreJeux") : nom === "BellaiaVoix" ? import("../modules/assistant/BellaiaVoix") : nom === "TableauGuardian" ? import("../modules/guardian/TableauGuardian") : nom === "CaisseTactile" ? import("../modules/caisse/CaisseTactile") : nom === "PrintStudio" ? import("../modules/printStudio/PrintStudio") : nom === "CourrierFiscal" ? import("../modules/caisse/CourrierFiscal") : nom === "BriefDuJour" ? import("../modules/autopilot/BriefDuJour") : nom === "ReglagesBellaiaVoix" ? import("../modules/assistant/ReglagesBellaiaVoix") : nom === "BibliothequeIllustrations" ? import("../modules/illustrations/BibliothequeIllustrations") : nom === "PanneauDisponibilite" ? import("../modules/disponibilite/PanneauDisponibilite") : nom === "FinalisationMiseEnService" ? import("../modules/pilotage/FinalisationMiseEnService") : import("../modules/equipe/AccesPermissions");
++    const charge = nom === "EspaceVildor" ? import("../modules/equipe/EspaceVildor") : nom === "BellaiaDocuments" ? import("../modules/documents/BellaiaDocuments") : nom === "BellaiaLibrary" ? import("../modules/bibliotheque/BellaiaLibrary") : nom === "ValidationRapports" ? import("../modules/core/ValidationRapports") : nom === "ReductionsF" ? import("../modules/admin/ReductionsF") : nom === "Candidatures" ? import("../modules/equipe/Candidatures") : nom === "BibliothequeConsignes" ? import("../modules/equipe/BibliothequeConsignes") : nom === "Repertoire" ? import("../modules/repertoire/Repertoire") : nom === "VoiceStudio" ? import("../modules/voix/VoiceStudio") : nom === "CahierGSCP" ? import("../modules/editions/gscp/CahierGSCP") : nom === "AcademyEspace" ? import("../modules/academy/AcademyEspace") : nom === "AccueilOne" ? import("../modules/one/AccueilOne") : nom === "AtelierPedagogique" ? import("../modules/editions/atelier/AtelierPedagogique") : nom === "ImportStudio" ? import("../modules/core/importStudio/ImportStudio") : nom === "CentreJeux" ? import("../modules/jeux/CentreJeux") : nom === "BellaiaVoix" ? import("../modules/assistant/BellaiaVoix") : nom === "TableauGuardian" ? import("../modules/guardian/TableauGuardian") : nom === "CaisseTactile" ? import("../modules/caisse/CaisseTactile") : nom === "PrintStudio" ? import("../modules/printStudio/PrintStudio") : nom === "CourrierFiscal" ? import("../modules/caisse/CourrierFiscal") : nom === "BriefDuJour" ? import("../modules/autopilot/BriefDuJour") : nom === "ReglagesBellaiaVoix" ? import("../modules/assistant/ReglagesBellaiaVoix") : nom === "BibliothequeIllustrations" ? import("../modules/illustrations/BibliothequeIllustrations") : nom === "PanneauDisponibilite" ? import("../modules/disponibilite/PanneauDisponibilite") : nom === "FinalisationMiseEnService" ? import("../modules/pilotage/FinalisationMiseEnService") : import("../modules/equipe/AccesPermissions");
+     charge.then(m => setComp(()=>m.default)).catch(rechargerSiVersionObsolete);
+   }, [nom]);
+   if (!Comp) return <div style={{textAlign:"center",color:"rgba(255,255,255,0.4)",padding:40}}>Chargement {libelle}…</div>;
+@@ -15316,6 +15316,7 @@ export default function BellaiaApp() {
+     atelier_pedago:  <ModuleEquipe nom="AtelierPedagogique" props={{ user, onVoiceStudio: () => allerA("voice_studio"), onAtelierGS: () => allerA("motipy") }} libelle="de l'atelier pédagogique"/>,
+     cahier_gscp: <ModuleEquipe nom="CahierGSCP" props={{}} libelle="du cahier GS-CP"/>,
+     academy: <ModuleEquipe nom="AcademyEspace" props={{}} libelle="de Bellaïa Academy"/>,
++    one: <ModuleEquipe nom="AccueilOne" props={{ prenom: user?.prenom || "", onOuvrir: allerA }} libelle="de Bellaïa One"/>,
+   };
+ 
+   // Coque fondatrice : identité premium (nuit, or champagne) en prévisualisation ; inchangée en production.
+diff --git a/src/modules/one/AccueilOne.tsx b/src/modules/one/AccueilOne.tsx
+new file mode 100644
+index 0000000..f47fff1
+--- /dev/null
++++ b/src/modules/one/AccueilOne.tsx
+@@ -0,0 +1,234 @@
++"use client";
++// Bellaïa One — accueil simplifié (APERÇU PRIVÉ, /apercu/one ; non branché sur l'application en production).
++// Quatre entrées (Créer, Gérer, Organiser, Développer), trois modes d'AFFICHAGE, demande écrite, recherche
++// universelle dans les fonctions, bouton « Reprendre », briefing du jour lisible à voix haute.
++// Les droits ne changent jamais ici : chaque écran ouvert applique ses propres contrôles (base + mes_acces).
++import React, { useEffect, useMemo, useState } from "react";
++import { IconeSignature } from "../signature/IconeSignature";
++import { ENTREES, MODES, CLE_MODE, modeValide, raccourcisVisibles, chercher, aReprendre, salutationOne, espacesOne, type Mode, type EntreeId } from "./one";
++import { interpreter, type Reponse } from "./interpreter";
++import { composerBrief, lireBrief, texteBrief } from "../autopilot/brief";
++import { lecteurSupabase } from "@/lib/moteurInterne";
++import { ecranMemorise, memoriserEcran } from "@/lib/versionApp";
++import { direBellaia } from "@/lib/voix/syntheseVocale";
++
++type Theme = "clair" | "sombre";
++const CLE_THEME = "bellaia-one-theme";
++const CLE_BRIEF = "bellaia-one-brief"; // dernier résumé connu (texte agrégé, sans donnée nominative), daté
++
++const PALETTES: Record<Theme, Record<string, string>> = {
++  sombre: { fond: "#0e1229", fond2: "#151a36", carte: "rgba(29,36,70,0.72)", ligne: "rgba(222,199,150,0.20)", ligneForte: "rgba(222,199,150,0.45)", texte: "#f8f3ea", doux: "rgba(248,243,234,0.66)", tresDoux: "rgba(248,243,234,0.45)", or: "#dec796", rose: "#e9c6cb", surOr: "#0e1229", ombre: "0 14px 34px rgba(0,0,0,0.32)" },
++  clair: { fond: "#f8f3ea", fond2: "#f2e9dc", carte: "rgba(255,253,248,0.92)", ligne: "rgba(14,18,41,0.10)", ligneForte: "rgba(184,154,94,0.55)", texte: "#0e1229", doux: "rgba(14,18,41,0.66)", tresDoux: "rgba(14,18,41,0.48)", or: "#8a6d34", rose: "#b9727d", surOr: "#f8f3ea", ombre: "0 10px 28px rgba(14,18,41,0.10)" },
++};
++const SERIF = "'Cormorant Garamond', 'Playfair Display', Georgia, 'Times New Roman', serif";
++const SANS = "-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
++
++function lireLocal(cle: string): string | null { try { return localStorage.getItem(cle); } catch { return null; } }
++function ecrireLocal(cle: string, v: string) { try { localStorage.setItem(cle, v); } catch { /* stockage indisponible */ } }
++/** Voix unique de Bellaïa (service central) : aucun choix de voix local. */
++function parler(texte: string) { if (typeof window === "undefined") return false; void direBellaia(texte, { ton: "salutation" }); return true; }
++
++/** Ouvre un écran existant de l'application (mémorisé pour la fondatrice, puis retour à l'application). */
++function ouvrirDansApplication(page: string, brouillon?: { cle: string; valeur: unknown }) {
++  memoriserEcran("f:fondatrice", page);
++  if (brouillon) { try { sessionStorage.setItem(brouillon.cle, JSON.stringify(brouillon.valeur)); } catch { /* sans brouillon */ } }
++  window.location.href = "/";
++}
++
++export default function AccueilOne({ prenom = "", onOuvrir, maintenant }: { prenom?: string; onOuvrir?: (page: string) => void; maintenant?: Date }) {
++  const [theme, setTheme] = useState<Theme>("sombre");
++  const [mode, setMode] = useState<Mode>("essentiel");
++  const [entree, setEntree] = useState<EntreeId | null>(null);
++  const [demande, setDemande] = useState("");
++  const [reponse, setReponse] = useState<Reponse | null>(null);
++  const [reprise, setReprise] = useState<{ page: string; libelle: string } | null>(null);
++  const [brief, setBrief] = useState<{ etat: "chargement" | "ok" | "ancien" | "indisponible"; texte: string; resume: string; le?: string }>({ etat: "chargement", texte: "", resume: "" });
++  const now = useMemo(() => maintenant || new Date(), [maintenant]);
++
++  useEffect(() => {
++    const t = lireLocal(CLE_THEME);
++    setTheme(t === "clair" || t === "sombre" ? t : (window.matchMedia?.("(prefers-color-scheme: light)").matches ? "clair" : "sombre"));
++    setMode(modeValide(lireLocal(CLE_MODE)));
++    setReprise(aReprendre(ecranMemorise("f:fondatrice")));
++    let annule = false;
++    (async () => {
++      try {
++        const lignes = await lireBrief(lecteurSupabase(), now);
++        const b = composerBrief(lignes, now);
++        if (annule) return;
++        if (Object.values(lignes).every(v => v === null)) throw new Error("illisible"); // tout a échoué : réseau ou session
++        const le = new Date().toISOString();
++        ecrireLocal(CLE_BRIEF, JSON.stringify({ resume: b.resume, le }));
++        setBrief({ etat: "ok", texte: texteBrief(b, 3), resume: b.resume, le });
++      } catch {
++        if (annule) return;
++        // Règle réseau : une erreur n'est jamais « 0 ». On montre la dernière donnée connue, datée.
++        try { const c = JSON.parse(lireLocal(CLE_BRIEF) || "null"); if (c?.resume) { setBrief({ etat: "ancien", texte: c.resume, resume: c.resume, le: c.le }); return; } } catch { /* rien */ }
++        setBrief({ etat: "indisponible", texte: "", resume: "" });
++      }
++    })();
++    return () => { annule = true; };
++  }, [now]);
++
++  const P = PALETTES[theme];
++  const ouvrir = (page: string, brouillon?: { cle: string; valeur: unknown }) => { if (onOuvrir) onOuvrir(page); else ouvrirDansApplication(page, brouillon); };
++  const ouvrirVoix = () => { if (onOuvrir) onOuvrir("voix"); else window.location.href = "/?ouvrir=voix"; };
++  const choisirMode = (m: Mode) => { setMode(m); ecrireLocal(CLE_MODE, m); };
++  const changerTheme = () => { const t: Theme = theme === "sombre" ? "clair" : "sombre"; setTheme(t); ecrireLocal(CLE_THEME, t); };
++  const envoyer = () => { const r = interpreter(demande, prenom); setReponse(r); if (r.brief && brief.texte) parler(brief.texte); };
++  const suggestions = demande.trim().length >= 2 && !reponse ? chercher(demande, undefined, 5) : [];
++  const entreeOuverte = ENTREES.find(e => e.id === entree) || null;
++  const dateLongue = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "America/Cayenne" }).format(now);
++
++  const carte: React.CSSProperties = { background: P.carte, border: `1px solid ${P.ligne}`, borderRadius: 20, boxShadow: P.ombre, backdropFilter: "blur(10px)", WebkitBackdropFilter: "blur(10px)" };
++  const bouton: React.CSSProperties = { display: "inline-flex", alignItems: "center", gap: 8, minHeight: 44, padding: "0 16px", borderRadius: 999, border: `1px solid ${P.ligneForte}`, background: "transparent", color: P.texte, font: `500 14px ${SANS}`, cursor: "pointer" };
++  const boutonOr: React.CSSProperties = { ...bouton, background: P.or, color: P.surOr, border: "none" };
++
++  return (
++    <div data-testid="one-accueil" data-theme={theme} style={{ minHeight: "100dvh", background: `radial-gradient(120% 60% at 50% -10%, ${P.fond2} 0%, ${P.fond} 60%)`, color: P.texte, fontFamily: SANS,
++      padding: "calc(env(safe-area-inset-top, 0px) + 18px) 16px calc(env(safe-area-inset-bottom, 0px) + 112px)", boxSizing: "border-box" }}>
++      <div style={{ maxWidth: 560, margin: "0 auto" }}>
++        {/* En-tête */}
++        <header style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
++          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
++            <span style={{ width: 34, height: 34, borderRadius: 999, border: `1px solid ${P.ligneForte}`, display: "grid", placeItems: "center", color: P.or }}><IconeSignature nom="bellaia" taille={18} /></span>
++            <div>
++              <div style={{ font: `600 11px ${SANS}`, letterSpacing: "0.22em", color: P.or }}>BELLAÏA ONE</div>
++              <div data-testid="one-badge-apercu" style={{ font: `400 11px ${SANS}`, color: P.tresDoux }}>Essai · à comparer avec l’accueil actuel</div>
++            </div>
++          </div>
++          <button data-testid="one-theme" onClick={changerTheme} aria-label={theme === "sombre" ? "Passer en mode clair" : "Passer en mode sombre"} style={{ ...bouton, width: 44, padding: 0, justifyContent: "center" }}>
++            <IconeSignature nom={theme === "sombre" ? "soleil" : "lune"} taille={18} />
++          </button>
++        </header>
++
++        <section style={{ marginTop: 26 }}>
++          <div style={{ font: `400 13px ${SANS}`, color: P.doux, textTransform: "capitalize" }}>{dateLongue}</div>
++          <h1 data-testid="one-salutation" style={{ margin: "4px 0 0", font: `500 34px/1.1 ${SERIF}`, letterSpacing: "0.01em" }}>{salutationOne(now)}{prenom ? `, ${prenom}` : ""}</h1>
++        </section>
++
++        {/* Demande écrite + recherche universelle */}
++        <section style={{ ...carte, marginTop: 18, padding: 14 }}>
++          <label htmlFor="one-demande" style={{ font: `500 13px ${SANS}`, color: P.doux }}>Que souhaitez-vous faire ?</label>
++          <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
++            <div style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 8, border: `1px solid ${P.ligne}`, borderRadius: 14, padding: "0 12px", minHeight: 46, background: theme === "sombre" ? "rgba(14,18,41,0.55)" : "#fff" }}>
++              <span style={{ color: P.tresDoux, display: "flex" }}><IconeSignature nom="recherche" taille={18} /></span>
++              <input id="one-demande" data-testid="one-demande" value={demande} onChange={e => { setDemande(e.target.value); setReponse(null); }} onKeyDown={e => { if (e.key === "Enter") envoyer(); }}
++                placeholder="Ex. : prépare un devis, ouvre l'agenda, factures…" autoComplete="off"
++                style={{ flex: 1, minWidth: 0, border: "none", outline: "none", background: "transparent", color: P.texte, font: `400 16px ${SANS}` }} />
++            </div>
++            <button data-testid="one-envoyer" onClick={envoyer} aria-label="Envoyer la demande" style={{ ...boutonOr, width: 46, flexShrink: 0, padding: 0, justifyContent: "center", borderRadius: 14 }}><IconeSignature nom="envoyer" taille={18} /></button>
++          </div>
++          {suggestions.length > 0 && (
++            <ul data-testid="one-suggestions" style={{ listStyle: "none", margin: "10px 0 0", padding: 0 }}>
++              {suggestions.map(s => (
++                <li key={s.page}><button data-testid={`one-sugg-${s.page}`} onClick={() => ouvrir(s.page)} style={{ width: "100%", display: "flex", alignItems: "center", gap: 10, minHeight: 44, padding: "6px 4px", border: "none", borderBottom: `1px solid ${P.ligne}`, background: "transparent", color: P.texte, textAlign: "left", cursor: "pointer" }}>
++                  <span style={{ color: P.or, display: "flex" }}><IconeSignature nom={s.icone} taille={18} /></span>
++                  <span style={{ flex: 1 }}><span style={{ font: `500 14.5px ${SANS}` }}>{s.libelle}</span><span style={{ display: "block", font: `400 12.5px ${SANS}`, color: P.doux }}>{s.detail}</span></span>
++                  <span style={{ color: P.tresDoux, display: "flex" }}><IconeSignature nom="chevron" taille={16} /></span>
++                </button></li>
++              ))}
++            </ul>
++          )}
++          {reponse && (
++            <div data-testid="one-reponse" role="status" style={{ marginTop: 12, paddingTop: 12, borderTop: `1px solid ${P.ligne}` }}>
++              <p style={{ margin: 0, font: `400 14.5px/1.45 ${SANS}` }}>{reponse.texte}</p>
++              <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 10 }}>
++                {reponse.page && <button data-testid="one-reponse-ouvrir" onClick={() => ouvrir(reponse.page!, reponse.brouillon)} style={boutonOr}>Ouvrir<IconeSignature nom="chevron" taille={16} /></button>}
++                {reponse.voix && <button data-testid="one-reponse-voix" onClick={ouvrirVoix} style={bouton}><IconeSignature nom="micro" taille={16} />Continuer avec Bellaïa Voice</button>}
++                {reponse.resultats?.map(r => <button key={r.page} data-testid={`one-res-${r.page}`} onClick={() => ouvrir(r.page)} style={bouton}><IconeSignature nom={r.icone} taille={16} />{r.libelle}</button>)}
++              </div>
++            </div>
++          )}
++          <p style={{ margin: "10px 0 0", font: `400 11.5px ${SANS}`, color: P.tresDoux }}>Moteur de règles : Bellaïa propose d'ouvrir un écran ; rien n'est exécuté sans votre confirmation.</p>
++        </section>
++
++        {/* Reprendre */}
++        {reprise && (
++          <button data-testid="one-reprendre" onClick={() => ouvrir(reprise.page)} style={{ ...carte, marginTop: 12, width: "100%", display: "flex", alignItems: "center", gap: 12, padding: "12px 14px", color: P.texte, cursor: "pointer", textAlign: "left" }}>
++            <span style={{ width: 38, height: 38, borderRadius: 999, background: P.or, color: P.surOr, display: "grid", placeItems: "center" }}><IconeSignature nom="jouer" taille={16} /></span>
++            <span style={{ flex: 1 }}><span style={{ display: "block", font: `400 12px ${SANS}`, color: P.doux }}>Reprendre là où vous en étiez</span><span style={{ font: `500 15px ${SANS}` }}>{reprise.libelle}</span></span>
++            <IconeSignature nom="chevron" taille={18} couleur={P.tresDoux} />
++          </button>
++        )}
++
++        {/* Briefing */}
++        <section data-testid="one-brief" data-etat={brief.etat} style={{ ...carte, marginTop: 12, padding: 16 }}>
++          <div style={{ display: "flex", alignItems: "center", gap: 8, color: P.or }}><IconeSignature nom="bellaia" taille={16} /><span style={{ font: `600 11px ${SANS}`, letterSpacing: "0.16em" }}>VOTRE JOURNÉE</span></div>
++          <p data-testid="one-brief-texte" style={{ margin: "8px 0 0", font: `400 16px/1.45 ${SERIF}`, fontSize: 18 }}>
++            {brief.etat === "chargement" ? "Lecture des données…" : brief.etat === "indisponible" ? "Données indisponibles pour le moment (aucune valeur n'est supposée)." : brief.resume}
++          </p>
++          {brief.etat === "ancien" && brief.le && <p data-testid="one-brief-ancien" style={{ margin: "6px 0 0", font: `400 12px ${SANS}`, color: P.rose }}>Dernières données connues du {new Date(brief.le).toLocaleString("fr-FR", { timeZone: "America/Cayenne", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}.</p>}
++          <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 12 }}>
++            <button data-testid="one-brief-ecouter" disabled={!brief.texte} onClick={() => parler(brief.texte)} style={{ ...bouton, opacity: brief.texte ? 1 : 0.5 }}><IconeSignature nom="audio" taille={16} />Écouter mon briefing</button>
++            <button data-testid="one-brief-ouvrir" onClick={() => ouvrir("brief")} style={bouton}>Détail<IconeSignature nom="chevron" taille={16} /></button>
++          </div>
++        </section>
++
++        {/* Quatre entrées */}
++        <section style={{ marginTop: 22 }}>
++          <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between" }}>
++            <h2 style={{ margin: 0, font: `500 22px ${SERIF}` }}>Votre espace</h2>
++          </div>
++          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginTop: 10 }}>
++            {ENTREES.map(e => {
++              const actif = entree === e.id;
++              return (
++                <button key={e.id} data-testid={`one-entree-${e.id}`} aria-expanded={actif} onClick={() => setEntree(actif ? null : e.id)}
++                  style={{ ...carte, minHeight: 118, padding: 14, textAlign: "left", color: P.texte, cursor: "pointer", borderColor: actif ? P.ligneForte : P.ligne, display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
++                  <span style={{ width: 40, height: 40, borderRadius: 999, border: `1px solid ${P.ligneForte}`, display: "grid", placeItems: "center", color: P.or }}><IconeSignature nom={e.icone} taille={20} /></span>
++                  <span><span style={{ display: "block", font: `500 21px ${SERIF}` }}>{e.libelle}</span><span style={{ display: "block", font: `400 12px/1.35 ${SANS}`, color: P.doux, marginTop: 2 }}>{e.accroche}</span></span>
++                </button>
++              );
++            })}
++          </div>
++          {entreeOuverte && (
++            <div data-testid="one-raccourcis" style={{ ...carte, marginTop: 10, padding: "6px 14px" }}>
++              {raccourcisVisibles(entreeOuverte, mode).map(r => (
++                <button key={r.page} data-testid={`one-lien-${r.page}`} onClick={() => ouvrir(r.page)} style={{ width: "100%", display: "flex", alignItems: "center", gap: 12, minHeight: 52, padding: "8px 0", border: "none", borderBottom: `1px solid ${P.ligne}`, background: "transparent", color: P.texte, textAlign: "left", cursor: "pointer" }}>
++                  <span style={{ color: P.or, display: "flex" }}><IconeSignature nom={r.icone} taille={20} /></span>
++                  <span style={{ flex: 1 }}><span style={{ display: "block", font: `500 15px ${SANS}` }}>{r.libelle}</span><span style={{ display: "block", font: `400 12.5px ${SANS}`, color: P.doux }}>{r.detail}</span></span>
++                  <IconeSignature nom="chevron" taille={16} couleur={P.tresDoux} />
++                </button>
++              ))}
++              <p style={{ margin: "8px 0 6px", font: `400 11.5px ${SANS}`, color: P.tresDoux }}>Mode {MODES.find(m => m.id === mode)?.libelle} : d'autres outils apparaissent en mode {mode === "expert" ? "—" : mode === "essentiel" ? "Professionnel ou Expert" : "Expert"}.</p>
++            </div>
++          )}
++        </section>
++
++        {/* Phase 2 : neuf espaces (carte sur les écrans existants ; un espace sans écran est signalé, jamais simulé) */}
++        <section data-testid="one-espaces" style={{ marginTop: 22 }}>
++          <h2 style={{ margin: 0, font: `500 22px ${SERIF}` }}>Mes espaces</h2>
++          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8, marginTop: 10 }}>
++            {espacesOne().map(e => (
++              <button key={e.id} data-testid={`one-espace-${e.id}`} disabled={!e.liens.length} title={e.note || e.accroche}
++                onClick={() => { if (e.liens[0]) ouvrir(e.liens[0].page); }}
++                style={{ ...carte, minHeight: 84, padding: 10, textAlign: "left", color: P.texte, cursor: e.liens.length ? "pointer" : "default", opacity: e.liens.length ? 1 : 0.55 }}>
++                <span style={{ display: "block", font: `500 15px ${SERIF}` }}>{e.libelle}</span>
++                <span style={{ display: "block", font: `400 11px/1.3 ${SANS}`, color: P.doux, marginTop: 2 }}>{e.liens.length ? e.accroche : "À créer"}</span>
++              </button>
++            ))}
++          </div>
++        </section>
++
++        {/* Modes d'affichage */}
++        <section style={{ marginTop: 22 }}>
++          <h2 style={{ margin: 0, font: `500 18px ${SERIF}` }}>Affichage</h2>
++          <div role="radiogroup" aria-label="Mode d'affichage" style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 6, marginTop: 8, padding: 4, borderRadius: 16, border: `1px solid ${P.ligne}` }}>
++            {MODES.map(m => (
++              <button key={m.id} role="radio" aria-checked={mode === m.id} data-testid={`one-mode-${m.id}`} onClick={() => choisirMode(m.id)}
++                style={{ minHeight: 44, borderRadius: 12, border: "none", background: mode === m.id ? P.or : "transparent", color: mode === m.id ? P.surOr : P.texte, font: `500 13.5px ${SANS}`, cursor: "pointer" }}>{m.libelle}</button>
++            ))}
++          </div>
++          <p data-testid="one-mode-note" style={{ margin: "8px 0 0", font: `400 12px/1.4 ${SANS}`, color: P.doux }}>{MODES.find(m => m.id === mode)?.detail}. Préférence d'affichage uniquement : vos droits d'accès ne changent pas.</p>
++        </section>
++      </div>
++
++      {/* Micro flottant : au-dessus de la zone sûre, la page réserve 112 px en bas pour ne masquer aucune commande */}
++      <button data-testid="one-micro" onClick={ouvrirVoix} aria-label="Parler à Bellaïa"
++        style={{ position: "fixed", right: "calc(env(safe-area-inset-right, 0px) + 18px)", bottom: "calc(env(safe-area-inset-bottom, 0px) + 22px)", width: 62, height: 62, borderRadius: 999, border: `1px solid ${P.ligneForte}`, background: `linear-gradient(145deg, ${P.or}, ${theme === "sombre" ? "#b89a5e" : "#6f5628"})`, color: P.surOr, display: "grid", placeItems: "center", boxShadow: "0 12px 30px rgba(0,0,0,0.35)", cursor: "pointer", zIndex: 20 }}>
++        <IconeSignature nom="micro" taille={26} epaisseur={1.7} />
++      </button>
++    </div>
++  );
++}
+diff --git a/src/modules/one/interpreter.ts b/src/modules/one/interpreter.ts
+new file mode 100644
+index 0000000..1e0a483
+--- /dev/null
++++ b/src/modules/one/interpreter.ts
+@@ -0,0 +1,35 @@
++// Bellaïa One — interprétation d'une demande écrite (moteur de RÈGLES, pas une intelligence générative).
++// Réutilise comprendre() de l'assistant vocal ; à défaut, la recherche dans les fonctions.
++// Rien n'est jamais exécuté ici : on propose d'OUVRIR un écran existant, la fondatrice confirme sur place.
++import { comprendre } from "../assistant/intentions";
++import { chercher, fiche, type Resultat } from "./one";
++
++export type Reponse = {
++  texte: string;
++  page?: string;
++  brouillon?: { cle: string; valeur: unknown };
++  brief?: boolean;
++  voix?: boolean;
++  resultats?: Resultat[];
++};
++
++export function interpreter(phrase: string, prenom = ""): Reponse {
++  const p = String(phrase || "").trim();
++  if (!p) return { texte: "Écrivez ou dictez ce que vous souhaitez faire." };
++  const i = comprendre(p);
++  const nom = (page: string, lib?: string) => lib || fiche(page)?.libelle || page;
++  switch (i.type) {
++    case "ouvrir": return { texte: `J'ouvre ${nom(i.cible.page, i.cible.libelle)}.${i.cible.brouillon ? " Un brouillon est prérempli : rien n'est émis ni envoyé." : ""}`, page: i.cible.page, brouillon: i.cible.brouillon };
++    case "consulter": return i.ouvrir ? { texte: `${i.titre} : j'ouvre ${nom(i.ouvrir.page, i.ouvrir.libelle)} avec les données réelles.`, page: i.ouvrir.page } : { texte: `${i.titre} : cette question se traite avec Bellaïa Voice.`, voix: true };
++    case "brief": return { texte: "Voici votre briefing du jour.", brief: true };
++    case "sensible": return { texte: `Action sensible (${i.motif}) : rien n'est exécuté automatiquement.${i.ouvrir ? ` Je peux ouvrir ${nom(i.ouvrir.page, i.ouvrir.libelle)} pour que vous décidiez.` : ""}`, page: i.ouvrir?.page };
++    case "indisponible": return { texte: `${i.quoi} n'est pas encore disponible.${i.ouvrir ? ` L'écran le plus proche est ${nom(i.ouvrir.page, i.ouvrir.libelle)}.` : ""}`, page: i.ouvrir?.page };
++    case "salutation": return { texte: i.nature === "merci" ? "Avec plaisir." : `${i.nature === "bonsoir" ? "Bonsoir" : "Bonjour"}${prenom ? " " + prenom : ""}. Que souhaitez-vous faire ?` };
++    case "mission": case "idee": case "importer": case "memoire_ajout": case "memoire_liste": case "memoire_oubli": case "guardian": case "suite":
++      return { texte: "Cette demande se traite avec Bellaïa Voice, qui vous demandera confirmation avant tout enregistrement.", voix: true };
++    default: {
++      const r = chercher(p);
++      return r.length ? { texte: r.length === 1 ? `Une fonction correspond : ${r[0].libelle}.` : `${r.length} fonctions correspondent.`, resultats: r } : { texte: "Je n'ai trouvé aucune fonction correspondante. Rien n'a été exécuté." };
++    }
++  }
++}
+diff --git a/src/modules/one/one.ts b/src/modules/one/one.ts
+new file mode 100644
+index 0000000..89bdde0
+--- /dev/null
++++ b/src/modules/one/one.ts
+@@ -0,0 +1,192 @@
++// ═══════════════════════════════════════════════════════════
++// Bellaïa One — règles pures de l'accueil simplifié (APERÇU PRIVÉ, non déployé).
++// Tests : tests/unit/t_bellaia_one.js
++//
++// Principes (cahier des charges Bellaïa One, 15/12/2026) :
++// - quatre entrées : Créer · Gérer · Organiser · Développer ;
++// - trois modes d'AFFICHAGE (Essentiel, Professionnel, Expert). Un mode n'est JAMAIS un rôle de sécurité :
++//   il ne fait que masquer des raccourcis. Les droits restent ceux de la base (RLS) et de mes_acces ;
++// - aucune fonction retirée : chaque écran existant reste joignable (navigation Signature inchangée) ;
++// - réutilisation : libellés et détails viennent du catalogue existant (signature/navigation.ts).
++// ═══════════════════════════════════════════════════════════
++
++import { HUBS, POLES, ESPACES_ACCUEIL, PAGES_SIGNATURE, pagesJoignables, type Lien } from "../signature/navigation";
++
++export type Mode = "essentiel" | "professionnel" | "expert";
++export const MODES: { id: Mode; libelle: string; detail: string }[] = [
++  { id: "essentiel", libelle: "Essentiel", detail: "Le strict nécessaire du quotidien" },
++  { id: "professionnel", libelle: "Professionnel", detail: "Gestion complète de l'activité" },
++  { id: "expert", libelle: "Expert", detail: "Tous les outils, réglages et diagnostics" },
++];
++const RANG: Record<Mode, number> = { essentiel: 1, professionnel: 2, expert: 3 };
++export const CLE_MODE = "bellaia-one-mode";
++
++export type EntreeId = "creer" | "gerer" | "organiser" | "developper";
++export type Raccourci = { page: string; niveau: 1 | 2 | 3; libelle?: string; detail?: string };
++export type Entree = { id: EntreeId; libelle: string; accroche: string; icone: string; raccourcis: Raccourci[] };
++
++const R = (page: string, niveau: 1 | 2 | 3, libelle?: string, detail?: string): Raccourci => ({ page, niveau, libelle, detail });
++
++/** Les quatre entrées. Niveau 1 = Essentiel, 2 = Professionnel, 3 = Expert. Identifiants de pages existants uniquement. */
++export const ENTREES: Entree[] = [
++  { id: "creer", libelle: "Créer", accroche: "Livres, visuels, voix, jeux et documents", icone: "creation", raccourcis: [
++    R("studio", 1), R("editions", 1), R("import_studio", 1, "Déposer une idée ou un fichier", "Import Studio : fichiers, liens, notes"), R("print_studio", 1), R("illustrations", 2, "Bibliothèque d'illustrations", "Images validées, versions, droits"),
++    R("atelier_pedago", 2), R("cahier_gscp", 2), R("motipy", 2), R("jeux", 2, "Univers interactifs", "Bellaïa Play : tous les jeux"), R("voice_studio", 2),
++    R("editorial", 3), R("identite", 3), R("atelier_papeterie", 3),
++  ] },
++  { id: "gerer", libelle: "Gérer", accroche: "Clientes, factures, ventes et stocks", icone: "pilotage", raccourcis: [
++    R("actions", 1), R("crm", 1), R("administratif", 1), R("finances", 1),
++    R("stocks", 2), R("catalogue_admin", 2), R("workflow_erp", 2), R("documents_bib", 2), R("courrier_fiscal", 2),
++    R("compta", 3), R("reductions", 3), R("crm_central", 3), R("stock_central", 3), R("documents", 3), R("library", 3), R("biblio", 3), R("caisse", 3),
++  ] },
++  { id: "organiser", libelle: "Organiser", accroche: "Agenda, missions, équipe et messages", icone: "organisation", raccourcis: [
++    R("calendrier", 1), R("messagerie", 1), R("notifications", 1), R("erp_taches", 1),
++    R("planning", 2), R("erp_projets", 2), R("equipe", 2), R("repertoire", 2),
++    R("candidatures", 3), R("acces", 3), R("disponibilite", 3, "Disponibilité et maintenance", "Ouverture, fermetures, messages, aperçus"),
++  ] },
++  { id: "developper", libelle: "Développer", accroche: "Pôles, pilotage, sécurité et automatisations", icone: "etoile", raccourcis: [
++    R("brief", 1), R("sig_poles", 1, "Mes pôles", "BSH, Odyssée, Éditions, Food, Events…"), R("guardian", 1),
++    R("finalisation", 2, "Finalisation et mise en service", "Projets, étapes prouvées, lots, décisions"), R("academy", 2, "Bellaïa Academy", "Formations, quiz, planning, actions"), R("exigences", 2), R("core_rapports", 2), R("consignes", 2), R("recherche", 2),
++    R("parametres", 3), R("ia", 3, "Conversation écrite", "Bellaïa par écrit"), R("apercu_ux", 3),
++  ] },
++];
++
++/** Tous les liens du catalogue Signature existant (hubs, pôles, espaces), dans l'ordre d'apparition. */
++export function catalogue(): (Lien & { origine: string })[] {
++  const t: (Lien & { origine: string })[] = [];
++  ESPACES_ACCUEIL.forEach(e => t.push({ page: e.page, libelle: e.libelle, detail: e.detail, icone: e.icone, origine: "accueil" }));
++  Object.values(HUBS).forEach(h => h.groupes.forEach(g => g.liens.forEach(l => t.push({ ...l, origine: h.id }))));
++  POLES.forEach(p => p.liens.forEach(l => t.push({ ...l, origine: "pole:" + p.code })));
++  return t;
++}
++
++const EXTRA: Record<string, { libelle: string; detail: string; icone: string }> = {
++  jeux: { libelle: "Bellaïa Play", detail: "Tous les jeux", icone: "jeux" },
++  import_studio: { libelle: "Import Studio", detail: "Fichiers, liens, notes et idées", icone: "import" },
++  sig_poles: { libelle: "Pôles", detail: "Tous les pôles", icone: "poles" },
++  ia: { libelle: "Conversation écrite", detail: "Bellaïa par écrit", icone: "message" },
++};
++
++/** Libellé, détail et icône d'une page, repris du catalogue existant (aucune duplication de texte). */
++export function fiche(page: string): { page: string; libelle: string; detail: string; icone: string } | null {
++  const l = catalogue().find(x => x.page === page);
++  if (l) return { page, libelle: l.libelle, detail: l.detail, icone: l.icone };
++  const e = EXTRA[page];
++  return e ? { page, ...e } : null;
++}
++
++/** Raccourcis visibles d'une entrée pour un mode d'affichage (filtre purement visuel). */
++export function raccourcisVisibles(entree: Entree, mode: Mode, joignables: Set<string> = pagesJoignables()) {
++  return entree.raccourcis
++    .filter(r => r.niveau <= RANG[mode] && joignables.has(r.page))
++    .map(r => { const f = fiche(r.page); return { page: r.page, niveau: r.niveau, libelle: r.libelle || f?.libelle || r.page, detail: r.detail || f?.detail || "", icone: f?.icone || "etoile" }; });
++}
++
++export function modeValide(v: unknown): Mode { return v === "professionnel" || v === "expert" ? v : "essentiel"; }
++
++// ── Recherche universelle (sur les fonctions de l'application) ─────────────────────
++export function normaliser(s: string): string {
++  return String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
++}
++/** Mots courants → écran existant (le vocabulaire de la fondatrice, pas celui du code). */
++export const SYNONYMES: [string, string][] = [
++  ["facture", "administratif"], ["devis", "administratif"], ["recu", "administratif"], ["avoir", "administratif"],
++  ["rendez vous", "calendrier"], ["rdv", "calendrier"], ["agenda", "calendrier"],
++  ["cliente", "crm"], ["client", "crm"], ["fiche client", "crm"],
++  ["stock", "stocks"], ["inventaire", "stocks"], ["produit", "catalogue_admin"],
++  ["livre", "editions"], ["ebook", "editions"], ["manuscrit", "editions"], ["impression", "print_studio"], ["illustration", "illustrations"], ["image", "illustrations"], ["maintenance", "disponibilite"], ["finalisation", "finalisation"], ["mise en service", "finalisation"], ["avancement", "finalisation"], ["feuille de route", "finalisation"], ["disponibilite", "disponibilite"], ["pdf", "print_studio"],
++  ["jeu", "jeux"], ["carte", "motipy"], ["coloriage", "editions"], ["fiche pedagogique", "atelier_pedago"], ["gs cp", "cahier_gscp"],
++  ["mission", "erp_taches"], ["tache", "erp_taches"], ["message", "messagerie"], ["alerte", "notifications"], ["consentement", "notifications"],
++  ["sauvegarde", "guardian"], ["securite", "guardian"], ["permission", "acces"], ["droit", "acces"], ["mot de passe", "parametres"],
++  ["voix", "reglages_voix"], ["tva", "courrier_fiscal"], ["impot", "courrier_fiscal"], ["chiffre d affaires", "finances"], ["paiement", "finances"],
++];
++
++export type Resultat = { page: string; libelle: string; detail: string; icone: string; score: number };
++
++/** Recherche dans les fonctions (libellés, détails, synonymes). Résultats uniques par page, les plus pertinents d'abord. */
++export function chercher(requete: string, joignables: Set<string> = pagesJoignables(), max = 8): Resultat[] {
++  const q = normaliser(requete);
++  if (q.length < 2) return [];
++  const meilleurs = new Map<string, Resultat>();
++  const noter = (page: string, score: number) => {
++    if (!joignables.has(page)) return;
++    const f = fiche(page); if (!f) return;
++    const prev = meilleurs.get(page);
++    if (!prev || prev.score < score) meilleurs.set(page, { ...f, score });
++  };
++  for (const l of catalogue()) {
++    const lib = normaliser(l.libelle), det = normaliser(l.detail);
++    if (lib === q) noter(l.page, 100);
++    else if (lib.startsWith(q)) noter(l.page, 80);
++    else if ((" " + lib).includes(" " + q)) noter(l.page, 60);
++    else if ((" " + det).includes(" " + q)) noter(l.page, 40);
++  }
++  for (const [mot, page] of SYNONYMES) {
++    if ((" " + q + " ").includes(" " + mot + " ") || mot.startsWith(q)) noter(page, mot === q ? 90 : 50);
++  }
++  return [...meilleurs.values()].sort((a, b) => b.score - a.score || a.libelle.localeCompare(b.libelle, "fr")).slice(0, max);
++}
++
++// ── Bouton « Reprendre » ────────────────────────────────────────────
++/** Écran à reprendre (dernier écran mémorisé par l'application, s'il est connu et n'est pas l'accueil). */
++export function aReprendre(page: string | null, joignables: Set<string> = pagesJoignables()): { page: string; libelle: string } | null {
++  if (!page || page === "dashboard" || !joignables.has(page)) return null;
++  const f = fiche(page);
++  return f ? { page, libelle: f.libelle } : null;
++}
++
++// ── Cartographie (audit) ────────────────────────────────────────────
++/** Paires d'écrans qui se recouvrent (audit du 15/12/2026), à arbitrer — aucune n'est supprimée. */
++export const DOUBLONS_PROBABLES: [string, string, string][] = [
++  ["crm", "crm_central", "Fiches clientes et vue consolidée : deux portes vers les mêmes personnes"],
++  ["stocks", "stock_central", "Stocks par pôle et stock central"],
++  ["documents", "documents_bib", "Fichiers déposés et Bellaïa Documents"],
++  ["library", "biblio", "Bellaïa Library et Bibliothèque"],
++  ["calendrier", "planning", "Calendrier et planning d'équipe"],
++];
++
++export function cartographie(pagesApplication: string[] = []) {
++  const liens = catalogue();
++  const occurrences = new Map<string, string[]>();
++  liens.forEach(l => occurrences.set(l.page, [...(occurrences.get(l.page) || []), l.origine]));
++  const repetes = [...occurrences.entries()].filter(([, o]) => o.length > 1).map(([page, o]) => ({ page, fois: o.length, origines: o }));
++  const joignables = pagesJoignables();
++  const injoignables = pagesApplication.filter(p => !joignables.has(p));
++  const couvertes = new Set(ENTREES.flatMap(e => e.raccourcis.map(r => r.page)));
++  const horsEntrees = [...joignables].filter(p => !couvertes.has(p) && !p.startsWith("sig_") && !["dashboard", "one", "voix", "reglages_voix", ...POLES.flatMap(x => x.liens.map(l => l.page))].includes(p));
++  return {
++    liens: liens.length, pagesDistinctes: occurrences.size, hubs: Object.keys(HUBS).length, poles: POLES.length, pagesSignature: PAGES_SIGNATURE.length,
++    repetes: repetes.sort((a, b) => b.fois - a.fois), injoignables, horsEntrees,
++    parEntree: Object.fromEntries(ENTREES.map(e => [e.id, { essentiel: e.raccourcis.filter(r => r.niveau === 1).length, professionnel: e.raccourcis.filter(r => r.niveau <= 2).length, expert: e.raccourcis.length }])),
++  };
++}
++
++/** Salutation selon l'heure de Cayenne (UTC−3). */
++export function salutationOne(maintenant: Date): string {
++  const h = (maintenant.getUTCHours() + 21) % 24;
++  return h >= 18 || h < 5 ? "Bonsoir" : "Bonjour";
++}
++
++// ── Phase 2 (GO du 21/12) : neuf espaces, une CARTE sur les écrans existants (aucun écran redéveloppé) ──
++export type EspaceId = "business" | "life" | "academy" | "finance" | "projects" | "drive" | "voice" | "memory" | "automations";
++export type EspaceOne = { id: EspaceId; libelle: string; accroche: string; icone: string; pages: string[]; etat: "disponible" | "partiel" | "a_creer"; note?: string };
++export const ESPACES_ONE: EspaceOne[] = [
++  { id: "business", libelle: "Business", accroche: "Clientes, catalogue, stocks, pôles", icone: "pilotage", pages: ["actions", "crm", "crm_central", "administratif", "catalogue_admin", "stocks", "sig_poles", "caisse"], etat: "disponible" },
++  { id: "life", libelle: "Life", accroche: "Ma journée, agenda, messages", icone: "organisation", pages: ["brief", "calendrier", "messagerie", "notifications", "repertoire"], etat: "disponible" },
++  { id: "academy", libelle: "Academy", accroche: "Formations, leçons, quiz, planning, actions", icone: "livre", pages: ["academy"], etat: "disponible", note: "En production le 22/12 (0179 appliquée, espace confidentiel de la fondatrice) ; quiz du pack V11 à importer par vagues." },
++  { id: "finance", libelle: "Finance", accroche: "Ventes, comptabilité, fiscalité", icone: "pilotage", pages: ["finances", "compta", "courrier_fiscal", "reductions"], etat: "disponible" },
++  { id: "projects", libelle: "Projects", accroche: "Projets, tâches, équipe, mise en service", icone: "etoile", pages: ["erp_projets", "erp_taches", "planning", "equipe", "finalisation"], etat: "disponible" },
++  { id: "drive", libelle: "Drive", accroche: "Fichiers, documents, bibliothèques", icone: "livre", pages: ["import_studio", "sig_fichiers", "documents_bib", "documents", "library", "biblio"], etat: "disponible" },
++  { id: "voice", libelle: "Voice", accroche: "Parler à Bellaïa, réglages de la voix, Voice Studio", icone: "creation", pages: ["voix", "reglages_voix", "voice_studio"], etat: "disponible" },
++  { id: "memory", libelle: "Memory", accroche: "Ce que Bellaïa retient pour vous", icone: "idee", pages: ["voix"], etat: "partiel", note: "La mémoire est consultable dans Bellaïa Voice (panneau Mémoire) ; pas d'écran dédié." },
++  { id: "automations", libelle: "Automations", accroche: "Automatisations, sauvegardes, consignes, maintenance", icone: "reglages", pages: ["sig_automatisations", "guardian", "consignes", "disponibilite"], etat: "disponible" },
++];
++/** Espaces avec leurs seuls écrans joignables (droits et pages existantes) ; un espace sans écran reste listé, marqué « à créer ». */
++export function espacesOne(joignables: Set<string> = pagesJoignables()) {
++  return ESPACES_ONE.map(e => ({ ...e, liens: e.pages.filter(p => joignables.has(p)).map(p => fiche(p) || { page: p, libelle: p, detail: "", icone: e.icone }) }));
++}
++/** Comparaison avec l'existant : écrans du catalogue Signature qui ne sont rangés dans aucun espace (rien n'est supprimé). */
++export function horsEspaces(joignables: Set<string> = pagesJoignables()): string[] {
++  const ranges = new Set(ESPACES_ONE.flatMap(e => e.pages)); ENTREES.forEach(en => en.raccourcis.forEach(r => ranges.add(r.page)));
++  return [...new Set(catalogue().map(l => l.page))].filter(p => joignables.has(p) && !ranges.has(p));
++}
+diff --git a/src/modules/signature/IconeSignature.tsx b/src/modules/signature/IconeSignature.tsx
+index 1a7e8fe..da72f2e 100644
+--- a/src/modules/signature/IconeSignature.tsx
++++ b/src/modules/signature/IconeSignature.tsx
+@@ -41,6 +41,8 @@ const TRACES: Record<string, string> = {
+   sortie: "M14 4.5h4.5v15H14M10 8l-4 4 4 4M6 12h9",
+   plus: "M12 5v14M5 12h14",
+   alerte: "M12 4 21 19.5H3L12 4ZM12 10v4.5M12 17h.01",
++  soleil: "M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4",
++  lune: "M19.5 14.5A7.5 7.5 0 0 1 9.5 4.5a7.5 7.5 0 1 0 10 10Z",
+ };
+ 
+ export function IconeSignature({ nom, taille = 22, couleur = "currentColor", epaisseur = 1.5, titre }: { nom: string; taille?: number; couleur?: string; epaisseur?: number; titre?: string }) {
+diff --git a/src/modules/signature/navigation.ts b/src/modules/signature/navigation.ts
+index a10648b..74028c1 100644
+--- a/src/modules/signature/navigation.ts
++++ b/src/modules/signature/navigation.ts
+@@ -35,7 +35,7 @@ const L = (page: string, libelle: string, detail: string, icone: string): Lien =
+ 
+ export const HUBS: Record<string, Hub> = {
+   sig_pilotage: { id: "sig_pilotage", titre: "Pilotage", sur: "Espace de travail", section: "accueil", intro: "Décider, encaisser, suivre les ventes et les stocks.", groupes: [
+-    { titre: "Bellaïa", liens: [L("finalisation", "Finalisation et mise en service", "Projets, étapes prouvées, lots, migrations, décisions", "liste"), L("academy", "Bellaïa Academy", "Mes formations, évaluations et compétences (espace confidentiel)", "livre")] },
++    { titre: "Bellaïa", liens: [L("finalisation", "Finalisation et mise en service", "Projets, étapes prouvées, lots, migrations, décisions", "liste"), L("academy", "Bellaïa Academy", "Mes formations, évaluations et compétences (espace confidentiel)", "livre"), L("one", "Bellaïa One (essai)", "Nouvel accueil simplifié, à comparer avec l'accueil actuel", "bellaia")] },
+     { titre: "Décisions", liens: [L("brief", "Brief du jour", "Rendez-vous, commandes, retards, décisions", "bellaia"), L("actions", "Actions requises", "Centre des actions en 5 catégories", "coche"), L("exigences", "Suivi des exigences", "Demandes de la fondatrice et preuves", "liste"), L("core_rapports", "Core · Rapports et tâches", "Rapprochement des rapports et clôtures", "automatisations")] },
+     { titre: "Finances", liens: [...(caisseVisible() ? [L("caisse", "Caisse (entraînement)", "Encaisser : espèces, carte, chèque ; clôture", "pilotage")] : []), L("courrier_fiscal", "Courrier fiscal", "Confirmation caisse et TVA, préremplie ; rien n'est envoyé", "document"), L("finances", "Finances", "Chiffre d'affaires, encaissements, retards", "pilotage"), L("compta", "Comptabilité", "Écritures et exports", "document"), L("administratif", "Documents & factures", "Devis, factures, reçus", "document"), L("workflow_erp", "Suivi des factures", "Circuit de validation", "liste"), L("reductions", "Réductions", "Codes et avantages", "etiquette")] },
+     { titre: "Clientèle et ventes", liens: [L("crm", "Clientes", "Fiches clientes", "compte"), L("crm_central", "CRM central", "Vue consolidée", "poles")] },
+@@ -79,7 +79,7 @@ export const POLES: { code: string; nom: string; accroche: string; adulte?: bool
+ ];
+ 
+ /** Pages propres à Signature (hubs, Import Studio, Bellaïa Play). */
+-export const PAGES_SIGNATURE = ["reglages_voix", "brief", "sig_poles", "sig_fichiers", "sig_compte", "sig_pilotage", "sig_organisation", "sig_creation", "sig_automatisations", "import_studio", "jeux", "voix", "guardian", "caisse", "courrier_fiscal", "print_studio", "atelier_papeterie", "illustrations", "disponibilite", "finalisation", "cahier_gscp", "academy"];
++export const PAGES_SIGNATURE = ["reglages_voix", "brief", "sig_poles", "sig_fichiers", "sig_compte", "sig_pilotage", "sig_organisation", "sig_creation", "sig_automatisations", "import_studio", "jeux", "voix", "guardian", "caisse", "courrier_fiscal", "print_studio", "atelier_papeterie", "illustrations", "disponibilite", "finalisation", "cahier_gscp", "academy", "one"];
+ 
+ /** Toutes les pages joignables depuis la navigation Signature. */
+ export function pagesJoignables(): Set<string> {
+diff --git a/tests/iphone/t_one_page.js b/tests/iphone/t_one_page.js
+new file mode 100644
+index 0000000..6f138e3
+--- /dev/null
++++ b/tests/iphone/t_one_page.js
+@@ -0,0 +1,30 @@
++// Bellaïa One dans l'application (page « one », fondatrice) — simulateur iPhone 13, PAS un iPhone réel.
++const { chromium, devices } = require('playwright');
++const BASE = process.env.BASE || 'http://localhost:3160'; const MOCK = 'http://localhost:54337';
++let ok = 0, n = 0; const t = (nom, v) => { n++; if (v) ok++; console.log(v ? '✅' : '❌', nom); };
++const F = '00000000-0000-0000-0000-0000000000f0';
++const jwt = sub => { const b = o => Buffer.from(JSON.stringify(o)).toString('base64url'); return `${b({ alg: 'HS256' })}.${b({ role: 'authenticated', sub, iss: MOCK + '/auth/v1', exp: Math.floor(Date.now() / 1000) + 7200 })}.x`; };
++async function ouvrir(b, page) {
++  const c = await b.newContext({ ...devices['iPhone 13'] });
++  await c.addInitScript(([u, tk, pg]) => { if (window.top !== window) return; localStorage.setItem('bellaia_user', JSON.stringify(u)); localStorage.setItem('bellaia_token', tk); localStorage.setItem('bellaia_brief_vu', new Date().toISOString().slice(0, 10)); localStorage.setItem('bellaia_expiry', String(Math.floor(Date.now() / 1000) + 7000)); localStorage.setItem('bellaia-nav', JSON.stringify({ 'f:fondatrice': { v: pg, t: Date.now() } })); }, [{ id: F, role: 'fondatrice', prenom: 'Renée-Lise' }, jwt(F), page]);
++  const p = await c.newPage(); const err = []; p.on('pageerror', e => err.push(String(e)));
++  await p.goto(BASE + '/'); return { c, p, err };
++}
++(async () => {
++  const b = await chromium.launch();
++  let { c, p, err } = await ouvrir(b, 'one');
++  await p.waitForSelector('[data-testid="one-accueil"]', { timeout: 90000 }).catch(() => {});
++  t('page « one » ouverte dans l\'application', await p.locator('[data-testid="one-accueil"]').count() === 1);
++  t('neuf espaces affichés', await p.locator('[data-testid^="one-espace-"]').count() >= 9);
++  await p.locator('[data-testid="one-espace-academy"]').click().catch(() => {});
++  await p.waitForSelector('[data-test="academy"]', { timeout: 30000 }).catch(() => {});
++  t('espace Academy → écran Academy réel', await p.locator('[data-test="academy"]').count() === 1);
++  t('aucun débordement horizontal', await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
++  t('aucune erreur JavaScript', err.length === 0 || (console.log(err), false));
++  await c.close();
++  ({ c, p, err } = await ouvrir(b, 'dashboard'));
++  await p.waitForTimeout(6000);
++  t('accueil actuel inchangé (One n\'est pas l\'accueil par défaut)', await p.locator('[data-testid="one-accueil"]').count() === 0);
++  await c.close(); await b.close();
++  console.log(`\nt_one_page (simulateur) : ${ok}/${n}`); process.exit(ok === n ? 0 : 1);
++})();
+diff --git a/tests/unit/t_bellaia_one.js b/tests/unit/t_bellaia_one.js
+new file mode 100644
+index 0000000..243b5b1
+--- /dev/null
++++ b/tests/unit/t_bellaia_one.js
+@@ -0,0 +1,52 @@
++// Bellaïa One : quatre entrées, modes d'affichage, recherche, reprise, cartographie, demande écrite (règles pures).
++const path = require('path'); const { charger } = require('./charger_ts');
++const O = charger(path.join(__dirname, '../../src/modules/one/one.ts'));
++const I = charger(path.join(__dirname, '../../src/modules/one/interpreter.ts'));
++const NAV = charger(path.join(__dirname, '../../src/modules/signature/navigation.ts'));
++let ok = 0, n = 0; const t = (nom, v) => { n++; if (v) ok++; else console.log('ÉCHEC', nom); };
++const J = NAV.pagesJoignables();
++
++t('01 quatre entrées dans l\'ordre Créer, Gérer, Organiser, Développer', O.ENTREES.map(e => e.libelle).join() === 'Créer,Gérer,Organiser,Développer');
++t('02 tous les raccourcis visent des écrans existants (aucune page inventée)', O.ENTREES.every(e => e.raccourcis.every(r => J.has(r.page) || r.page === 'caisse')));
++t('03 aucun écran joignable oublié (hors hubs, pôles et voix)', O.cartographie().horsEntrees.length === 0);
++t('04 aucun doublon de raccourci entre entrées', (() => { const p = O.ENTREES.flatMap(e => e.raccourcis.map(r => r.page)); return new Set(p).size === p.length; })());
++const g = O.ENTREES.find(e => e.id === 'gerer');
++const ess = O.raccourcisVisibles(g, 'essentiel'), pro = O.raccourcisVisibles(g, 'professionnel'), exp = O.raccourcisVisibles(g, 'expert');
++t('05 modes emboîtés : Essentiel ⊂ Professionnel ⊂ Expert', ess.every(x => pro.some(y => y.page === x.page)) && pro.every(x => exp.some(y => y.page === x.page)) && ess.length < pro.length && pro.length < exp.length);
++t('06 Essentiel reste court (≤ 4 raccourcis par entrée)', O.ENTREES.every(e => O.raccourcisVisibles(e, 'essentiel').length <= 4));
++t('07 un mode inconnu retombe sur Essentiel (jamais plus d\'outils par erreur)', O.modeValide('admin') === 'essentiel' && O.modeValide(null) === 'essentiel' && O.modeValide('expert') === 'expert');
++t('08 le mode ne crée pas d\'accès : une page non joignable n\'apparaît dans aucun mode', O.raccourcisVisibles(g, 'expert', new Set(['crm'])).map(r => r.page).join() === 'crm');
++t('09 libellés repris du catalogue existant', ess.find(r => r.page === 'administratif').libelle === 'Documents & factures');
++t('10 recherche : « facture » → Documents & factures en premier', O.chercher('facture')[0].page === 'administratif');
++t('11 recherche : « rdv » → Calendrier ; accents ignorés (« editions »)', O.chercher('rdv')[0].page === 'calendrier' && O.chercher('editions')[0].page === 'editions');
++t('12 recherche : résultats uniques par page, 1 lettre = rien', (() => { const r = O.chercher('stock'); return new Set(r.map(x => x.page)).size === r.length && O.chercher('s').length === 0; })());
++t('13 recherche limitée aux écrans joignables', O.chercher('facture', new Set(['crm'])).length === 0);
++t('14 Reprendre : écran connu proposé, accueil ou page inconnue ignorés', O.aReprendre('motipy').libelle === 'Mo Ti-Péyi' && O.aReprendre('dashboard') === null && O.aReprendre('inconnue') === null && O.aReprendre(null) === null);
++const c = O.cartographie(['food_equipe', 'mtp', 'crm']);
++t('15 cartographie : pages hors navigation détectées', c.injoignables.join() === 'food_equipe,mtp');
++t('16 cartographie : notifications présente 3 fois', c.repetes[0].page === 'notifications' && c.repetes[0].fois === 3);
++t('17 doublons probables listés, tous joignables', O.DOUBLONS_PROBABLES.every(([a, b]) => J.has(a) && J.has(b)));
++t('18 salutation selon l\'heure de Cayenne', O.salutationOne(new Date('2026-12-15T12:00:00Z')) === 'Bonjour' && O.salutationOne(new Date('2026-12-15T22:00:00Z')) === 'Bonsoir');
++// Demande écrite
++const r1 = I.interpreter('ouvre le calendrier');
++t('19 « ouvre le calendrier » → propose d\'ouvrir, sans exécuter', !!r1.page && /J'ouvre/.test(r1.texte));
++const r2 = I.interpreter('comment se passe ma journée');
++t('20 « comment se passe ma journée » → briefing', r2.brief === true);
++const r3 = I.interpreter('xqzw');
++t('21 demande inconnue → « rien n\'a été exécuté », aucune page', !r3.page && /Rien n'a été exécuté/.test(r3.texte));
++const r4 = I.interpreter('bonjour', 'Renée-Lise');
++t('22 salutation personnalisée', /Bonjour Renée-Lise/.test(r4.texte) && !r4.page);
++const r5 = I.interpreter('mo ti peyi');
++t('23 repli sur la recherche (fonctions proposées)', (r5.page === 'motipy') || (r5.resultats || []).some(x => x.page === 'motipy'));
++const r6 = I.interpreter('');
++t('24 demande vide : invitation, aucune action', !r6.page && !r6.brief);
++// Phase 2 : neuf espaces sur les écrans existants
++const NV = charger(require('path').join(__dirname, '../../src/modules/signature/navigation.ts'));
++const tous = new Set([...O.catalogue().map(l => l.page), ...NV.PAGES_SIGNATURE, 'voix']);
++t('25 neuf espaces (Business, Life, Academy, Finance, Projects, Drive, Voice, Memory, Automations)', O.ESPACES_ONE.map(e => e.libelle).join(',') === 'Business,Life,Academy,Finance,Projects,Drive,Voice,Memory,Automations');
++t('26 chaque écran d\'espace existe déjà (aucun écran inventé)', O.ESPACES_ONE.every(e => e.pages.every(p => tous.has(p))));
++t('27 Academy : écran « academy », disponible (0179 appliquée le 22/12), espace confidentiel signalé', (a => a.pages.join() === 'academy' && a.etat === 'disponible' && /confidentiel/.test(a.note))(O.ESPACES_ONE.find(e => e.id === 'academy')));
++const ev = O.espacesOne(new Set(['brief', 'voix', 'finances']));
++t('28 droits : seuls les écrans joignables sont proposés', ev.find(e => e.id === 'life').liens.map(l => l.page).join() === 'brief' && ev.find(e => e.id === 'business').liens.length === 0);
++t('29 comparaison avec l\'existant : liste des écrans hors espaces calculée (rien supprimé)', Array.isArray(O.horsEspaces(tous)));
++console.log(`t_bellaia_one : ${ok}/${n}`); if (ok !== n) process.exit(1);
+-- 
+2.43.0
+

@@ -35,7 +35,7 @@ async function scenario(nom, ctxOpts, opts = {}) {
   } else {
     t(T('briefing lu depuis les données (1 rendez-vous)'), etat === 'ok' && /1 rendez-vous/.test(await p.textContent('[data-testid="one-brief-texte"]')));
   }
-  t(T('badge « Aperçu privé · non déployé »'), /Aperçu privé/.test(await p.textContent('[data-testid="one-badge-apercu"]')));
+  t(T('badge « Essai · à comparer avec l’accueil actuel »'), /Essai/.test(await p.textContent('[data-testid="one-badge-apercu"]')));
   t(T('salutation avec prénom'), /Renée-Lise/.test(await p.textContent('[data-testid="one-salutation"]')));
   t(T('thème suit l\'appareil'), (await p.getAttribute('[data-testid="one-accueil"]', 'data-theme')) === (opts.clair ? 'clair' : 'sombre'));
   t(T('quatre entrées'), (await p.$$('[data-testid^="one-entree-"]')).length === 4);
@@ -83,7 +83,7 @@ async function scenario(nom, ctxOpts, opts = {}) {
   await p.fill('[data-testid="one-demande"]', ''); await p.click('[data-testid="one-entree-creer"]');
   // Phase 2 : neuf espaces, Academy signalé « à créer », aucun débordement horizontal
   t(T('neuf espaces affichés'), (await p.$$('[data-testid^="one-espace-"]')).length === 9);
-  t(T('Academy : espace actif (écran Academy ; tables 0179 non appliquées signalées dans l\'écran)'), await p.$eval('[data-testid="one-espace-academy"]', el => !el.disabled));
+  t(T('Academy : espace actif (écran Academy, 0179 appliquée le 22/12)'), await p.$eval('[data-testid="one-espace-academy"]', el => !el.disabled));
   t(T('espaces : pas de débordement horizontal'), await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
   await p.click('[data-testid="one-lien-motipy"]'); await p.waitForURL(u => new URL(u).pathname === '/', { timeout: 20000 });
   const nav = await p.evaluate(() => JSON.parse(localStorage.getItem('bellaia-nav') || '{}')['f:fondatrice']?.v);

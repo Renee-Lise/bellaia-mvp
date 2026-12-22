@@ -47,7 +47,11 @@
 **Mise à jour du 22/12/2026**
 - **Appliquées depuis le 16/12** : 0178 (16/12), puis le 21/12 : 0172, 0140, 0131 et 0139.
 - Chacune a eu une sauvegarde COMPLET avant et après (1348, 1444, 1707, 1917, 2045, 2054).
-- **Préparée, non appliquée** : **0179 Academy**, testée sur bellaia-test (16/16, transaction annulée) et sur une copie de production (application x2, retour arrière identique, réapplication).
+- **0179 Academy : appliquée le 22/12/2026** (GO explicite), avant application en version v2 « espace confidentiel de la fondatrice ».
+  - Essais : bellaia-test v2 14/14 (annulé) ; copie de production (run 50946732844) : application x2, retour arrière identique, réapplication 1/1.
+  - Sauvegarde COMPLET avant : `sauvegarde-2026-12-22-0524-complete` (255/255 tables, 26/26 auth). Sauvegarde COMPLET après : `sauvegarde-2026-12-22-1041-complete` (266/266 tables, 26/26 auth).
+  - Contrôles de production (transaction annulée) : 11 tables, 11 RLS, anonyme 0, réponses f/f ; un autre compte voit 0 ligne et ses écritures sont refusées ; la fondatrice peut écrire ; verrou 11/11 ; compartiment privé.
+  - Règles 465 → 477 ; empreintes profils, rôles et permissions identiques ; verrou de maintenance inactif.
 - **Suspendue** : 0143 v2, jusqu'à ce qu'une offre Bella'Food soit prête à publier.
 - **0149** : chaîne de dépendances 0136 → 0145 → 0147 → 0149 répétée 4/4. GO spécifique requis.
 - **Source tenue à jour** : `src/modules/pilotage/registreFinalisation.ts`, avec l'inventaire généré `docs/pilotage/INVENTAIRE_FINALISATION.md`.

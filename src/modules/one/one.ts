@@ -153,7 +153,7 @@ export function cartographie(pagesApplication: string[] = []) {
   const joignables = pagesJoignables();
   const injoignables = pagesApplication.filter(p => !joignables.has(p));
   const couvertes = new Set(ENTREES.flatMap(e => e.raccourcis.map(r => r.page)));
-  const horsEntrees = [...joignables].filter(p => !couvertes.has(p) && !p.startsWith("sig_") && !["dashboard", "voix", "reglages_voix", ...POLES.flatMap(x => x.liens.map(l => l.page))].includes(p));
+  const horsEntrees = [...joignables].filter(p => !couvertes.has(p) && !p.startsWith("sig_") && !["dashboard", "one", "voix", "reglages_voix", ...POLES.flatMap(x => x.liens.map(l => l.page))].includes(p));
   return {
     liens: liens.length, pagesDistinctes: occurrences.size, hubs: Object.keys(HUBS).length, poles: POLES.length, pagesSignature: PAGES_SIGNATURE.length,
     repetes: repetes.sort((a, b) => b.fois - a.fois), injoignables, horsEntrees,
@@ -173,7 +173,7 @@ export type EspaceOne = { id: EspaceId; libelle: string; accroche: string; icone
 export const ESPACES_ONE: EspaceOne[] = [
   { id: "business", libelle: "Business", accroche: "Clientes, catalogue, stocks, pôles", icone: "pilotage", pages: ["actions", "crm", "crm_central", "administratif", "catalogue_admin", "stocks", "sig_poles", "caisse"], etat: "disponible" },
   { id: "life", libelle: "Life", accroche: "Ma journée, agenda, messages", icone: "organisation", pages: ["brief", "calendrier", "messagerie", "notifications", "repertoire"], etat: "disponible" },
-  { id: "academy", libelle: "Academy", accroche: "Formations, leçons, quiz, planning, actions", icone: "livre", pages: ["academy"], etat: "partiel", note: "Écran prêt ; tables 0179 préparées et testées, non appliquées (GO requis)." },
+  { id: "academy", libelle: "Academy", accroche: "Formations, leçons, quiz, planning, actions", icone: "livre", pages: ["academy"], etat: "disponible", note: "En production le 22/12 (0179 appliquée, espace confidentiel de la fondatrice) ; quiz du pack V11 à importer par vagues." },
   { id: "finance", libelle: "Finance", accroche: "Ventes, comptabilité, fiscalité", icone: "pilotage", pages: ["finances", "compta", "courrier_fiscal", "reductions"], etat: "disponible" },
   { id: "projects", libelle: "Projects", accroche: "Projets, tâches, équipe, mise en service", icone: "etoile", pages: ["erp_projets", "erp_taches", "planning", "equipe", "finalisation"], etat: "disponible" },
   { id: "drive", libelle: "Drive", accroche: "Fichiers, documents, bibliothèques", icone: "livre", pages: ["import_studio", "sig_fichiers", "documents_bib", "documents", "library", "biblio"], etat: "disponible" },
