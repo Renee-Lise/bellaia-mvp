@@ -37,6 +37,31 @@
 
 | 0153 | Atelier Vil'Dor : coûts, marges, lots, températures, rappel, lignes de commandes directes ; préparée le 30/11 | Non | dépend de 0149 et 0151 |
 | 0155 | Documents : verrou du document signé, journal de signature, partage limité, isolation par entreprise ; préparée le 30/11 | Non | 3 colonnes nullables + 2 tables |
+| 0176 | Bibliothèque d'illustrations : fiches, versions en ajout seul (empreinte unique), usages (un document publié ne change jamais), journal ; validation réservée à la fondatrice ; compartiment privé `illustrations` ; révisée et **appliquée le 16/12** (GO) | **Oui** | sauvegardes avant/après COMPLET ; répétitions bellaia-test et copie réelle |
+| 0177 | Disponibilité et maintenance : configuration unique réservée à la fondatrice, journal en ajout seul, `disponibilite_publique()` ; révisée et **appliquée le 16/12** (GO) | **Oui** | sauvegardes avant/après COMPLET ; 14/14 comptes identifiés |
+
+**Mesure en production du 16/12/2026** (lecture seule, marqueurs de structure). La colonne « Appliquée » ci-dessus est en retard pour 0134 et 0155. Ces deux migrations sont appliquées, comme 0157, 0159, 0162 à 0164, 0166 à 0171, 0173 à 0177 et 0134a.
+- **Non appliquées (28 dans le dépôt)** : 0130 à 0133, 0135 à 0141, 0143 à 0153, 0156, 0158, 0161, 0165, 0172 et 0178.
+- **Privée** : 0142.
+
+**Mise à jour du 22/12/2026**
+- **Appliquées depuis le 16/12** : 0178 (16/12), puis le 21/12 : 0172, 0140, 0131 et 0139.
+- Chacune a eu une sauvegarde COMPLET avant et après (1348, 1444, 1707, 1917, 2045, 2054).
+- **0180 Academy vague 2 : APPLIQUÉE le 22/12/2026** (GO conditionnel : bellaia-test 12/12, copie restaurée conforme — 2 passages, retour arrière identique, réapplication —, sauvegardes COMPLET avant et après 272/272, contrôles prod 15/15, empreintes profils/rôles/permissions inchangées). Historique : préparée le 22/12/2026. 6 tables ajoutées : préférences synchronisées, livrables, contenus de leçon, exercices, corrigés réservés au serveur, grille pratique. Retour arrière : `rollback/0180_academy_vague2_rollback.sql`.
+- **0181 Sécurité budget IA : APPLIQUÉE le 23/12/2026** — répétition sur copie restaurée (run 51209764474 : 2/2 deux fois, 0 ligne modifiée, retour arrière identique, réapplication 2/2), sauvegarde avant `sauvegarde-2026-12-23-0042-complete` (COMPLET), après `sauvegarde-2026-12-23-0140-complete` (COMPLET, 272/272). Contrôles en production (annulés) : anonyme et connecté refusés sur réservation et solde, chemin serveur intact, coût nul et double solde refusés. Retour arrière : dépôt privé `bellaia-sauvegardes` (branche claude/session-sdcuy0, `migrations_privees/rollback/`). IA payante suspendue côté serveur (`ia_limites.suspendu`, état antérieur : false sur 3 espaces).
+- **0182 Bellaïa Life : APPLIQUÉE le 23/12/2026** — même répétition (2/2), sauvegarde avant = `sauvegarde-2026-12-23-0140-complete` ; contrôles en production (annulés) : la fondatrice écrit et lit, propriétaire non modifiable, autre compte 0 ligne et écriture refusée, anonyme refusé, RLS forcée. Sauvegarde après : `sauvegarde-2026-12-23-1256-complete` (COMPLET, 273/273, 26/26 auth).
+- Vérifié le 22/12 en lecture seule : 0131, 0139, 0140 appliquées (ne pas rejouer) ; 0143 suspendue ; 0149 non appliquée, chaîne 0136 → 0145 → 0147 → 0149.
+  - Essai v1 sur bellaia-test (4 tables) : 13/13 conformes.
+  - Essai v2 (6 tables, double passage, retour arrière, réapplication) : à relancer, la demande d'approbation Supabase est restée sans réponse.
+  - Avant application : sauvegarde COMPLET, répétition sur copie, GO explicite. Ensuite : import privé des 9 contenus, 9 exercices et corrigés, et de la grille 20 points (SQL hors dépôt).
+- **0179 Academy : appliquée le 22/12/2026** (GO explicite), avant application en version v2 « espace confidentiel de la fondatrice ».
+  - Essais : bellaia-test v2 14/14 (annulé) ; copie de production (run 50946732844) : application x2, retour arrière identique, réapplication 1/1.
+  - Sauvegarde COMPLET avant : `sauvegarde-2026-12-22-0524-complete` (255/255 tables, 26/26 auth). Sauvegarde COMPLET après : `sauvegarde-2026-12-22-1041-complete` (266/266 tables, 26/26 auth).
+  - Contrôles de production (transaction annulée) : 11 tables, 11 RLS, anonyme 0, réponses f/f ; un autre compte voit 0 ligne et ses écritures sont refusées ; la fondatrice peut écrire ; verrou 11/11 ; compartiment privé.
+  - Règles 465 → 477 ; empreintes profils, rôles et permissions identiques ; verrou de maintenance inactif.
+- **Suspendue** : 0143 v2, jusqu'à ce qu'une offre Bella'Food soit prête à publier.
+- **0149** : chaîne de dépendances 0136 → 0145 → 0147 → 0149 répétée 4/4. GO spécifique requis.
+- **Source tenue à jour** : `src/modules/pilotage/registreFinalisation.ts`, avec l'inventaire généré `docs/pilotage/INVENTAIRE_FINALISATION.md`.
 
 **27 migrations en attente** (25 dans le dépôt + 0142 et 0134a dans le Drive privé ; 0154 non utilisée). Rapprochement détaillé : `RAPPROCHEMENT_MIGRATIONS.md`. Chaîne de 25 migrations du dépôt testée le 30/11 au soir : application, retour arrière et réapplication sans échec, écarts inchangés (131) ; scénarios 0153 (44/44) et 0155 (59/59) dans leurs scripts dédiés.
 
