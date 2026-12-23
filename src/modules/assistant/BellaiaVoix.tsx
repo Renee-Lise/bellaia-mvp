@@ -14,6 +14,7 @@ import { lecteurSupabase } from "../../lib/moteurInterne";
 import { lireRapportGuardian } from "../../lib/guardian/client";
 import { comprendre, norm, COMMANDES } from "./intentions";
 import { comprendreLife, repondreLife, executerLife } from "./lifeIntentions";
+import { comprendreDomaine, repondreDomaine, PAGE_DOMAINE } from "./domainesIntentions";
 import { charger as chargerLife, type ApiLife } from "../life/stockage";
 import { sbSelect, sbInsert, sbUpdate, sbDelete } from "../events/eventsAtelierLib";
 import { repondre, LIBELLE_ETAPE, type Etape, type Reponse, type Proposition } from "./cerveau";
@@ -213,6 +214,11 @@ export default function BellaiaVoix({ onFermer, onPage, pagesConnues, prenom }: 
         const rl = repondreLife(il, els);
         r = { texte: rl.texte, propositions: [{ libelle: "Ouvrir Bellaïa Life", page: "life" }],
           ...(rl.confirmer ? { confirmer: { question: rl.confirmer.question, proposition: { libelle: "Ouvrir Bellaïa Life", page: "life" }, action: rl.confirmer.action }, etat: "confirmation" as const } : {}) };
+      } else if (comprendre(texte).type === "inconnu" && comprendreDomaine(texte)) {
+        // Academy, Finance, Business, Projets, Fichiers, Automatisations : lecture seule, avec les droits de la personne connectée.
+        const d = comprendreDomaine(texte)!; const pd = PAGE_DOMAINE[d];
+        const txt = await repondreDomaine(d, lecteurSupabase(), new Date(), typeof localStorage !== "undefined" ? localStorage : null, () => lireRapportGuardian());
+        r = { texte: txt, propositions: pagesConnues.includes(pd.page) ? [{ libelle: `Ouvrir ${pd.libelle}`, page: pd.page }] : [] };
       } else {
       let i = comprendre(texte);
       // Relance courte (« Et demain ? ») : complète la demande précédente si elle devient compréhensible.
