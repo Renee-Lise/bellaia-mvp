@@ -30,9 +30,9 @@ const fichiers = fs.readdirSync(path.join(racine, 'supabase/migrations')).filter
 const reg = new Set(R.MIGRATIONS.map(m => m.num));
 t('16 chaque migration préparée existe dans le dépôt (sauf privée)', R.MIGRATIONS.filter(m => m.etat === 'preparee').every(m => fichiers.includes(m.num)));
 t('17 chaque migration du dépôt ≥ 0125 est dans le registre', fichiers.filter(f => f >= '0125').every(f => reg.has(f)));
-t('18 0176, 0177 et 0178 appliquées (mesure du 16/12) ; 0172 non appliquée', R.MIGRATIONS.find(m => m.num === '0172').etat === 'preparee' && ['0176', '0177', '0178'].every(x => R.MIGRATIONS.find(m => m.num === x).etat === 'appliquee'));
+t('18 0176, 0177, 0178 (16/12) puis 0172, 0140, 0131, 0139 (21/12) appliquées ; 0143 et 0149 en attente', ['0172', '0140', '0131', '0139'].every(x => R.MIGRATIONS.find(m => m.num === x).etat === 'appliquee') && ['0143', '0149'].every(x => R.MIGRATIONS.find(m => m.num === x).etat !== 'appliquee') && ['0176', '0177', '0178'].every(x => R.MIGRATIONS.find(m => m.num === x).etat === 'appliquee'));
 t('19 chaque migration en attente a un retour arrière dans le dépôt (sauf retour privé déclaré)', R.MIGRATIONS.filter(m => m.etat === 'preparee' && !m.retourPrive).every(m => fs.readdirSync(path.join(racine, 'supabase/migrations/rollback')).some(f => f.startsWith(m.num + '_'))));
-t('20 lots : chaque migration de lot est en attente et rattachée à ce lot', R.LOTS.filter(l => !l.livre).every(l => l.migrations.every(x => { const m = R.MIGRATIONS.find(y => y.num === x); return m && m.etat !== 'appliquee' && m.lot === l.id; })));
+t('20 lots non livrés : migrations connues, rattachées au lot (une migration appliquée ne laisse pas le lot « livré » tant que son code ou ses autres migrations manquent)', R.LOTS.filter(l => !l.livre).every(l => l.migrations.every(x => { const m = R.MIGRATIONS.find(y => y.num === x); return m && m.lot === l.id; })));
 t('21 chaque migration en attente appartient à un lot existant', R.MIGRATIONS.filter(m => m.etat !== 'appliquee').every(m => R.LOTS.some(l => l.id === m.lot && l.migrations.includes(m.num))));
 t('22 projets : lot référencé existant ou lot déjà déployé (B1)', R.PROJETS.every(p => !p.lot || p.lot === 'B1' || R.LOTS.some(l => l.id === p.lot)));
 
@@ -44,7 +44,7 @@ t('23 chaque page ouverte existe dans l\'application', pages.every(pg => new Reg
 // Décisions : aucune copie du centre des actions
 const auts = R.autorisationsManquantes(R.PROJETS, R.LOTS, [{ cle: 'go_c1', titre: 'GO lot C1', statut: 'a_faire' }]);
 t('24 autorisations dédoublonnées', new Set(auts.map(a => a.texte.toLowerCase())).size === auts.length);
-t('25 autorisation reliée à une action ouverte = « suivie dans le centre »', auts.find(a => a.texte === 'GO 0140 et 0149').suiviCentre === true && auts.find(a => a.texte === 'GO 0172 + code E1').suiviCentre === false);
+t('25 autorisation reliée à une action ouverte = « suivie dans le centre »', auts.find(a => a.texte === 'GO 0140 et 0149').suiviCentre === true && auts.find(a => a.texte === 'Code E1 (écrans) en lot séparé').suiviCentre === false);
 
 // Inventaire généré
 const md = R.inventaireMarkdown('16/12/2026');
