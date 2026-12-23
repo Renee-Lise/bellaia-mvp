@@ -21,7 +21,7 @@ export const LIBELLE_ETAPE: Record<Etape, string> = {
 
 export type Proposition = { libelle: string; page: string; bshSection?: string; brouillon?: { cle: string; valeur: any } };
 export type Reponse = {
-  texte: string; ouvrir?: Cible; propositions?: Proposition[]; confirmer?: { question: string; proposition: Proposition };
+  texte: string; ouvrir?: Cible; propositions?: Proposition[]; confirmer?: { question: string; proposition: Proposition; action?: import("./lifeIntentions").ActionLife };
   memoire?: { ajout?: Souvenir; oubli?: string[] }; fil?: Fil; controle?: "stop" | "silence" | "parole" | "plus_lent" | "plus_vite" | "fermer"; importer?: boolean; etat?: Etape;
 };
 export type Contexte = { lire: (table: string, query: string) => Promise<any[]>; souvenirs: Souvenir[]; pagesConnues: string[]; maintenant?: Date; guardian?: () => Promise<Lecture>; prenom?: string;

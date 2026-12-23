@@ -13,6 +13,9 @@ import { SyntheseVocale, REGLAGES_DEFAUT, voixFeminines, type ReglagesVoix } fro
 import { lecteurSupabase } from "../../lib/moteurInterne";
 import { lireRapportGuardian } from "../../lib/guardian/client";
 import { comprendre, norm, COMMANDES } from "./intentions";
+import { comprendreLife, repondreLife, executerLife } from "./lifeIntentions";
+import { charger as chargerLife, type ApiLife } from "../life/stockage";
+import { sbSelect, sbInsert, sbUpdate, sbDelete } from "../events/eventsAtelierLib";
 import { repondre, LIBELLE_ETAPE, type Etape, type Reponse, type Proposition } from "./cerveau";
 import { texteErreurTechnique, completerRelance, type Fil } from "./conversation";
 import { depotLocal, depotDistant, corriger, LIBELLE_NATURE, NATURES, type Souvenir, type Depot } from "./memoire";
@@ -20,6 +23,8 @@ import { analyserFichier, analyserIdee, libelleConfiance, pageAtelier } from "..
 import { LIBELLE_POLE } from "../core/importStudio/routage";
 import { deposerDansBoite } from "../core/importStudio/boite";
 import { IconeSignature, SIG } from "../signature/IconeSignature";
+const API_LIFE: ApiLife = { select: sbSelect, insert: (t, r) => sbInsert(t, r), update: sbUpdate, remove: sbDelete };
+const stockLife = () => (typeof localStorage === "undefined" ? null : localStorage);
 
 type Message = { id: string; role: "moi" | "bellaia"; texte: string; propositions?: Proposition[]; t: string };
 type Conversation = { id: string; debut: string; messages: Message[] };
@@ -194,12 +199,21 @@ export default function BellaiaVoix({ onFermer, onPage, pagesConnues, prenom }: 
     // Confirmation en attente : « oui » / « non »
     if (confRef.current) {
       const n = norm(texte);
+      if (/^(oui|vas y|d accord|confirme|ok)\b/.test(n) && confRef.current.action) { const act = confRef.current.action; setConfirmation(null); setEtape("action"); const res = await executerLife(API_LIFE, stockLife(), act).catch(e => ({ ok: false, texte: `Je n'ai rien enregistré : ${String(e?.message || e).slice(0, 120)}` })); ajouterMsg({ role: "bellaia", texte: res.texte, propositions: pagesConnues.includes("life") ? [{ libelle: "Ouvrir Bellaïa Life", page: "life" }] : undefined }); setEtape(res.ok ? "reponse" : "erreur"); dire(res.texte, () => setEtape("attente")); return; }
       if (/^(oui|vas y|d accord|confirme|ok)\b/.test(n)) { const p = confRef.current.proposition; setConfirmation(null); ajouterMsg({ role: "bellaia", texte: `C'est parti : ${p.libelle.toLowerCase()}.` }); dire("C'est parti.", () => onPage(p)); return; }
       if (/^(non|annule|laisse tomber|pas maintenant)\b/.test(n)) { setConfirmation(null); ajouterMsg({ role: "bellaia", texte: "Très bien, je n'ai rien fait." }); setEtape("reponse"); dire("Très bien, je n'ai rien fait.", () => setEtape("attente")); return; }
     }
     setEtape("analyse");
     let r: Reponse;
     try {
+      // Bellaïa Life (espace personnel, séparé du professionnel) : lecture directe, écriture seulement après « oui ».
+      const il = pagesConnues.includes("life") ? comprendreLife(texte) : null;
+      if (il) {
+        const els = await chargerLife(API_LIFE, stockLife()).then(c => (c.mode === "hors_ligne" && il.type === "life_jour" && !c.depuis ? null : c.elements)).catch(() => null);
+        const rl = repondreLife(il, els);
+        r = { texte: rl.texte, propositions: [{ libelle: "Ouvrir Bellaïa Life", page: "life" }],
+          ...(rl.confirmer ? { confirmer: { question: rl.confirmer.question, proposition: { libelle: "Ouvrir Bellaïa Life", page: "life" }, action: rl.confirmer.action }, etat: "confirmation" as const } : {}) };
+      } else {
       let i = comprendre(texte);
       // Relance courte (« Et demain ? ») : complète la demande précédente si elle devient compréhensible.
       if (i.type === "inconnu") { const c = completerRelance(demandeRef.current, norm(texte)); if (c) { const j = comprendre(c); if (j.type !== "inconnu") { i = j; texte = c; } } }
@@ -209,6 +223,7 @@ export default function BellaiaVoix({ onFermer, onPage, pagesConnues, prenom }: 
         r = { texte: `${f.length} fichier${f.length > 1 ? "s" : ""} déposé${f.length > 1 ? "s" : ""} dans Import Studio et orienté${f.length > 1 ? "s" : ""}. Pour enregistrer l'original, ouvrez l'atelier proposé.`, propositions: [...new Set(pages)].filter(p => pagesConnues.includes(p)).map(p => ({ libelle: `Ouvrir l'atelier (${p})`, page: p })).concat(pagesConnues.includes("import_studio") ? [{ libelle: "Voir Import Studio", page: "import_studio" }] : []) };
       } else r = await repondre(i, { lire: lecteurSupabase(), souvenirs: souvRef.current, pagesConnues, guardian: () => lireRapportGuardian(), prenom, fil: filRef.current, dernier: dernierRef.current });
       if (i.type === "idee" && i.texte) { const a = analyserIdee(i.texte); deposerDansBoite(localStorage, [{ ...a, id: uid(), ajoute: new Date().toISOString(), note: "Idée dictée à Bellaïa." }]); }
+      }
     } catch (e) { r = { texte: texteErreurTechnique(e, typeof navigator === "undefined" || navigator.onLine !== false), etat: "erreur" }; }
     if (r.fil) filRef.current = r.fil;
     if (r.texte && r.etat !== "erreur") dernierRef.current = r.texte;
@@ -283,7 +298,7 @@ export default function BellaiaVoix({ onFermer, onPage, pagesConnues, prenom }: 
             </div>
           </div>))}
         {confirmation && <div data-test="voix-confirmation" style={{ display: "flex", gap: 8, justifyContent: "center", margin: "8px 0" }}>
-          <button data-test="voix-oui" onClick={() => traiter("oui")} style={{ minHeight: 46, padding: "0 20px", borderRadius: 999, border: "none", background: SIG.or, color: SIG.nuit, fontWeight: 800, fontFamily: SIG.sans }}>Oui, {confirmation.proposition.libelle.toLowerCase()}</button>
+          <button data-test="voix-oui" onClick={() => traiter("oui")} style={{ minHeight: 46, padding: "0 20px", borderRadius: 999, border: "none", background: SIG.or, color: SIG.nuit, fontWeight: 800, fontFamily: SIG.sans }}>Oui, {confirmation.action ? "enregistrer" : confirmation.proposition.libelle.toLowerCase()}</button>
           <button onClick={() => traiter("non")} style={{ minHeight: 46, padding: "0 20px", borderRadius: 999, border: `1px solid ${SIG.ligneForte}`, background: "transparent", color: SIG.ivoire, fontFamily: SIG.sans }}>Non</button>
         </div>}
       </div>
