@@ -5,7 +5,10 @@
 const { chromium, devices } = require('playwright'); const path = require('path'); const fs = require('fs'); const crypto = require('crypto');
 const BASE = process.env.BASE || 'http://localhost:3160'; const MOCK = 'http://localhost:54337';
 const CAP = path.join(__dirname, '../../docs/assistant/captures');
-const JEUX = process.env.JEUX || '/tmp/claude-0/-home-user-bellaia-mvp/6a9c4b89-032b-5313-940e-0f2a6948b8e7/scratchpad/sauvegardes_git/jeux_recuperes';
+// Copie privée des jeux facultative (JEUX=<dossier>) ; sinon jeu FICTIF intégré (même structure : titre, navigation interne).
+const JEUX = process.env.JEUX || '';
+const JEU_FICTIF = nom => `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>${nom} (fictif)</title><style>section{display:none}section.on{display:block}</style></head><body><header class="hero"><div class="logo brand"><b>${nom}</b></div><h1>${nom} (jeu fictif de test)</h1></header><nav><a href="#accueil">Accueil</a> <a href="#jouer">Jouer</a></nav><section id="p-accueil" class="on">Accueil</section><section id="p-jouer">Partie</section><script>function go(){var h=(location.hash||'#accueil').slice(1);document.querySelectorAll('section').forEach(function(s){s.classList.toggle('on',s.id==='p-'+h)});}window.addEventListener('hashchange',go);document.querySelectorAll('nav a').forEach(function(a){a.addEventListener('click',function(e){e.preventDefault();location.hash=a.getAttribute('href');go();});});go();</script></body></html>`;
+const contenuJeu = id => { if (JEUX && fs.existsSync(JEUX)) { const f = fs.readdirSync(JEUX).find(x => x.startsWith(id === 'ticode_guyane' ? 'ti-code' : 'odyssee')); if (f) return fs.readFileSync(path.join(JEUX, f), 'utf8'); } return JEU_FICTIF(id === 'ticode_guyane' ? 'Ti-Code Guyane' : "L'Odyssée guyanaise"); };
 let ok = 0, n = 0; const t = (nom, v) => { n++; if (v) ok++; console.log(v ? '✅' : '❌', nom); };
 const F = '00000000-0000-0000-0000-0000000000f0';
 const jwt = sub => { const b = o => Buffer.from(JSON.stringify(o)).toString('base64url'); return `${b({ alg: 'HS256' })}.${b({ role: 'authenticated', sub, iss: MOCK + '/auth/v1', exp: Math.floor(Date.now() / 1000) + 7200 })}.x`; };
@@ -30,7 +33,7 @@ const DOUBLURES = () => {
   // Table de mémoire absente (comme en production aujourd'hui) ; jeux servis depuis la copie privée
   await c.route('**/rest/v1/bellaia_memoire**', r => r.fulfill({ status: 404, contentType: 'application/json', body: '{"message":"relation does not exist"}' }));
   await c.route('**/rest/v1/jeux_ressources**', r => { const id = new URL(r.request().url()).searchParams.get('id').replace('eq.', '');
-    const f = fs.readdirSync(JEUX).find(x => x.startsWith(id === 'ticode_guyane' ? 'ti-code' : 'odyssee')); const contenu = fs.readFileSync(path.join(JEUX, f), 'utf8');
+    const contenu = contenuJeu(id);
     r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ contenu, empreinte: crypto.createHash('sha256').update(contenu, 'utf8').digest('hex'), version: 'V' }]) }); });
   const p = await c.newPage(); const err = []; p.on('pageerror', e => err.push(String(e) + ' @ ' + String(e.stack || '').split('\n').slice(1, 3).join(' / ')));
   const T = s => p.locator(`[data-test="${s}"]`); const cap = nom => p.screenshot({ path: path.join(CAP, nom + '.png') });
