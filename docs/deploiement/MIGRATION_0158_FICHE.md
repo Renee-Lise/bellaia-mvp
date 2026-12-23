@@ -25,7 +25,7 @@ Aujourd'hui, l'écran Voice Studio (en production) dicte et relit sur l'appareil
 |---|---|
 | Base jetable PG16 (session d'origine) : application ×2, retour arrière vide et avec données, réapplication, 36 scénarios | concluant (voir `supabase/tests/0158_voice_studio/`) |
 | Copie restaurée de production `sauvegarde-2026-12-23-1256-complete` (verdict COMPLET), exécution 51341065816 | application ×2 OK ; 0 ligne modifiée dans les tables existantes ; retour arrière OK, 0 différence ; structure identique ; réapplication 1/1 |
-| Scénarios de sécurité sur la copie restaurée (transaction annulée) | voir registre (exécution dédiée) |
+| Scénarios de sécurité sur la copie restaurée (transaction annulée), exécution 51346347352 | **39 conformes, 0 échec, 0 erreur** (isolation par personne, jeunesse/adulte, versions en ajout seul, compartiment privé audio 50 Mo, aucun accès anonyme) |
 
 ## Risques et parades
 - Fuite d'audio : compartiment privé, dossier par personne, aucune lecture anonyme (scénarios 29 à 34).
