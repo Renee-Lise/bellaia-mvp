@@ -60,7 +60,7 @@ union all select '25 production validée : A ne la modifie plus', pg_temp.maj(:'
 union all select '26 production validée : A ne la supprime pas', pg_temp.maj(:'A', format($q$delete from editorial_sessions_voix where id = %L$q$, :'SA')) = 0
 union all select '27 A supprime une session non validée (enregistrement original compris)', pg_temp.essai(:'A', format($q$insert into editorial_sessions_voix (id, titre) values (%L, 'à jeter')$q$, :'SV')) = 'accepté' and pg_temp.maj(:'A', format($q$delete from editorial_sessions_voix where id = %L$q$, :'SV')) = 1
 -- Compartiment audio privé
-union all select '28 compartiment voix-prive : privé, audio seulement, 50 Mo', (select public = false and file_size_limit::text = '52428800' and 'audio/mp4' = any(allowed_mime_types) and not ('image/png' = any(allowed_mime_types)) from storage.buckets where id = 'voix-prive')
+union all select '28 compartiment voix-prive : privé, audio seulement, 50 Mo', (select public = false and file_size_limit::text = '52428800' and 'audio/mp4' = any(allowed_mime_types::text::text[]) and not ('image/png' = any(allowed_mime_types::text::text[])) from storage.buckets where id = 'voix-prive')
 union all select '29 A dépose dans SON dossier', pg_temp.essai(:'A', format($q$insert into storage.objects (bucket_id, name) values ('voix-prive', %L)$q$, :'A' || '/s1/dictee.m4a')) = 'accepté'
 union all select '30 A ne dépose pas dans le dossier de B', pg_temp.essai(:'A', format($q$insert into storage.objects (bucket_id, name) values ('voix-prive', %L)$q$, :'B' || '/s1/x.m4a')) = 'refusé'
 union all select '31 un compte sans permission ne dépose rien', pg_temp.essai(:'X', format($q$insert into storage.objects (bucket_id, name) values ('voix-prive', %L)$q$, :'X' || '/x.m4a')) = 'refusé'
