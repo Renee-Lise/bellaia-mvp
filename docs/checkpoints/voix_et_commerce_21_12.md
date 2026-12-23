@@ -190,3 +190,12 @@
 - Déployé : main fc10f60 → 866660a (5ee414a budget IA + Life), non-régression Academy 87/87, One 6/6 + 29/29, voix 169/169, pilotage 35/35, tsc 0.
 - Fichiers : src/lib/iaUsage.ts, routes IA (chat, ia/chat, bsh/generer-cartes, food photo/menu), src/modules/life/*, one.ts, navigation.ts, BellaiaApp.tsx, tests/unit/t_life.js, t_budget_ia.js, tests/iphone/t_life.js, supabase/migrations/0182*, supabase/tests/0182_life/.
 - Suivant : intelligence centrale (mémoire transversale bellaia_memoire reliée à Life/Academy/commerce, actions avec confirmation), puis productions Bella'Studio. P0-VOIX ouvert.
+
+## 23/12 : GO explicite (0181, 0182, Life, intelligence centrale)
+- **0181 appliquée** après répétition sur copie restaurée (run 51209764474, ordre privé via le dépôt privé, branche `claude/session-sdcuy0` de `bellaia-sauvegardes`) ; sauvegardes COMPLET avant (0042) et après (0140). Faille fermée et vérifiée en production (contrôles annulés). IA payante **suspendue côté serveur** (`ia_limites.suspendu = true` ; avant : false ×3) ; aucune consommation sur 60 jours.
+- **0182 appliquée** ; isolation vérifiée en production (fondatrice seule ; autre compte 0 ligne ; anonyme refusé ; propriétaire non modifiable). Sauvegarde après : run 51336902413.
+- **Intelligence centrale ↔ Life** en production (62e2305, version servie vérifiée) : « ajoute … à la liste de courses », « note une démarche … avant le 10 mars », « ma journée perso » ; écriture seulement après « oui », revérifiée à l'exécution (doublon, hors ligne, validation). Tests : unitaires 19/19, simulateur 12/12, non-régression voix/One/Life OK.
+- Saisies locales conservées : le bouton « Les transférer sur mon compte » (Life) copie sans doublon puis efface la copie locale seulement après succès. À faire sur chaque appareil (recette iPhone).
+- Secret GS-CP : `SUPABASE_SERVICE_KEY`, dépôt GitHub **privé** `Renee-Lise/bellaia-sauvegardes` → Settings › Secrets and variables › Actions (lu par `production_gscp.yml`). Pas Vercel.
+- Note : `tests/iphone/t_voix.js` dépend d'un dossier temporaire d'une ancienne session (échec d'environnement, pas de régression).
+- NEXT : parcours commerciaux sur données de test (#158), productions en attente, bilan unique.
