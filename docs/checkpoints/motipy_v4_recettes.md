@@ -34,7 +34,9 @@
 - **Non importé** : veille tarifaire (43 observations) et 12 idées de génoises. Ils restent dans le dépôt privé, faute de structure dédiée.
 - **Lot 02** : non reçu.
 
+## Production
+- 5b75a38 servie le 25/12 (vérifiée par /api/version) : commits b058cd9 (atelier V4) et 5b75a38 (recettes) sur main. Code seul, sans migration. Retour arrière : 1f30e67.
+
 ## Prochaine action
-1. Mettre en production le code (GO code), puis vérifier `/api/version`.
-2. Geste de la fondatrice : Food › Import › Lots de recettes structurés, choisir les 4 fichiers JSON, importer.
-3. Valider les fiches une à une.
+1. Geste de la fondatrice : Food › Import › Lots de recettes structurés, choisir les 4 fichiers JSON, importer.
+2. Valider les fiches une à une.
