@@ -20,6 +20,7 @@ import { mesAcces, aPerm, sha256 as sha256Blob, type Acces } from "../../equipe/
 import { NIVEAUX, MATIERES, SUPPORTS, CIRCUIT, REGLES_MTP, libelleNiveau, libelleMatiere, libelleSupport, libelleStatut, cycleDe, suivantsPermis, transitionPermise, classer,
   infosManquantes, doublons, collectionsIncompletes, packsProposes, quota, droitsSource, reglesApplicables, conformiteManquante, rappels, productionsARealiser, texteListeProductions, type Statut } from "./regles";
 import { collectionInterdite, resteAFaire, cheminStockage, typeDe, type Plan } from "./importLib";
+import OngletGabarits from "./OngletGabarits";
 import { lireRessourcesTolerant, lireIdees, lireMissions, preparer, planPour, executer, lireJournal, deposer, lien, majRessource, majIdee, creerIdee, miniature } from "./donnees";
 
 const T = { fond: "#faf6ef", carte: "#fff", texte: "#1c2246", doux: "rgba(28,34,70,0.64)", ligne: "rgba(28,34,70,0.13)", or: "#a8843f", rouge: "#b4523f", vert: "#3f7d5b", bleu: "#2f5d8a", violet: "#6b4f9a" };
@@ -34,7 +35,7 @@ const dateFr = (d?: string | null) => d ? new Date(String(d).slice(0, 10) + "T12
 const PRIO: [string, string][] = [["urgente", "Urgente"], ["haute", "Haute"], ["normale", "Normale"], ["basse", "Basse"]];
 const PRIO_MISSION: Record<string, number> = { urgente: 1, haute: 1, normale: 2, basse: 3 };
 const lireFichier = (f: File) => f.arrayBuffer().then(b => new Uint8Array(b));
-type Onglet = "accueil" | "idees" | "bibliotheque" | "importer" | "missions";
+type Onglet = "accueil" | "idees" | "bibliotheque" | "importer" | "missions" | "gabarits";
 
 // ── Dictée (reconnaissance vocale de l'appareil, gratuite) et lecture à voix haute ──
 function useDictee(onTexte: (t: string) => void) {
@@ -104,7 +105,7 @@ export default function AtelierPedagogique({ user, onVoiceStudio, onAtelierGS }:
   const autorise = f || peut("editions.projets.collectifs") || peut("editions.fiches.creer") || peut("editions.ressources.consulter");
   if (!autorise) return <div style={{ ...carte, margin: 16, fontFamily: SA, color: T.texte }} data-testid="atelier-refus">L'atelier pédagogique est réservé à la fondatrice et à l'assistante éditoriale autorisée. Vos accès sont attribués par la fondatrice.</div>;
 
-  const ONGLETS: [Onglet, string][] = [["accueil", "Tableau"], ["idees", "Idées"], ["bibliotheque", "Bibliothèque"], ["importer", "Importer"], ["missions", "Missions"]];
+  const ONGLETS: [Onglet, string][] = [["accueil", "Tableau"], ["idees", "Idées"], ["bibliotheque", "Bibliothèque"], ["importer", "Importer"], ["missions", "Missions"], ["gabarits", "Gabarits et contrôle"]];
   return (
     <div style={{ background: T.fond, color: T.texte, fontFamily: SA, minHeight: "100%", borderRadius: 16 }} data-testid="atelier-pedagogique">
       <div style={{ padding: "14px 14px 4px" }}>
@@ -122,6 +123,7 @@ export default function AtelierPedagogique({ user, onVoiceStudio, onAtelierGS }:
         {onglet === "idees" && <Idees idees={idees} f={f} uid={uid} peutCreer={f || peut("editions.projets.collectifs") || peut("editions.fiches.creer")} recharger={charger} flash={flash} />}
         {onglet === "bibliotheque" && <Bibliotheque ressources={ressources} f={f} uid={uid} peutModifier={f || peut("editions.brouillons.modifier")} peutCreer={f || peut("editions.fiches.creer")} recharger={charger} flash={flash} onAtelierGS={onAtelierGS} />}
         {onglet === "importer" && <Importer ressources={ressources} f={f} uid={uid} peutDeposer={f || peut("editions.fiches.creer")} recharger={charger} />}
+        {onglet === "gabarits" && <OngletGabarits />}
         {onglet === "missions" && <Missions missions={missions} ressources={ressources} idees={idees} f={f} onVoiceStudio={onVoiceStudio} />}
       </div>
       {message && <div role="status" style={{ position: "fixed", left: 16, right: 16, bottom: 22, background: T.texte, color: "#fff", borderRadius: 14, padding: 12, fontSize: 14.5, zIndex: 60 }}>{message}</div>}
