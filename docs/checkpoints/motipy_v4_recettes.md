@@ -162,3 +162,49 @@ Univers des 161 fiches : Bella'Food 104, Vil'Dor Pâtisse 57, Bella'Events 42 ; 
 - Contrôles sur la version de production : TypeScript 0 erreur, 103 suites unitaires vertes, compilation réussie, simulateur iPhone 13 et Pixel 7 (import global 24/24, lots 17/17, idées 19/19, gabarits 26/26, photo 8/8, atelier 59/59).
 - Paquet privé : dépôt privé (92bf698) et Drive privé, dossier « Bellaïa — Archives privées », fichier `Bellaia_Import_Global_2026-12-25.json`.
 - Rien n'est importé : la base contient toujours 306 fiches, 0 importée.
+
+## 25/12 après-midi : 0183 appliquée, synchronisation, atelier prestations (lot F-PRESTA)
+
+**0183** : appliquée en production après le GO écrit de la fondatrice (message du 25/12).
+
+| Étape | Preuve |
+|---|---|
+| Sauvegarde avant | run 51792719148, `sauvegarde-2026-12-25-1337-complete`, COMPLET |
+| Répétition sur copie restaurée PG17 | run 51799608106 : 2/2, 0 ligne modifiée, retour arrière sans écart, réapplication 1/1, scénarios 14/14 |
+| Application | `mcp apply_migration` 0183_food_idees_veille |
+| Contrôles en production (transaction annulée) | 14/14 : fondatrice écrit/relit, « frs » sans conversion, publication/doublon/univers refusés, autre compte 0 ligne et écritures refusées, anonyme refusé, RLS forcée, aucun droit anonyme, 306 recettes intactes ; 0 donnée de test restée |
+| Sauvegarde après | run 51801629324, `sauvegarde-2026-12-25-1448-complete`, COMPLET |
+
+Remarque : le premier lancement de la répétition (run 51799419276) a échoué parce que le nom court « 0183 » avait été donné à la place du nom complet du fichier. Il a été relancé avec le bon nom, sans conséquence.
+
+**Synchronisation idées/veille** (`food/inspirationServeur.ts`) :
+- à l'ouverture et après chaque chargement, les éléments présents seulement sur l'appareil sont envoyés au serveur (`on_conflict=ref`, `ignore-duplicates`) ; une ligne serveur n'est jamais écrasée ; un état plus avancé sur l'appareil (fiche créée, écartée) est reporté ;
+- la copie de l'appareil n'est jamais effacée ; serveur injoignable ou table absente : « Copie de cet appareil seulement (raison) · dernière synchronisation » ;
+- l'origine des adaptations est stockée dans `motifs` (« §origine: »), sans nouvelle colonne.
+- Import global : le bilan affiche les rattachements faits et ceux NON faits (cible introuvable ou refus), et si idées et veille sont sur le serveur ou seulement sur l'appareil.
+
+**Atelier prestations** (Food › Prestations) : menus, buffets et coffrets pour Bella'Food, Vil'Dor Pâtisse et Bella'Events.
+- univers = champ ; fiches référencées par identifiant dans `food_menus` (aucune copie de recette, compatible Menus/Production/Courses) ;
+- quantités par convive (marge de sécurité) ou par coffret ; fournées ;
+- rentabilité : matière (coût fiche ÷ rendement, sinon prix de revient signalé), emballage, personnel, transport, location ; coût partiel signalé ; repères ×2,5 à ×4 jamais validés ;
+- liste de courses consolidée sur plusieurs prestations (kg/L convertis, ingrédients regroupés, inconnues « à préciser ») ;
+- planning J-n selon la conservation écrite dans la fiche (sinon jour J « à valider ») ; fiches crustacés signalées en attente ;
+- cartes de menus et fiches produits imprimables, mention BROUILLON tant que la fondatrice ne coche pas « validé » ;
+- devis brouillon dans `food_devis` (client et prix à compléter, aucun envoi), lié à la prestation ; commande puis facture par le circuit existant ;
+- panne serveur : message explicite, jamais « 0 prestation ».
+- Elsa : aucun droit modifié (l'atelier reste dans l'espace Food de la fondatrice).
+
+**Tests** :
+
+| Suite | Résultat |
+|---|---|
+| Unitaires branche | 106/106 (prestations 37/37, synchronisation 17/17) |
+| TypeScript | 0 erreur |
+| Simulateur iPhone 13 et Pixel 7 | prestations 16/16, idées 20/20, import global 24/24, lots 17/17 |
+| Candidat main | tsc 0, 105/105, build OK, mêmes résultats simulateur |
+
+**Commits** : branche 7c910f5, c499aaa, 8a7d91c ; main 7d924d6 (code seul).
+
+**Mo Ti-Péyi V4** : non modifié. **Publication** : aucune.
+
+**Prochaine action** : gestes de la fondatrice depuis l'iPhone (import global, validations, première prestation réelle).

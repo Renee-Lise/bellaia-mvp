@@ -50,16 +50,20 @@
 - **0180 Academy vague 2 : APPLIQUÉE le 22/12/2026** (GO conditionnel : bellaia-test 12/12, copie restaurée conforme — 2 passages, retour arrière identique, réapplication —, sauvegardes COMPLET avant et après 272/272, contrôles prod 15/15, empreintes profils/rôles/permissions inchangées). Historique : préparée le 22/12/2026. 6 tables ajoutées : préférences synchronisées, livrables, contenus de leçon, exercices, corrigés réservés au serveur, grille pratique. Retour arrière : `rollback/0180_academy_vague2_rollback.sql`.
 - **0181 Sécurité budget IA : APPLIQUÉE le 23/12/2026** — répétition sur copie restaurée (run 51209764474 : 2/2 deux fois, 0 ligne modifiée, retour arrière identique, réapplication 2/2), sauvegarde avant `sauvegarde-2026-12-23-0042-complete` (COMPLET), après `sauvegarde-2026-12-23-0140-complete` (COMPLET, 272/272). Contrôles en production (annulés) : anonyme et connecté refusés sur réservation et solde, chemin serveur intact, coût nul et double solde refusés. Retour arrière : dépôt privé `bellaia-sauvegardes` (branche claude/session-sdcuy0, `migrations_privees/rollback/`). IA payante suspendue côté serveur (`ia_limites.suspendu`, état antérieur : false sur 3 espaces).
 - **0182 Bellaïa Life : APPLIQUÉE le 23/12/2026** — même répétition (2/2), sauvegarde avant = `sauvegarde-2026-12-23-0140-complete` ; contrôles en production (annulés) : la fondatrice écrit et lit, propriétaire non modifiable, autre compte 0 ligne et écriture refusée, anonyme refusé, RLS forcée. Sauvegarde après : `sauvegarde-2026-12-23-1256-complete` (COMPLET, 273/273, 26/26 auth).
-- **0183 Atelier culinaire : idées et veille : PRÉPARÉE, NON APPLIQUÉE (GO distinct requis).**
-  - 25/12 : toujours en attente. L'accord figurant dans un document collé contredit le message de la fondatrice (« laisse 0183 en attente ») : confirmation explicite requise dans un message de sa main. Le lot F-BIBLIO n'en dépend pas.
-  - Deux tables privées, `food_idees` et `food_veille`, réservées à la fondatrice (`is_fondatrice`, RLS forcée).
-  - Aucun accès anonyme ni partenaire. `publication_autorisee` est forcée à false. Aucun lien vers les tarifs.
-  - Testée le 25/12 sur une base jetable PG16 :
-    - appliquée deux fois (idempotente) ;
-    - la fondatrice lit et écrit, un autre compte voit 0 ligne et son écriture est refusée, l'anonyme est refusé ;
-    - les contraintes refusent une publication et un univers inconnu ;
-    - retour arrière `rollback/0183_food_idees_veille_rollback.sql` (tables supprimées, food_recettes intacte), puis réapplication.
-  - Pas de sauvegarde générale requise pour un ajout seul, mais une sauvegarde « COMPLET » avant application reste la règle.
+- **0183 Atelier culinaire : idées et veille : APPLIQUÉE le 25/12/2026** (GO explicite de la fondatrice dans son propre message du 25/12).
+  - Sauvegarde avant : run 51792719148, `sauvegarde-2026-12-25-1337-complete` (COMPLET).
+  - Répétition sur copie restaurée PG17 (run 51799608106) : application 2 fois sur 2, 0 ligne modifiée, retour arrière sans écart, structure identique, réapplication 1/1, scénarios de sécurité 14/14 (`supabase/tests/0183_idees_veille/`).
+  - Application en production : SQL du fichier sans les instructions begin/commit (empreinte du fichier 9a7e4b72…ab43).
+  - Contrôles en production dans une transaction annulée : 14/14.
+    - la fondatrice écrit et relit ;
+    - un montant en « frs » est conservé sans conversion ;
+    - publication, doublon et univers inconnu sont refusés ;
+    - un autre compte voit 0 ligne, ses écritures sont refusées, ses modifications et suppressions restent sans effet ;
+    - l'anonyme est refusé en lecture et en écriture ;
+    - RLS forcée, aucun droit anonyme, food_recettes intacte (306).
+    - Après contrôle : 0 idée, 0 veille (aucune donnée de test restée).
+  - Sauvegarde après : run 51801629324, `sauvegarde-2026-12-25-1448-complete` (COMPLET).
+  - Retour arrière : `rollback/0183_food_idees_veille_rollback.sql` (tables supprimées, food_recettes intacte).
 - **0158 Voice Studio : PRÊTE, NON APPLIQUÉE (GO fondatrice requis)** — fiche `docs/deploiement/MIGRATION_0158_FICHE.md` ; copie restaurée `sauvegarde-2026-12-23-1256-complete` (COMPLET) : application ×2, 0 ligne modifiée, retour arrière 0 différence, réapplication 1/1 (run 51341065816) ; scénarios de sécurité 39/39 (run 51346347352).
 - Vérifié le 22/12 en lecture seule : 0131, 0139, 0140 appliquées (ne pas rejouer) ; 0143 suspendue ; 0149 non appliquée, chaîne 0136 → 0145 → 0147 → 0149.
   - Essai v1 sur bellaia-test (4 tables) : 13/13 conformes.
