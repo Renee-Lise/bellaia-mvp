@@ -154,7 +154,7 @@ t("validation refusée si ingrédient exclu", L.peutValider({ ingredients: [{ no
   const env = { lot: "T6", recettes: [mk("D-1", "Caramel test A", ["Sucre", "Beurre salé", "Crème"]), mk("D-2", "Caramel test B", ["Crème", "Sucre", "Beurre salé"]), mk("D-3", "Caramel test A", ["Miel"])],
     rapprochements: [{ ref: "D-3", rapprocher_de: "D-1", raison: "test", decision: "a_valider_sans_ecrasement" }] };
   const pd = L.planImport([env], []);
-  t("doublon interne par ingrédients → à arbitrer", pd[1].action === "a_arbitrer" && /D-1 dans cet envoi/.test(pd[1].motif));
+  t("doublon interne par ingrédients → idée de variante (pas de 2e fiche)", pd[1].action === "idee_variante" && pd[1].variante_de === "D-1" && /formule distincte/.test(pd[1].motif));
   t("doublon interne par titre → à arbitrer", pd[2].action === "a_arbitrer" && /Même titre que D-1/.test(pd[2].motif));
   t("rapprochement du lot affiché", pd[2].constats.some(c => /Rapprochement proposé avec D-1/.test(c.message)));
   t("première occurrence créée", pd[0].action === "creer");

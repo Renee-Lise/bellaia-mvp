@@ -16,12 +16,13 @@ const LOT = { lot: 'T9', recettes: [
   const R = []; const ok = (n, v) => R.push(`${n} : ${v ? 'OK' : 'ÉCHEC'}`);
   const b = await chromium.launch(); const ctx = await b.newContext({ ...appareil });
   await ctx.addInitScript(([u, t]) => { localStorage.setItem('bellaia_user', JSON.stringify(u)); localStorage.setItem('bellaia_token', t); localStorage.setItem('bellaia_brief_vu', new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10)); localStorage.setItem('bellaia_expiry', String(Math.floor(Date.now() / 1000) + 7200)); }, [{ id: UID, role: 'fondatrice' }, jwt(UID)]);
-  const base = [{ id: 'r-1', nom: 'Tarte existante', statut: 'validee', tags: [], ingredients: [{ nom: 'Farine', quantite: 250, unite: 'g' }] }];
-  const posts = []; let panne = false; const autres = [];
+  const base = [{ id: 'r-1', nom: 'Tarte existante', statut: 'validee', tags: [], notes: 'Note fondatrice.', ingredients: [{ nom: 'Farine', quantite: 250, unite: 'g' }] }];
+  const posts = []; const patchs = []; let panne = false; const autres = [];
   await ctx.route(/\/rest\/v1\/food_recettes/, async r => {
     const m = r.request().method();
     if (m === 'GET') return panne ? r.fulfill({ status: 503, body: 'indisponible' }) : r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(base) });
     if (m === 'POST') { const d = JSON.parse(r.request().postData()); posts.push(d); base.push({ id: `n-${posts.length}`, ...d }); return r.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify([{ id: `n-${posts.length}`, ...d }]) }); }
+    if (m === 'PATCH') { const d = JSON.parse(r.request().postData()); const id = (r.request().url().match(/id=eq\.([^&]+)/) || [])[1]; patchs.push({ id, d }); const x = base.find(y => y.id === id); if (x) Object.assign(x, d); return r.fulfill({ status: 204, body: '' }); }
     autres.push(m); return r.fulfill({ status: 405, body: '' });
   });
   await ctx.route(/\/rest\/v1\/(catalogue_produits|produits)/, r => { if (r.request().method() !== 'GET') autres.push('catalogue ' + r.request().method()); return r.fallback(); });
@@ -34,10 +35,10 @@ const LOT = { lot: 'T9', recettes: [
   await p.click('[data-testid=lots-ouvrir]');
   await p.setInputFiles('[data-testid=lots-json-input]', { name: 'lot_t9.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(LOT)) }); await p.waitForTimeout(1200);
   const res = await p.locator('[data-testid=lots-resume]').innerText();
-  ok('02 aperçu : 2 à créer, 1 refusée, 1 doublon à arbitrer', /À créer \(brouillon\) : 2/.test(res) && /Refusée \(non éligible\) : 1/.test(res) && /Doublon à arbitrer : 1/.test(res));
+  ok('02 aperçu : 2 à créer, 1 refusée, 1 rattachée sans écrasement', /À créer \(brouillon\) : 2/.test(res) && /Refusée \(non éligible\) : 1/.test(res) && /Rattachée sans écrasement : 1/.test(res));
   ok('03 rhum refusé (produit exclu)', /Produit exclu : Rhum/i.test(await p.locator('[data-testid="lot-T9-002"]').innerText()));
   ok('04 vanille signalée « à vérifier »', /Vanille : choisir une version sans alcool/.test(await p.locator('[data-testid="lot-T9-001"]').innerText()));
-  ok('05 fiche validée existante jamais écrasée (à arbitrer)', /Même titre/.test(await p.locator('[data-testid="lot-T9-003"]').innerText()));
+  ok('05 fiche validée existante : rattachement sans écrasement proposé', /Même fiche que « Tarte existante » : rattachement sans écrasement/.test(await p.locator('[data-testid="lot-T9-003"]').innerText()));
   await p.screenshot({ path: `${out}/lots_1_apercu.png` });
   await p.locator('[data-testid="lot-T9-001"] >> text=Flan coco test').click(); await p.fill('[data-testid=lot-portions]', '12'); await p.waitForTimeout(300);
   ok('06 mise à l\'échelle 6 → 12 portions (40 cl → 80 cl)', /80 cl — Lait de coco/.test(await p.locator('[data-testid=lot-detail]').innerText()));
@@ -46,8 +47,8 @@ const LOT = { lot: 'T9', recettes: [
   await p.click('[data-testid=lots-importer]'); await p.waitForTimeout(1500);
   ok('08 import : 2 POST food_recettes, statut brouillon, tag import', posts.length === 2 && posts.every(d => d.statut === 'brouillon' && (d.tags || []).some(t => /^import:T9-00[14]$/.test(t))));
   ok('09 aucun prix, aucune conservation transmis', posts.every(d => d.prix_conseille == null && d.prix_revient == null && d.conservation == null));
-  ok('10 aucune autre écriture (catalogue, PATCH, DELETE)', autres.length === 0);
-  ok('11 second passage automatique : 0 à créer, 2 déjà importées', /À créer \(brouillon\) : 0/.test(await p.locator('[data-testid=lots-resume]').innerText()) && /Déjà importée : 2/.test(await p.locator('[data-testid=lots-resume]').innerText()));
+  ok('10 rattachement : 1 PATCH avec seulement tags et notes, note d\'origine conservée ; aucune autre écriture', autres.length === 0 && patchs.length === 1 && patchs[0].id === 'r-1' && Object.keys(patchs[0].d).filter(k => k !== 'updated_at').sort().join() === 'notes,tags' && patchs[0].d.notes.startsWith('Note fondatrice.') && patchs[0].d.tags.includes('import:T9-003'));
+  ok('11 second passage automatique : 0 à créer, 3 déjà importées', /À créer \(brouillon\) : 0/.test(await p.locator('[data-testid=lots-resume]').innerText()) && /Déjà importée : 3/.test(await p.locator('[data-testid=lots-resume]').innerText()));
   await p.screenshot({ path: `${out}/lots_2_apres_import.png` });
   await p.fill('[data-testid=lots-dicte]', 'Galettes dictées\nPour 4 parts\n200 g de farine\n2 œufs\nÉtapes\nMélanger'); await p.click('[data-testid=lots-dicte-analyser]'); await p.waitForTimeout(1200);
   ok('12 texte dicté analysé : nouvelle fiche à créer', /À créer \(brouillon\) : 1/.test(await p.locator('[data-testid=lots-resume]').innerText()) && /Galettes dictées/.test(await texte()));
