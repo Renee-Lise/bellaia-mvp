@@ -57,7 +57,7 @@ export default function ImportLotsRecettes() {
     setOccupe(true); let ok = 0; const echecs: string[] = [];
     for (const d of a) {
       const lot = lots.find(l => l.recettes.some(r => r.ref_import === d.ref))!; const r = lot.recettes.find(x => x.ref_import === d.ref)!;
-      const res = await creerRecette(versRecette(r, lot.lot));
+      const res = await creerRecette(versRecette(r, lot.lot, d.constats));
       if (res.ok) ok++; else echecs.push(`${d.titre} : ${res.error}`);
     }
     setOccupe(false);

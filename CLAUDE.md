@@ -32,6 +32,12 @@ Ce fichier est la **source unique des règles de travail**. Les détails restent
 - Bien distinguer **développé, testé (simulateur ou base isolée), validé, déployé, opérationnel**. Un test sur simulateur n'est jamais un test sur appareil réel.
 - La production est la branche `main` (déployée). Le travail se fait sur la branche de session et **n'est pas en production** tant qu'il n'est pas fusionné et déployé.
 
+## Mise en production (protocole officiel du 15/12/2026)
+- Référence : `docs/deploiement/PROTOCOLE_MISE_EN_PRODUCTION.md`.
+- Un lot = une fiche (commits, migrations, dépendances, risques, tests, retour arrière). Décisions : GO PRODUCTION / GO RECETTE LIMITÉE / GO PARTIEL / NO GO.
+- Rien n'est « déployé » tant que la version attendue n'est pas servie. Une autorisation n'est jamais une preuve d'exécution.
+- Quatre niveaux de test iPhone : navigateur, simulateur, Safari sur iPhone physique, application sur l'écran d'accueil.
+
 ## Architecture (repères)
 - Next.js 15, React 19 et TypeScript (`strict: false`). 0 erreur TypeScript sur la branche de travail **et en production** depuis le déploiement a75185c du 12/12/2026.
 - Supabase : production en PostgreSQL 17, organisation sur l'offre **gratuite**. Les migrations sont numérotées dans `supabase/migrations`, avec leur retour arrière dans `rollback/`.
@@ -43,6 +49,14 @@ Ce fichier est la **source unique des règles de travail**. Les détails restent
   - `paiements/` et `lib/paiementsOrganisation/` : SumUp par entreprise ;
   - `creation/moteurs.ts` : choix des outils sans dépense ;
   - `lib/actionsRequises.ts` : compteur, vues et badge hors ligne.
+  - `lib/voix/` : voix unique (O2), lecture naturelle et synchronisation avec le compte (O3, en production 884e7fb) ;
+  - `editions/gscp/` : cahier GS-CP, 0172 et écrans E1 en production (fiches en brouillon privé) ;
+  - `academy/` : Bellaïa Academy, espace confidentiel de la fondatrice, 0179 en production ; vague 2 (quiz corrigés côté serveur `/api/academy/quiz`, nouvelle tentative, seuils 21/27 et 15/20 personnalisables, compétences, livrables) : A2-ACAD en production (6de01fc) ; 0180 appliquée le 22/12 + import privé (9 contenus, 9 exercices, corrigés serveur, grille 20 pts ; archive Drive privé « Bellaïa Academy — imports privés ») ; A3-ACAD (cours, exercice, grille) en production (72d093f, parcours contrôlé) ; V-ACAD (voix dans les formations via `direBellaia`) en production (827aef1) ; I-ACAD (questions orales, révision ciblée non comptée, suivi des acquis, tuteur) en production (fc10f60) ; **IA du tuteur désactivée par défaut**, activation manuelle seulement après accord de la fondatrice sur la consommation ; budget existant `ia_limites` / `ia_consommation` / `ia_reserver` (blocage strict), aucun nouvel abonnement ; sources de cours jamais dans le dépôt ; planning : sabbat du samedi verrouillé, aucun ajout sans accord ;
+  - `one/` : Bellaïa One phase 2, en production (3d43d23), accueil actuel conservé pendant l'essai.
+  - `editions/atelier/` V4 (gabarits originaux, contrôle qualité en 10 points, jamais « validé » automatiquement) et `food/lotsRecettes.ts` (lots de recettes en brouillon privé, exclusions, doublons, calculs avec inconnues) : en production 5b75a38 (25/12) ; 18 fiches V4 et sources des recettes dans le dépôt privé ; import réel des recettes = geste de la fondatrice ; lots 02/06 + espace « Idées et veille » (`food/ideesVeille.ts`, fiche technique depuis une idée, prix concurrents séparés des tarifs) : lot F-IDEES ; 0183 (tables privées idées/veille) préparée, GO distinct ;
+  - `life/` : Bellaïa Life (famille, budget personnel séparé du professionnel, courses, routines avec samedi libre, démarches), en production (866660a, voix 62e2305) ; 0182 appliquée le 23/12 (compte, isolation vérifiée) ; la voix ajoute courses et démarches seulement après « oui » ;
+  - `assistant/domainesIntentions.ts` : intelligence centrale en lecture seule sur Academy, Finance, Business, Projets, Fichiers et Automatisations (droits de la personne connectée ; panne = « indisponible », jamais « 0 ») ; en production 1f30e67 avec Mo Ti-Péyi série 3 ;
+  - budget IA : réservations sur majorant réel (866660a) ; 0181 appliquée le 23/12 (fonctions réservées au serveur) ; **IA payante suspendue côté serveur** (`ia_limites.suspendu`), réactivation seulement sur décision de la fondatrice ;
 - Pages d'aperçu `/apercu/*`, réservées à la fondatrice et désactivées en production.
 - Règle réseau : une erreur réseau n'est **jamais** « 0 ». Afficher les dernières données connues, datées.
 

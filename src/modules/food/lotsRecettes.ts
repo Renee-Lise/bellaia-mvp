@@ -38,11 +38,20 @@ export const A_VERIFIER: [RegExp, string][] = [
   [/extrait de vanille|ar[oô]me vanille|vanille liquide/i, "Vanille : choisir une version sans alcool"],
   [/g[ée]latine|chamallows?|guimauves?|marshmallows?/i, "Gélatine : origine à vérifier (porcine exclue)"],
   [/vinaigre de (vin|cidre|x[ée]r[eè]s)|vinaigre balsamique/i, "Vinaigre issu d'une boisson alcoolisée : arbitrage fondatrice (alcool résiduel)"],
-  [/mirin|sak[ée]/i, "Mirin ou saké : alcool, remplacer"],
+  [/mirin|sak[ée]|teriyaki/i, "Mirin, saké ou sauce teriyaki : alcool possible, version sans alcool à élaborer"],
+  [/crevettes?|gambas|calamars?|encornets?|moules?|fruits de mer|crabes?|homards?|langoustes?|st-jacques|saint-jacques|hu[iî]tres?/i, "Crustacés ou mollusques : compatibilité alimentaire à confirmer par la fondatrice avant toute offre"],
+  [/sauce (de )?poisson|nuoc|n[uư][oớ]c m[aắ]m|kimchi|p[aâ]te de crevettes?/i, "Produit composé (sauce poisson, kimchi) : espèce et ingrédients d'origine animale à contrôler"],
+  [/\b(sprite|coca[- ]?cola|fanta|schweppes|nutella|ferrero|raffaello|kinder|oreo|smarties|haribo|bounty|twix|kit ?kat|lotus)\b/i, "Marque tierce : trace d'inspiration seulement, ne pas reprendre la dénomination"],
   [/sauce soja|sauce worcestershire/i, "Sauce composée : vérifier l'étiquette (alcool, anchois)"],
   [/colorants?|d[ée]cors?|vermicelles?|perles? en sucre/i, "Décoration : composition et colorants à vérifier"],
   [/pr[ée]sure|parmesan|grana/i, "Fromage à présure animale : à signaler"],
 ];
+// Titre : une dénomination « sans alcool » n'est pas un alcool, mais elle se vérifie produit par produit.
+export const SANS_ALCOOL = /\b(sans alcool|virgin|z[ée]ro alcool|0 ?%)\b/gi;
+export const NOM_COCKTAIL = /\b(bellini|mojito|cosmopolitan|sangria|pi[nñ]a colada|spritz|daiquiri|margarita|sunrise|caipirinha|punch)\b/i;
+// Validation sanitaire préalable à toute fabrication commerciale (consignes des lots).
+export const SANITAIRE = /huile[^,;]*ail|\briz\b|glac[ée]|poisson cru|thon cru|tartare|ceviche/i;
+export const optionnel = (i: { nom: string; note?: string }) => /optionnel|facultatif/i.test(`${i.nom} ${i.note || ""}`);
 export type Constat = { niveau: "exclu" | "a_verifier" | "lacune"; ingredient?: string; message: string };
 
 // ── Format des lots préparés (version_format des fichiers recettes_lotNN.json) ──
@@ -50,11 +59,12 @@ export type IngredientSource = { nom: string; quantite: number | null; unite: st
 export type RecetteSource = {
   ref_import: string; titre: string; pole_suggere?: string; categorie?: string; source?: string; statut?: string;
   eligibilite?: string; composants?: { nom: string; ingredients: IngredientSource[] }[];
-  etapes_source_reformulees?: string[]; rendement?: any; allergenes_identifies?: string[]; allergenes_identifies_candidats?: string[];
+  etapes_source_reformulees?: string[]; rendement?: any; allergenes_identifies?: string[]; allergenes_identifies_candidats?: string[]; contraintes_alimentaires?: string[];
   allergenes_a_verifier?: string[]; a_completer?: string[]; variantes_source?: any; note_source?: string;
   validation_fondatrice?: boolean; publication_autorisee?: boolean;
 };
-export type Lot = { lot: string; recettes: RecetteSource[]; sources?: any };
+export type Rapprochement = { ref: string; rapprocher_de?: string; raison?: string; decision?: string };
+export type Lot = { lot: string; recettes: RecetteSource[]; sources?: any; rapprochements?: Rapprochement[] };
 
 export function lireLot(texte: string): Lot {
   const d = JSON.parse(texte);
@@ -69,13 +79,25 @@ export function controler(r: RecetteSource): Constat[] {
   const out: Constat[] = [];
   const ings = ingredientsDe(r);
   if (r.eligibilite && /non_eligible|exclu/i.test(r.eligibilite) || /non_eligible/.test(r.statut || "")) out.push({ niveau: "exclu", message: "Référence non éligible (marquée par la préparation du lot)" });
-  for (const [k, t] of [r.titre, ...ings.map(i => i.nom)].entries()) {
+  // Titre : « sans alcool » / « virgin » est retiré avant le contrôle (jamais dans les ingrédients : une boisson
+  // désalcoolisée reste refusée), puis signalé pour vérifier chaque produit.
+  const titre = (r.titre || "").replace(SANS_ALCOOL, " ");
+  if (titre !== r.titre) out.push({ niveau: "a_verifier", message: "Dénomination « sans alcool » : vérifier chaque produit (aucune boisson alcoolisée, même désalcoolisée)" });
+  if (NOM_COCKTAIL.test(r.titre)) out.push({ niveau: "a_verifier", message: "Nom inspiré d'un cocktail alcoolisé : composition sans alcool à confirmer, renommer avant vente si besoin" });
+  if (SANITAIRE.test(`${r.titre} ${r.categorie || ""}`)) out.push({ niveau: "a_verifier", message: "Validation sanitaire avant fabrication commerciale (procédé, chaîne du froid, conservation)" });
+  for (const [k, t] of [titre, ...ings.map(i => i.nom)].entries()) {
     // Un vinaigre (de vin, de cidre) n'est pas une boisson : il passe en « à vérifier », pas en exclusion.
     const m = EXCLUS.exec((t || "").replace(/vinaigre (de |d')?\S+/gi, ""));
     // « saucisson sucré au chocolat » est un nom de confiserie : on le signale sans l'exclure.
-    if (m && !/saucisson sucr/i.test(t)) out.push({ niveau: "exclu", ingredient: t, message: `Produit exclu : ${m[0]}` });
+    if (m && !/saucisson sucr/i.test(t)) {
+      // Ingrédient exclu marqué « optionnel » par la source : retiré de la version brouillon, source privée intacte.
+      if (k > 0 && optionnel(ings[k - 1])) out.push({ niveau: "a_verifier", ingredient: t, message: `Ingrédient exclu optionnel (${m[0]}) retiré de la version brouillon ; source privée intacte` });
+      else out.push({ niveau: "exclu", ingredient: t, message: `Produit exclu : ${m[0]}` });
+    }
     if (k > 0) for (const [re, msg] of A_VERIFIER) if (re.test(t || "")) out.push({ niveau: "a_verifier", ingredient: t, message: msg });
+    if (k > 0 && /^\s*[a-zà-ÿ]/.test(ings[k - 1].nom) && ings[k - 1].quantite == null) out.push({ niveau: "lacune", ingredient: t.trim(), message: "Ligne d'ingrédient ambiguë dans la source (fragment) : à relire" });
   }
+  for (const [re, msg] of A_VERIFIER.slice(3, 5)) if (re.test(r.titre) && !out.some(c => c.message === msg)) out.push({ niveau: "a_verifier", message: msg });
   if (/saucisson sucr/i.test(r.titre)) out.push({ niveau: "a_verifier", message: "Nom « saucisson » : aucun porc, mais renommer avant toute vente" });
   const inconnues = ings.filter(i => i.quantite == null).length;
   if (inconnues) out.push({ niveau: "lacune", message: `${inconnues} quantité(s) inconnue(s) dans la source` });
@@ -87,6 +109,16 @@ export function controler(r: RecetteSource): Constat[] {
 // ── Classement proposé (modifiable) ───────────────────────────
 export function categorieDe(r: RecetteSource): CategorieRecette {
   const t = normaliser(`${r.categorie || ""} ${r.titre}`);
+  if (/milkshake/.test(t)) return "milkshake";
+  if (/smoothie/.test(t)) return "smoothie";
+  if (/mocktail|cocktail|mojito|limonade|fizz|sangria|colada|boisson/.test(t)) return "mocktail";
+  if (/salade fruits/.test(t)) return "dessert";
+  if (/salade/.test(t)) return "salade";
+  if (/macaron/.test(t)) return "macaron";
+  if (/riz/.test(t) && !/sucre|dessert/.test(t)) return "riz";
+  if (/boeuf/.test(t) && !/sauce/.test(t)) return "boeuf";
+  if (/poulet/.test(t) && !/sauce/.test(t)) return "poulet";
+  if (/brioch/.test(t)) return "viennoiserie";
   if (/sauce|mayonnaise/.test(t)) return "sauce";
   if (/glace/.test(t)) return "glace";
   if (/cake pop|cupcake/.test(t)) return "cupcake";
@@ -94,28 +126,42 @@ export function categorieDe(r: RecetteSource): CategorieRecette {
   return "patisserie";
 }
 
+// ── Univers (proposition modifiable) : Bella'Food, Vil'Dor Pâtisse, Bella'Events ──
+export type Pole = "bellafood" | "vildor" | "bellaevents";
+export const POLES: Record<Pole, string> = { bellafood: "Bella'Food", vildor: "Vil'Dor Pâtisse", bellaevents: "Bella'Events" };
+export function polesDe(r: { titre: string; categorie?: string; pole_suggere?: string }): Pole[] {
+  const t = normaliser(`${r.categorie || ""} ${r.titre}`); const p = new Set<Pole>();
+  const s = r.pole_suggere || "";
+  if (/vil/i.test(s)) p.add("vildor"); if (/event/i.test(s)) p.add("bellaevents"); if (/food/i.test(s) || !p.size) p.add("bellafood");
+  if (/macaron|caramel|brioch|genoise|patisserie|viennoiserie|entremet|buche/.test(t)) p.add("vildor");
+  // Formats d'événement : boissons sans alcool, salades festives, buffets, verrines, mignardises, menus.
+  if (/cocktail|mocktail|smoothie|milkshake|limonade|fizz|boisson|noel|festi|fete|buffet|brunch|verrine|mignardise|macaron|menu|evenement|mariage|anniversaire/.test(t)) p.add("bellaevents");
+  return Array.from(p);
+}
+
 // ── Source → fiche Bella'Food en brouillon (aucune valeur inventée) ──
 export const TAG_IMPORT = (ref: string) => `import:${ref}`;
-export function versRecette(r: RecetteSource, lot: string): Partial<Recette> {
-  const ings: Ingredient[] = ingredientsDe(r).map((i, k) => {
+export function versRecette(r: RecetteSource, lot: string, supplementaires: Constat[] = []): Partial<Recette> {
+  const ings: Ingredient[] = ingredientsDe(r).filter(i => !(optionnel(i) && EXCLUS.test(i.nom))).map((i, k) => {
     const u = unite(i.unite);
     return { id: `${r.ref_import}-${k + 1}`, nom: i.nom, quantite: i.quantite == null ? 0 : i.quantite, unite: (u?.unite || "unite") as UniteMesure,
       categorie: i.composant, notes: [i.quantite == null ? "QUANTITÉ INCONNUE (source) — ne pas calculer" : "", !u && i.unite ? `unité source : ${i.unite}` : "", i.note || ""].filter(Boolean).join(" · ") || undefined };
   });
-  const constats = controler(r);
-  const pole = /vil/i.test(r.pole_suggere || "") ? "vildor" : "bellafood";
+  const constats = [...controler(r), ...supplementaires.filter(c => !controler(r).some(x => x.message === c.message && x.ingredient === c.ingredient))];
+  const poles = polesDe(r);
   const allerg = Array.from(new Set([...(r.allergenes_identifies || []), ...(r.allergenes_identifies_candidats || [])]));
   return {
     nom: r.titre, categorie: categorieDe(r), statut: "brouillon", nbParts: typeof r.rendement === "number" && r.rendement > 0 ? r.rendement : 1,
     difficulte: 3, tempsPrepa: 0, tempsCuisson: 0, ingredients: ings, etapes: r.etapes_source_reformulees || [],
     allergenes: allerg.length ? allerg : undefined,
     source: `Lot ${lot} · source ${r.source || "?"} (attribution, non revendiquée)`, sourceType: "document", dateImport: new Date().toISOString().slice(0, 10),
-    tags: [TAG_IMPORT(r.ref_import), `lot:${lot}`, `pole:${pole}`, "a_valider", ...(typeof r.rendement === "number" ? [] : ["rendement_inconnu"]),
+    tags: [TAG_IMPORT(r.ref_import), `lot:${lot}`, ...poles.map(p => `pole:${p}`), "a_valider", ...(typeof r.rendement === "number" ? [] : ["rendement_inconnu"]),
       ...(ings.some(i => /INCONNUE/.test(i.notes || "")) ? ["quantites_incompletes"] : []), ...(allerg.length ? ["allergenes_a_confirmer"] : [])],
     notes: ["Brouillon privé importé — à valider par la fondatrice avant toute fabrication ou vente.",
       "Prix, coût, conservation et valeurs nutritionnelles non repris (non validés).",
       ...constats.map(c => `[${c.niveau === "exclu" ? "EXCLU" : c.niveau === "a_verifier" ? "À VÉRIFIER" : "À COMPLÉTER"}] ${c.message}${c.ingredient ? ` (${c.ingredient})` : ""}`),
-      ...(r.allergenes_a_verifier || []).map(a => `[ALLERGÈNE À VÉRIFIER] ${a}`), r.note_source ? `Note source : ${r.note_source}` : ""].filter(Boolean).join("\n"),
+      ...(r.allergenes_a_verifier || []).map(a => `[ALLERGÈNE À VÉRIFIER] ${a}`), ...(Array.isArray(r.contraintes_alimentaires) ? r.contraintes_alimentaires : []).map(c => `[CONTRAINTE SOURCE] ${c}`),
+      `Univers proposés (modifiables) : ${poles.map(p => POLES[p]).join(", ")}.`, r.note_source ? `Note source : ${r.note_source}` : ""].filter(Boolean).join("\n"),
   };
 }
 
@@ -130,8 +176,13 @@ export function planImport(lots: Lot[], existantes: Existante[]): Decision[] {
     if (e.ingredients?.length) parEmpreinte.set(empreinteIngredients(e.ingredients.map(i => i.nom)), e);
   }
   const vus = new Map<string, string>(); const out: Decision[] = [];
+  // Doublons à l'intérieur de l'envoi : titre normalisé ou mêmes ingrédients qu'une fiche déjà retenue.
+  const lotTitre = new Map<string, string>(); const lotEmpreinte = new Map<string, string>();
+  const rappr = new Map<string, Rapprochement[]>();
+  for (const lot of lots) for (const x of lot.rapprochements || []) if (x?.ref) rappr.set(x.ref, [...(rappr.get(x.ref) || []), x]);
   for (const lot of lots) for (const r of lot.recettes) {
-    const constats = controler(r);
+    const constats = [...controler(r), ...(rappr.get(r.ref_import) || []).filter(x => x.rapprocher_de).map(x => ({ niveau: "a_verifier" as const,
+      message: `Rapprochement proposé avec ${x.rapprocher_de} : à confirmer, sans écrasement${x.raison ? ` (${x.raison})` : ""}` }))];
     const base = { ref: r.ref_import, titre: r.titre, constats };
     if (vus.has(r.ref_import)) { out.push({ ...base, action: "deja_importee", motif: "Référence répétée dans les fichiers reçus" }); continue; }
     vus.set(r.ref_import, r.titre);
@@ -142,6 +193,9 @@ export function planImport(lots: Lot[], existantes: Existante[]): Decision[] {
     const emp = empreinteIngredients(ingredientsDe(r).map(i => i.nom));
     const p = emp ? parEmpreinte.get(emp) : undefined;
     if (t || p) { out.push({ ...base, action: "a_arbitrer", motif: t ? `Même titre qu'une fiche existante (« ${t.nom} »)` : `Mêmes ingrédients que « ${p!.nom} »`, cible: (t || p)!.id }); continue; }
+    const tl = lotTitre.get(normaliser(r.titre)), pl = emp ? lotEmpreinte.get(emp) : undefined;
+    if (tl || pl) { out.push({ ...base, action: "a_arbitrer", motif: tl ? `Même titre que ${tl} dans cet envoi` : `Mêmes ingrédients que ${pl} dans cet envoi (variante à confirmer)` }); continue; }
+    lotTitre.set(normaliser(r.titre), r.ref_import); if (emp) lotEmpreinte.set(emp, r.ref_import);
     out.push({ ...base, action: "creer", motif: "Nouvelle fiche, brouillon privé « à valider »" });
   }
   return out;

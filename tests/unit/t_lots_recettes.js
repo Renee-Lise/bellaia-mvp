@@ -121,5 +121,45 @@ t("validation bloquée : quantités inconnues", L.peutValider(f2).motifs.include
 t("validation possible quand tout est levé", L.peutValider({ ingredients: [{ nom: "Farine", quantite: 1, unite: "kg" }], tags: [], notes: "" }).ok === true);
 t("validation refusée si ingrédient exclu", L.peutValider({ ingredients: [{ nom: "Rhum ambré", quantite: 1, unite: "cl" }], tags: [], notes: "" }).ok === false);
 
+// Lots 02/06 : dénominations « sans alcool », crustacés, sauces composées, optionnel exclu, doublons internes, univers
+{
+  const mk = (ref, titre, ings, extra = {}) => ({ ref_import: ref, titre, rendement: null, composants: [{ nom: "Liste", ingredients: ings.map(n => typeof n === "string" ? { nom: n, quantite: null, unite: null } : n) }], ...extra });
+  const virgin = L.controler(mk("V-1", "Mojito test sans alcool", ["Menthe", "Citron vert", "Eau pétillante"]));
+  t("titre « sans alcool » non exclu", !virgin.some(c => c.niveau === "exclu"));
+  t("« sans alcool » signalé à vérifier", virgin.some(c => /Dénomination « sans alcool »/.test(c.message)));
+  t("nom de cocktail signalé", virgin.some(c => /cocktail alcoolisé/.test(c.message)));
+  t("ingrédient désalcoolisé toujours exclu", L.controler(mk("V-2", "Boisson test sans alcool", ["Vin sans alcool"])).some(c => c.niveau === "exclu"));
+  t("« Virgin » non exclu mais marque signalée", (() => { const c = L.controler(mk("V-3", "Cocktail test (Virgin Berry Sprite)", ["Sprite"])); return !c.some(x => x.niveau === "exclu") && c.some(x => /Marque tierce/.test(x.message)); })());
+  t("crustacés à confirmer", L.controler(mk("V-4", "Riz test", ["Crevettes", "Riz"])).some(c => /Crustacés/.test(c.message)));
+  t("sauce d'huître à confirmer", L.controler(mk("V-5", "Bœuf test", ["Sauce d'huître"])).some(c => /Crustacés ou mollusques/.test(c.message)));
+  t("sauce poisson contrôlée", L.controler(mk("V-6", "Curry test", ["Sauce poisson"])).some(c => /sauce poisson/.test(c.message)));
+  t("teriyaki signalée", L.controler(mk("V-7", "Riz test teriyaki", ["Sauce teriyaki"])).some(c => /teriyaki/.test(c.message)));
+  t("riz : validation sanitaire", L.controler(mk("V-8", "Riz test", ["Riz"])).some(c => /Validation sanitaire/.test(c.message)));
+  t("huile à l'ail : validation sanitaire", L.controler(mk("V-9", "Huile pimentée à l’ail", ["Huile", "Ail"])).some(c => /Validation sanitaire/.test(c.message)));
+  const opt = mk("V-10", "Dessert test forêt", ["Cerises", { nom: "Kirsch (optionnel dans la source)", quantite: null, unite: null }]);
+  t("alcool optionnel : pas exclu", !L.controler(opt).some(c => c.niveau === "exclu"));
+  t("alcool optionnel : signalé retiré", L.controler(opt).some(c => /optionnel/.test(c.message)));
+  t("alcool optionnel retiré du brouillon", !L.versRecette(opt, "T").ingredients.some(i => /Kirsch/.test(i.nom)));
+  t("alcool non optionnel reste exclu", L.controler(mk("V-11", "Dessert test", ["Cerises", "Kirsch"])).some(c => c.niveau === "exclu"));
+  t("jambon d'espèce non précisée refusé", L.controler(mk("V-12", "Salade test", ["Jambon"])).some(c => c.niveau === "exclu"));
+  t("fragment d'ingrédient signalé", L.controler(mk("V-13", "Boisson test", ["Jus", " la légende dit autre chose"])).some(c => /ambiguë/.test(c.message)));
+  t("univers Vil'Dor pour macarons + Events", (() => { const p = L.polesDe({ titre: "Macarons test", pole_suggere: "Vil’Dor Pâtisse" }); return p.includes("vildor") && p.includes("bellaevents"); })());
+  t("univers Events pour boissons", L.polesDe({ titre: "Mocktail test", categorie: "Boissons > Cocktails sans alcool", pole_suggere: "Bella’Food" }).join() === "bellafood,bellaevents");
+  t("univers simple pour un plat", L.polesDe({ titre: "Bœuf test", pole_suggere: "Bella’Food" }).join() === "bellafood");
+  t("tags univers multiples", L.versRecette(mk("V-14", "Mocktail test", ["Menthe"], { categorie: "Boissons" }), "T").tags.includes("pole:bellaevents"));
+  t("contrainte source reprise en note", /\[CONTRAINTE SOURCE\] test/.test(L.versRecette(mk("V-15", "Plat test", ["Riz"], { contraintes_alimentaires: ["test"] }), "T").notes));
+  t("catégorie mocktail", L.categorieDe({ titre: "Mocktail test", categorie: "Boissons" }) === "mocktail");
+  t("catégorie salade", L.categorieDe({ titre: "Salade test", categorie: "Cuisine > Salades" }) === "salade");
+  t("catégorie macaron", L.categorieDe({ titre: "Macarons test" }) === "macaron");
+  const env = { lot: "T6", recettes: [mk("D-1", "Caramel test A", ["Sucre", "Beurre salé", "Crème"]), mk("D-2", "Caramel test B", ["Crème", "Sucre", "Beurre salé"]), mk("D-3", "Caramel test A", ["Miel"])],
+    rapprochements: [{ ref: "D-3", rapprocher_de: "D-1", raison: "test", decision: "a_valider_sans_ecrasement" }] };
+  const pd = L.planImport([env], []);
+  t("doublon interne par ingrédients → à arbitrer", pd[1].action === "a_arbitrer" && /D-1 dans cet envoi/.test(pd[1].motif));
+  t("doublon interne par titre → à arbitrer", pd[2].action === "a_arbitrer" && /Même titre que D-1/.test(pd[2].motif));
+  t("rapprochement du lot affiché", pd[2].constats.some(c => /Rapprochement proposé avec D-1/.test(c.message)));
+  t("première occurrence créée", pd[0].action === "creer");
+  t("rapprochement repris en note à l'import", /Rapprochement proposé/.test(L.versRecette(env.recettes[2], "T6", pd[2].constats).notes));
+}
+
 console.log(`${ok}/${ok + ko}`);
 process.exit(ko ? 1 : 0);
