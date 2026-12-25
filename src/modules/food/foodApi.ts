@@ -201,7 +201,7 @@ export async function getRecettesFoodAvecDiagnostic(): Promise<{ recettes: Recet
   if (!SB_URL) return { recettes: [], diagnostic: "Configuration manquante : NEXT_PUBLIC_SUPABASE_URL absente sur ce déploiement." };
   try {
     const token = await getFoodToken();
-    const r = await fetch(`${SB_URL}/rest/v1/food_recettes?order=nom.asc&limit=500`, {
+    const r = await fetch(`${SB_URL}/rest/v1/food_recettes?order=nom.asc&limit=1000`, {
       headers: { apikey: SB_KEY, Authorization: `Bearer ${token}` },
       cache: "no-store",
     });

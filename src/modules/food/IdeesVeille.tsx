@@ -9,7 +9,8 @@
 // ═══════════════════════════════════════════════════════════
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { getRecettesFoodAvecDiagnostic, creerRecette } from "./foodApi";
-import { lireInspiration, fusionner, evaluerFiche, ficheDepuisIdee, comparerVeille, FAMILLES, TAG_IDEE, type Idee, type Veille, type Famille, type SaisieFiche, type LigneFiche } from "./ideesVeille";
+import { lireInspiration, fusionner, evaluerFiche, ficheDepuisIdee, comparerVeille, assister, FAMILLES, TAG_IDEE, type Idee, type Veille, type Famille, type SaisieFiche, type LigneFiche } from "./ideesVeille";
+import { lireMemoire, ecrireMemoire, type Memoire } from "./inspirationLocale";
 import { POLES, type Pole } from "./lotsRecettes";
 import { ALLERGENES } from "../../lib/allergenes";
 import type { UniteMesure } from "./foodTypes";
@@ -19,15 +20,11 @@ const C = { card: "rgba(255,255,255,0.05)", ligne: "rgba(255,255,255,0.12)", tex
 const bouton = (fort = false, c = C.or): React.CSSProperties => ({ minHeight: 44, padding: "8px 12px", borderRadius: 12, border: `1px solid ${fort ? c : C.ligne}`, background: fort ? `${c}22` : C.card, color: fort ? c : C.texte, fontSize: 14, fontWeight: 800, fontFamily: SA, cursor: "pointer" });
 const champ: React.CSSProperties = { minHeight: 40, padding: "6px 8px", borderRadius: 10, border: `1px solid ${C.ligne}`, background: "rgba(0,0,0,0.25)", color: C.texte, fontSize: 16, fontFamily: SA, width: "100%", boxSizing: "border-box" };
 const carte: React.CSSProperties = { background: C.card, border: `1px solid ${C.ligne}`, borderRadius: 14, padding: 12 };
-const CLE = "bellaia.food.inspiration.v1";
-type Etat = "a_developper" | "fiche_creee" | "ecartee";
-type Memoire = { idees: Idee[]; veille: Veille[]; etats: Record<string, Etat> };
 const ELIG: Record<string, [string, string]> = { a_etudier: ["à étudier", C.ok], a_verifier: ["à vérifier", C.orange], non_eligible: ["non éligible", C.rouge] };
 const UNITES: UniteMesure[] = ["g", "kg", "ml", "cl", "L", "piece"];
 const euros = (c: number | null) => c == null ? "—" : `${(c / 100).toFixed(2).replace(".", ",")} €`;
 const nombre = (s: string) => { const n = Number(s.replace(",", ".")); return s.trim() && Number.isFinite(n) ? n : null; };
 
-function lire(): Memoire { try { const m = JSON.parse(localStorage.getItem(CLE) || "null"); if (m && Array.isArray(m.idees) && Array.isArray(m.veille)) return { etats: {}, ...m }; } catch { /* copie illisible : repartir vide */ } return { idees: [], veille: [], etats: {} }; }
 
 export default function IdeesVeille() {
   const [ouvert, setOuvert] = useState(false);
@@ -35,11 +32,12 @@ export default function IdeesVeille() {
   const [mem, setMem] = useState<Memoire>({ idees: [], veille: [], etats: {} });
   const [pole, setPole] = useState<Pole | "tous">("tous");
   const [fam, setFam] = useState<Famille | "toutes">("toutes");
+  const [orig, setOrig] = useState<"toutes" | "fichiers" | "variante" | "adaptation">("toutes");
   const [message, setMessage] = useState<string | null>(null);
   const [dev, setDev] = useState<Idee | null>(null);
   const ref = useRef<HTMLInputElement>(null);
-  useEffect(() => { if (ouvert) setMem(lire()); }, [ouvert]);
-  const sauver = (m: Memoire) => { setMem(m); try { localStorage.setItem(CLE, JSON.stringify(m)); } catch { setMessage("Copie locale impossible (stockage plein ou privé) : les données restent affichées pour cette session."); } };
+  useEffect(() => { if (ouvert) setMem(lireMemoire()); }, [ouvert]);
+  const sauver = (m: Memoire) => { setMem(m); if (!ecrireMemoire(m)) setMessage("Copie locale impossible (stockage plein ou privé) : les données restent affichées pour cette session."); };
 
   async function charger(fs: FileList | null) {
     if (!fs?.length) return;
@@ -55,11 +53,11 @@ export default function IdeesVeille() {
   }
 
   const filtre = <T extends { poles: Pole[]; famille: Famille }>(l: T[]) => l.filter(x => (pole === "tous" || x.poles.includes(pole)) && (fam === "toutes" || x.famille === fam));
-  const idees = useMemo(() => filtre(mem.idees), [mem, pole, fam]);
+  const idees = useMemo(() => filtre(mem.idees).filter(i => orig === "toutes" || (orig === "fichiers" ? !i.origine : i.origine?.type === orig)), [mem, pole, fam, orig]);
   const veille = useMemo(() => filtre(mem.veille), [mem, pole, fam]);
 
   if (!ouvert) return <button data-testid="idees-ouvrir" style={{ ...bouton(), width: "100%", textAlign: "left" }} onClick={() => setOuvert(true)}>💡 Idées et veille commerciale<br /><span style={{ fontSize: 11, color: C.doux, fontWeight: 600 }}>génoises, briochettes, salades de fruits, menus événementiels · prix concurrents à part</span></button>;
-  if (dev) return <FicheDepuisIdee idee={dev} retour={() => setDev(null)} cree={(refIdee) => { sauver({ ...mem, etats: { ...mem.etats, [refIdee]: "fiche_creee" } }); setDev(null); setMessage("Fiche technique créée en brouillon privé « à valider ». Aucun tarif ni catalogue modifié."); }} />;
+  if (dev) return <FicheDepuisIdee idee={dev} veille={mem.veille} retour={() => setDev(null)} cree={(refIdee) => { sauver({ ...mem, etats: { ...mem.etats, [refIdee]: "fiche_creee" } }); setDev(null); setMessage("Fiche technique créée en brouillon privé « à valider ». Aucun tarif ni catalogue modifié."); }} />;
 
   return (
     <div data-testid="idees-veille" style={{ ...carte, display: "flex", flexDirection: "column", gap: 10, fontFamily: SA, color: C.texte }}>
@@ -82,11 +80,16 @@ export default function IdeesVeille() {
       </div>
       {onglet === "idees" ? (
         <div data-testid="liste-idees" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+          <select data-testid="filtre-origine" aria-label="Origine" style={champ} value={orig} onChange={e => setOrig(e.target.value as any)}>
+            <option value="toutes">Toutes les origines</option><option value="fichiers">Idées reçues</option><option value="variante">Variantes à développer</option><option value="adaptation">Adaptations (fiches refusées)</option>
+          </select>
           {!idees.length && <div style={{ fontSize: 12, color: C.doux }}>Aucune idée chargée pour ce filtre.</div>}
           {idees.map(i => { const et = mem.etats[i.ref]; return (
             <div key={i.ref} data-testid={`idee-${i.ref}`} style={{ ...carte, padding: 10, opacity: et === "ecartee" ? 0.5 : 1 }}>
               <div style={{ fontSize: 14, fontWeight: 700 }}>{i.titre}</div>
               <div style={{ fontSize: 11, color: C.doux }}>{i.ref} · {FAMILLES[i.famille]} · {i.poles.map(p => POLES[p]).join(", ")} · <span style={{ color: ELIG[i.eligibilite][1] }}>{ELIG[i.eligibilite][0]}</span>{et === "fiche_creee" ? " · fiche créée" : ""}</div>
+              {i.origine && <div data-testid={`origine-${i.ref}`} style={{ fontSize: 11, color: C.or }}>{i.origine.type === "variante" ? "Variante de" : "Adaptation de"} {i.origine.ref} (« {i.origine.titreSource} ») — source intacte</div>}
+              {i.composantsCites.length > 0 && i.origine && <div style={{ fontSize: 11, color: C.doux }}>Composants : {i.composantsCites.join(", ")}</div>}
               {i.motifs.map(m => <div key={m} style={{ fontSize: 11, color: C.orange }}>⚠ {m}</div>)}
               {i.eligibilite !== "non_eligible" && et !== "fiche_creee" && <div style={{ display: "flex", gap: 6, marginTop: 6 }}>
                 <button data-testid={`developper-${i.ref}`} style={bouton(true)} onClick={() => setDev(i)}>Développer en fiche technique</button>
@@ -111,7 +114,7 @@ export default function IdeesVeille() {
   );
 }
 
-function FicheDepuisIdee({ idee, retour, cree }: { idee: Idee; retour: () => void; cree: (ref: string) => void }) {
+function FicheDepuisIdee({ idee, veille, retour, cree }: { idee: Idee; veille: Veille[]; retour: () => void; cree: (ref: string) => void }) {
   const [nom, setNom] = useState(idee.titre.replace(/\s+—\s+/, " "));
   const [rendement, setRendement] = useState("");
   const [lignes, setLignes] = useState<{ nom: string; q: string; u: UniteMesure; prix: string; pour: string; pu: UniteMesure }[]>(
@@ -122,13 +125,19 @@ function FicheDepuisIdee({ idee, retour, cree }: { idee: Idee; retour: () => voi
   const [prixVente, setPrixVente] = useState("");
   const [poles, setPoles] = useState<Pole[]>(idee.poles);
   const [conservation, setConservation] = useState("");
+  const [proc, setProc] = useState({ prepa: "", cuisson: "", temp: "", emb: "", minutes: "", taux: "", autres: "", portions: "" });
+  const setP = (k: keyof typeof proc, v: string) => setProc(x => ({ ...x, [k]: v }));
+  const cent = (v: string) => nombre(v) == null ? null : Math.round(nombre(v)! * 100);
   const [msg, setMsg] = useState<string | null>(null);
   const [occupe, setOccupe] = useState(false);
 
   const saisie: SaisieFiche = { nom, rendement: nombre(rendement), etapes: etapes.split(/\n/), allergenes: allerg, allergenesVerifies: verifies,
     prixVenteCentimes: nombre(prixVente) == null ? null : Math.round(nombre(prixVente)! * 100), poles, conservation,
+    tempsPrepa: nombre(proc.prepa), tempsCuisson: nombre(proc.cuisson), temperature: nombre(proc.temp),
+    emballageCentimesParPortion: cent(proc.emb), productionMinutes: nombre(proc.minutes), tauxHoraireCentimes: cent(proc.taux), autresCoutsCentimes: cent(proc.autres),
     lignes: lignes.map<LigneFiche>(l => ({ nom: l.nom, quantite: nombre(l.q), unite: l.u, prix: nombre(l.prix) == null || !nombre(l.pour) ? null : { centimes: Math.round(nombre(l.prix)! * 100), pour: nombre(l.pour)!, unite: l.pu } })) };
   const ev = evaluerFiche(saisie);
+  const aide = assister(saisie, ev, veille, idee.famille, nombre(proc.portions));
   const maj = (k: number, p: Partial<typeof lignes[number]>) => setLignes(ls => ls.map((l, j) => j === k ? { ...l, ...p } : l));
 
   async function creer() {
@@ -168,13 +177,40 @@ function FicheDepuisIdee({ idee, retour, cree }: { idee: Idee; retour: () => voi
         {ALLERGENES.map(a => <label key={a.code} style={{ fontSize: 12, minHeight: 32, display: "flex", alignItems: "center", gap: 6 }}><input type="checkbox" data-testid={`allergene-${a.code}`} checked={allerg.includes(a.code)} onChange={e => setAllerg(x => e.target.checked ? [...x, a.code] : x.filter(y => y !== a.code))} />{a.libelle.split(" (")[0]}</label>)}
       </div>
       <label style={{ fontSize: 12, display: "flex", gap: 6, alignItems: "center", color: C.or }}><input type="checkbox" data-testid="fiche-allergenes-verifies" checked={verifies} onChange={e => setVerifies(e.target.checked)} />J'ai vérifié les allergènes de chaque ingrédient (étiquettes, fiches fournisseurs)</label>
+      {aide.allergenesSuggeres.length > 0 && <div data-testid="aide-allergenes" style={{ fontSize: 12, color: C.orange }}>
+        Les noms saisis évoquent : {aide.allergenesSuggeres.map(a => a.libelle.split(" (")[0]).join(", ")} — à vérifier sur les étiquettes.
+        <button style={{ ...bouton(), minHeight: 36, marginLeft: 6 }} onClick={() => setAllerg(x => Array.from(new Set([...x, ...aide.allergenesSuggeres.map(a => a.code)])))}>Cocher ces suggestions</button></div>}
+      <div style={{ fontSize: 12, fontWeight: 700 }}>Procédé (saisi, jamais déduit)</div>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 4 }}>
+        <label style={{ fontSize: 11 }}>Préparation (min)<input data-testid="fiche-prepa" inputMode="numeric" style={champ} value={proc.prepa} onChange={e => setP("prepa", e.target.value)} /></label>
+        <label style={{ fontSize: 11 }}>Cuisson (min)<input data-testid="fiche-cuisson" inputMode="numeric" style={champ} value={proc.cuisson} onChange={e => setP("cuisson", e.target.value)} /></label>
+        <label style={{ fontSize: 11 }}>Température (°C)<input data-testid="fiche-temperature" inputMode="numeric" style={champ} value={proc.temp} onChange={e => setP("temp", e.target.value)} /></label>
+      </div>
+      <div style={{ fontSize: 12, fontWeight: 700 }}>Emballage et production</div>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 4 }}>
+        <label style={{ fontSize: 11 }}>Emballage par portion (€)<input data-testid="fiche-emballage" inputMode="decimal" style={champ} value={proc.emb} onChange={e => setP("emb", e.target.value)} /></label>
+        <label style={{ fontSize: 11 }}>Autres coûts du lot (€, énergie…)<input data-testid="fiche-autres" inputMode="decimal" style={champ} value={proc.autres} onChange={e => setP("autres", e.target.value)} /></label>
+        <label style={{ fontSize: 11 }}>Travail actif (min, tout le lot)<input data-testid="fiche-minutes" inputMode="numeric" style={champ} value={proc.minutes} onChange={e => setP("minutes", e.target.value)} /></label>
+        <label style={{ fontSize: 11 }}>Coût horaire retenu (€/h)<input data-testid="fiche-taux" inputMode="decimal" style={champ} value={proc.taux} onChange={e => setP("taux", e.target.value)} /></label>
+      </div>
       <label style={{ fontSize: 12 }}>Prix de vente proposé par portion (€, proposition non validée)<input data-testid="fiche-prix" inputMode="decimal" style={champ} value={prixVente} onChange={e => setPrixVente(e.target.value)} /></label>
-      <label style={{ fontSize: 12 }}>Conservation (après validation sanitaire, facultatif)<input style={champ} value={conservation} onChange={e => setConservation(e.target.value)} /></label>
+      {aide.prixProposes.length > 0 && <div data-testid="aide-prix" style={{ display: "flex", flexWrap: "wrap", gap: 4, alignItems: "center", fontSize: 11, color: C.doux }}>Propositions par coefficient :
+        {aide.prixProposes.map(x => <button key={x.coefficient} style={{ ...bouton(), minHeight: 36, padding: "4px 8px", fontSize: 12 }} onClick={() => setPrixVente((x.centimes / 100).toFixed(2).replace(".", ","))}>×{String(x.coefficient).replace(".", ",")} = {euros(x.centimes)}</button>)}</div>}
+      {aide.positionnement && <div data-testid="aide-positionnement" style={{ fontSize: 11, color: C.doux }}>Prix observés chez des tiers ({FAMILLES[idee.famille]}, {aide.positionnement.n} réf.) : de {euros(aide.positionnement.min)} à {euros(aide.positionnement.max)}, médiane {euros(aide.positionnement.mediane)} — lecture seule, jamais un tarif.</div>}
+      <label style={{ fontSize: 12 }}>Conservation (proposition, à valider sur le plan sanitaire)<input data-testid="fiche-conservation" style={champ} value={conservation} onChange={e => setConservation(e.target.value)} /></label>
+      <label style={{ fontSize: 12 }}>Portions visées (mise à l'échelle et liste de courses)<input data-testid="fiche-portions" inputMode="numeric" style={champ} value={proc.portions} onChange={e => setP("portions", e.target.value)} /></label>
+      {aide.echelle && <div data-testid="aide-courses" style={{ ...carte, fontSize: 12, lineHeight: 1.5 }}>
+        <b>Pour {aide.echelle.portions} portions</b>{aide.echelle.lignes.map((l, k) => <div key={k}>{l.quantite == null ? "? (inconnue)" : `${String(l.quantite).replace(".", ",")} ${l.unite === "piece" ? "pièce(s)" : l.unite}`} — {l.nom}</div>)}
+        <div style={{ marginTop: 4, fontWeight: 700 }}>Liste de courses</div>{aide.courses.map((x, k) => <div key={k}>☐ {x.nom} : {String(x.quantite).replace(".", ",")} {x.unite === "piece" ? "pièce(s)" : x.unite}</div>)}
+      </div>}
+      {aide.remarques.map(r => <div key={r} style={{ fontSize: 11, color: C.orange }}>⚠ {r}</div>)}
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>{(Object.keys(POLES) as Pole[]).map(p => <label key={p} style={{ fontSize: 12, display: "flex", gap: 4, alignItems: "center" }}><input type="checkbox" data-testid={`fiche-pole-${p}`} checked={poles.includes(p)} onChange={e => setPoles(x => e.target.checked ? [...x, p] : x.filter(y => y !== p))} />{POLES[p]}</label>)}</div>
       <div data-testid="fiche-calcul" style={{ ...carte, fontSize: 13, lineHeight: 1.6 }}>
-        Coût matière total : <b>{euros(ev.coutTotal)}</b> · Coût de revient par portion : <b>{euros(ev.coutPortion)}</b><br />
+        Coût matière total : <b>{euros(ev.coutTotal)}</b> · par portion : matières {euros(ev.coutMatierePortion)}, emballage {euros(ev.coutEmballagePortion)}, production {euros(ev.coutProductionPortion)}<br />
+        Coût de revient par portion : <b>{euros(ev.coutPortion)}</b>{ev.partiel ? " (partiel)" : ""}<br />
         Marge par portion : <b>{euros(ev.margeCentimes)}</b>{ev.tauxPct != null ? ` (${String(ev.tauxPct).replace(".", ",")} %)` : ""}{ev.coefficient != null ? ` · coefficient ${String(ev.coefficient).replace(".", ",")}` : ""}
       </div>
+      {ev.avertissements.length > 0 && <div data-testid="fiche-avertissements" style={{ fontSize: 11, color: C.doux }}>{ev.avertissements.map(m => <div key={m}>ℹ {m}</div>)}</div>}
       {!ev.complete && <div data-testid="fiche-manques" style={{ fontSize: 11, color: C.orange }}>{ev.motifs.map(m => <div key={m}>• {m}</div>)}</div>}
       {msg && <div data-testid="fiche-message" style={{ fontSize: 12, color: C.rouge }}>{msg}</div>}
       <button data-testid="fiche-creer" style={bouton(true, ev.complete ? C.ok : C.doux)} disabled={!ev.complete || occupe} onClick={creer}>{occupe ? "Création…" : "Créer la fiche en brouillon « à valider »"}</button>

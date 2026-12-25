@@ -108,7 +108,10 @@ export function controler(r: RecetteSource): Constat[] {
 
 // ── Classement proposé (modifiable) ───────────────────────────
 export function categorieDe(r: RecetteSource): CategorieRecette {
-  const t = normaliser(`${r.categorie || ""} ${r.titre}`);
+  const t = normaliser(`${r.categorie || ""} ${r.titre}`), ti = normaliser(r.titre);
+  // Le titre prime : une catégorie source « Smoothies et milkshakes » ne doit pas classer un smoothie en milkshake.
+  if (/smoothie/.test(ti)) return "smoothie";
+  if (/milkshake/.test(ti)) return "milkshake";
   if (/milkshake/.test(t)) return "milkshake";
   if (/smoothie/.test(t)) return "smoothie";
   if (/mocktail|cocktail|mojito|limonade|fizz|sangria|colada|boisson/.test(t)) return "mocktail";
@@ -141,6 +144,7 @@ export function polesDe(r: { titre: string; categorie?: string; pole_suggere?: s
 
 // ── Source → fiche Bella'Food en brouillon (aucune valeur inventée) ──
 export const TAG_IMPORT = (ref: string) => `import:${ref}`;
+export const TAG_ATTENTE_FONDATRICE = "attente_validation_fondatrice";
 export function versRecette(r: RecetteSource, lot: string, supplementaires: Constat[] = []): Partial<Recette> {
   const ings: Ingredient[] = ingredientsDe(r).filter(i => !(optionnel(i) && EXCLUS.test(i.nom))).map((i, k) => {
     const u = unite(i.unite);
@@ -153,11 +157,14 @@ export function versRecette(r: RecetteSource, lot: string, supplementaires: Cons
   return {
     nom: r.titre, categorie: categorieDe(r), statut: "brouillon", nbParts: typeof r.rendement === "number" && r.rendement > 0 ? r.rendement : 1,
     difficulte: 3, tempsPrepa: 0, tempsCuisson: 0, ingredients: ings, etapes: r.etapes_source_reformulees || [],
-    allergenes: allerg.length ? allerg : undefined,
+    allergenes: allerg.length ? allerg : undefined, ...(/no[eë]l/i.test(r.titre) ? { feteAssociee: "Noël" } : {}),
     source: `Lot ${lot} · source ${r.source || "?"} (attribution, non revendiquée)`, sourceType: "document", dateImport: new Date().toISOString().slice(0, 10),
-    tags: [TAG_IMPORT(r.ref_import), `lot:${lot}`, ...poles.map(p => `pole:${p}`), "a_valider", ...(typeof r.rendement === "number" ? [] : ["rendement_inconnu"]),
+    tags: [TAG_IMPORT(r.ref_import), `lot:${lot}`, ...poles.map(p => `pole:${p}`), "a_valider", "difficulte_a_renseigner",
+      ...(constats.some(c => c.message.startsWith("Crustacés")) ? [TAG_ATTENTE_FONDATRICE] : []), ...(typeof r.rendement === "number" ? [] : ["rendement_inconnu"]),
       ...(ings.some(i => /INCONNUE/.test(i.notes || "")) ? ["quantites_incompletes"] : []), ...(allerg.length ? ["allergenes_a_confirmer"] : [])],
     notes: ["Brouillon privé importé — à valider par la fondatrice avant toute fabrication ou vente.",
+      ...(constats.some(c => c.message.startsWith("Crustacés")) ? ["[EN ATTENTE DE VALIDATION FONDATRICE] Crustacés ou mollusques : ni supprimés de la source, ni proposés à la vente."] : []),
+      "Difficulté non renseignée par la source (valeur technique 3 à corriger).",
       "Prix, coût, conservation et valeurs nutritionnelles non repris (non validés).",
       ...constats.map(c => `[${c.niveau === "exclu" ? "EXCLU" : c.niveau === "a_verifier" ? "À VÉRIFIER" : "À COMPLÉTER"}] ${c.message}${c.ingredient ? ` (${c.ingredient})` : ""}`),
       ...(r.allergenes_a_verifier || []).map(a => `[ALLERGÈNE À VÉRIFIER] ${a}`), ...(Array.isArray(r.contraintes_alimentaires) ? r.contraintes_alimentaires : []).map(c => `[CONTRAINTE SOURCE] ${c}`),
@@ -166,8 +173,34 @@ export function versRecette(r: RecetteSource, lot: string, supplementaires: Cons
 }
 
 // ── Plan d'import idempotent ──────────────────────────────────
-export type Existante = { id: string; nom: string; statut?: string; tags?: string[]; ingredients?: { nom: string }[] };
-export type Decision = { ref: string; titre: string; action: "creer" | "deja_importee" | "a_arbitrer" | "refusee"; motif: string; cible?: string; constats: Constat[] };
+export type Existante = { id: string; nom: string; statut?: string; tags?: string[]; notes?: string; ingredients?: { nom: string; quantite?: number | null }[] };
+export type Decision = { ref: string; titre: string; action: "creer" | "deja_importee" | "rattacher" | "idee_variante" | "a_arbitrer" | "refusee"; motif: string; cible?: string; constats: Constat[]; comparaison?: ComparaisonFiche; variante_de?: string };
+
+// ── Comparaison source ↔ fiche existante (rattachement sans écrasement) ──
+// Clé d'ingrédient : mots significatifs (sans « haché », « frais », pluriels) pour rapprocher « Gousses d'ail hachées » et « Ail haché ».
+const MOTS_VIDES = /^(de|du|des|la|le|les|d|l|en|au|aux|a|et|ou|frais|fraiche|fraiches|hache|hachee|haches|hachees|finement|cisele|ciselee|moulu|moulue|gousses?|feuilles?|pincee|sauce|jus)$/;
+export const motsIngredient = (nom: string) => normaliser(nom).replace(/[^a-z0-9 ]+/g, " ").split(/\s+/).map(m => m.replace(/s$/, "")).filter(m => m.length > 2 && !MOTS_VIDES.test(m));
+const memeIngredient = (a: string, b: string) => { const x = motsIngredient(a), y = motsIngredient(b); return x.length > 0 && y.length > 0 && (x.every(m => y.includes(m)) || y.every(m => x.includes(m))); };
+export type ComparaisonFiche = { communs: string[]; seulementSource: string[]; seulementExistante: string[]; quantitesSource: number; quantitesExistante: number; compatible: boolean };
+export function comparerFiches(src: RecetteSource, ex: { ingredients?: { nom: string; quantite?: number | null }[] }): ComparaisonFiche {
+  const s = ingredientsDe(src); const e = ex.ingredients || [];
+  const communs = s.filter(i => e.some(x => memeIngredient(i.nom, x.nom))).map(i => i.nom);
+  const seulementSource = s.filter(i => !e.some(x => memeIngredient(i.nom, x.nom))).map(i => i.nom);
+  const seulementExistante = e.filter(x => !s.some(i => memeIngredient(i.nom, x.nom))).map(x => x.nom.trim());
+  return { communs, seulementSource, seulementExistante, quantitesSource: s.filter(i => i.quantite != null).length,
+    quantitesExistante: e.filter(x => typeof x.quantite === "number" && x.quantite > 0).length,
+    // Compatible = la fiche existante ne contient rien que la source ignore (la source la complète, ne la contredit pas).
+    compatible: e.length > 0 && seulementExistante.length === 0 };
+}
+// Rattachement : AJOUT seulement (tag de traçabilité + note datée). Ingrédients, quantités, statut, prix : jamais touchés.
+export function patchRattachement(src: RecetteSource, lot: string, ex: { tags?: string[]; notes?: string }, c: ComparaisonFiche, date = new Date().toISOString().slice(0, 10)): { tags: string[]; notes: string } {
+  const q = ingredientsDe(src).map(i => `${i.quantite == null ? "? (inconnue)" : `${i.quantite} ${i.unite || ""}`.trim()} ${i.nom}`).join(" ; ");
+  const note = [`[RATTACHEMENT ${date}] Source ${src.ref_import} (lot ${lot}) comparée à cette fiche, sans écrasement.`,
+    `Ingrédients communs : ${c.communs.length}${c.seulementSource.length ? ` · présents seulement dans la source : ${c.seulementSource.join(", ")}` : ""}${c.seulementExistante.length ? ` · seulement dans cette fiche : ${c.seulementExistante.join(", ")}` : ""}.`,
+    `Quantités de la source (à reporter seulement après validation, non appliquées) : ${q}.`,
+    typeof src.rendement === "number" ? `Rendement source : ${src.rendement}.` : "Rendement source : inconnu."].join("\n");
+  return { tags: Array.from(new Set([...(ex.tags || []), TAG_IMPORT(src.ref_import), "source_rattachee"])), notes: [ex.notes || "", note].filter(Boolean).join("\n\n") };
+}
 export function planImport(lots: Lot[], existantes: Existante[]): Decision[] {
   const parRef = new Map<string, Existante>(); const parTitre = new Map<string, Existante>(); const parEmpreinte = new Map<string, Existante>();
   for (const e of existantes) {
@@ -192,9 +225,17 @@ export function planImport(lots: Lot[], existantes: Existante[]): Decision[] {
     const t = parTitre.get(normaliser(r.titre));
     const emp = empreinteIngredients(ingredientsDe(r).map(i => i.nom));
     const p = emp ? parEmpreinte.get(emp) : undefined;
-    if (t || p) { out.push({ ...base, action: "a_arbitrer", motif: t ? `Même titre qu'une fiche existante (« ${t.nom} »)` : `Mêmes ingrédients que « ${p!.nom} »`, cible: (t || p)!.id }); continue; }
+    if (t) {
+      // Même titre : comparaison. La source complète la fiche sans la contredire → rattachement (ajout de notes seulement).
+      const comparaison = comparerFiches(r, t);
+      if (comparaison.compatible) { out.push({ ...base, action: "rattacher", cible: t.id, comparaison, motif: `Même fiche que « ${t.nom} » : rattachement sans écrasement (source et quantités ajoutées en note)` }); continue; }
+      out.push({ ...base, action: "a_arbitrer", cible: t.id, comparaison, motif: `Même titre qu'une fiche existante (« ${t.nom} ») mais composition différente : à arbitrer` }); continue;
+    }
+    if (p) { out.push({ ...base, action: "a_arbitrer", motif: `Mêmes ingrédients que « ${p.nom} »`, cible: p.id }); continue; }
     const tl = lotTitre.get(normaliser(r.titre)), pl = emp ? lotEmpreinte.get(emp) : undefined;
-    if (tl || pl) { out.push({ ...base, action: "a_arbitrer", motif: tl ? `Même titre que ${tl} dans cet envoi` : `Mêmes ingrédients que ${pl} dans cet envoi (variante à confirmer)` }); continue; }
+    if (tl) { out.push({ ...base, action: "a_arbitrer", motif: `Même titre que ${tl} dans cet envoi` }); continue; }
+    // Mêmes ingrédients qu'une autre fiche de l'envoi : pas de formule distincte → idée de variante (jamais une 2e fiche).
+    if (pl) { out.push({ ...base, action: "idee_variante", variante_de: pl, motif: `Mêmes ingrédients que ${pl} : conservée comme idée de variante jusqu'à validation d'une formule distincte` }); continue; }
     lotTitre.set(normaliser(r.titre), r.ref_import); if (emp) lotEmpreinte.set(emp, r.ref_import);
     out.push({ ...base, action: "creer", motif: "Nouvelle fiche, brouillon privé « à valider »" });
   }
@@ -307,5 +348,6 @@ export function peutValider(r: Pick<Recette, "ingredients" | "tags" | "notes">):
   if (/\[EXCLU\]/.test(r.notes || "") || (r.ingredients || []).some(i => EXCLUS.test(i.nom.replace(/vinaigre (de |d')?\S+/gi, "")))) motifs.push("Produit exclu présent");
   if (/\[À VÉRIFIER\]/.test(r.notes || "")) motifs.push("Points « à vérifier » à lever (vanille, gélatine, sauces, décors…)");
   if ((r.tags || []).includes("allergenes_a_confirmer")) motifs.push("Allergènes à confirmer");
+  if ((r.tags || []).includes(TAG_ATTENTE_FONDATRICE)) motifs.push("En attente de validation fondatrice (crustacés ou mollusques)");
   return { ok: motifs.length === 0, motifs };
 }

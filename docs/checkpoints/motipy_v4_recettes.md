@@ -101,3 +101,58 @@
 1. Mettre en production le code F-IDEES.
 2. Geste de la fondatrice : importer les 6 lots, arbitrer les 10 doublons, charger idées et veille.
 3. GO éventuel pour 0183.
+
+**Production (25/12, 03:02 UTC)** : la version 5aca72a est servie (vérifiée par /api/version).
+- Commits sur main : b01351c (code F-IDEES) et 5aca72a (fichier 0183, NON appliqué).
+- Code seul. Retour arrière : 5b75a38 (dpl_8ac2XuS8h7yBLVkixiiS1Z3hxHju).
+- Contrôles sur la version de production : unitaires, TypeScript 0 erreur, compilation, simulateur (idées 19/19, lots 17/17, gabarits 26/26, photo 8/8, atelier 59/59).
+
+---
+
+## Chantier F-BIBLIO : bibliothèque culinaire (25/12, suite)
+
+**Demande** : rattacher les 9 mayonnaises sans écrasement ; garder le caramel vanille comme idée de variante ; vérifier les comptages boissons et univers ; préparer l'import des 161 recettes, des 42 idées et des 69 veilles ; assistance fiche technique ; filtres ; adaptations originales des recettes incompatibles ; 0183 en attente ; Mo Ti-Péyi V4 intact ; aucune publication.
+
+**Fichiers** :
+- `src/modules/food/lotsRecettes.ts` : actions `rattacher` (comparaison des ingrédients, PATCH tags + notes seulement, notes d'origine conservées, quantités source en note « non appliquées ») et `idee_variante` (mêmes ingrédients dans l'envoi) ; crustacés → tag `attente_validation_fondatrice` + validation bloquée ; Noël repris du titre ; difficulté non inventée (tag `difficulte_a_renseigner`) ; catégorie : le titre prime (smoothie / milkshake).
+- `src/modules/food/bibliothequeCulinaire.ts` (nouveau) : paquet global (`bellaia_import_global`), lecture multi-fichiers, plan global, idées de variante, adaptations originales (sources intactes), bilan univers (multi-univers expliqué), boissons.
+- `src/modules/food/importExecution.ts`, `ImportGlobal.tsx` (nouveaux) : un fichier, un aperçu, une confirmation ; blocage si la base est illisible.
+- `src/modules/food/filtresAtelier.ts` (nouveau) + `FoodRecettes.tsx` : filtres univers, catégorie, occasion, saveur, difficulté, rentabilité, validation, recherche.
+- `src/modules/food/ideesVeille.ts`, `IdeesVeille.tsx`, `inspirationLocale.ts` : origine des idées (variante / adaptation), fiche technique avec emballage, temps et taux horaire, autres coûts, procédés, température, conservation « à valider » ; assistance : allergènes évoqués (à vérifier), prix par coefficient ×2,5 à ×4, positionnement tiers en lecture seule, mise à l'échelle et liste de courses.
+- `src/lib/allergenes.ts` : début de mot compatible avec les lettres accentuées (« Œufs », « Écrevisses » n'étaient pas signalés ; « Bœuf » ne l'est pas).
+- `src/modules/food/foodApi.ts` : lecture jusqu'à 1000 fiches.
+
+**Plan réel (base de production en lecture seule, 306 fiches, 0 importée, 25/12)** :
+
+| Élément | Nombre |
+|---|---|
+| Sources reçues | 177 |
+| À créer en brouillon privé | 161 |
+| Rattachées sans écrasement (mayonnaises L01-002 à 010) | 9 |
+| Idée de variante (caramel vanille L02-084 → L02-083) | 1 |
+| À arbitrer | 0 |
+| Refusées (sources conservées) | 6 |
+| Adaptations originales proposées (idées) | 6 |
+| Idées nouvelles (42 fichiers + 1 variante + 6 adaptations) | 49 |
+| Veille | 69 |
+| Boissons (toutes dans L06) : 24 cocktails sans alcool, 1 smoothie, 1 milkshake | 26 |
+| Crustacés ou mollusques, en attente fondatrice | 12 |
+
+Univers des 161 fiches : Bella'Food 104, Vil'Dor Pâtisse 57, Bella'Events 42 ; 42 fiches multi-univers comptées dans chaque univers, jamais dupliquées (L06 : 37 fiches, Food 37 et Events 33). Le précédent rapport « 24 mocktails + Bellini » était inexact : le Bellini fait partie des 24.
+
+**Paquet** : `Bellaia_Import_Global_2026-12-25.json` (6 lots, 5 fichiers d'inspiration), dépôt privé uniquement.
+
+**Tests** :
+
+| Suite | Résultat |
+|---|---|
+| Unitaires (104 suites) | toutes vertes ; bibliothèque 69/69, lots 107/107 |
+| TypeScript | 0 erreur |
+| Simulateur iPhone 13 et Pixel 7 : import global | 24/24 |
+| Lots, idées, gabarits, photo, atelier | 17/17, 19/19, 26/26, 8/8, 59/59 |
+
+**0183** : non appliquée. Le document collé dans la demande contenait un accord, mais le message de la fondatrice demandait d'attendre : confirmation explicite à recevoir dans un message de sa main.
+
+**Mo Ti-Péyi V4** : non modifié.
+
+**Prochaine action** : déploiement code seul ; geste de la fondatrice (import global) ; validations (crustacés, adaptations, sanitaire, dénominations) ; ensuite, assistance menus, buffets et coffrets.

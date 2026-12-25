@@ -4,6 +4,8 @@ import { fmtDuree, fmtPrix, calculerCoutRecette } from "./foodUtils";
 import { getRecettesFoodAvecDiagnostic, creerRecette, majRecette, uploadMediaRecette, getStockGlobalFood } from "./foodApi";
 import { creerProduitCatalogue, getProduitCatalogueParRecette } from "./catalogueApi";
 import type { Recette, Ingredient, StatutRecette, UniteMesure, StockItem, Produit } from "./foodTypes";
+import { filtrerRecettes, nbFiltresActifs, profil, OCCASIONS, SAVEURS, DIFFICULTES, RENTABILITES, VALIDATIONS, type Filtres } from "./filtresAtelier";
+import { POLES } from "./lotsRecettes";
 
 const STATUT_COL: Record<string, string> = {
   brouillon:   "rgba(255,255,255,0.08)",
@@ -101,6 +103,11 @@ function CarteRecette({ r, onOuvrir }: { r: Recette; onOuvrir: () => void }) {
           <div style={{ fontSize: 10, color: "rgba(255,255,255,0.45)", marginTop: 2 }}>
             {r.nbParts} parts · {fmtDuree(r.tempsPrepa + r.tempsCuisson)} au total
           </div>
+          {(() => { const pr = profil(r); return (
+            <div data-testid="carte-univers" style={{ fontSize: 10, color: "rgba(255,255,255,0.55)", marginTop: 2 }}>
+              {pr.univers.map(u => POLES[u]).join(" · ")}
+              {pr.validation === "attente_fondatrice" && <span style={{ color: "#fb923c" }}> · en attente de validation fondatrice</span>}
+            </div>); })()}
         </div>
         <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 4 }}>
           <span style={{ fontSize: 9, background: STATUT_COL[r.statut], color: STATUT_TXT[r.statut], borderRadius: 4, padding: "2px 7px", fontWeight: 700 }}>
@@ -141,6 +148,8 @@ export default function FoodRecettes() {
   const [sauvegarde, setSauvegarde] = useState(false);
   const [erreurSauvegarde, setErreurSauvegarde] = useState<string | null>(null);
   const [filtCat, setFiltCat] = useState("tous");
+  const [filtres, setFiltres] = useState<Filtres>({});
+  const [voirFiltres, setVoirFiltres] = useState(false);
   const [stocks, setStocks] = useState<StockItem[]>([]);
   // Coût matière : auto-calculé depuis les ingrédients tant que la
   // fondatrice n'a pas tapé une valeur à la main (bascule "manuel").
@@ -159,7 +168,7 @@ export default function FoodRecettes() {
 
   useEffect(() => { charger(); }, []);
 
-  const filtrees = recettes.filter(r => filtCat === "tous" || r.categorie === filtCat);
+  const filtrees = filtrerRecettes(recettes, filtres).filter(r => filtCat === "tous" || r.categorie === filtCat);
 
   const ouvrirCreation = () => { setForm(formVide()); setFormId(null); setErreurSauvegarde(null); setCoutMatiereTouche(false); };
   const ouvrirEdition = (r: Recette) => {
@@ -732,6 +741,36 @@ export default function FoodRecettes() {
           {diagnostic}
         </div>
       )}
+
+      <div data-testid="recettes-filtres" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+        <div style={{ display: "flex", gap: 6 }}>
+          <input data-testid="filtre-texte" aria-label="Rechercher une recette" placeholder="Rechercher une recette" value={filtres.texte || ""} onChange={e => setFiltres(f => ({ ...f, texte: e.target.value }))}
+            style={{ flex: 1, minHeight: 40, padding: "6px 10px", borderRadius: 10, border: "1px solid rgba(255,255,255,0.12)", background: "rgba(0,0,0,0.25)", color: "#fff", fontSize: 16 }} />
+          <button data-testid="filtres-ouvrir" onClick={() => setVoirFiltres(v => !v)} style={{ minHeight: 40, padding: "6px 12px", borderRadius: 10, border: "1px solid rgba(255,255,255,0.12)", background: nbFiltresActifs(filtres) ? FC.vert : "rgba(255,255,255,0.06)", color: "#fff", fontSize: 13, fontWeight: 700, cursor: "pointer" }}>
+            Filtres{nbFiltresActifs({ ...filtres, texte: undefined }) ? ` (${nbFiltresActifs({ ...filtres, texte: undefined })})` : ""}
+          </button>
+        </div>
+        {voirFiltres && (
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
+            {([
+              ["univers", "Univers", POLES as Record<string, string>],
+              ["occasion", "Occasion", OCCASIONS as Record<string, string>],
+              ["saveur", "Saveur", SAVEURS as Record<string, string>],
+              ["difficulte", "Difficulté", DIFFICULTES as Record<string, string>],
+              ["rentabilite", "Rentabilité", RENTABILITES as Record<string, string>],
+              ["validation", "Validation", VALIDATIONS as Record<string, string>],
+            ] as [keyof Filtres, string, Record<string, string>][]).map(([cle, lib, opts]) => (
+              <select key={cle} data-testid={`filtre-${cle}`} aria-label={lib} value={(filtres[cle] as string) || ""} onChange={e => setFiltres(f => ({ ...f, [cle]: e.target.value || undefined }))}
+                style={{ minHeight: 40, padding: "6px 8px", borderRadius: 10, border: "1px solid rgba(255,255,255,0.12)", background: "rgba(0,0,0,0.35)", color: "#fff", fontSize: 16 }}>
+                <option value="">{lib} : tous</option>
+                {Object.entries(opts).map(([v, t]) => <option key={v} value={v}>{t}</option>)}
+              </select>
+            ))}
+            <button data-testid="filtres-effacer" onClick={() => setFiltres({})} style={{ minHeight: 40, borderRadius: 10, border: "1px solid rgba(255,255,255,0.12)", background: "rgba(255,255,255,0.06)", color: "#fff", fontSize: 13, cursor: "pointer" }}>Effacer les filtres</button>
+            <div data-testid="filtres-compte" style={{ alignSelf: "center", fontSize: 12, color: "rgba(255,255,255,0.6)" }}>{filtrees.length} recette(s) sur {recettes.length}</div>
+          </div>
+        )}
+      </div>
 
       <div style={{ display: "flex", gap: 5, overflowX: "auto", paddingBottom: 2 }}>
         {["tous", ...FOOD_CATEGORIES.map(c => c.id)].map(id => (

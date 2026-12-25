@@ -7,15 +7,18 @@
 // Si les recettes existantes ne peuvent pas être lues, l'import est bloqué (jamais de doublon « à l'aveugle »).
 // ═══════════════════════════════════════════════════════════
 import React, { useRef, useState } from "react";
-import { getRecettesFoodAvecDiagnostic, creerRecette } from "./foodApi";
+import { getRecettesFoodAvecDiagnostic } from "./foodApi";
 import { lireLot, depuisCSV, depuisTexte, planImport, versRecette, mettreAEchelle, type Lot, type Decision, type Existante } from "./lotsRecettes";
+import { executerImport } from "./importExecution";
+import { ideeVariante, sourceDe } from "./bibliothequeCulinaire";
+import type { Recette } from "./foodTypes";
 
 const SA = "system-ui, -apple-system, sans-serif";
 const C = { card: "rgba(255,255,255,0.05)", ligne: "rgba(255,255,255,0.12)", texte: "#f1ece0", doux: "rgba(241,236,224,0.62)", or: "#c9a96e", ok: "#4ade80", rouge: "#f87171", orange: "#fb923c" };
 const bouton = (fort = false, c = C.or): React.CSSProperties => ({ minHeight: 48, padding: "10px 12px", borderRadius: 12, border: `1px solid ${fort ? c : C.ligne}`, background: fort ? `${c}22` : C.card, color: fort ? c : C.texte, fontSize: 14, fontWeight: 800, fontFamily: SA, cursor: "pointer" });
 const carte: React.CSSProperties = { background: C.card, border: `1px solid ${C.ligne}`, borderRadius: 14, padding: 12 };
-const ACTIONS: Record<Decision["action"], [string, string]> = { creer: ["À créer (brouillon)", C.ok], deja_importee: ["Déjà importée", C.doux], a_arbitrer: ["Doublon à arbitrer", C.orange], refusee: ["Refusée (non éligible)", C.rouge] };
-const LIMITE = 500; // même limite que la lecture des recettes
+const ACTIONS: Record<Decision["action"], [string, string]> = { creer: ["À créer (brouillon)", C.ok], deja_importee: ["Déjà importée", C.doux], rattacher: ["Rattachée sans écrasement", "#7dd3fc"], idee_variante: ["Idée de variante", C.or], a_arbitrer: ["Doublon à arbitrer", C.orange], refusee: ["Refusée (non éligible)", C.rouge] };
+const LIMITE = 1000; // même limite que la lecture des recettes (foodApi)
 
 export default function ImportLotsRecettes() {
   const [ouvert, setOuvert] = useState(false);
@@ -27,6 +30,7 @@ export default function ImportLotsRecettes() {
   const [occupe, setOccupe] = useState(false);
   const [detail, setDetail] = useState<string | null>(null);
   const [portions, setPortions] = useState<Record<string, number>>({});
+  const [existantes, setExistantes] = useState<Recette[]>([]);
   const refJson = useRef<HTMLInputElement>(null), refCsv = useRef<HTMLInputElement>(null);
 
   async function analyser(nouveaux: Lot[]) {
@@ -35,8 +39,8 @@ export default function ImportLotsRecettes() {
     const { recettes, diagnostic } = await getRecettesFoodAvecDiagnostic();
     const bloc = diagnostic ? `Recettes existantes indisponibles (${diagnostic.slice(0, 120)}) : import bloqué pour éviter tout doublon.`
       : recettes.length >= LIMITE ? `Plus de ${LIMITE} recettes : contrôle des doublons incomplet, import bloqué.` : null;
-    const exist: Existante[] = recettes.map(r => ({ id: r.id, nom: r.nom, statut: r.statut, tags: r.tags, ingredients: r.ingredients }));
-    setLots(tous); setPlan(planImport(tous, exist)); setBlocage(bloc); setOccupe(false);
+    const exist: Existante[] = recettes.map(r => ({ id: r.id, nom: r.nom, statut: r.statut, tags: r.tags, notes: r.notes, ingredients: r.ingredients }));
+    setExistantes(recettes); setLots(tous); setPlan(planImport(tous, exist)); setBlocage(bloc); setOccupe(false);
   }
   async function fichiers(fs: FileList | null, type: "json" | "csv") {
     if (!fs?.length) return;
@@ -52,16 +56,13 @@ export default function ImportLotsRecettes() {
   }
   async function importer() {
     if (!plan || blocage) return;
-    const a = plan.filter(d => d.action === "creer");
-    if (!a.length || !window.confirm(`Importer ${a.length} fiche(s) en brouillon privé « à valider » ? Rien ne sera publié ni mis en vente.`)) return;
-    setOccupe(true); let ok = 0; const echecs: string[] = [];
-    for (const d of a) {
-      const lot = lots.find(l => l.recettes.some(r => r.ref_import === d.ref))!; const r = lot.recettes.find(x => x.ref_import === d.ref)!;
-      const res = await creerRecette(versRecette(r, lot.lot, d.constats));
-      if (res.ok) ok++; else echecs.push(`${d.titre} : ${res.error}`);
-    }
+    const a = plan.filter(d => d.action === "creer"), ra = plan.filter(d => d.action === "rattacher"), va = plan.filter(d => d.action === "idee_variante");
+    if (!(a.length + ra.length + va.length) || !window.confirm(`Importer ${a.length} fiche(s) en brouillon privé « à valider »${ra.length ? `, rattacher ${ra.length} fiche(s) existante(s) sans écrasement` : ""}${va.length ? `, garder ${va.length} variante(s) comme idée(s)` : ""} ? Rien ne sera publié ni mis en vente.`)) return;
+    setOccupe(true);
+    const idees = va.map(d => { const s = sourceDe(lots, d.ref)!; const de = sourceDe(lots, d.variante_de || ""); return ideeVariante(s.r, s.lot, { ref: d.variante_de || "", titre: de?.r.titre || d.variante_de || "" }); });
+    const b = await executerImport(plan, lots, existantes, idees.length ? { idees, veille: [] } : undefined);
     setOccupe(false);
-    setMessage(`${ok} fiche(s) créée(s) en brouillon privé${echecs.length ? ` · ${echecs.length} échec(s) : ${echecs.slice(0, 3).join(" ; ")}` : ""}. Nouvelle vérification…`);
+    setMessage(`${b.crees} fiche(s) créée(s) en brouillon privé${b.rattachees ? `, ${b.rattachees} rattachement(s)` : ""}${b.idees ? `, ${b.idees} idée(s) de variante` : ""}${b.echecs.length ? ` · ${b.echecs.length} échec(s) : ${b.echecs.slice(0, 3).join(" ; ")}` : ""}. Nouvelle vérification…`);
     await analyser([]);
   }
 
@@ -89,7 +90,7 @@ export default function ImportLotsRecettes() {
           {(Object.keys(ACTIONS) as Decision["action"][]).map(a => <span key={a} style={{ fontSize: 12, border: `1px solid ${ACTIONS[a][1]}`, color: ACTIONS[a][1], borderRadius: 99, padding: "3px 9px" }}>{ACTIONS[a][0]} : {compte(a)}</span>)}
         </div>
         {blocage && <div data-testid="lots-blocage" style={{ fontSize: 13, color: C.rouge }}>{blocage}</div>}
-        <button data-testid="lots-importer" style={bouton(true, C.ok)} disabled={occupe || !!blocage || !compte("creer")} onClick={importer}>Importer {compte("creer")} fiche(s) en brouillon privé</button>
+        <button data-testid="lots-importer" style={bouton(true, C.ok)} disabled={occupe || !!blocage || !(compte("creer") + compte("rattacher") + compte("idee_variante"))} onClick={importer}>Importer {compte("creer")} fiche(s) en brouillon privé{compte("rattacher") ? ` · ${compte("rattacher")} rattachement(s)` : ""}</button>
         <div style={{ display: "flex", flexDirection: "column", gap: 6, maxHeight: 520, overflowY: "auto" }}>
           {plan.map((d, i) => {
             const [lib, coul] = ACTIONS[d.action];

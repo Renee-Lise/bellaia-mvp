@@ -27,21 +27,22 @@ export type CodeAllergene = typeof ALLERGENES[number]["code"];
 export type StatutAllergene = "confirme" | "absent_verifie" | "a_verifier";
 
 // Synonymes et dénominations courantes : servent UNIQUEMENT à signaler une suspicion (jamais à confirmer).
+// Début de mot : « (?:^|[^a-zà-ÿœæ]) » et non « \b » (en JavaScript, \b ignore les lettres accentuées : « Œufs », « écrevisse » échappaient au signalement).
 const SYNONYMES: Record<CodeAllergene, RegExp> = {
-  gluten: /\b(bl[ée]|froment|farine(?! de (riz|ma[ïi]s|manioc|coco|ch[âa]taigne|sarrasin|pois))|seigle|orge|avoine|[ée]peautre|kamut|semoule|couscous|chapelure|p[âa]tes?\b|pain|brioche|biscuit|g[ée]noise|p[âa]te (feuillet|bris|sabl)|malt|bulgur|seitan)/i,
-  crustaces: /\b(crevette|crabe|homard|langouste|langoustine|[ée]crevisse|cribiche|ouassou)/i,
-  oeufs: /\b(oeufs?|œufs?|jaune d|blanc d|mayonnaise|meringue|g[ée]noise|albumine)/i,
-  poissons: /\b(poisson|thon|saumon|morue|cabillaud|anchois|sardine|acoupa|machoiran|vivaneau|bar\b|dorade|colin|sauce poisson|nuoc)/i,
-  arachides: /\b(arachide|cacahu[èe]te|beurre de cacahu)/i,
-  soja: /\b(soja|soya|tofu|tamari|sauce soja|l[ée]cithine de soja|edamame)/i,
-  lait: /\b(lait|cr[èe]me|beurre(?! de cacahu)|fromage|yaourt|yogourt|lactose|mascarpone|ricotta|mozzarella|parmesan|emmental|ghee|lactos[ée]rum|petit-lait|chantilly|glace|milkshake|lait concentr)/i,
-  fruits_coque: /\b(amande|noisette|noix(?! de coco)|cajou|p[ée]can|pistache|macadamia|noix du br[ée]sil|praliné|frangipane|massepain|nougat)/i,
-  celeri: /\bc[ée]leri/i,
-  moutarde: /\bmoutarde/i,
-  sesame: /\b(s[ée]same|tahin[ie]|gomasio)/i,
-  sulfites: /\b(vin\b|vinaigre de vin|sulfite|e22[0-8]|fruits? secs?|raisins? secs?|abricots? secs?)/i,
-  lupin: /\blupin/i,
-  mollusques: /\b(moule|hu[îi]tre|calmar|calamar|encornet|poulpe|seiche|escargot|lambi|palourde|coquille saint)/i,
+  gluten: /(?:^|[^a-zà-ÿœæ])(bl[ée]|froment|farine(?! de (riz|ma[ïi]s|manioc|coco|ch[âa]taigne|sarrasin|pois))|seigle|orge|avoine|[ée]peautre|kamut|semoule|couscous|chapelure|p[âa]tes?\b|pain|brioche|biscuit|g[ée]noise|p[âa]te (feuillet|bris|sabl)|malt|bulgur|seitan)/i,
+  crustaces: /(?:^|[^a-zà-ÿœæ])(crevette|crabe|homard|langouste|langoustine|[ée]crevisse|cribiche|ouassou)/i,
+  oeufs: /(?:^|[^a-zà-ÿœæ])(oeufs?|œufs?|jaune d|blanc d|mayonnaise|meringue|g[ée]noise|albumine)/i,
+  poissons: /(?:^|[^a-zà-ÿœæ])(poisson|thon|saumon|morue|cabillaud|anchois|sardine|acoupa|machoiran|vivaneau|bar\b|dorade|colin|sauce poisson|nuoc)/i,
+  arachides: /(?:^|[^a-zà-ÿœæ])(arachide|cacahu[èe]te|beurre de cacahu)/i,
+  soja: /(?:^|[^a-zà-ÿœæ])(soja|soya|tofu|tamari|sauce soja|l[ée]cithine de soja|edamame)/i,
+  lait: /(?:^|[^a-zà-ÿœæ])(lait|cr[èe]me|beurre(?! de cacahu)|fromage|yaourt|yogourt|lactose|mascarpone|ricotta|mozzarella|parmesan|emmental|ghee|lactos[ée]rum|petit-lait|chantilly|glace|milkshake|lait concentr)/i,
+  fruits_coque: /(?:^|[^a-zà-ÿœæ])(amande|noisette|noix(?! de coco)|cajou|p[ée]can|pistache|macadamia|noix du br[ée]sil|praliné|frangipane|massepain|nougat)/i,
+  celeri: /(?:^|[^a-zà-ÿœæ])c[ée]leri/i,
+  moutarde: /(?:^|[^a-zà-ÿœæ])moutarde/i,
+  sesame: /(?:^|[^a-zà-ÿœæ])(s[ée]same|tahin[ie]|gomasio)/i,
+  sulfites: /(?:^|[^a-zà-ÿœæ])(vin\b|vinaigre de vin|sulfite|e22[0-8]|fruits? secs?|raisins? secs?|abricots? secs?)/i,
+  lupin: /(?:^|[^a-zà-ÿœæ])lupin/i,
+  mollusques: /(?:^|[^a-zà-ÿœæ])(moule|hu[îi]tre|calmar|calamar|encornet|poulpe|seiche|escargot|lambi|palourde|coquille saint)/i,
 };
 
 export type SourceVerifiee = { type: "fiche_technique" | "etiquette" | "composition_validee" | "reglementaire"; reference: string; le?: string };
