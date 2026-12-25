@@ -19,6 +19,7 @@ async function parcours(b, appareil) {
   await p.goto(BASE + '/');
   const vu = await p.waitForSelector('[data-testid="atelier-pedagogique"]', { timeout: 90000 }).catch(() => null);
   t(`${appareil} : atelier ouvert`, !!vu);
+  await attendre(1500); const auChargement = ecritures.splice(0); // écritures de l'application au démarrage (hors onglet)
   await p.locator('[data-testid="onglet-gabarits"]').click(); await attendre(400);
   t(`${appareil} : onglet « Gabarits et contrôle » affiché`, await p.locator('[data-testid="onglet-gabarits-contenu"]').isVisible());
   let corps = await p.locator('body').innerText();
@@ -40,6 +41,7 @@ async function parcours(b, appareil) {
   t(`${appareil} : texte contrôlé : bloqué (consignes, green, produit exclu)`, /Bloquée/.test(qc) && /Suis le tracé/.test(qc) && /green/.test(qc) && /Produit exclu/.test(qc));
   const largeur = await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
   t(`${appareil} : aucun débordement horizontal`, largeur);
+  if (ecritures.length) console.log('   écritures :', ecritures.join(' | '));
   t(`${appareil} : aucune écriture en base depuis l'onglet`, ecritures.length === 0);
   t(`${appareil} : aucune erreur JavaScript`, erreurs.length === 0);
   if (erreurs.length) console.log(erreurs.slice(0, 3));
