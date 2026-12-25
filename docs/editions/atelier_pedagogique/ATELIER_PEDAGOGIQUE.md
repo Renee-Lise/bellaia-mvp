@@ -149,3 +149,23 @@ Commande : `MOCK_ATELIER=1 node tests/iphone/mockapp.js` puis `next start -p 316
 1. **Recette sur iPhone** de l'atelier, une fois un lot de prévisualisation pointant vers bellaia-test disponible. À vérifier : dictée, ajout de photo, aperçu d'un PDF.
 2. **Autorisation pour un essai d'import réel sur bellaia-test** avec un lot qu'elle choisit (par exemple Mo Ti-Péyi Lot01). Les fichiers restent dans le compartiment privé de la base de test.
 3. **Production : rien n'est demandé à ce stade.** La migration 0159 suivra la règle générale : sauvegarde restaurée « COMPLET » puis accord explicite.
+
+## V4 (25/12/2026) : gabarits originaux et contrôle qualité mesuré
+- **Références** : les 101 références V4 ont été analysées une à une. L'analyse et les originaux sont dans le dépôt privé (`references_pedago/motipy_V4_2026-12-25/`). Aucune page, image, texte, marque ou QR code tiers n'est repris.
+- **Gabarits** (`atelier/gabaritsV4.ts`) : 32 gabarits abstraits rattachent 89 références. Les 12 autres sont listées avec leur motif dans `REFERENCES_NON_CONVERTIES`.
+- **Générateurs** : additions bornées, comparaisons, droite numérique, problèmes en 3 cases, euros réels, labyrinthe toujours soluble, heure (angles exacts), fractions à parts égales, lettres mobiles, imagier fr / en / es / créole.
+- **Créole** : tout le créole est marqué « à vérifier ». Une relecture créolophone est obligatoire avant toute validation.
+- **Contrôle qualité** (`atelier/controleQualite.ts`) : 10 contrôles mesurés.
+  - Il vérifie notamment les consignes proscrites, l'orthographe connue, les bornes et les corrigés, la réponse unique et la solvabilité des labyrinthes.
+  - Il contrôle aussi les fractions, les durées variables, le niveau (passerelle), la police liée vérifiée, les débordements, les sources tierces, les produits exclus et la laïcité.
+  - Verdict : « bloquée », « vérification humaine » ou « prête à valider ». **Jamais « validée » automatiquement.**
+  - Les 9 statuts de la mission sont affichés à partir du circuit 0159, sans migration.
+- **Onglet « Gabarits et contrôle »** : aperçu par collection et par chapitre, nouvelle variante, contrôle d'un texte libre. Aucune écriture en base.
+- **Fiches V4** : 18 fiches originales, produites par `scripts/editions/fiches_v4_donnees.js` puis `fiches_v4_pdf.py` (ReportLab ; écriture liée Playwrite FR Trad via HarfBuzz).
+  - Répartition : 12 GS-CP, 3 Passerelle CE1-CE2, 3 langues.
+  - PDF couleur, économie d'encre et corrigés. Statut « à valider ». Dépôt privé `editions_privees/motipy_V4_fiches_2026-12-25/`.
+  - Les fiches V3 001–137 ne sont pas modifiées.
+- **Tests** :
+  - `tests/unit/t_atelier_v4.js` : 70/70 ;
+  - `tests/iphone/t_atelier_gabarits.js` : 26/26 (simulateurs iPhone 13 et Pixel 7, pas un appareil réel) ;
+  - non-régression atelier 59/59, unitaires 47/47 et 41/41.
