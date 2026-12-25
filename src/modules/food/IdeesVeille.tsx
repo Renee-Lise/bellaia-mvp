@@ -11,6 +11,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { getRecettesFoodAvecDiagnostic, creerRecette } from "./foodApi";
 import { lireInspiration, fusionner, evaluerFiche, ficheDepuisIdee, comparerVeille, assister, FAMILLES, TAG_IDEE, type Idee, type Veille, type Famille, type SaisieFiche, type LigneFiche } from "./ideesVeille";
 import { lireMemoire, ecrireMemoire, type Memoire } from "./inspirationLocale";
+import { synchroniser, changerEtat, type EtatSynchro } from "./inspirationServeur";
 import { POLES, type Pole } from "./lotsRecettes";
 import { ALLERGENES } from "../../lib/allergenes";
 import type { UniteMesure } from "./foodTypes";
@@ -36,8 +37,12 @@ export default function IdeesVeille() {
   const [message, setMessage] = useState<string | null>(null);
   const [dev, setDev] = useState<Idee | null>(null);
   const ref = useRef<HTMLInputElement>(null);
-  useEffect(() => { if (ouvert) setMem(lireMemoire()); }, [ouvert]);
+  const [synchro, setSynchro] = useState<EtatSynchro | null>(null);
+  const resynchroniser = async () => { const r = await synchroniser(); setMem(r.memoire); setSynchro(r.etat); };
+  useEffect(() => { if (ouvert) { setMem(lireMemoire()); resynchroniser(); } }, [ouvert]);
   const sauver = (m: Memoire) => { setMem(m); if (!ecrireMemoire(m)) setMessage("Copie locale impossible (stockage plein ou privé) : les données restent affichées pour cette session."); };
+  const etat = async (refIdee: string, e: "a_developper" | "fiche_creee" | "ecartee", recetteId?: string) => { const r = await changerEtat(mem, refIdee, e, recetteId); setMem(r.memoire); if (!r.serveur) setSynchro(s => s && s.mode === "serveur" ? { ...s, echecs: s.echecs + 1 } : s); };
+  const dateFr = (d: string | null) => d ? new Date(d).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "jamais";
 
   async function charger(fs: FileList | null) {
     if (!fs?.length) return;
@@ -49,7 +54,7 @@ export default function IdeesVeille() {
         else { const r = fusionner(m.veille, x.veille); m = { ...m, veille: r.liste }; bilan.push(`${f.name} : ${r.ajoutes} observation(s) ajoutée(s), ${r.deja} déjà présente(s)`); }
       } catch (e: any) { bilan.push(`${f.name} refusé : ${e?.message || e}`); }
     }
-    sauver(m); setMessage(bilan.join(" · "));
+    sauver(m); setMessage(bilan.join(" · ")); resynchroniser();
   }
 
   const filtre = <T extends { poles: Pole[]; famille: Famille }>(l: T[]) => l.filter(x => (pole === "tous" || x.poles.includes(pole)) && (fam === "toutes" || x.famille === fam));
@@ -57,12 +62,13 @@ export default function IdeesVeille() {
   const veille = useMemo(() => filtre(mem.veille), [mem, pole, fam]);
 
   if (!ouvert) return <button data-testid="idees-ouvrir" style={{ ...bouton(), width: "100%", textAlign: "left" }} onClick={() => setOuvert(true)}>💡 Idées et veille commerciale<br /><span style={{ fontSize: 11, color: C.doux, fontWeight: 600 }}>génoises, briochettes, salades de fruits, menus événementiels · prix concurrents à part</span></button>;
-  if (dev) return <FicheDepuisIdee idee={dev} veille={mem.veille} retour={() => setDev(null)} cree={(refIdee) => { sauver({ ...mem, etats: { ...mem.etats, [refIdee]: "fiche_creee" } }); setDev(null); setMessage("Fiche technique créée en brouillon privé « à valider ». Aucun tarif ni catalogue modifié."); }} />;
+  if (dev) return <FicheDepuisIdee idee={dev} veille={mem.veille} retour={() => setDev(null)} cree={(refIdee, recetteId) => { etat(refIdee, "fiche_creee", recetteId); setDev(null); setMessage("Fiche technique créée en brouillon privé « à valider ». Aucun tarif ni catalogue modifié."); }} />;
 
   return (
     <div data-testid="idees-veille" style={{ ...carte, display: "flex", flexDirection: "column", gap: 10, fontFamily: SA, color: C.texte }}>
       <b>💡 Idées et veille commerciale</b>
-      <div style={{ fontSize: 12, color: C.doux, lineHeight: 1.5 }}>Espace séparé des recettes. Une idée n'a pas de formule : elle devient une fiche seulement quand vous saisissez grammages, rendement, allergènes et prix. Les prix concurrents ne sont jamais vos tarifs. Copie privée sur cet appareil.</div>
+      <div style={{ fontSize: 12, color: C.doux, lineHeight: 1.5 }}>Espace séparé des recettes. Une idée n'a pas de formule : elle devient une fiche seulement quand vous saisissez grammages, rendement, allergènes et prix. Les prix concurrents ne sont jamais vos tarifs.</div>
+      <div data-testid="idees-synchro" style={{ fontSize: 11, color: synchro?.mode === "local" ? C.or : C.doux }}>{!synchro ? "Synchronisation…" : synchro.mode === "serveur" ? `Enregistré sur votre espace privé (serveur) · ${dateFr(synchro.date)}${synchro.envoyees ? ` · ${synchro.envoyees} élément(s) envoyé(s) depuis cet appareil` : ""}${synchro.echecs ? ` · ${synchro.echecs} envoi(s) en attente, copie de l'appareil conservée` : ""}` : `Copie de cet appareil seulement (${synchro.raison}) · dernière synchronisation : ${dateFr(synchro.derniere)}`}</div>
       <button data-testid="idees-charger" style={bouton()} onClick={() => ref.current?.click()}>Charger des fichiers d'idées ou de veille (JSON)</button>
       <input ref={ref} data-testid="idees-input" type="file" multiple hidden accept=".json,application/json" onChange={e => { charger(e.target.files); e.target.value = ""; }} />
       {message && <div data-testid="idees-message" style={{ fontSize: 12, color: C.or }}>{message}</div>}
@@ -93,7 +99,7 @@ export default function IdeesVeille() {
               {i.motifs.map(m => <div key={m} style={{ fontSize: 11, color: C.orange }}>⚠ {m}</div>)}
               {i.eligibilite !== "non_eligible" && et !== "fiche_creee" && <div style={{ display: "flex", gap: 6, marginTop: 6 }}>
                 <button data-testid={`developper-${i.ref}`} style={bouton(true)} onClick={() => setDev(i)}>Développer en fiche technique</button>
-                <button style={bouton()} onClick={() => sauver({ ...mem, etats: { ...mem.etats, [i.ref]: et === "ecartee" ? "a_developper" : "ecartee" } })}>{et === "ecartee" ? "Reprendre" : "Écarter"}</button>
+                <button style={bouton()} onClick={() => etat(i.ref, et === "ecartee" ? "a_developper" : "ecartee")}>{et === "ecartee" ? "Reprendre" : "Écarter"}</button>
               </div>}
             </div>); })}
         </div>
@@ -114,7 +120,7 @@ export default function IdeesVeille() {
   );
 }
 
-function FicheDepuisIdee({ idee, veille, retour, cree }: { idee: Idee; veille: Veille[]; retour: () => void; cree: (ref: string) => void }) {
+function FicheDepuisIdee({ idee, veille, retour, cree }: { idee: Idee; veille: Veille[]; retour: () => void; cree: (ref: string, recetteId?: string) => void }) {
   const [nom, setNom] = useState(idee.titre.replace(/\s+—\s+/, " "));
   const [rendement, setRendement] = useState("");
   const [lignes, setLignes] = useState<{ nom: string; q: string; u: UniteMesure; prix: string; pour: string; pu: UniteMesure }[]>(
@@ -146,10 +152,10 @@ function FicheDepuisIdee({ idee, veille, retour, cree }: { idee: Idee; veille: V
     setOccupe(true);
     const { recettes, diagnostic } = await getRecettesFoodAvecDiagnostic();
     if (diagnostic) { setOccupe(false); setMsg(`Recettes existantes indisponibles : création bloquée pour éviter un doublon (${diagnostic.slice(0, 100)}).`); return; }
-    if (recettes.some(x => (x.tags || []).includes(TAG_IDEE(idee.ref)))) { setOccupe(false); setMsg("Une fiche existe déjà pour cette idée : rien n'est recréé."); cree(idee.ref); return; }
+    if (recettes.some(x => (x.tags || []).includes(TAG_IDEE(idee.ref)))) { setOccupe(false); setMsg("Une fiche existe déjà pour cette idée : rien n'est recréé."); cree(idee.ref, recettes.find(x => (x.tags || []).includes(TAG_IDEE(idee.ref)))?.id); return; }
     if (!window.confirm(`Créer « ${r.recette.nom} » en brouillon privé « à valider » ? Le prix reste une proposition ; rien n'est publié.`)) { setOccupe(false); return; }
     const res = await creerRecette(r.recette); setOccupe(false);
-    if (res.ok) cree(idee.ref); else setMsg(`Échec : ${res.error}`);
+    if (res.ok) cree(idee.ref, res.recette?.id); else setMsg(`Échec : ${res.error}`);
   }
 
   return (

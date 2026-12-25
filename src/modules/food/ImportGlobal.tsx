@@ -56,7 +56,7 @@ export default function ImportGlobal() {
     setOccupe(true);
     const nouvellesIdees = plan.idees.filter(i => !lireMemoire().idees.some(x => x.ref === i.ref));
     const b = await executerImport(plan.decisions, paquet.lots, existantes, { idees: nouvellesIdees, veille: plan.veille });
-    setMessage(`${b.crees} fiche(s) créée(s), ${b.rattachees} rattachement(s), ${b.idees} idée(s) et ${b.veille} observation(s) ajoutée(s)${b.copieLocale ? "" : " (copie locale impossible : stockage plein ou privé)"}${b.echecs.length ? ` · ${b.echecs.length} échec(s) : ${b.echecs.slice(0, 3).join(" ; ")}` : ""}. Nouvelle vérification…`);
+    setMessage(`${b.crees} fiche(s) créée(s), ${b.rattachees} rattachement(s), ${b.idees} idée(s) et ${b.veille} observation(s) ajoutée(s)${b.copieLocale ? "" : " (copie locale impossible : stockage plein ou privé)"}${b.serveur === "enregistre" ? " · idées et veille enregistrées sur votre espace privé (serveur)" : b.serveur === "copie_appareil" ? ` · idées et veille gardées sur cet appareil (${b.raisonServeur}), envoi à la prochaine ouverture` : ""}${b.rattachementsNonFaits.length ? ` · rattachements NON faits : ${b.rattachementsNonFaits.join(", ")}` : ""}${b.echecs.length ? ` · ${b.echecs.length} échec(s) : ${b.echecs.slice(0, 3).join(" ; ")}` : ""}. Nouvelle vérification…`);
     setOccupe(false); await analyser(paquet);
   }
 
