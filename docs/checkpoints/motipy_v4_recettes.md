@@ -208,3 +208,5 @@ Remarque : le premier lancement de la répétition (run 51799419276) a échoué 
 **Mo Ti-Péyi V4** : non modifié. **Publication** : aucune.
 
 **Prochaine action** : gestes de la fondatrice depuis l'iPhone (import global, validations, première prestation réelle).
+
+**Production F-PRESTA (25/12, 15:01 UTC)** : la version 7d924d6 est servie (vérifiée par /api/version, déploiement dpl_J8HwxKNyeUiFuAxaMDRHAbPDxCuK). Retour arrière : 15872d8 (dpl_2m6AY1MZ4aDJF3NWtFdpdhXZhmW5).
