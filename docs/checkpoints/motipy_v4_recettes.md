@@ -156,3 +156,9 @@ Univers des 161 fiches : Bella'Food 104, Vil'Dor Pâtisse 57, Bella'Events 42 ; 
 **Mo Ti-Péyi V4** : non modifié.
 
 **Prochaine action** : déploiement code seul ; geste de la fondatrice (import global) ; validations (crustacés, adaptations, sanitaire, dénominations) ; ensuite, assistance menus, buffets et coffrets.
+
+**Production F-BIBLIO (25/12, 05:52 UTC)** : la version 15872d8 est servie (vérifiée par /api/version, déploiement dpl_2m6AY1MZ4aDJF3NWtFdpdhXZhmW5).
+- Code seul, aucune migration. Retour arrière : 5aca72a (dpl_672eSatbtyS5dvnYUGuPFzBC8eD4).
+- Contrôles sur la version de production : TypeScript 0 erreur, 103 suites unitaires vertes, compilation réussie, simulateur iPhone 13 et Pixel 7 (import global 24/24, lots 17/17, idées 19/19, gabarits 26/26, photo 8/8, atelier 59/59).
+- Paquet privé : dépôt privé (92bf698) et Drive privé, dossier « Bellaïa — Archives privées », fichier `Bellaia_Import_Global_2026-12-25.json`.
+- Rien n'est importé : la base contient toujours 306 fiches, 0 importée.
