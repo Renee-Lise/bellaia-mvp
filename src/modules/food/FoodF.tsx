@@ -20,6 +20,7 @@ import AtelierImport    from "./AtelierImport";  // remplace l'ancien FoodImport
 import FoodCourses      from "./FoodCourses";
 import FoodAssistant    from "./FoodAssistant";
 import FoodMenus        from "./FoodMenus";
+import Prestations      from "./Prestations";
 import FoodMenuJour     from "./FoodMenuJour";
 import FoodPilotage     from "./FoodPilotage";
 import FoodPlanning     from "./FoodPlanning";
@@ -54,7 +55,7 @@ import BibliothequeFiches from "./BibliothequeFiches";
 
 type Section =
   | "dashboard" | "catalogue" | "recettes" | "recherche"
-  | "pilotage" | "commandes" | "horaires" | "devis" | "menus" | "menu_jour" | "planning"
+  | "pilotage" | "commandes" | "horaires" | "devis" | "menus" | "prestations" | "menu_jour" | "planning"
   | "stocks" | "materiel" | "consommables"
   | "calculateur" | "import" | "courses" | "assistant"
   | "fournisseurs" | "achats"
@@ -75,6 +76,7 @@ const NAV = [
     {id:"horaires"     as Section, ico:"⏰", label:"Horaires & quotas"},
     {id:"devis"        as Section, ico:"📄", label:"Devis"},
     {id:"menus"        as Section, ico:"🍽",  label:"Menus"},
+    {id:"prestations"  as Section, ico:"🎁",  label:"Prestations"},
     {id:"menu_jour"    as Section, ico:"📍", label:"Lieux de vente"},
   ]},
   {groupe:"PRODUCTION", items:[
@@ -121,7 +123,7 @@ export default function FoodF({ user }: { user?: any }) {
   const titres: Record<Section, string> = {
     dashboard:"Dashboard", catalogue:"Catalogue", recettes:"Recettes",
     recherche:"Rechercher", commandes:"Commandes", revente:"Collection saisonnière (revente)", allergenes:"Allergènes — suivi des fiches", horaires:"Horaires & quotas", devis:"Devis",
-    pilotage:"Offre du jour, catégories, sauces, tarifs, conformité", menus:"Menus", menu_jour:"Menu du jour et lieux de vente", planning:"Planning", stocks:"Stocks",
+    pilotage:"Offre du jour, catégories, sauces, tarifs, conformité", menus:"Menus", prestations:"Atelier prestations : menus, buffets, coffrets (Bella'Food, Vil'Dor, Bella'Events)", menu_jour:"Menu du jour et lieux de vente", planning:"Planning", stocks:"Stocks",
     materiel:"Matériel", consommables:"Consommables",
     calculateur:"Calculateur", import:"Import recette",
     courses:"Liste de courses", assistant:"Assistant",
@@ -212,6 +214,7 @@ export default function FoodF({ user }: { user?: any }) {
         {section==="horaires" && <FoodHoraires/>}
         {section==="devis"         && <FoodDevis/>}
         {section==="menus"         && <FoodMenus/>}
+        {section==="prestations"   && <Prestations onNavigue={s=>setSection(s as Section)}/>}
         {section==="menu_jour"     && <FoodMenuJour/>}
         {section==="planning"      && <FoodPlanning/>}
         {section==="production"    && <FoodProduction/>}

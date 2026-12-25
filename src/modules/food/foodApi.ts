@@ -129,6 +129,18 @@ export async function sbFoodGet<T = any>(table: string, params = ""): Promise<T[
   } catch { return []; }
 }
 
+// Variante qui distingue « vide » d'« échec » (règle réseau : une panne n'est jamais affichée comme 0).
+export async function sbFoodGetStrict<T = any>(table: string, params = ""): Promise<{ ok: boolean; lignes: T[]; statut: number }> {
+  if (!SB_URL) return { ok: false, lignes: [], statut: 0 };
+  try {
+    const token = await getFoodToken();
+    const r = await fetch(`${SB_URL}/rest/v1/${table}?${params}`, { headers: { apikey: SB_KEY, Authorization: `Bearer ${token}`, "Content-Type": "application/json" } });
+    if (!r.ok) return { ok: false, lignes: [], statut: r.status };
+    const d = await r.json();
+    return { ok: Array.isArray(d), lignes: Array.isArray(d) ? d : [], statut: r.status };
+  } catch { return { ok: false, lignes: [], statut: 0 }; }
+}
+
 export async function sbFoodPost<T = any>(
   table: string, data: Partial<T>
 ): Promise<{ ok: boolean; data?: T; error?: any }> {
