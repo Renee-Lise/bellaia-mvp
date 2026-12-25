@@ -27,6 +27,7 @@ const VEILLE = { lot: 'TW', type: 'veille_menu_historique_privee', date_menu: '2
     autres.push(m); return r.fulfill({ status: 405, body: '' });
   });
   await ctx.route(/\/rest\/v1\/(catalogue_produits|produits|food_tarifs|food_offre)/, r => { if (r.request().method() !== 'GET') autres.push('tarifs/catalogue ' + r.request().method()); return r.fallback(); });
+  await ctx.route(/\/rest\/v1\/food_(idees|veille)/, r => r.fulfill({ status: 404, contentType: 'application/json', body: '{"code":"PGRST205"}' })); // espace serveur simulé absent
   const p = await ctx.newPage(); const err = []; p.on('pageerror', e => err.push(e.message)); p.on('dialog', d => d.accept());
   const texte = () => p.evaluate(() => document.body.innerText);
   const cliquer = re => p.evaluate(src => { const r = new RegExp(src); const e = [...document.querySelectorAll('button')].find(x => r.test((x.textContent || '').trim())); if (e) { e.scrollIntoView(); e.click(); return true; } return false; }, re.source);
@@ -37,6 +38,7 @@ const VEILLE = { lot: 'TW', type: 'veille_menu_historique_privee', date_menu: '2
   const fichiers = [{ name: 'idees_ti.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(IDEES)) }, { name: 'veille_tw.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(VEILLE)) }];
   await p.setInputFiles('[data-testid=idees-input]', fichiers); await p.waitForTimeout(800);
   ok('02 chargement : 3 idées, 3 observations', /Idées \(3\)/.test(await texte()) && /Veille \(3\)/.test(await texte()));
+  ok('02b espace serveur indisponible (simulé) : copie de l\'appareil gardée et signalée, jamais « 0 »', /Copie de cet appareil seulement/.test(await p.locator('[data-testid=idees-synchro]').innerText()) && /Idées \(3\)/.test(await texte()));
   await p.setInputFiles('[data-testid=idees-input]', fichiers); await p.waitForTimeout(800);
   ok('03 second chargement sans doublon', /0 idée\(s\) ajoutée\(s\), 3 déjà présente/.test(await p.locator('[data-testid=idees-message]').innerText()) && /Idées \(3\)/.test(await texte()));
   await p.selectOption('[data-testid=filtre-pole]', 'vildor'); await p.waitForTimeout(200);

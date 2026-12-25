@@ -5,7 +5,7 @@
 import { sbFoodGet, sbFoodPost, sbFoodPatch, sbFoodDelete } from "./foodApi";
 import type { Menu, LigneMenu } from "./foodTypes";
 
-function mapMenuFromDb(row: any): Menu {
+export function mapMenuFromDb(row: any): Menu {
   return {
     id: row.id,
     nom: row.nom,
