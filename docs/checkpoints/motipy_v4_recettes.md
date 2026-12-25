@@ -101,3 +101,8 @@
 1. Mettre en production le code F-IDEES.
 2. Geste de la fondatrice : importer les 6 lots, arbitrer les 10 doublons, charger idées et veille.
 3. GO éventuel pour 0183.
+
+**Production (25/12, 03:02 UTC)** : la version 5aca72a est servie (vérifiée par /api/version).
+- Commits sur main : b01351c (code F-IDEES) et 5aca72a (fichier 0183, NON appliqué).
+- Code seul. Retour arrière : 5b75a38 (dpl_8ac2XuS8h7yBLVkixiiS1Z3hxHju).
+- Contrôles sur la version de production : unitaires, TypeScript 0 erreur, compilation, simulateur (idées 19/19, lots 17/17, gabarits 26/26, photo 8/8, atelier 59/59).
