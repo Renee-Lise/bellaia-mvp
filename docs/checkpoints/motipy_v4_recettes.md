@@ -40,3 +40,64 @@
 ## Prochaine action
 1. Geste de la fondatrice : Food › Import › Lots de recettes structurés, choisir les 4 fichiers JSON, importer.
 2. Valider les fiches une à une.
+
+## Lots 02 et 06, idées et veille (25/12, suite)
+**Reçus** : lot 02 (88 fiches), lot 06 (38 fiches, 30 idées, menu de veille historique de 24 lignes et 2 forfaits). Originaux et plan dans le dépôt privé, commit 721cff6 (`sources_privees/recettes_2026-12-25/`).
+
+**Base réelle**, lue en lecture seule : 306 fiches, aucune issue des lots, 1 fiche validée. Les 9 mayonnaises du lot 01 existent déjà : elles sont à arbitrer et ne seront pas recréées.
+
+**Plan réel des 6 lots** : 177 reçues → 161 à créer, 10 à arbitrer, 6 refusées.
+
+| Lot | À créer | À arbitrer | Refusées |
+|---|---|---|---|
+| L01 | 1 | 9 | 0 |
+| L02 | 84 | 1 (caramel vanille = mêmes ingrédients que REC-L02-083) | 3 (jambon, canard, chorizo) |
+| L03 | 8 | 0 | 1 |
+| L04 | 13 | 0 | 1 |
+| L05 | 18 | 0 | 0 |
+| L06 | 37 | 0 | 1 (jambon) |
+
+**Règles ajoutées** (`lotsRecettes.ts`) :
+- « sans alcool » / « virgin » est retiré du contrôle du titre seulement. Un ingrédient désalcoolisé reste refusé.
+- Noms de cocktails à renommer.
+- Crustacés et mollusques (dont la sauce d'huître) à confirmer par la fondatrice.
+- Sauce poisson et kimchi.
+- Teriyaki.
+- Marques tierces.
+- Validation sanitaire : riz, huile à l'ail, préparations glacées.
+- Ingrédient exclu « optionnel » retiré du brouillon, la source restant intacte (kirsch de la forêt noire).
+- Fragment d'ingrédient signalé.
+- Doublons à l'intérieur d'un envoi.
+- Rapprochements du lot repris en note.
+- Contraintes de la source reprises en note.
+- Univers multiples : Bella'Food, Vil'Dor Pâtisse, Bella'Events.
+
+**Espace « Idées et veille »** (`ideesVeille.ts` et `IdeesVeille.tsx`, Food › Import) :
+- **Idées** : 42 idées (12 génoises, 20 briochettes, 10 salades de fruits). 2 portent une marque, à renommer.
+- **Veille** : 69 observations (43 prix en euros, 24 lignes de menu historique, 2 forfaits en « frs » non convertis). 7 ne sont pas éligibles.
+- **Fiche technique depuis une idée** :
+  - champs : grammages, rendement, 14 allergènes plus une case « vérifiés », prix d'achat saisis, coût, marge, coefficient, prix proposé ;
+  - la fiche est créée en brouillon avec les tags `idee:`, `prix_propose_non_valide` et `a_valider` ;
+  - aucun doublon ; création bloquée si la base est illisible.
+- **Stockage** : copie privée sur l'appareil. La migration 0183 (stockage serveur) est préparée et testée sur base jetable, sans GO.
+
+**Tests** :
+
+| Suite | Résultat |
+|---|---|
+| Unitaires t_lots_recettes | 107/107 |
+| Unitaires t_idees_veille | 43/43 |
+| Unitaires pilotage | 35/35 |
+| Unitaires import, Food, Vil'Dor, V4 | sans régression |
+| TypeScript | 0 erreur |
+| Simulateur iPhone 13 et Pixel 7, idées et veille | 19/19 |
+| Simulateur lots | 17/17 |
+| Simulateur gabarits | 26/26 |
+| Simulateur photo Food | 8/8 |
+
+**Mo Ti-Péyi V4** : non modifié dans ce chantier.
+
+**Prochaine action** :
+1. Mettre en production le code F-IDEES.
+2. Geste de la fondatrice : importer les 6 lots, arbitrer les 10 doublons, charger idées et veille.
+3. GO éventuel pour 0183.

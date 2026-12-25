@@ -17,6 +17,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { sbFoodGet, sbFoodPatch, sbFoodPost } from "./foodApi";
 import { deposerPrive, nomFichierSur } from "../equipe/equipeLib";
 import ImportLotsRecettes from "./ImportLotsRecettes";
+import IdeesVeille from "./IdeesVeille";
 import { ACCEPTES, RUBRIQUES_FOOD, rubriqueParNom, sha256, typeDe, lireZip, texteDocx, estimerCout } from "./importLib";
 
 const SA = "system-ui, -apple-system, sans-serif";
@@ -254,6 +255,7 @@ export default function AtelierImport({ espace = "BELLAFOOD", organisationId = n
       <input ref={refDossier} type="file" multiple hidden {...({ webkitdirectory: "", directory: "" } as any)} onChange={e => { preparer(e.target.files); e.target.value = ""; }} />
       <div style={{ fontSize: 12, color: C.doux }}>Google Drive et iCloud : le bouton « Fichiers » ouvre l'app Fichiers de l'iPhone, où Drive apparaît comme emplacement.</div>
       {espace !== "VILDOR" && <ImportLotsRecettes />}
+      {espace !== "VILDOR" && <IdeesVeille />}
 
       {prepares.length > 0 && (
         <div style={{ ...carte, display: "flex", flexDirection: "column", gap: 8 }}>
