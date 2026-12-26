@@ -210,3 +210,11 @@ Remarque : le premier lancement de la répétition (run 51799419276) a échoué 
 **Prochaine action** : gestes de la fondatrice depuis l'iPhone (import global, validations, première prestation réelle).
 
 **Production F-PRESTA (25/12, 15:01 UTC)** : la version 7d924d6 est servie (vérifiée par /api/version, déploiement dpl_J8HwxKNyeUiFuAxaMDRHAbPDxCuK). Retour arrière : 15872d8 (dpl_2m6AY1MZ4aDJF3NWtFdpdhXZhmW5).
+
+## 26/12 — Import complémentaire (reste à importer)
+- État de la base (lecture seule, 26/12) : 448 recettes = 306 anciennes (aucune modifiée) + 121 importées (L02 : 84, L06 : 37) + 21 fiches « massena » à valider (import séparé du 25/12 au soir) ; food_idees 5 (ADA-L02-041/052/060, ADA-L06-013, VAR-L02-084) ; food_veille 0 ; rattachements faits 0.
+- Fichier complémentaire `Bellaia_Import_Complement_2026-12-26.json` (Drive privé « Bellaïa — Archives privées », id 1qS9xTx_wL6GRGGGs0ErQdLNr99BZeiWx ; empreinte sha256 4ecc8bc4…cd97) : lots L01, L03, L04, L05 et 5 fichiers d'inspiration ; L02 et L06 exclus.
+- Plan calculé contre la base réelle : 40 à créer, 9 rattachements (mayonnaises L01), 2 refusées (alcool), 0 déjà importée, 44 idées nouvelles (dont 2 adaptations), 69 veilles (2 en « frs », non converties), 0 crustacé (les 12 sont déjà importés et marqués « en attente de validation »). 2e passage simulé : 0 création, 0 idée, 0 veille (idempotent).
+- Proches à vérifier (créées en brouillons distincts, ingrédients différents) : Rochers coco-chocolat / Rochers coco ; Spritz de Noël / Spritz ; Sauce teriyaki au miel et gingembre / Sauce teriyaki ; Sauce aigre-douce à l'abricot / Sauce aigre-douce.
+- Fiches « massena » probablement non culinaires (titres de pages) : « PÂTISSERIE · FICHES RECETTES », « … RECETTES1 », « Fiche recette » ; titres tronqués : « Réaliser une marmelade, une », « Tarte crumble pomme banane, ». Rien supprimé.
+- Prochaine action : import par la fondatrice depuis l'iPhone, puis relecture du bilan.
