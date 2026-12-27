@@ -218,3 +218,15 @@ Remarque : le premier lancement de la répétition (run 51799419276) a échoué 
 - Proches à vérifier (créées en brouillons distincts, ingrédients différents) : Rochers coco-chocolat / Rochers coco ; Spritz de Noël / Spritz ; Sauce teriyaki au miel et gingembre / Sauce teriyaki ; Sauce aigre-douce à l'abricot / Sauce aigre-douce.
 - Fiches « massena » probablement non culinaires (titres de pages) : « PÂTISSERIE · FICHES RECETTES », « … RECETTES1 », « Fiche recette » ; titres tronqués : « Réaliser une marmelade, une », « Tarte crumble pomme banane, ». Rien supprimé.
 - Prochaine action : import par la fondatrice depuis l'iPhone, puis relecture du bilan.
+
+## 26–27/12 — Bilan de l'import complémentaire et correction de la bibliothèque culinaire (lot F-BIBLIO-CORR)
+- **Import du 26/12 : complet.** food_recettes 508 (448 + 60) ; L01 10 (1 créée + 9 mayonnaises rattachées), L03 8, L04 13, L05 18 ; food_idees 49 (5 + 44) ; food_veille 69. Les 20 recettes créées en plus le 26/12 (12:42–13:19) viennent de l'analyse de la bibliothèque (fiches Massena reliées à leur fiche), pas du fichier.
+- **10 erreurs** : 9 PDF Molitor (CD001 à CD009, 28,6 à 80,6 Mo, limite d'import 25 Mo, partagés par l'organisme) + 1 fichier Drive introuvable (404, id 1Rnlvozdc2K9…). Titre et cause explicite renseignés en base le 27/12 ; état « erreur » conservé ; rien supprimé.
+- **Compteur « 0 en attente » / bouton « 10 »** : le bouton comptait les erreurs. Corrigé : même définition que le compteur ; boutons séparés « Relire sans IA » et « Réessayer les erreurs ».
+- **Cause des faux doublons** : le lecteur gratuit prenait l'en-tête de page « PÂTISSERIE · FICHES RECETTES1 » comme titre → 21 recettes distinctes marquées doublon d'une même fiche. Lecteur corrigé (titres, étapes en page 2 ou après les encadrés, fiches de technique, tableaux de valorisation ignorés).
+- **38 « IA nécessaire »** : 37 lisibles sans IA avec le lecteur corrigé ; le 38e est un dossier de sécurité non culinaire (« 0181 sécurité budget IA ») → mis « à classer » avec note, jamais analysé, non supprimé.
+- **51 partielles** : données réellement absentes des sources (quantités 39, rendement 38, cuisson 3, préparation 1) : rien inventé.
+- **Sauvegarde avant correction** : dépôt privé bellaia-sauvegardes, commit 7be4f89 (`etat/bibliotheque_culinaire_2026-12-26/`, 110 fiches + 49 recettes, empreintes).
+- **Code** : branche 17d7711 ; main d05fa18 (code seul, aucune migration), **servie en production le 27/12 à 21:46 UTC** (vérifiée par /api/version) ; retour arrière 7d924d6.
+- **Tests** : unitaires 108/108 (dont lecteur 31/31, relecture 18/18) ; tsc 0 ; build OK ; simulateur iPhone 13 import global 24/24, bibliothèque 30/30. Simulation sur les données réelles (lecture seule) : 58 fiches récupérées (21 faux doublons + 37), 16 noms corrigés, 20 brouillons complétés ; collisions de nom : Éclair au chocolat, Paris-Brest (resteront « doublon »), Crème mousseline (suffixe « — fiche Massena »).
+- **Prochaine action** : la fondatrice touche « 🔎 Relire sans IA avec le lecteur amélioré » (Food › Bibliothèque › Import), puis vérification du bilan en base.
