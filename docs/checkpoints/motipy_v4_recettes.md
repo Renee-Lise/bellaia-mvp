@@ -156,3 +156,77 @@ Univers des 161 fiches : Bella'Food 104, Vil'Dor Pâtisse 57, Bella'Events 42 ; 
 **Mo Ti-Péyi V4** : non modifié.
 
 **Prochaine action** : déploiement code seul ; geste de la fondatrice (import global) ; validations (crustacés, adaptations, sanitaire, dénominations) ; ensuite, assistance menus, buffets et coffrets.
+
+**Production F-BIBLIO (25/12, 05:52 UTC)** : la version 15872d8 est servie (vérifiée par /api/version, déploiement dpl_2m6AY1MZ4aDJF3NWtFdpdhXZhmW5).
+- Code seul, aucune migration. Retour arrière : 5aca72a (dpl_672eSatbtyS5dvnYUGuPFzBC8eD4).
+- Contrôles sur la version de production : TypeScript 0 erreur, 103 suites unitaires vertes, compilation réussie, simulateur iPhone 13 et Pixel 7 (import global 24/24, lots 17/17, idées 19/19, gabarits 26/26, photo 8/8, atelier 59/59).
+- Paquet privé : dépôt privé (92bf698) et Drive privé, dossier « Bellaïa — Archives privées », fichier `Bellaia_Import_Global_2026-12-25.json`.
+- Rien n'est importé : la base contient toujours 306 fiches, 0 importée.
+
+## 25/12 après-midi : 0183 appliquée, synchronisation, atelier prestations (lot F-PRESTA)
+
+**0183** : appliquée en production après le GO écrit de la fondatrice (message du 25/12).
+
+| Étape | Preuve |
+|---|---|
+| Sauvegarde avant | run 51792719148, `sauvegarde-2026-12-25-1337-complete`, COMPLET |
+| Répétition sur copie restaurée PG17 | run 51799608106 : 2/2, 0 ligne modifiée, retour arrière sans écart, réapplication 1/1, scénarios 14/14 |
+| Application | `mcp apply_migration` 0183_food_idees_veille |
+| Contrôles en production (transaction annulée) | 14/14 : fondatrice écrit/relit, « frs » sans conversion, publication/doublon/univers refusés, autre compte 0 ligne et écritures refusées, anonyme refusé, RLS forcée, aucun droit anonyme, 306 recettes intactes ; 0 donnée de test restée |
+| Sauvegarde après | run 51801629324, `sauvegarde-2026-12-25-1448-complete`, COMPLET |
+
+Remarque : le premier lancement de la répétition (run 51799419276) a échoué parce que le nom court « 0183 » avait été donné à la place du nom complet du fichier. Il a été relancé avec le bon nom, sans conséquence.
+
+**Synchronisation idées/veille** (`food/inspirationServeur.ts`) :
+- à l'ouverture et après chaque chargement, les éléments présents seulement sur l'appareil sont envoyés au serveur (`on_conflict=ref`, `ignore-duplicates`) ; une ligne serveur n'est jamais écrasée ; un état plus avancé sur l'appareil (fiche créée, écartée) est reporté ;
+- la copie de l'appareil n'est jamais effacée ; serveur injoignable ou table absente : « Copie de cet appareil seulement (raison) · dernière synchronisation » ;
+- l'origine des adaptations est stockée dans `motifs` (« §origine: »), sans nouvelle colonne.
+- Import global : le bilan affiche les rattachements faits et ceux NON faits (cible introuvable ou refus), et si idées et veille sont sur le serveur ou seulement sur l'appareil.
+
+**Atelier prestations** (Food › Prestations) : menus, buffets et coffrets pour Bella'Food, Vil'Dor Pâtisse et Bella'Events.
+- univers = champ ; fiches référencées par identifiant dans `food_menus` (aucune copie de recette, compatible Menus/Production/Courses) ;
+- quantités par convive (marge de sécurité) ou par coffret ; fournées ;
+- rentabilité : matière (coût fiche ÷ rendement, sinon prix de revient signalé), emballage, personnel, transport, location ; coût partiel signalé ; repères ×2,5 à ×4 jamais validés ;
+- liste de courses consolidée sur plusieurs prestations (kg/L convertis, ingrédients regroupés, inconnues « à préciser ») ;
+- planning J-n selon la conservation écrite dans la fiche (sinon jour J « à valider ») ; fiches crustacés signalées en attente ;
+- cartes de menus et fiches produits imprimables, mention BROUILLON tant que la fondatrice ne coche pas « validé » ;
+- devis brouillon dans `food_devis` (client et prix à compléter, aucun envoi), lié à la prestation ; commande puis facture par le circuit existant ;
+- panne serveur : message explicite, jamais « 0 prestation ».
+- Elsa : aucun droit modifié (l'atelier reste dans l'espace Food de la fondatrice).
+
+**Tests** :
+
+| Suite | Résultat |
+|---|---|
+| Unitaires branche | 106/106 (prestations 37/37, synchronisation 17/17) |
+| TypeScript | 0 erreur |
+| Simulateur iPhone 13 et Pixel 7 | prestations 16/16, idées 20/20, import global 24/24, lots 17/17 |
+| Candidat main | tsc 0, 105/105, build OK, mêmes résultats simulateur |
+
+**Commits** : branche 7c910f5, c499aaa, 8a7d91c ; main 7d924d6 (code seul).
+
+**Mo Ti-Péyi V4** : non modifié. **Publication** : aucune.
+
+**Prochaine action** : gestes de la fondatrice depuis l'iPhone (import global, validations, première prestation réelle).
+
+**Production F-PRESTA (25/12, 15:01 UTC)** : la version 7d924d6 est servie (vérifiée par /api/version, déploiement dpl_J8HwxKNyeUiFuAxaMDRHAbPDxCuK). Retour arrière : 15872d8 (dpl_2m6AY1MZ4aDJF3NWtFdpdhXZhmW5).
+
+## 26/12 — Import complémentaire (reste à importer)
+- État de la base (lecture seule, 26/12) : 448 recettes = 306 anciennes (aucune modifiée) + 121 importées (L02 : 84, L06 : 37) + 21 fiches « massena » à valider (import séparé du 25/12 au soir) ; food_idees 5 (ADA-L02-041/052/060, ADA-L06-013, VAR-L02-084) ; food_veille 0 ; rattachements faits 0.
+- Fichier complémentaire `Bellaia_Import_Complement_2026-12-26.json` (Drive privé « Bellaïa — Archives privées », id 1qS9xTx_wL6GRGGGs0ErQdLNr99BZeiWx ; empreinte sha256 4ecc8bc4…cd97) : lots L01, L03, L04, L05 et 5 fichiers d'inspiration ; L02 et L06 exclus.
+- Plan calculé contre la base réelle : 40 à créer, 9 rattachements (mayonnaises L01), 2 refusées (alcool), 0 déjà importée, 44 idées nouvelles (dont 2 adaptations), 69 veilles (2 en « frs », non converties), 0 crustacé (les 12 sont déjà importés et marqués « en attente de validation »). 2e passage simulé : 0 création, 0 idée, 0 veille (idempotent).
+- Proches à vérifier (créées en brouillons distincts, ingrédients différents) : Rochers coco-chocolat / Rochers coco ; Spritz de Noël / Spritz ; Sauce teriyaki au miel et gingembre / Sauce teriyaki ; Sauce aigre-douce à l'abricot / Sauce aigre-douce.
+- Fiches « massena » probablement non culinaires (titres de pages) : « PÂTISSERIE · FICHES RECETTES », « … RECETTES1 », « Fiche recette » ; titres tronqués : « Réaliser une marmelade, une », « Tarte crumble pomme banane, ». Rien supprimé.
+- Prochaine action : import par la fondatrice depuis l'iPhone, puis relecture du bilan.
+
+## 26–27/12 — Bilan de l'import complémentaire et correction de la bibliothèque culinaire (lot F-BIBLIO-CORR)
+- **Import du 26/12 : complet.** food_recettes 508 (448 + 60) ; L01 10 (1 créée + 9 mayonnaises rattachées), L03 8, L04 13, L05 18 ; food_idees 49 (5 + 44) ; food_veille 69. Les 20 recettes créées en plus le 26/12 (12:42–13:19) viennent de l'analyse de la bibliothèque (fiches Massena reliées à leur fiche), pas du fichier.
+- **10 erreurs** : 9 PDF Molitor (CD001 à CD009, 28,6 à 80,6 Mo, limite d'import 25 Mo, partagés par l'organisme) + 1 fichier Drive introuvable (404, id 1Rnlvozdc2K9…). Titre et cause explicite renseignés en base le 27/12 ; état « erreur » conservé ; rien supprimé.
+- **Compteur « 0 en attente » / bouton « 10 »** : le bouton comptait les erreurs. Corrigé : même définition que le compteur ; boutons séparés « Relire sans IA » et « Réessayer les erreurs ».
+- **Cause des faux doublons** : le lecteur gratuit prenait l'en-tête de page « PÂTISSERIE · FICHES RECETTES1 » comme titre → 21 recettes distinctes marquées doublon d'une même fiche. Lecteur corrigé (titres, étapes en page 2 ou après les encadrés, fiches de technique, tableaux de valorisation ignorés).
+- **38 « IA nécessaire »** : 37 lisibles sans IA avec le lecteur corrigé ; le 38e est un dossier de sécurité non culinaire (« 0181 sécurité budget IA ») → mis « à classer » avec note, jamais analysé, non supprimé.
+- **51 partielles** : données réellement absentes des sources (quantités 39, rendement 38, cuisson 3, préparation 1) : rien inventé.
+- **Sauvegarde avant correction** : dépôt privé bellaia-sauvegardes, commit 7be4f89 (`etat/bibliotheque_culinaire_2026-12-26/`, 110 fiches + 49 recettes, empreintes).
+- **Code** : branche 17d7711 ; main d05fa18 (code seul, aucune migration), **servie en production le 27/12 à 21:46 UTC** (vérifiée par /api/version) ; retour arrière 7d924d6.
+- **Tests** : unitaires 108/108 (dont lecteur 31/31, relecture 18/18) ; tsc 0 ; build OK ; simulateur iPhone 13 import global 24/24, bibliothèque 30/30. Simulation sur les données réelles (lecture seule) : 58 fiches récupérées (21 faux doublons + 37), 16 noms corrigés, 20 brouillons complétés ; collisions de nom : Éclair au chocolat, Paris-Brest (resteront « doublon »), Crème mousseline (suffixe « — fiche Massena »).
+- **Prochaine action** : la fondatrice touche « 🔎 Relire sans IA avec le lecteur amélioré » (Food › Bibliothèque › Import), puis vérification du bilan en base.
