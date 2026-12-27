@@ -18,6 +18,7 @@ import { permisUtilisateur } from "@/lib/permissions";
 import { limitesIA, reserverIA, solderIA, coutEstime } from "@/lib/iaUsage";
 import { extraireTextePdf } from "@/lib/pdfTexte";
 import { lireFicheStructuree } from "@/lib/ficheMassena";
+import { relecturePossible, decisionRelecture } from "@/modules/food/relectureBiblio";
 import { recupererPage, recupererFichier, recetteJsonLd, texteDeHtml, meta } from "@/lib/urlSure";
 
 export const maxDuration = 60;
@@ -80,7 +81,8 @@ export async function POST(req: NextRequest) {
 
   let body: any; try { body = await req.json(); } catch { return NextResponse.json({ error: "Requête invalide." }, { status: 400 }); }
   const id = String(body?.fiche_id || "");
-  const avecIA = body?.ia === true;   // IA seulement si explicitement demandée (par défaut : sans IA, 0 €)
+  const relire = body?.relire === true;   // relecture SANS IA du texte déjà extrait (lecteur corrigé) : jamais d'IA
+  const avecIA = body?.ia === true && !relire;   // IA seulement si explicitement demandée (par défaut : sans IA, 0 €)
   if (!/^[0-9a-f-]{36}$/i.test(id)) return NextResponse.json({ error: "Élément invalide." }, { status: 400 });
   const { data: fiche } = await admin.from("bibliotheque_fiches").select("*").eq("id", id).maybeSingle();
   if (!fiche) return NextResponse.json({ error: "Élément introuvable." }, { status: 404 });
@@ -94,14 +96,69 @@ export async function POST(req: NextRequest) {
   } else autorise = await permisUtilisateur(sb, "bibliotheque.gerer", "FOOD", profil?.role);
   if (!autorise) return NextResponse.json({ error: "Accès non autorisé à cet espace." }, { status: 403 });
 
+  if (relire && !relecturePossible(fiche)) return NextResponse.json({ error: "Cette fiche ne peut pas être relue (déjà traitée autrement ou sans texte)." }, { status: 409 });
+  const etatAvant = String(fiche.etat);
+
   // ── Verrou (reprise si interruption > 5 min)
   const limite = new Date(Date.now() - 5 * 60 * 1000).toISOString();
   const { data: verrou } = await admin.from("bibliotheque_fiches").update({ etat: "analyse", verrou_le: new Date().toISOString() })
-    .eq("id", id).in("etat", ["recu", "en_attente", "erreur", "a_classer", "a_completer", "analyse", "suspendu"]).or(`verrou_le.is.null,verrou_le.lt."${limite}"`).select("id");
+    .eq("id", id).in("etat", relire ? [etatAvant] : ["recu", "en_attente", "erreur", "a_classer", "a_completer", "analyse", "suspendu"]).or(`verrou_le.is.null,verrou_le.lt."${limite}"`).select("id");
   if (!verrou?.length) return NextResponse.json({ error: "Élément déjà en cours de traitement ou déjà traité." }, { status: 409 });
 
   const fin = async (patch: any) => { await admin.from("bibliotheque_fiches").update({ ...patch, verrou_le: null, tentatives: (fiche.tentatives || 0) + 1, traite_le: new Date().toISOString(), updated_at: new Date().toISOString(), historique: [...(fiche.historique || []), { le: new Date().toISOString(), action: patch.etat, methode: patch.methode || null }] }).eq("id", id); };
   const espaceIA = fiche.espace === "VILDOR" ? "VILDOR" : "BELLAFOOD";
+
+  if (relire) {
+    // ── RELECTURE SANS IA (0 €) : texte déjà extrait, lecteur corrigé, même fonction d'import et même contrôle des doublons.
+    try {
+      const texte = String(fiche.texte_extrait || "");
+      const lu = texte.trim().length >= 150 ? lireFicheStructuree(texte, { code: fiche.code, categorie: fiche.categorie }) : null;
+      if (!lu || !lu.recette?.nom) {
+        await fin({ etat: etatAvant, derniere_erreur: etatAvant === "suspendu" ? "Toujours illisible sans IA après relecture (document non culinaire, scanné ou de structure inconnue). Aucune analyse payante lancée." : fiche.derniere_erreur });
+        return NextResponse.json({ ok: true, etat: etatAvant, inchange: true });
+      }
+      const entier = (v: any) => { const m = String(v ?? "").match(/\d+/); return m ? Number(m[0]) : null; };
+      const rec = lu.recette;
+      const manquant = (lu.manquant || []).slice(0, 30).map(String);
+      const j = { ...rec, temperature: entier(rec.temperature), temps_prepa: entier(rec.temps_prepa), temps_cuisson: entier(rec.temps_cuisson), temps_repos: entier(rec.temps_repos), nb_parts: entier(rec.nb_parts), code: rec.code || fiche.code || null, cat_biblio: fiche.categorie || null, manquant, contradictions: lu.contradictions || [], allergenes_fiche: rec.allergenes_fiche || "non indiqués", lot: null };
+      const commun = { methode: fiche.type_mime === "application/pdf" || fiche.drive_id ? "pdf_texte_sans_ia" : "texte_sans_ia", rubrique_proposee: lu.rubrique, confiance: lu.confiance, informations_manquantes: manquant, allergenes_fiche: j.allergenes_fiche, derniere_erreur: null };
+      let etat = etatAvant; let detail = "";
+      if (fiche.espace === "VILDOR") {
+        // Vil'Dor : jamais dans les recettes Bella'Food ; extraction conservée sur la fiche de son espace.
+        await fin({ ...commun, extraction: j, titre: rec.nom, etat: "a_valider" }); return NextResponse.json({ ok: true, etat: "a_valider", relue: true });
+      }
+      if (etatAvant === "suspendu" || etatAvant === "doublon") {
+        // L'extraction précédente (titre d'en-tête erroné) est remplacée ; la fonction d'import revérifie les doublons sur le VRAI nom.
+        await admin.from("bibliotheque_fiches").update({ extraction: null, doublon_recette_id: null }).eq("id", id).is("recette_id", null);
+        const { data: r, error } = await admin.rpc("biblio_importer_fiche", { p_drive: id, j });
+        if (error) { await admin.from("bibliotheque_fiches").update({ extraction: fiche.extraction, doublon_recette_id: fiche.doublon_recette_id }).eq("id", id).is("recette_id", null); throw new Error(error.message); }
+        etat = String(r || "").startsWith("doublon") ? "doublon" : "a_valider"; detail = String(r || "");
+      } else {
+        const { data: r } = await admin.from("food_recettes").select("id, nom, statut, created_at, updated_at, ingredients, etapes, notes").eq("id", fiche.recette_id).maybeSingle();
+        if (!r) { await fin({ etat: etatAvant }); return NextResponse.json({ ok: true, etat: etatAvant, inchange: true }); }
+        const { data: autres } = await admin.from("food_recettes").select("id").ilike("nom", String(rec.nom)).neq("id", r.id).limit(1);
+        const d = decisionRelecture(r as any, rec, !!autres?.length);
+        if (d.nom || d.contenu) {
+          const maj: any = { notes: [r.notes, `Relue le ${new Date().toLocaleDateString("fr-FR")} par le lecteur gratuit corrigé (sans IA)${d.nom ? ` — ancien nom : « ${r.nom} »` : ""}${d.nom?.endsWith("— fiche Massena") ? " — même nom qu'une recette existante : à fusionner ou conserver après vérification" : ""}. Toujours À VALIDER.`].filter(Boolean).join("\n") };
+          if (d.nom) maj.nom = d.nom;
+          if (d.contenu) Object.assign(maj, { ingredients: rec.ingredients, etapes: rec.etapes, astuces: rec.astuces || [], materiel: rec.materiel || [],
+            temps_prepa: j.temps_prepa ?? undefined, temps_cuisson: j.temps_cuisson ?? undefined, temps_repos: j.temps_repos ?? undefined, temperature: j.temperature ?? undefined, rendement: rec.rendement ?? undefined });
+          Object.keys(maj).forEach(k => maj[k] === undefined && delete maj[k]);
+          const q = admin.from("food_recettes").update(maj).eq("id", r.id).eq("statut", "a_valider");
+          const { error } = d.contenu ? await q.eq("updated_at", r.updated_at) : await q;   // jamais d'écrasement d'une retouche concurrente
+          if (error) throw new Error(error.message);
+          await admin.from("bibliotheque_fiches").update({ extraction: j, titre: d.nom || r.nom, code: j.code }).eq("id", id);
+        }
+        detail = d.raison || [d.nom ? "nom corrigé" : "", d.contenu ? "contenu complété" : ""].filter(Boolean).join(" + ");
+      }
+      await fin({ ...commun, etat });
+      return NextResponse.json({ ok: true, etat, relue: true, detail, methode: commun.methode, cout: 0 });
+    } catch (e: any) {
+      // Une relecture ratée ne dégrade jamais la fiche : elle reprend son état d'avant.
+      await fin({ etat: etatAvant, derniere_erreur: "Relecture impossible : " + String(e?.message || e).slice(0, 300) });
+      return NextResponse.json({ ok: false, error: String(e?.message || e) }, { status: 422 });
+    }
+  }
 
   try {
     let resultat: any = null; let methode = ""; let cout = 0; let texte = fiche.texte_extrait || "";

@@ -38,6 +38,8 @@ type Prepare = { nom: string; dossier: string; blob: Blob; type: string; texte?:
 
 async function jeton() { try { return localStorage.getItem("bellaia_token") || ""; } catch { return ""; } }
 
+type Quoi = "attente" | "erreurs" | "relire";
+const ETATS_ATTENTE = ["recu", "en_attente", "analyse"];
 const IA_AUTORISEE = false; // décision fondatrice du 19/11 : analyse gratuite uniquement
 
 function Extraction({ d }: { d: any }) {
@@ -170,25 +172,30 @@ export default function AtelierImport({ espace = "BELLAFOOD", organisationId = n
   //    Mode « sans IA » : 0 €, les documents illisibles sans IA sont
   //    mis de côté (« IA nécessaire »). Mode « IA » : lecture sans IA
   //    d'abord, IA seulement si nécessaire, dans la limite du plafond.
-  const aTraiter = (m: string, l = file) => l.filter(f => ["recu", "en_attente", "erreur"].includes(f.etat) || (m === "ia" && f.etat === "suspendu"));
-  const analyser = async (auto = false, modeForce?: "sans_ia" | "ia", limite = 0) => {
+  //    « En attente » = jamais analysé (même définition que le compteur). Les erreurs et les
+  //    fiches « IA nécessaire » ont leur propre bouton : jamais mêlées au compteur d'attente.
+  const aTraiter = (m: string, l = file, quoi: Quoi = "attente") => l.filter(f => quoi === "erreurs" ? f.etat === "erreur"
+    : quoi === "relire" ? (f.etat === "suspendu" || (f.etat === "doublon" && !f.recette_id) || (f.etat === "a_valider" && !!f.recette_id)) : (ETATS_ATTENTE.includes(f.etat) || (m === "ia" && f.etat === "suspendu")));
+  const analyser = async (auto = false, modeForce?: "sans_ia" | "ia", limite = 0, quoi: Quoi = "attente") => {
     const m = IA_AUTORISEE ? (modeForce || mode) : "sans_ia";
-    const toute = aTraiter(m); const liste = limite ? toute.slice(0, limite) : toute;
+    const toute = aTraiter(m, file, quoi); const liste = limite ? toute.slice(0, limite) : toute;
     if (!liste.length) { if (!auto) setMsg("Rien en attente."); try { localStorage.removeItem(cleLot); } catch {} return; }
     if (!auto) {
       const est = m === "ia" ? estimerCout(liste.map(f => ({ type: f.type_mime || (f.drive_id ? "application/pdf" : f.titre?.startsWith("http") ? "lien" : "text/plain"), taille: 300_000 }))) : 0;
       const txt = m === "ia"
         ? `Analyser ${liste.length} élément(s) ?\n\nLecture sans IA d'abord (gratuite). IA uniquement pour les documents illisibles sans IA.\nCoût IA maximal estimé : ${est.toFixed(2)} € — le traitement s'arrête automatiquement au plafond IA (non modifié).\nAucune recette n'est publiée : tout reste « à valider ».`
+        : quoi === "erreurs" ? `Réessayer ${liste.length} élément(s) en erreur SANS IA (0 €) ?\n\nUtile si vous avez rétabli l'accès au fichier ou réduit sa taille. Un fichier trop volumineux restera en erreur.`
+        : quoi === "relire" ? `Relire SANS IA (0 €) ${liste.length} fiche(s) avec le lecteur amélioré ?\n\n• « IA nécessaire » : les fiches lisibles deviennent « à valider » ;\n• faux doublons (titre d'en-tête de page) : relus sous leur vrai nom, recette créée seulement si elle n'existe pas déjà ;\n• recettes « à valider » mal titrées ou incomplètes : nom corrigé, contenu complété seulement si vous ne les avez pas retouchées.\n\nAucune suppression, aucun doublon, aucune analyse payante. Rien n'est publié.`
         : `Analyser ${liste.length} élément(s) SANS IA (0 €) ?\n\nLes documents que l'on ne peut pas lire sans IA seront mis de côté (« IA nécessaire »).\nAucune recette n'est publiée : tout reste « à valider ».`;
       if (!confirm(txt)) return;
     }
-    if (!limite) try { localStorage.setItem(cleLot, JSON.stringify({ mode: m, depuis: new Date().toISOString() })); } catch {}
+    if (!limite && quoi === "attente") try { localStorage.setItem(cleLot, JSON.stringify({ mode: m, depuis: new Date().toISOString() })); } catch {}
     setTravail("analyse"); pauseRef.current = false; setProg({ fait: 0, total: liste.length });
     const t = await jeton(); let arret = "";
     for (const f of liste) {
       if (pauseRef.current) break;
       try {
-        const r = await fetch("/api/food/import/traiter", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${t}` }, body: JSON.stringify({ fiche_id: f.id, ia: m === "ia" }) });
+        const r = await fetch("/api/food/import/traiter", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${t}` }, body: JSON.stringify({ fiche_id: f.id, ia: m === "ia" && quoi !== "relire", relire: quoi === "relire" }) });
         const d = await r.json().catch(() => ({}));
         if (r.status === 429) { arret = "⏸ " + (d.message || "Plafond IA atteint.") + " Le traitement reprendra automatiquement à la prochaine ouverture (plafond non modifié)."; break; }
         if (r.status === 401) { arret = "Session expirée : reconnectez-vous, le traitement reprendra."; break; }
@@ -230,10 +237,10 @@ export default function AtelierImport({ espace = "BELLAFOOD", organisationId = n
   const TRAITES = ["a_valider", "valide", "doublon", "a_classer", "a_completer", "extraite"];
   const PARTIEL = (f: any) => (f.informations_manquantes || []).some((x: string) => !/allerg|conservation/i.test(x)) || f.etat === "a_completer";
   const suivi = { traites: file.filter(f => TRAITES.includes(f.etat)).length, partiels: file.filter(f => TRAITES.includes(f.etat) && PARTIEL(f)).length,
-    aValider: file.filter(f => f.etat === "a_valider").length, valides: file.filter(f => f.etat === "valide").length, attente: file.filter(f => ["recu", "en_attente", "analyse"].includes(f.etat)).length,
+    aValider: file.filter(f => f.etat === "a_valider").length, valides: file.filter(f => f.etat === "valide").length, attente: file.filter(f => ETATS_ATTENTE.includes(f.etat)).length,
     iaRequise: file.filter(f => f.etat === "suspendu").length, erreurs: file.filter(f => f.etat === "erreur").length, doublons: file.filter(f => f.etat === "doublon").length,
     cout: file.reduce((s, f) => s + (Number(f.cout_estime_eur) || 0), 0) };
-  const fileFiltree = file.filter(f => filtre === "tous" || (filtre === "attente" && ["recu", "en_attente", "analyse"].includes(f.etat)) || (filtre === "traites" && TRAITES.includes(f.etat))
+  const fileFiltree = file.filter(f => filtre === "tous" || (filtre === "attente" && ETATS_ATTENTE.includes(f.etat)) || (filtre === "traites" && TRAITES.includes(f.etat))
     || (filtre === "ia" && f.etat === "suspendu") || (filtre === "erreur" && f.etat === "erreur") || (filtre === "doublon" && f.etat === "doublon"));
   const pct = prog.total ? Math.round(prog.fait / prog.total * 100) : 0;
   const coutPrepares = estimerCout(prepares.map(p => ({ type: p.type, taille: p.blob.size, texte: p.texte?.length })));
@@ -310,7 +317,9 @@ export default function AtelierImport({ espace = "BELLAFOOD", organisationId = n
           <button style={petit(mode === "ia", C.bleu)} onClick={() => setMode("ia")} disabled={occupe}>Sans IA puis IA si besoin</button>
         </div> : <div style={{ fontSize: 12, color: C.ok }}>Mode « Sans IA » uniquement (0 €) — aucune analyse payante n'est déclenchée, même si la lecture gratuite échoue.</div>}
         <button style={petit(false, C.ok)} onClick={() => analyser(false, "sans_ia", 5)} disabled={occupe || !aTraiter("sans_ia").length}>🧪 Lot d'essai : 5 documents</button>
-        <button style={petit(true, C.ok)} onClick={() => analyser()} disabled={occupe || !aTraiter(IA_AUTORISEE ? mode : "sans_ia").length}>✨ Analyser toutes les fiches en attente ({aTraiter(IA_AUTORISEE ? mode : "sans_ia").length})</button>
+        <button data-testid="biblio-analyser" style={petit(true, C.ok)} onClick={() => analyser()} disabled={occupe || !aTraiter(IA_AUTORISEE ? mode : "sans_ia").length}>✨ Analyser toutes les fiches en attente ({aTraiter(IA_AUTORISEE ? mode : "sans_ia").length})</button>
+        {aTraiter("sans_ia", file, "relire").length > 0 && <button data-testid="biblio-relire" style={petit(false, C.ok)} onClick={() => analyser(false, "sans_ia", 0, "relire")} disabled={occupe}>🔎 Relire sans IA avec le lecteur amélioré ({aTraiter("sans_ia", file, "relire").length}) — 0 €</button>}
+        {suivi.erreurs > 0 && <button data-testid="biblio-reessayer" style={petit(false, C.rouge)} onClick={() => analyser(false, "sans_ia", 0, "erreurs")} disabled={occupe}>↻ Réessayer les erreurs ({suivi.erreurs}) — 0 €</button>}
         {(bilan.sansIA + bilan.ia + bilan.iaRequise + bilan.erreurs) > 0 && <div style={{ fontSize: 12, color: C.doux }}>Ce lot : {bilan.sansIA} lue(s) sans IA · {bilan.ia} par IA · {bilan.iaRequise} IA nécessaire · {bilan.doublons} doublon(s) · {bilan.erreurs} erreur(s) · {bilan.cout.toFixed(3)} €</div>}
         <div style={{ fontSize: 11, color: C.doux }}>Le traitement continue fiche par fiche et reprend tout seul à la prochaine ouverture. Original PDF conservé en privé. Doublons détectés (aucune recette en double), recettes créées « à valider » : rien n'est publié. Validation dans Bibliothèque → recettes à valider.</div>
       </div>
