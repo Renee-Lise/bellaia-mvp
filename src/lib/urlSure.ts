@@ -100,7 +100,7 @@ export async function recupererFichier(brute: string, maxOctets = 25_000_000): P
     if (!/^(application\/pdf|image\/(jpeg|png|webp|gif)|application\/octet-stream)$/.test(type)) throw new Error(`Type de fichier non pris en charge (${type || "inconnu"}).`);
     const lecteur = r.body?.getReader(); if (!lecteur) throw new Error("Réponse vide.");
     const morceaux: Buffer[] = []; let total = 0;
-    for (;;) { const { done, value } = await lecteur.read(); if (done) break; total += value.length; if (total > maxOctets) { lecteur.cancel(); throw new Error("Fichier trop volumineux."); } morceaux.push(Buffer.from(value)); }
+    for (;;) { const { done, value } = await lecteur.read(); if (done) break; total += value.length; if (total > maxOctets) { lecteur.cancel(); throw new Error(`Fichier trop volumineux (plus de ${Math.round(maxOctets / 1e6)} Mo, limite d'import) : découpez-le ou importez des captures des pages utiles.`); } morceaux.push(Buffer.from(value)); }
     const octets = Buffer.concat(morceaux);
     const typeReel = octets.subarray(0, 4).toString() === "%PDF" ? "application/pdf" : type;
     return { octets, type: typeReel };
