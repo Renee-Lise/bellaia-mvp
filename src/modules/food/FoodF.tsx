@@ -52,6 +52,7 @@ function SectionAllergenes() {
   </div>;
 }
 import BibliothequeFiches from "./BibliothequeFiches";
+import PilotageFiches from "./PilotageFiches";
 
 type Section =
   | "dashboard" | "catalogue" | "recettes" | "recherche"
@@ -60,7 +61,7 @@ type Section =
   | "calculateur" | "import" | "courses" | "assistant"
   | "fournisseurs" | "achats"
   | "inventaire" | "production" | "haccp" | "alertes"
-  | "versions" | "pertes" | "etiquettes" | "predictif" | "exports" | "revente" | "allergenes" | "bibliotheque";
+  | "versions" | "pertes" | "etiquettes" | "predictif" | "exports" | "revente" | "allergenes" | "bibliotheque" | "pilotage_fiches";
 
 const NAV = [
   {groupe:"PILOTAGE",   items:[
@@ -89,6 +90,7 @@ const NAV = [
     {id:"haccp"       as Section, ico:"✅", label:"HACCP"},
     {id:"allergenes"  as Section, ico:"⚠️", label:"Allergènes"},
     {id:"bibliotheque" as Section, ico:"📚", label:"Bibliothèque"},
+    {id:"pilotage_fiches" as Section, ico:"🧭", label:"Pilotage des fiches"},
   ]},
   {groupe:"ACHATS",     items:[
     {id:"achats"       as Section, ico:"🛒", label:"Achats"},
@@ -122,7 +124,7 @@ export default function FoodF({ user }: { user?: any }) {
 
   const titres: Record<Section, string> = {
     dashboard:"Dashboard", catalogue:"Catalogue", recettes:"Recettes",
-    recherche:"Rechercher", commandes:"Commandes", revente:"Collection saisonnière (revente)", allergenes:"Allergènes — suivi des fiches", horaires:"Horaires & quotas", devis:"Devis",
+    recherche:"Rechercher", pilotage_fiches:"Pilotage des fiches techniques (état, manques, validations, rentabilité)", commandes:"Commandes", revente:"Collection saisonnière (revente)", allergenes:"Allergènes — suivi des fiches", horaires:"Horaires & quotas", devis:"Devis",
     pilotage:"Offre du jour, catégories, sauces, tarifs, conformité", menus:"Menus", prestations:"Atelier prestations : menus, buffets, coffrets (Bella'Food, Vil'Dor, Bella'Events)", menu_jour:"Menu du jour et lieux de vente", planning:"Planning", stocks:"Stocks",
     materiel:"Matériel", consommables:"Consommables",
     calculateur:"Calculateur", import:"Import recette",
@@ -211,6 +213,7 @@ export default function FoodF({ user }: { user?: any }) {
         {section==="revente"       && <ReventeCollection/>}
         {section==="allergenes"    && <SectionAllergenes/>}
         {section==="bibliotheque"  && <BibliothequeFiches/>}
+        {section==="pilotage_fiches" && <PilotageFiches/>}
         {section==="horaires" && <FoodHoraires/>}
         {section==="devis"         && <FoodDevis/>}
         {section==="menus"         && <FoodMenus/>}
