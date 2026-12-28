@@ -230,3 +230,33 @@ Remarque : le premier lancement de la répétition (run 51799419276) a échoué 
 - **Code** : branche 17d7711 ; main d05fa18 (code seul, aucune migration), **servie en production le 27/12 à 21:46 UTC** (vérifiée par /api/version) ; retour arrière 7d924d6.
 - **Tests** : unitaires 108/108 (dont lecteur 31/31, relecture 18/18) ; tsc 0 ; build OK ; simulateur iPhone 13 import global 24/24, bibliothèque 30/30. Simulation sur les données réelles (lecture seule) : 58 fiches récupérées (21 faux doublons + 37), 16 noms corrigés, 20 brouillons complétés ; collisions de nom : Éclair au chocolat, Paris-Brest (resteront « doublon »), Crème mousseline (suffixe « — fiche Massena »).
 - **Prochaine action** : la fondatrice touche « 🔎 Relire sans IA avec le lecteur amélioré » (Food › Bibliothèque › Import), puis vérification du bilan en base.
+
+## 28/12 — Audit final de la bibliothèque culinaire après la relecture sans IA (lecture seule)
+
+**Relecture faite par la fondatrice sur iPhone physique** le 27/12, entre 22:17 et 22:20 UTC : 101 fiches relues, 0 € (aucune consommation dans `ia_consommation`, IA suspendue pour les 3 espaces).
+
+- **Comptes en base.**
+  - 563 recettes (508 + 55 créées par la relecture). Les 55 sont toutes `a_valider` et étiquetées `massena,a_valider`, sans titre parasite.
+  - Fiches : 104 a_valider, 5 doublons, 10 erreurs, 1 à classer (0181) = 120.
+  - Inchangés : 49 idées, 69 veilles, 9 mayonnaises rattachées.
+- **Intégrité (comparaison avec la sauvegarde 7be4f89).**
+  - 49 recettes : 22 inchangées et 27 modifiées.
+  - Seuls le nom, les ingrédients, les étapes et la note ont changé. Résultat : +60 ingrédients et +23 étapes ; 0 perte ; notes conservées en tête.
+  - Les 7 recettes actives (validées) sont intactes. Aucun prix, coût, tag ni statut n'a changé.
+  - Les écarts apparents sur `categorie` et `allergenes` viennent de la sauvegarde, qui n'exportait pas ces colonnes ; ce ne sont pas des modifications.
+  - 16 titres corrigés, conformes au plan.
+- **Doublons.**
+  - Aucun nom en double créé.
+  - 3 doubles anciens, antérieurs au 19/11 : Cookies, Crème pâtissière au chocolat ×2, Thé glacé à la citronnelle.
+  - 5 doublons restants, tous justifiés : Pâte à choux, Crème pâtissière, Éclair au chocolat, Paris-Brest, et Crème Chantilly (2e fichier Drive portant le même titre).
+  - Une nouvelle relecture ne recrée rien : `relecturePossible` exclut les fiches a_valider déjà liées, et les doublons sont vérifiés par nom.
+- **Catalogue.** Aucune recette Massena n'est liée au catalogue.
+  - **Toujours public : 12 produits non conformes à la règle porc/alcool**, déjà signalés dans `docs/food/OFFRE_BROUILLON_APRES_0143.md`. Ce sont 6 crêpes jambon ou lardons, 3 liqueurs, Punch Coco, Chandon Brut et JP. Chenet.
+  - À vérifier : les 4 barquettes merguez/saucisse.
+  - Le masquage réversible demande un GO distinct.
+- **Plan de finalisation.**
+  - `src/modules/food/finalisationFiches.ts` (règles pures) et `tests/unit/t_finalisation_fiches.js` (46/46).
+  - Tableau généré : `docs/food/PILOTAGE_FINALISATION_FICHES.md` (19 rubriques, 3 univers, appartenances sans copie). Le script de génération est dans le scratchpad.
+  - Répartition : 0 prête, 8 en attente de validation sanitaire, 106 à tester, 36 à vérifier, 350 incomplètes, 42 en attente de validation alimentaire, 21 non éligibles.
+- **Tests.** Unitaires 109/109 fichiers ; TypeScript 0 erreur.
+- **Prochaine action.** GO de la fondatrice pour le masquage des 12 produits, puis traitement par vagues selon le tableau. Optionnel : écran Food › Pilotage des fiches (lot de code à déployer).
