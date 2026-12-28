@@ -260,3 +260,20 @@ Remarque : le premier lancement de la répétition (run 51799419276) a échoué 
   - Répartition : 0 prête, 8 en attente de validation sanitaire, 106 à tester, 36 à vérifier, 350 incomplètes, 42 en attente de validation alimentaire, 21 non éligibles.
 - **Tests.** Unitaires 109/109 fichiers ; TypeScript 0 erreur.
 - **Prochaine action.** GO de la fondatrice pour le masquage des 12 produits, puis traitement par vagues selon le tableau. Optionnel : écran Food › Pilotage des fiches (lot de code à déployer).
+
+## 28/12 (suite) — Finalisation commerciale (GO fondatrice du 28/12)
+- **P1 — catalogue (production).**
+  - 20 produits ont été masqués de façon réversible (`visible_client=false`, `metadata.masquage`, lot `M-2026-12-28`) et 4 variantes rendues indisponibles (`attributs.masquage`).
+  - Comptes publics : 116 → 96 produits, 21 → 17 variantes. Aucune suppression ; 2 commandes intactes.
+  - Sauvegarde et ordre SQL de retour arrière : dépôt privé, commit d53fead.
+  - Gélatine : 18 recettes, origine inconnue ; 5 alternatives proposées, sans aucun remplacement.
+- **P2 — écran.** `src/modules/food/PilotageFiches.tsx` (Food › Production › Pilotage des fiches) et ajouts de règles dans `finalisationFiches.ts`.
+  - Tests : `tests/unit/t_pilotage_fiches.js` 33/33 ; `tests/iphone/t_pilotage_fiches.js` 18/18 sur simulateur. Commit 806f233.
+- **P3 — assainissement.**
+  - Fiche Chantilly 9331b79e rattachée à 61647e11 (extraction identique ; recette inchangée ; trace dans `historique`).
+  - 7 anomalies proposées, non appliquées : libellés tronqués, coûts d'école fusionnés, étapes dans les ingrédients, allergènes du Fôh, rendement des crêpes, statuts contradictoires, remises des lots.
+- **P4 — fiches.** Les 8 produits vendus portent l'étiquette `pilotage:priorite`. Aucun prix d'achat en base (`stock_global`, `food_stocks` et `food_consommables` sont vides) : coûts « manquants ».
+- **P5 — propositions.** Brouillons sous réserve dans `docs/food/FINALISATION_COMMERCIALE_2026-12-28.md` ; rien n'est créé ni publié.
+- **Prochaine action.**
+  - Déployer 806f233 (code seul).
+  - La fondatrice fournit les prix d'achat et l'origine de la gélatine, puis arbitre les propositions P3.
