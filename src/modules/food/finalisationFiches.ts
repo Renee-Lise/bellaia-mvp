@@ -146,3 +146,89 @@ export function synthese(lignes: LignePilotage[]) {
   }
   return { total: lignes.length, parEtat, parRubrique, sansRubrique: lignes.filter(l => !l.rubriques.length).length };
 }
+
+// ── Écran « Pilotage des fiches » : conversion depuis la base, validations, potentiel, rentabilité ──
+
+/** Ligne brute de food_recettes (colonnes lues par l'écran). Les valeurs nulles restent nulles. */
+export type LigneRecetteDb = {
+  id: string; nom: string; statut?: string | null; categorie?: string | null; sous_cat?: string | null; tags?: string[] | null;
+  ingredients?: any[] | null; etapes?: string[] | null; rendement?: string | null; nb_parts?: number | null;
+  temps_prepa?: number | null; temps_cuisson?: number | null; temperature?: number | null; conservation?: string | null;
+  allergenes?: string[] | null; prix_revient?: number | null; cout_matiere?: number | null; prix_conseille?: number | null; validee_le?: string | null;
+};
+export type LigneCatalogueDb = { recette_id: string | null; visible_client?: boolean | null; prix?: number | null; metadata?: any };
+
+const nomIngredient = (i: any) => (i && typeof i === "object" ? `${i.nom || ""} ${i.notes || ""}` : String(i || ""));
+
+export function resumeDepuisDb(r: LigneRecetteDb, catalogue: LigneCatalogueDb[] = []): FicheResume {
+  const ings = Array.isArray(r.ingredients) ? r.ingredients : [];
+  const produits = catalogue.filter(c => c.recette_id === r.id);
+  return {
+    id: r.id, nom: r.nom, statut: r.statut ?? null, categorie: r.categorie ?? null, sousCategorie: r.sous_cat ?? null, tags: r.tags || [],
+    nbIngredients: ings.length,
+    nbQuantitesManquantes: ings.filter(i => i && typeof i === "object" && (i.quantite == null || i.quantite === "")).length,
+    nbEtapes: Array.isArray(r.etapes) ? r.etapes.filter(e => String(e || "").trim()).length : 0,
+    rendement: !!(r.rendement && String(r.rendement).trim()) || (typeof r.nb_parts === "number" && r.nb_parts > 0),
+    temps: r.temps_prepa != null || r.temps_cuisson != null,
+    temperature: r.temperature != null,
+    conservation: !!(r.conservation && String(r.conservation).trim()),
+    nbAllergenes: (r.allergenes || []).length,
+    cout: (typeof r.prix_revient === "number" && r.prix_revient > 0) || (typeof r.cout_matiere === "number" && r.cout_matiere > 0),
+    prix: (typeof r.prix_conseille === "number" && r.prix_conseille > 0) || produits.some(p => typeof p.prix === "number" && p.prix > 0),
+    validee: !!r.validee_le || r.statut === "validee",
+    enVente: produits.some(p => !!p.visible_client),
+    texte: ings.map(nomIngredient).join(" "),
+  };
+}
+
+/** Validations à obtenir, dans l'ordre, pour l'étape courante et les suivantes. */
+export function validationsNecessaires(d: Diagnostic): string[] {
+  const v: string[] = [];
+  if (d.etat === "archivee_non_eligible") return d.restrictions.filter(x => x.type === "interdit").length ? ["Décision fondatrice : retirer, adapter (version conforme) ou archiver"] : ["Aucune (archivée)"];
+  for (const r of d.restrictions) v.push(`Validation alimentaire : ${r.motif}`);
+  const i = ORDRE.indexOf(d.etat);
+  if (i <= ORDRE.indexOf("complete_a_verifier")) v.push("Relecture de la fiche par la fondatrice");
+  if (i <= ORDRE.indexOf("a_tester")) v.push("Test en cuisine (rendement et procédé)");
+  if (i <= ORDRE.indexOf("attente_validation_sanitaire")) v.push(`Validation sanitaire : allergènes confirmés${d.risque ? `, conservation et température (${d.risque})` : ", conservation"}`);
+  if (i <= ORDRE.indexOf("cout_a_calculer")) v.push("Coût de revient sur prix fournisseurs réels");
+  if (i <= ORDRE.indexOf("validation_finale")) v.push("Validation finale de la fondatrice");
+  if (i <= ORDRE.indexOf("validee")) v.push("Prix de vente validé");
+  return v;
+}
+
+export type Potentiel = "eleve" | "moyen" | "faible" | "nul";
+export const POTENTIELS: Record<Potentiel, string> = { eleve: "Élevé", moyen: "Moyen", faible: "Faible (base, non vendue seule)", nul: "Nul en l'état" };
+/** Potentiel commercial qualitatif (aucun chiffre de vente inventé). */
+export function potentielCommercial(r: FicheResume, d: Diagnostic, nbUnivers: number): { niveau: Potentiel; raison: string } {
+  if (d.etat === "archivee_non_eligible") return { niveau: "nul", raison: d.restrictions.length ? "non conforme aux exclusions (adaptation possible)" : "archivée" };
+  if (d.base) return { niveau: "faible", raison: "préparation de base utilisée dans d'autres recettes" };
+  if (r.enVente) return { niveau: "eleve", raison: "déjà proposée à la vente" };
+  if (r.prix || nbUnivers >= 2) return { niveau: "moyen", raison: r.prix ? "prix déjà renseigné" : `utilisable dans ${nbUnivers} univers` };
+  return { niveau: "moyen", raison: "à positionner dans une offre" };
+}
+
+export type Rentabilite = { coutPortion: number | null; prixVente: number | null; margePct: number | null; statut: "calculee" | "non_calculable"; raison: string };
+/** Coût par portion = prix de revient, sinon coût matière ÷ parts. Marge sur prix de vente. Jamais estimé sans donnée. */
+export function rentabilite(r: Pick<LigneRecetteDb, "prix_revient" | "cout_matiere" | "nb_parts" | "prix_conseille">, prixCatalogue: number | null = null): Rentabilite {
+  const cout = typeof r.prix_revient === "number" && r.prix_revient > 0 ? r.prix_revient
+    : typeof r.cout_matiere === "number" && r.cout_matiere > 0 && typeof r.nb_parts === "number" && r.nb_parts > 0 ? Math.round(r.cout_matiere / r.nb_parts * 100) / 100 : null;
+  const prix = typeof prixCatalogue === "number" && prixCatalogue > 0 ? prixCatalogue : typeof r.prix_conseille === "number" && r.prix_conseille > 0 ? r.prix_conseille : null;
+  if (cout == null || prix == null) return { coutPortion: cout, prixVente: prix, margePct: null, statut: "non_calculable", raison: cout == null && prix == null ? "coût et prix manquants" : cout == null ? "coût de revient manquant" : "prix de vente manquant" };
+  return { coutPortion: cout, prixVente: prix, margePct: Math.round((prix - cout) / prix * 1000) / 10, statut: "calculee", raison: "calculée sur les données saisies" };
+}
+
+/** Étiquettes de pilotage (ajout et retrait réversibles ; aucune autre donnée n'est modifiée). */
+export const ETIQUETTES_PILOTAGE = { "pilotage:priorite": "Priorité commerciale", "pilotage:a_tester": "À tester en cuisine", "pilotage:a_completer": "À compléter", "pilotage:validation_alimentaire": "Validation alimentaire demandée" } as const;
+export type EtiquettePilotage = keyof typeof ETIQUETTES_PILOTAGE;
+export function tagsApres(tags: string[] | null | undefined, e: EtiquettePilotage, ajouter: boolean): string[] | null {
+  const t = tags || [];
+  if (ajouter) return t.includes(e) ? null : [...t, e];
+  return t.includes(e) ? t.filter(x => x !== e) : null;
+}
+
+/** Export CSV (séparateur point-virgule, compatible tableur français). */
+export function csvPilotage(lignes: (LignePilotage & { potentiel?: string; marge?: string })[]): string {
+  const esc = (s: any) => `"${String(s ?? "").replace(/"/g, '""')}"`;
+  const tete = ["Recette", "Univers", "Rubriques", "État", "Priorité", "Potentiel", "Manques", "Validations", "Marge"];
+  return [tete.join(";"), ...lignes.map(l => [l.nom, l.univers.map(u => UNIVERS[u]).join(", "), l.rubriques.join(", "), ETATS[l.etat], l.priorite, l.potentiel || "", l.manques.join(", "), validationsNecessaires(l).join(" | "), l.marge || ""].map(esc).join(";"))].join("\n");
+}
