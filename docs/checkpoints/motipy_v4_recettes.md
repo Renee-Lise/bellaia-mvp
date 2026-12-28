@@ -275,5 +275,5 @@ Remarque : le premier lancement de la répétition (run 51799419276) a échoué 
 - **P4 — fiches.** Les 8 produits vendus portent l'étiquette `pilotage:priorite`. Aucun prix d'achat en base (`stock_global`, `food_stocks` et `food_consommables` sont vides) : coûts « manquants ».
 - **P5 — propositions.** Brouillons sous réserve dans `docs/food/FINALISATION_COMMERCIALE_2026-12-28.md` ; rien n'est créé ni publié.
 - **Prochaine action.**
-  - Déployer 806f233 (code seul).
+  - Fait : code en production (d6f8edb servie le 28/12 18:12 UTC ; retour arrière d05fa18). À faire : contrôle sur iPhone physique.
   - La fondatrice fournit les prix d'achat et l'origine de la gélatine, puis arbitre les propositions P3.
