@@ -23,7 +23,7 @@ const champ: React.CSSProperties = { minHeight: 40, padding: "6px 8px", borderRa
 const carte: React.CSSProperties = { background: C.card, border: `1px solid ${C.ligne}`, borderRadius: 14, padding: 12 };
 const ELIG: Record<string, [string, string]> = { a_etudier: ["à étudier", C.ok], a_verifier: ["à vérifier", C.orange], non_eligible: ["non éligible", C.rouge] };
 const UNITES: UniteMesure[] = ["g", "kg", "ml", "cl", "L", "piece"];
-const euros = (c: number | null) => c == null ? "—" : `${(c / 100).toFixed(2).replace(".", ",")} €`;
+const euros = (c: number | null) => c == null ? "À calculer" : `${(c / 100).toFixed(2).replace(".", ",")} €`;
 const nombre = (s: string) => { const n = Number(s.replace(",", ".")); return s.trim() && Number.isFinite(n) ? n : null; };
 
 
@@ -213,8 +213,8 @@ function FicheDepuisIdee({ idee, veille, retour, cree }: { idee: Idee; veille: V
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>{(Object.keys(POLES) as Pole[]).map(p => <label key={p} style={{ fontSize: 12, display: "flex", gap: 4, alignItems: "center" }}><input type="checkbox" data-testid={`fiche-pole-${p}`} checked={poles.includes(p)} onChange={e => setPoles(x => e.target.checked ? [...x, p] : x.filter(y => y !== p))} />{POLES[p]}</label>)}</div>
       <div data-testid="fiche-calcul" style={{ ...carte, fontSize: 13, lineHeight: 1.6 }}>
         Coût matière total : <b>{euros(ev.coutTotal)}</b> · par portion : matières {euros(ev.coutMatierePortion)}, emballage {euros(ev.coutEmballagePortion)}, production {euros(ev.coutProductionPortion)}<br />
-        Coût de revient par portion : <b>{euros(ev.coutPortion)}</b>{ev.partiel ? " (partiel)" : ""}<br />
-        Marge par portion : <b>{euros(ev.margeCentimes)}</b>{ev.tauxPct != null ? ` (${String(ev.tauxPct).replace(".", ",")} %)` : ""}{ev.coefficient != null ? ` · coefficient ${String(ev.coefficient).replace(".", ",")}` : ""}
+        Coût de revient par portion : <b>{ev.partiel || ev.coutPortion == null ? "À calculer" : euros(ev.coutPortion)}</b>{ev.partiel && ev.coutPortion != null ? ` (partiel : ${euros(ev.coutPortion)} connus)` : ""}<br />
+        Marge par portion : <b>{ev.margeCentimes == null ? "À calculer" : euros(ev.margeCentimes)}</b>{ev.tauxPct != null ? ` (${String(ev.tauxPct).replace(".", ",")} %)` : ""}{ev.coefficient != null ? ` · coefficient ${String(ev.coefficient).replace(".", ",")}` : ""}
       </div>
       {ev.avertissements.length > 0 && <div data-testid="fiche-avertissements" style={{ fontSize: 11, color: C.doux }}>{ev.avertissements.map(m => <div key={m}>ℹ {m}</div>)}</div>}
       {!ev.complete && <div data-testid="fiche-manques" style={{ fontSize: 11, color: C.orange }}>{ev.motifs.map(m => <div key={m}>• {m}</div>)}</div>}

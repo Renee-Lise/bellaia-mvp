@@ -82,7 +82,8 @@ export interface ConfigurationProduit {
   variante?: string;
   options: Record<string, string | string[] | number>;
   prixTotal: number;
-  coutEstime: number;
+  /** null = coût à calculer (jamais 0 supposé). */
+  coutEstime: number | null;
   tempsTotal: number;
   nbPersonnes?: number;
   commentaire?: string;

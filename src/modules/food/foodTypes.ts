@@ -307,6 +307,11 @@ export interface ResultatCalculateur {
   prixVenteConseille: number;
   margeBrute: number;
   tauxMarge: number;
+  /** Taux de majoration du coût (%) : (prix − coût) ÷ coût. Distinct du taux de marge sur prix. */
+  tauxMajoration: number;
+  coefficient: number;
+  /** false = coût matière inconnu : aucun résultat ne doit être affiché comme un chiffre. */
+  complet: boolean;
   beneficeEstime: number;
   acompte: number;
   solde: number;

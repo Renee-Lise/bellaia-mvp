@@ -6,6 +6,7 @@
 import React, { useState, useMemo, useEffect } from "react";
 import { FOOD_COLORS as FC } from "./foodConsts";
 import { calculerPrix, fmtPrix } from "./foodUtils";
+import { A_CALCULER, NON_RENSEIGNE, coutConnu } from "@/lib/couts";
 import { getRecettesFoodAvecDiagnostic, majRecette } from "./foodApi";
 import type { Recette } from "./foodTypes";
 
@@ -25,8 +26,9 @@ export default function FoodCalculateur() {
   useEffect(() => {
     getRecettesFoodAvecDiagnostic().then(({ recettes: r }) => setRecettes(r));
   }, []);
-  const [form, setForm] = useState({
-    coutMatiere:      0,
+  // Coût matière : null = non renseigné (jamais 0 € supposé). Les autres postes : vide = aucun.
+  const [form, setForm] = useState<{ [k: string]: number | null } & { coutMatiere: number | null }>({
+    coutMatiere:      null,
     coutConsommables: 0,
     coutEmballage:    0,
     coutDecoration:   0,
@@ -55,7 +57,7 @@ export default function FoodCalculateur() {
     if (!r) return;
     setForm(f => ({
       ...f,
-      coutMatiere:      r.coutMatiere      || 0,
+      coutMatiere:      coutConnu(r.coutMatiere),
       coutConsommables: r.coutConsommables || 0,
       nbPortions:       r.nbParts          || 1,
     }));
@@ -78,12 +80,14 @@ export default function FoodCalculateur() {
 
   const prixParPortion    = form.nbPortions > 1 ? Math.round(res.prixVenteConseille / form.nbPortions * 100)/100 : null;
   const prixPremium       = Math.round(res.prixVenteConseille * 1.3 * 100)/100;
-  const seuilRentabilite  = res.coutTotal > 0 ? Math.ceil(res.coutTotal / Math.max(res.prixVenteConseille, 0.01)) : null;
+  // Tant que le coût matière n'est pas renseigné, aucun résultat chiffré : « À calculer ».
+  const v = (n: number | null) => (res.complet && n != null ? fmtPrix(n) : A_CALCULER);
 
   // Vérification du prix réellement pratiqué (pas le prix conseillé) —
   // marge réelle et alerte si ce prix ne couvre pas les coûts saisis.
-  const margeReelle = prixVentePratique != null ? Math.round((prixVentePratique - res.coutTotal) * 100) / 100 : null;
-  const tauxMargeReel = prixVentePratique != null && prixVentePratique > 0 ? Math.round((margeReelle! / prixVentePratique) * 100) : null;
+  const margeReelle = prixVentePratique != null && res.complet ? Math.round((prixVentePratique - res.coutTotal) * 100) / 100 : null;
+  const tauxMargeReel = margeReelle != null && prixVentePratique! > 0 ? Math.round((margeReelle / prixVentePratique!) * 1000) / 10 : null;
+  const tauxMajorationReel = margeReelle != null && res.coutTotal > 0 ? Math.round((margeReelle / res.coutTotal) * 1000) / 10 : null;
   const prixInsuffisant = margeReelle != null && margeReelle < 0;
 
   // Jusqu'ici le calculateur ne faisait que pré-remplir depuis une
@@ -95,14 +99,15 @@ export default function FoodCalculateur() {
   // livraison + charges) — rien d'estimé ou d'inventé, uniquement ce
   // que la fondatrice a entré dans ce formulaire.
   const enregistrerDansRecette = async () => {
-    if (!recetteId) return;
+    if (!recetteId || !res.complet) return;
+    if (!window.confirm("Enregistrer ces COÛTS dans la recette ? Le prix de vente n'est pas modifié.")) return;
     setEnregistrement("en_cours");
+    // Seuls les coûts saisis sont enregistrés : le prix de vente (prix_conseille) et la marge
+    // ne sont jamais écrits depuis ce calculateur (aucun changement automatique de tarif).
     const res2 = await majRecette(recetteId, {
       coutMatiere:      form.coutMatiere,
-      coutConsommables: form.coutConsommables,
+      coutConsommables: form.coutConsommables || undefined,
       prixRevient:      res.coutTotal,
-      prixConseille:    res.prixVenteConseille,
-      margeEstimee:     res.margeBrute,
     });
     setEnregistrement(res2.ok ? "ok" : "erreur");
     if (res2.ok) setTimeout(() => setEnregistrement("idle"), 2500);
@@ -113,8 +118,9 @@ export default function FoodCalculateur() {
       <label style={{ fontSize:10, color:"rgba(255,255,255,0.5)", fontFamily:SA }}>
         {label} ({suffix})
       </label>
-      <input type="number" min={0} step={0.01} value={form[k] as number}
-        onChange={e => setForm(f => ({...f,[k]:parseFloat(e.target.value)||0}))}
+      <input type="number" min={0} step={0.01} value={form[k] ?? ""} placeholder={k === "coutMatiere" ? NON_RENSEIGNE : "0"}
+        data-testid={`calc-${String(k)}`}
+        onChange={e => setForm(f => ({...f,[k]: k === "coutMatiere" ? coutConnu(e.target.value) : (parseFloat(e.target.value)||0)}))}
         style={inpBase}/>
     </div>
   );
@@ -166,7 +172,7 @@ export default function FoodCalculateur() {
         <div style={{ display:"flex", justifyContent:"space-between", marginTop:10,
           paddingTop:8, borderTop:`1px solid ${FC.line}` }}>
           <span style={{ fontSize:12, color:"rgba(255,255,255,0.5)" }}>Coût total</span>
-          <span style={{ fontSize:16, fontWeight:700, color:"#f87171" }}>{fmtPrix(res.coutTotal)}</span>
+          <span data-testid="calc-cout-total" style={{ fontSize:16, fontWeight:700, color: res.complet ? "#f87171" : "#fb923c" }}>{v(res.coutTotal)}</span>
         </div>
       </div>
 
@@ -182,7 +188,10 @@ export default function FoodCalculateur() {
             onChange={e => setPrixVentePratique(e.target.value === "" ? null : parseFloat(e.target.value) || 0)}
             style={inpBase}/>
         </div>
-        {prixVentePratique != null && (
+        {prixVentePratique != null && !res.complet && (
+          <div style={{ fontSize:11, color:"#fb923c" }}>Marge réelle : {A_CALCULER} (coût matière non renseigné).</div>
+        )}
+        {prixVentePratique != null && res.complet && (
           <>
             <div style={{ display:"flex", justifyContent:"space-between", padding:"4px 0" }}>
               <span style={{ fontSize:11, color:"rgba(255,255,255,0.5)" }}>Marge brute réelle</span>
@@ -190,7 +199,11 @@ export default function FoodCalculateur() {
             </div>
             <div style={{ display:"flex", justifyContent:"space-between", padding:"4px 0" }}>
               <span style={{ fontSize:11, color:"rgba(255,255,255,0.5)" }}>Taux de marge réel</span>
-              <span style={{ fontSize:13, fontWeight:700, color: prixInsuffisant ? "#f87171" : FC.vertL }}>{tauxMargeReel}%</span>
+              <span style={{ fontSize:13, fontWeight:700, color: prixInsuffisant ? "#f87171" : FC.vertL }}>{tauxMargeReel}% du prix</span>
+            </div>
+            <div style={{ display:"flex", justifyContent:"space-between", padding:"4px 0" }}>
+              <span style={{ fontSize:11, color:"rgba(255,255,255,0.5)" }}>Taux de majoration du coût</span>
+              <span style={{ fontSize:13, fontWeight:700, color: prixInsuffisant ? "#f87171" : FC.vertL }}>{tauxMajorationReel}%</span>
             </div>
             {prixInsuffisant && (
               <div style={{ marginTop:8, padding:"8px 10px", borderRadius:8, background:"rgba(239,68,68,0.15)", color:"#f87171", fontSize:11, fontWeight:700 }}>
@@ -206,7 +219,7 @@ export default function FoodCalculateur() {
         borderRadius:12, padding:"14px" }}>
         <div style={{ fontSize:11, fontWeight:700, color:FC.or, marginBottom:10, letterSpacing:1 }}>PARAMÈTRES</div>
         <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:8 }}>
-          <Inp label="Marge souhaitée"  k="margeSouhaitee" suffix="%"/>
+          <Inp label="Marge souhaitée sur prix de vente" k="margeSouhaitee" suffix="%"/>
           <Inp label="Supplément"       k="supplement"/>
           <Inp label="Remise"           k="remise"/>
           <Inp label="Acompte"          k="acomptePct" suffix="%"/>
@@ -219,16 +232,17 @@ export default function FoodCalculateur() {
         borderRadius:14, padding:"16px" }}>
         <div style={{ fontSize:11, fontWeight:700, color:FC.or, letterSpacing:1, marginBottom:10 }}>RÉSULTATS</div>
         {[
-          {label:"Coût total",             val:fmtPrix(res.coutTotal),              col:"#f87171"},
-          {label:"Prix minimum",           val:fmtPrix(res.prixMinConseille),        col:"rgba(255,255,255,0.6)"},
-          {label:"Prix conseillé",         val:fmtPrix(res.prixVenteConseille),      col:FC.or,    big:true},
-          {label:"Prix premium (+30%)",    val:fmtPrix(prixPremium),                 col:FC.vertL},
-          prixParPortion ? {label:"Prix par portion",       val:fmtPrix(prixParPortion),            col:FC.creamD} : null,
-          {label:"Marge brute",            val:fmtPrix(res.margeBrute),              col:FC.vertL},
-          {label:"Taux de marge",          val:res.tauxMarge+"%",                    col:FC.vertL},
-          seuilRentabilite ? {label:"Seuil rentabilité",    val:seuilRentabilite+" vente(s)",       col:"rgba(255,200,100,0.8)"} : null,
-          {label:"Acompte ("+form.acomptePct+"%)", val:fmtPrix(res.acompte),         col:"rgba(255,200,100,0.8)"},
-          {label:"Solde",                  val:fmtPrix(res.solde),                   col:"rgba(255,255,255,0.5)"},
+          {label:"Coût total",             val:v(res.coutTotal),                     col:"#f87171"},
+          {label:"Prix minimum (marge cible)", val:v(res.prixMinConseille),          col:"rgba(255,255,255,0.6)"},
+          {label:"Prix conseillé (proposition)", val:v(res.prixVenteConseille),      col:FC.or,    big:true},
+          {label:"Prix premium (+30%)",    val:v(prixPremium),                       col:FC.vertL},
+          prixParPortion ? {label:"Prix par portion",       val:v(prixParPortion),                  col:FC.creamD} : null,
+          {label:"Marge brute",            val:v(res.margeBrute),                    col:FC.vertL},
+          {label:"Taux de marge (sur prix de vente)", val:res.complet ? res.tauxMarge+" %" : A_CALCULER, col:FC.vertL},
+          {label:"Taux de majoration (sur coût)", val:res.complet ? res.tauxMajoration+" %" : A_CALCULER, col:FC.vertL},
+          {label:"Coefficient (prix ÷ coût)", val:res.complet ? "× "+String(res.coefficient).replace(".", ",") : A_CALCULER, col:FC.vertL},
+          {label:"Acompte ("+form.acomptePct+"%)", val:v(res.acompte),               col:"rgba(255,200,100,0.8)"},
+          {label:"Solde",                  val:v(res.solde),                         col:"rgba(255,255,255,0.5)"},
         ].filter(Boolean).map((r:any) => (
           <div key={r.label} style={{ display:"flex", justifyContent:"space-between",
             alignItems:"center", padding:"5px 0", borderBottom:"1px solid rgba(255,255,255,0.05)" }}>
@@ -239,12 +253,12 @@ export default function FoodCalculateur() {
       </div>
 
       {source==="recette" && recetteId && (
-        <button onClick={enregistrerDansRecette} disabled={enregistrement==="en_cours"}
+        <button data-testid="calc-enregistrer" onClick={enregistrerDansRecette} disabled={enregistrement==="en_cours" || !res.complet}
           style={{ padding:"11px", borderRadius:10, border:"none", cursor:enregistrement==="en_cours"?"wait":"pointer",
             fontSize:12, fontWeight:700, fontFamily:SA,
             background: enregistrement==="ok" ? "rgba(21,128,61,0.3)" : `linear-gradient(135deg,${FC.vert},${FC.vertL})`,
             color:"#fff" }}>
-          {enregistrement==="en_cours" ? "Enregistrement…" : enregistrement==="ok" ? "✓ Enregistré dans la recette" : enregistrement==="erreur" ? "Échec — réessayer" : "💾 Enregistrer dans la recette"}
+          {enregistrement==="en_cours" ? "Enregistrement…" : enregistrement==="ok" ? "✓ Enregistré dans la recette" : enregistrement==="erreur" ? "Échec — réessayer" : (res.complet ? "💾 Enregistrer les coûts dans la recette" : "Coût matière à renseigner avant enregistrement")}
         </button>
       )}
     </div>

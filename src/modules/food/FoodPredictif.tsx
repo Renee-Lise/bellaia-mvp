@@ -7,6 +7,7 @@
 import React, { useState, useMemo, useEffect } from "react";
 import { FOOD_COLORS as FC } from "./foodConsts";
 import { genererAlertesStock, fmtPrix, fmtDuree } from "./foodUtils";
+import { sommeCouts, fmtCout, A_CALCULER } from "@/lib/couts";
 import { getRecettesFoodAvecDiagnostic, getStockGlobalFood } from "./foodApi";
 import { getCatalogueFoodAvecDiagnostic } from "./catalogueApi";
 import type { Recette, StockItem, Produit } from "./foodTypes";
@@ -44,18 +45,19 @@ function analyserLocal(
       const valides = recettes.filter(r => r.statut === "validee" && r.prixConseille);
       if (!valides.length) return <p style={{ color:FC.creamD }}>Aucune recette validée avec prix dans la base.</p>;
       const r = valides[Math.floor(Math.random() * valides.length)];
-      const cout = (r.coutMatiere || 0) + (r.coutConsommables || 0);
+      // Coût inconnu (absent ou 0) : « À calculer », et aucun seuil n'est déduit d'un coût nul.
+      const cout = sommeCouts([r.coutMatiere], [r.coutConsommables]);
       return (
         <div>
           <p style={{ color:"#fff", fontWeight:700 }}>{r.nom}</p>
           <p style={{ color:FC.creamD, fontSize:12 }}>
-            Coût total estimé : <strong style={{ color:"#f87171" }}>{fmtPrix(cout)}</strong><br/>
+            Coût total estimé : <strong style={{ color:"#f87171" }}>{fmtCout(cout, A_CALCULER, x => fmtPrix(x))}</strong><br/>
             Prix conseillé : <strong style={{ color:FC.or }}>{fmtPrix(r.prixConseille)}</strong><br/>
-            Marge : <strong style={{ color:"#22c55e" }}>{r.margeEstimee ? fmtPrix(r.margeEstimee) : "—"}</strong><br/>
+            Marge : <strong style={{ color:"#22c55e" }}>{cout != null && r.prixConseille ? fmtPrix(Math.round((r.prixConseille - cout) * 100) / 100) : A_CALCULER}</strong><br/>
             Prix premium (+30%) : <strong style={{ color:"#a78bfa" }}>{fmtPrix(r.prixConseille ? Math.round(r.prixConseille * 1.3 * 100)/100 : null)}</strong>
           </p>
           <p style={{ color:"rgba(255,255,255,0.4)", fontSize:10 }}>
-            Seuil à ne pas descendre : <strong>{fmtPrix(Math.ceil(cout * 1.1))}</strong> (marge min. 10%)
+            Seuil à ne pas descendre : <strong>{cout != null ? fmtPrix(Math.round(cout / 0.9 * 100) / 100) : A_CALCULER}</strong> (marge min. 10 % du prix)
           </p>
         </div>
       );

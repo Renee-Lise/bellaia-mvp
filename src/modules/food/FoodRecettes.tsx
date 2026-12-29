@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { FOOD_CATEGORIES, FOOD_COLORS as FC, SERVICES_EVENEMENT } from "./foodConsts";
-import { fmtDuree, fmtPrix, calculerCoutRecette } from "./foodUtils";
+import { fmtDuree, fmtPrix, calculerCoutRecetteConnu } from "./foodUtils";
+import { fmtCout, A_CALCULER } from "@/lib/couts";
 import { getRecettesFoodAvecDiagnostic, creerRecette, majRecette, uploadMediaRecette, getStockGlobalFood } from "./foodApi";
 import { creerProduitCatalogue, getProduitCatalogueParRecette } from "./catalogueApi";
 import type { Recette, Ingredient, StatutRecette, UniteMesure, StockItem, Produit } from "./foodTypes";
@@ -203,9 +204,11 @@ export default function FoodRecettes() {
   // son choix (bascule "↻" pour revenir au calcul auto).
   useEffect(() => {
     if (!form || coutMatiereTouche) return;
-    const estime = calculerCoutRecette(form.ingredients);
-    if (estime !== (form.coutMatiere ?? 0)) {
-      setForm(f => f ? { ...f, coutMatiere: estime } : f);
+    // Calcul seulement si chaque ingrédient a un coût réel : sinon le coût reste non renseigné
+    // (jamais 0 € enregistré par défaut, jamais un total partiel présenté comme complet).
+    const estime = calculerCoutRecetteConnu(form.ingredients);
+    if (estime !== (form.coutMatiere ?? null)) {
+      setForm(f => f ? { ...f, coutMatiere: estime ?? undefined } : f);
     }
   }, [form?.ingredients, coutMatiereTouche]);
 
@@ -293,7 +296,7 @@ export default function FoodRecettes() {
 
   // ── Formulaire création / édition / duplication ────────────
   if (form) {
-    const coutEstime = calculerCoutRecette(form.ingredients);
+    const coutEstime = calculerCoutRecetteConnu(form.ingredients) ?? 0;
     return (
       <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
@@ -496,7 +499,7 @@ export default function FoodRecettes() {
                 Coût matière (€) {!coutMatiereTouche && <span style={{ color: FC.vertL }}>· auto</span>}
               </label>
               <div style={{ display: "flex", gap: 6 }}>
-                <input type="number" value={form.coutMatiere ?? ""}
+                <input type="number" value={form.coutMatiere ?? ""} placeholder="Non renseigné"
                   onChange={e => { setCoutMatiereTouche(true); majForm("coutMatiere", e.target.value === "" ? undefined : parseFloat(e.target.value)); }}
                   style={inp} />
                 {coutMatiereTouche && (
@@ -679,9 +682,7 @@ export default function FoodRecettes() {
           </div>
           );
         })}
-        {detail.coutMatiere != null && (
-          <div style={{ marginTop: 8, fontSize: 11, color: "rgba(255,255,255,0.4)" }}>Coût matière estimé : {fmtPrix(detail.coutMatiere)}</div>
-        )}
+        <div data-testid="recette-cout-matiere" style={{ marginTop: 8, fontSize: 11, color: "rgba(255,255,255,0.4)" }}>Coût matière : {fmtCout(detail.coutMatiere, A_CALCULER, n => fmtPrix(n))}{detail.coutMatiere ? " (saisi, à confirmer par vos tickets)" : ""}</div>
       </div>
 
       {detail.allergenes && detail.allergenes.length > 0 && (

@@ -48,7 +48,10 @@ export default function ProductConfigurator({ produit, onValider, onAnnuler }: P
   // Calcul en temps réel
   const calcul = useMemo(() => {
     let prixTotal    = produit.prix || 0;
-    let coutEstime   = produit.coutRevient || 0;
+    // Coût : seulement le coût de revient réellement renseigné du produit. Plus de ratio supposé
+    // sur les suppléments (ancien « 40 % du supplément ») : un coût inconnu reste « À calculer ».
+    const coutBase   = produit.coutRevient != null && produit.coutRevient > 0 ? produit.coutRevient : null;
+    let supplementsAvecCout = false;
     let tempsTotal   = (produit.tempsPreparation || 0) + (produit.tempsProduction || 0);
     let supplements  = 0;
 
@@ -61,7 +64,7 @@ export default function ProductConfigurator({ produit, onValider, onAnnuler }: P
         if (opt) {
           supplements += opt.supplement;
           tempsTotal  += opt.deltaTempMin;
-          coutEstime  += opt.supplement * 0.4; // ratio coût estimé
+          if (opt.supplement > 0) supplementsAvecCout = true;
         }
       }
     }
@@ -69,7 +72,8 @@ export default function ProductConfigurator({ produit, onValider, onAnnuler }: P
     prixTotal += supplements;
     return {
       prixTotal:  Math.round(prixTotal * 100) / 100,
-      coutEstime: Math.round(coutEstime * 100) / 100,
+      // null = à calculer (coût de base inconnu, ou suppléments dont le coût n'est pas renseigné).
+      coutEstime: coutBase != null && !supplementsAvecCout ? Math.round(coutBase * 100) / 100 : null,
       tempsTotal,
       supplements: Math.round(supplements * 100) / 100,
     };
@@ -118,7 +122,7 @@ export default function ProductConfigurator({ produit, onValider, onAnnuler }: P
         <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr", gap:8 }}>
           {[
             {l:"Prix estimé",   v:calcul.prixTotal.toFixed(2)+"€",   col:FC.or},
-            {l:"Coût matière",  v:calcul.coutEstime.toFixed(2)+"€",  col:"#f87171"},
+            {l:"Coût de revient", v:calcul.coutEstime != null ? calcul.coutEstime.toFixed(2).replace(".", ",")+" €" : "À calculer",  col: calcul.coutEstime != null ? "#f87171" : "#fb923c"},
             {l:"Temps estimé",  v:fmtDuree(calcul.tempsTotal),        col:FC.creamD},
           ].map(s => (
             <div key={s.l} style={{ background:"rgba(0,0,0,0.2)", borderRadius:9, padding:"8px 10px",
