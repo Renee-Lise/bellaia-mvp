@@ -83,12 +83,25 @@ export function analyserTicket(texte: string): { lignes: LigneTicket[]; totalLu:
 export type Matiere = { id: string; nom: string; categorie: string; unite: string; prixRef: number | null; fournisseur?: string | null };
 /** Lien d'un ingrédient de recette vers une matière (ou une sous-recette), réutilisable dans toutes les recettes. */
 export type Lien = { stockItemId?: string; recetteId?: string; conversions?: Record<string, number>; pertePct?: number };
+/** Répartition des charges fixes : par portion (défaut), ou selon le temps de production de chaque produit ;
+ *  une part peut être réservée aux prestations (traiteur, buffets, coffrets), répartie par prestation. */
+export type Repartition = { cle: "portions" | "temps"; partPrestationsPct: number | null; prestationsMensuelles: number | null; heuresProductionMensuelles: number | null };
+/** Marges cibles personnalisées (% du prix de vente). Priorité : produit > catégorie > univers > marge générale. */
+export type MargesCibles = { univers: Record<string, number>; categorie: Record<string, number>; produit: Record<string, number> };
 export type Parametres = {
   coutHoraire: number | null; chargesFixesMensuelles: number | null; volumeMensuelPortions: number | null;
+  /** Marge cible générale, en % DU PRIX DE VENTE (60 % = prix = coût × 2,5 = majoration de 150 %). */
   margeCiblePct: number | null; tvaVentePct: number | null; prixAchat: "TTC" | "HT" | null;
   alias: Record<string, Lien>;
+  /** « previsionnel » tant que les paramètres ne reposent pas sur des données réelles validées. */
+  statut?: "previsionnel" | "valide"; misAJourLe?: string | null;
+  repartition?: Repartition; margesCibles?: MargesCibles;
 };
-export const PARAMETRES_VIDES: Parametres = { coutHoraire: null, chargesFixesMensuelles: null, volumeMensuelPortions: null, margeCiblePct: null, tvaVentePct: null, prixAchat: null, alias: {} };
+export const REPARTITION_DEFAUT: Repartition = { cle: "portions", partPrestationsPct: null, prestationsMensuelles: null, heuresProductionMensuelles: null };
+export const MARGES_VIDES: MargesCibles = { univers: {}, categorie: {}, produit: {} };
+export const PARAMETRES_VIDES: Parametres = { coutHoraire: null, chargesFixesMensuelles: null, volumeMensuelPortions: null, margeCiblePct: null, tvaVentePct: null, prixAchat: null, alias: {}, statut: "previsionnel", repartition: REPARTITION_DEFAUT, margesCibles: MARGES_VIDES };
+/** Volumes mensuels comparés par défaut (portions). */
+export const VOLUMES_SIMULATION = [100, 250, 500, 1000];
 export type FicheCout = {
   portions: number | null; poidsFourneeG: number | null; tempsActifMin: number | null; perteInvendusPct: number | null;
   emballages: { stockItemId: string; qte: number }[]; sansEmballage?: boolean; liens: Record<string, Lien>;
@@ -103,7 +116,58 @@ export type ResultatCout = {
   lignes: LigneCout[]; portions: number | null; coutMatiereFournee: number | null;
   coutMatiere: number | null; coutEmballage: number | null; coutMainOeuvre: number | null; quotePart: number | null; coutRevient: number | null;
   coutParKg: number | null; manques: string[]; complet: boolean;
+  /** Matière + emballage + main-d'œuvre par portion (sans charges), null si l'un manque. */
+  coutVariable: number | null; pertePct: number; tempsParPortionMin: number | null;
 };
+
+// ── Répartition des charges fixes ──
+/** Charges mensuelles affectées aux ventes à la portion et aux prestations. null = inconnu. */
+export function chargesReparties(p: Parametres): { produits: number | null; prestations: number | null } {
+  const ch = p.chargesFixesMensuelles; if (ch == null) return { produits: null, prestations: null };
+  const part = p.repartition?.partPrestationsPct;
+  if (part == null || !(part > 0)) return { produits: ch, prestations: null };
+  const pp = Math.min(part, 100);
+  return { produits: arrondi(ch * (1 - pp / 100), 4), prestations: arrondi(ch * pp / 100, 4) };
+}
+/** Quote-part de charges fixes d'UNE portion. Clé « portions » : charges ÷ volume mensuel ;
+ *  clé « temps » : charges ÷ heures de production mensuelles × temps de la portion (un produit long absorbe plus). */
+export function quotePartCharges(p: Parametres, tempsParPortionMin: number | null, volume: number | null = p.volumeMensuelPortions): { valeur: number | null; manques: string[] } {
+  const manques: string[] = [];
+  const ch = chargesReparties(p).produits;
+  if (p.chargesFixesMensuelles == null) manques.push("charges fixes mensuelles");
+  const r = p.repartition || REPARTITION_DEFAUT;
+  if (r.cle === "temps") {
+    if (!(r.heuresProductionMensuelles && r.heuresProductionMensuelles > 0)) manques.push("heures de production mensuelles (répartition au temps)");
+    if (tempsParPortionMin == null) manques.push("temps de travail par portion (répartition au temps)");
+    if (ch == null || !(r.heuresProductionMensuelles! > 0) || tempsParPortionMin == null) return { valeur: null, manques };
+    return { valeur: arrondi(ch / r.heuresProductionMensuelles! * (tempsParPortionMin / 60), 4), manques };
+  }
+  if (!(volume && volume > 0)) manques.push("volume mensuel estimé (portions)");
+  if (ch == null || !(volume && volume > 0)) return { valeur: null, manques };
+  return { valeur: arrondi(ch / volume, 4), manques };
+}
+/** Quote-part de charges fixes d'UNE prestation (part réservée aux prestations ÷ nombre de prestations par mois). */
+export function quotePartPrestation(p: Parametres): number | null {
+  const ch = chargesReparties(p).prestations; const n = p.repartition?.prestationsMensuelles;
+  return ch != null && n && n > 0 ? arrondi(ch / n, 2) : null;
+}
+
+// ── Marge cible personnalisée ──
+export type CibleMarge = { pct: number | null; source: "produit" | "categorie" | "univers" | "generale" | "aucune" };
+export function margeCibleEffective(p: Parametres, o: { produitId?: string | null; categorie?: string | null; univers?: (string | null)[] | null }): CibleMarge {
+  const m = p.margesCibles || MARGES_VIDES; const ok = (x: unknown): x is number => typeof x === "number" && x >= 0 && x < 100;
+  if (o.produitId && ok(m.produit[o.produitId])) return { pct: m.produit[o.produitId], source: "produit" };
+  if (o.categorie && ok(m.categorie[o.categorie])) return { pct: m.categorie[o.categorie], source: "categorie" };
+  const us = (o.univers || []).filter(Boolean).map(u => m.univers[u as string]).filter(ok);
+  if (us.length) return { pct: Math.max(...us), source: "univers" }; // plusieurs univers : la cible la plus exigeante
+  if (ok(p.margeCiblePct)) return { pct: p.margeCiblePct, source: "generale" };
+  return { pct: null, source: "aucune" };
+}
+/** Équivalences : marge sur prix de vente ↔ taux de majoration du coût ↔ coefficient. */
+export function equivalencesMarge(margePct: number | null): { margePct: number; majorationPct: number; coefficient: number } | null {
+  if (margePct == null || !(margePct >= 0) || margePct >= 100) return null;
+  return { margePct, majorationPct: arrondi(margePct / (100 - margePct) * 100, 1), coefficient: arrondi(100 / (100 - margePct), 2) };
+}
 
 function quantiteRef(q: number, unite: string, lien: Lien | undefined, refCible: UniteRef): number | null {
   const c = versUniteRef(unite);
@@ -166,26 +230,30 @@ export function coutRecette(r: RecetteCout, fiche: FicheCout | null, matieres: M
   if (f.tempsActifMin == null) manques.push("temps de travail actif par fournée");
   if (params.coutHoraire == null) manques.push("coût horaire de production");
   if (f.tempsActifMin != null && params.coutHoraire != null && portions) coutMainOeuvre = arrondi(f.tempsActifMin / 60 * params.coutHoraire / portions, 4);
-  // Quote-part des charges
-  let quotePart: number | null = null;
-  if (params.chargesFixesMensuelles == null) manques.push("charges fixes mensuelles");
-  if (params.volumeMensuelPortions == null || !(params.volumeMensuelPortions > 0)) manques.push("volume mensuel estimé (portions)");
-  if (params.chargesFixesMensuelles != null && params.volumeMensuelPortions && params.volumeMensuelPortions > 0) quotePart = arrondi(params.chargesFixesMensuelles / params.volumeMensuelPortions, 4);
+  // Quote-part des charges (répartition choisie dans les paramètres)
+  const tempsParPortionMin = f.tempsActifMin != null && portions ? arrondi(f.tempsActifMin / portions, 4) : null;
+  const qp = quotePartCharges(params, tempsParPortionMin);
+  for (const m of qp.manques) if (!manques.includes(m)) manques.push(m);
+  const quotePart = qp.valeur;
   const perteV = f.perteInvendusPct && f.perteInvendusPct > 0 && f.perteInvendusPct < 100 ? f.perteInvendusPct : 0;
-  const coutRevient = [coutMatiere, coutEmballage, coutMainOeuvre, quotePart].every(x => x != null) ? arrondi((coutMatiere! + coutEmballage! + coutMainOeuvre! + quotePart!) / (1 - perteV / 100), 4) : null;
+  const coutVariable = [coutMatiere, coutEmballage, coutMainOeuvre].every(x => x != null) ? arrondi(coutMatiere! + coutEmballage! + coutMainOeuvre!, 4) : null;
+  const coutRevient = coutVariable != null && quotePart != null ? arrondi((coutVariable + quotePart) / (1 - perteV / 100), 4) : null;
   const coutParKg = coutMatiereFournee != null && f.poidsFourneeG && f.poidsFourneeG > 0 ? arrondi(coutMatiereFournee / (f.poidsFourneeG / 1000), 4) : null;
-  return { lignes, portions, coutMatiereFournee, coutMatiere, coutEmballage, coutMainOeuvre, quotePart, coutRevient, coutParKg, manques, complet: coutRevient != null };
+  return { lignes, portions, coutMatiereFournee, coutMatiere, coutEmballage, coutMainOeuvre, quotePart, coutRevient, coutParKg, manques, complet: coutRevient != null, coutVariable, pertePct: perteV, tempsParPortionMin };
 }
 
 export type AnalyseVente = {
   prixAffiche: number | null; prixHT: number | null; tvaConfirmee: boolean;
   margeBrute: number | null; tauxMargeBrute: number | null; margeNette: number | null; tauxMargeNette: number | null;
+  /** Taux de majoration du coût de revient (%) = marge nette ÷ coût de revient ; coefficient = prix HT ÷ coût de revient. */
+  tauxMajoration: number | null; coefficient: number | null;
   prixConseille: number | null; prixConseilleTTC: number | null; seuilRentabilite: number | null; manques: string[];
+  margeCiblePct: number | null; sourceMargeCible: CibleMarge["source"];
 };
 /** Marge brute = prix HT − (matière + emballage) ; marge nette = prix HT − coût de revient ;
  *  seuil de rentabilité (portions / mois) = charges fixes ÷ (prix HT − coûts variables par portion) ;
  *  prix conseillé HT = coût de revient ÷ (1 − marge cible). */
-export function analyseVente(c: ResultatCout, prixAffiche: number | null, p: Parametres): AnalyseVente {
+export function analyseVente(c: ResultatCout, prixAffiche: number | null, p: Parametres, cible: CibleMarge = margeCibleEffective(p, {})): AnalyseVente {
   const manques: string[] = [];
   const tvaConfirmee = p.tvaVentePct != null;
   const prixHT = prixAffiche != null && prixAffiche > 0 ? arrondi(tvaConfirmee ? prixAffiche / (1 + p.tvaVentePct! / 100) : prixAffiche, 4) : null;
@@ -197,11 +265,14 @@ export function analyseVente(c: ResultatCout, prixAffiche: number | null, p: Par
   const variableComplet = variable != null && c.coutMainOeuvre != null ? variable + c.coutMainOeuvre : null;
   const contribution = prixHT != null && variableComplet != null ? prixHT - variableComplet : null;
   const seuilRentabilite = contribution != null && contribution > 0 && p.chargesFixesMensuelles != null ? Math.ceil(p.chargesFixesMensuelles / contribution) : null;
-  if (p.margeCiblePct == null) manques.push("marge cible souhaitée (%)");
-  const prixConseille = c.coutRevient != null && p.margeCiblePct != null && p.margeCiblePct < 100 ? arrondi(c.coutRevient / (1 - p.margeCiblePct / 100), 2) : null;
+  if (cible.pct == null) manques.push("marge cible souhaitée (%)");
+  const prixConseille = c.coutRevient != null && cible.pct != null && cible.pct < 100 ? arrondi(c.coutRevient / (1 - cible.pct / 100), 2) : null;
   return {
     prixAffiche, prixHT, tvaConfirmee, margeBrute, tauxMargeBrute: margeBrute != null && prixHT ? arrondi(margeBrute / prixHT * 100, 1) : null,
     margeNette, tauxMargeNette: margeNette != null && prixHT ? arrondi(margeNette / prixHT * 100, 1) : null,
+    tauxMajoration: margeNette != null && c.coutRevient ? arrondi(margeNette / c.coutRevient * 100, 1) : null,
+    coefficient: prixHT != null && c.coutRevient ? arrondi(prixHT / c.coutRevient, 2) : null,
+    margeCiblePct: cible.pct, sourceMargeCible: cible.source,
     prixConseille, prixConseilleTTC: prixConseille != null && tvaConfirmee ? arrondi(prixConseille * (1 + p.tvaVentePct! / 100), 2) : null,
     seuilRentabilite, manques,
   };
@@ -291,3 +362,38 @@ export function historiquePrix(achats: { date: string; fournisseur_nom?: string;
   for (const a of achats || []) for (const l of Array.isArray(a.lignes) ? a.lignes : []) if (l?.stockItemId === stockItemId) out.push({ date: a.date, fournisseur: a.fournisseur_nom || "", prixUnitaire: Number(l.prixUnitaire), quantite: Number(l.quantite), produit: String(l.produit || "") });
   return out.sort((x, y) => (x.date < y.date ? 1 : -1));
 }
+
+// ── Simulations comparatives de volume ──
+export type LigneSimulation = { volume: number; quotePart: number | null; coutRevient: number | null; prixConseille: number | null; margeNette: number | null; tauxMargeNette: number | null; resultatMensuel: number | null };
+/** Coût, prix conseillé et résultat pour plusieurs volumes mensuels (portions). Seule la quote-part de charges
+ *  varie avec le volume ; tout coût inconnu laisse la ligne « à calculer ». Clé « temps » : la quote-part ne dépend
+ *  pas du volume vendu, elle est reprise telle quelle. */
+export function simulerVolumes(c: ResultatCout, prixHT: number | null, p: Parametres, cible: number | null = p.margeCiblePct, volumes: number[] = VOLUMES_SIMULATION): LigneSimulation[] {
+  return volumes.map(volume => {
+    const qp = (p.repartition?.cle === "temps") ? c.quotePart : quotePartCharges({ ...p, repartition: { ...(p.repartition || REPARTITION_DEFAUT), cle: "portions" } }, null, volume).valeur;
+    const coutRevient = c.coutVariable != null && qp != null ? arrondi((c.coutVariable + qp) / (1 - c.pertePct / 100), 4) : null;
+    const prixConseille = coutRevient != null && cible != null && cible < 100 ? arrondi(coutRevient / (1 - cible / 100), 2) : null;
+    const margeNette = coutRevient != null && prixHT != null ? arrondi(prixHT - coutRevient, 4) : null;
+    return { volume, quotePart: qp, coutRevient, prixConseille, margeNette, tauxMargeNette: margeNette != null && prixHT ? arrondi(margeNette / prixHT * 100, 1) : null, resultatMensuel: margeNette != null ? arrondi(margeNette * volume, 2) : null };
+  });
+}
+/** Charges fixes par portion selon le volume (calculable dès que les charges sont connues). */
+export const chargesParPortion = (p: Parametres, volumes: number[] = VOLUMES_SIMULATION) => volumes.map(v => ({ volume: v, valeur: quotePartCharges({ ...p, repartition: { ...(p.repartition || REPARTITION_DEFAUT), cle: "portions" } }, null, v).valeur }));
+
+// ── Alerte sur un tarif existant (le tarif n'est jamais modifié) ──
+export type AlerteTarif = { statut: "a_calculer" | "ne_couvre_pas" | "sous_marge_cible" | "ok" | "prix_absent"; margeNette: number | null; tauxMargeNette: number | null; prixCible: number | null; ecartPrix: number | null; motif: string };
+export function alerteTarif(coutRevient: number | null, prixHT: number | null, margeCiblePct: number | null): AlerteTarif {
+  const vide = { margeNette: null, tauxMargeNette: null, prixCible: null, ecartPrix: null };
+  if (prixHT == null || !(prixHT > 0)) return { statut: "prix_absent", ...vide, motif: "Tarif non renseigné" };
+  if (coutRevient == null || !(coutRevient > 0)) return { statut: "a_calculer", ...vide, motif: "Coût de revient à calculer (données réelles manquantes)" };
+  const margeNette = arrondi(prixHT - coutRevient, 4); const taux = arrondi(margeNette / prixHT * 100, 1);
+  const prixCible = margeCiblePct != null && margeCiblePct < 100 ? arrondi(coutRevient / (1 - margeCiblePct / 100), 2) : null;
+  const ecartPrix = prixCible != null ? arrondi(prixCible - prixHT, 2) : null;
+  if (margeNette < 0) return { statut: "ne_couvre_pas", margeNette, tauxMargeNette: taux, prixCible, ecartPrix, motif: "Le tarif ne couvre pas le coût de revient" };
+  if (margeCiblePct != null && taux < margeCiblePct) return { statut: "sous_marge_cible", margeNette, tauxMargeNette: taux, prixCible, ecartPrix, motif: `Marge ${taux} % < cible ${margeCiblePct} %` };
+  return { statut: "ok", margeNette, tauxMargeNette: taux, prixCible, ecartPrix, motif: margeCiblePct != null ? "Marge cible atteinte" : "Coûts couverts (aucune marge cible définie)" };
+}
+/** Univers d'une recette d'après ses étiquettes « pole:… » (jamais deviné). */
+export const universDeTags = (tags: string[] | null | undefined) => (tags || []).filter(t => t.startsWith("pole:")).map(t => t.slice(5));
+/** Paramètres prévisionnels de la fondatrice du 29/12/2026 (modifiables ; TVA et prix d'achat non précisés). */
+export const PARAMETRES_PREVISIONNELS_2026_12_29 = { coutHoraire: 20, chargesFixesMensuelles: 300, volumeMensuelPortions: 250, margeCiblePct: 60 } as const;

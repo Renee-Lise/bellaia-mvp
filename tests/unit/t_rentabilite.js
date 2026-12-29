@@ -126,4 +126,51 @@ t('pas un lot', M.lireLot('Crêpe Nutella') === null);
 const h = M.historiquePrix([{ date: '2026-01-01', fournisseur_nom: 'A', lignes: [{ stockItemId: 'm1', prixUnitaire: 1, quantite: 1 }] }, { date: '2026-02-01', lignes: [{ stockItemId: 'm1', prixUnitaire: 2, quantite: 1 }, { stockItemId: 'm2', prixUnitaire: 9 }] }], 'm1');
 t('historique trié', h.length === 2 && h[0].prixUnitaire === 2);
 
+{
+// ── 29/12 : paramètres prévisionnels, répartition, marges cibles, simulations, alertes ──
+const P = { ...M.PARAMETRES_VIDES, ...M.PARAMETRES_PREVISIONNELS_2026_12_29 };
+t('paramètres prévisionnels 20/300/250/60', P.coutHoraire === 20 && P.chargesFixesMensuelles === 300 && P.volumeMensuelPortions === 250 && P.margeCiblePct === 60 && P.tvaVentePct === null && P.statut === 'previsionnel');
+t('quote-part par portion 300/250 = 1,20', proche(M.quotePartCharges(P, null).valeur, 1.2));
+const cp = M.chargesParPortion(P);
+t('charges par portion à 100/250/500/1000', cp.map(x => x.valeur).join('|') === '3|1.2|0.6|0.3');
+t('charges inconnues → null', M.quotePartCharges(M.PARAMETRES_VIDES, null).valeur === null);
+const Pp = { ...P, repartition: { ...M.REPARTITION_DEFAUT, partPrestationsPct: 40, prestationsMensuelles: 4 } };
+t('part prestations 40 % : 180 € sur les portions', M.chargesReparties(Pp).produits === 180 && M.chargesReparties(Pp).prestations === 120);
+t('quote-part par prestation 120/4 = 30', M.quotePartPrestation(Pp) === 30);
+t('quote-part portion après part prestations 180/250', proche(M.quotePartCharges(Pp, null).valeur, 0.72));
+const Pt = { ...P, repartition: { ...M.REPARTITION_DEFAUT, cle: 'temps', heuresProductionMensuelles: 60 } };
+t('répartition au temps : 300/60 h × 6 min = 0,50', proche(M.quotePartCharges(Pt, 6).valeur, 0.5));
+t('répartition au temps sans temps → null + manque', M.quotePartCharges(Pt, null).valeur === null && M.quotePartCharges(Pt, null).manques.some(m => /temps/.test(m)));
+t('marge 60 % = majoration 150 % = ×2,5', JSON.stringify(M.equivalencesMarge(60)) === JSON.stringify({ margePct: 60, majorationPct: 150, coefficient: 2.5 }));
+const Pm = { ...P, margesCibles: { univers: { vildor: 70, bellafood: 55 }, categorie: { boisson: 75 }, produit: { 'p1': 50 } } };
+t('cible produit prioritaire', M.margeCibleEffective(Pm, { produitId: 'p1', categorie: 'boisson', univers: ['vildor'] }).pct === 50);
+t('cible catégorie', M.margeCibleEffective(Pm, { produitId: 'p2', categorie: 'boisson', univers: ['vildor'] }).source === 'categorie');
+t('cible univers (la plus exigeante)', M.margeCibleEffective(Pm, { univers: ['bellafood', 'vildor'] }).pct === 70);
+t('cible générale par défaut', M.margeCibleEffective(Pm, { categorie: 'crepe' }).pct === 60);
+t('aucune cible', M.margeCibleEffective(M.PARAMETRES_VIDES, {}).source === 'aucune');
+// Recette synthétique complète : 10 portions, 1 kg farine à 1,20 €/kg, 30 min, sans emballage
+const mat = [{ id: 'f', nom: 'Farine', categorie: 'ingredient', unite: 'kg', prixRef: 1.2 }];
+const rec = { id: 'r', nom: 'Test', ingredients: [{ nom: 'Farine', quantite: 1, unite: 'kg' }] };
+const fic = { ...M.FICHE_VIDE, portions: 10, tempsActifMin: 30, sansEmballage: true, liens: { farine: { stockItemId: 'f' } } };
+const c = M.coutRecette(rec, fic, mat, P);
+t('coût variable = 0,12 + 0 + 1,00', proche(c.coutVariable, 1.12));
+t('revient à 250 portions = 1,12 + 1,20', proche(c.coutRevient, 2.32));
+const v = M.analyseVente(c, 5, P, M.margeCibleEffective(P, {}));
+t('marge nette 2,68 (53,6 % du prix)', proche(v.margeNette, 2.68) && v.tauxMargeNette === 53.6);
+t('majoration 115,5 % et coefficient 2,16', v.tauxMajoration === 115.5 && v.coefficient === 2.16);
+t('prix conseillé 60 % = 5,80', v.prixConseille === 5.8);
+const sim = M.simulerVolumes(c, 5, P, 60);
+t('simulation 4 volumes', sim.length === 4 && sim.map(x => x.volume).join() === '100,250,500,1000');
+t('simulation 100 portions : revient 4,12, conseillé 10,30', proche(sim[0].coutRevient, 4.12) && sim[0].prixConseille === 10.3 && proche(sim[0].resultatMensuel, 88));
+t('simulation 1000 portions : revient 1,42, résultat 3580', proche(sim[3].coutRevient, 1.42) && proche(sim[3].resultatMensuel, 3580));
+const cInc = M.coutRecette(rec, { ...fic, tempsActifMin: null }, mat, P);
+t('simulation coût inconnu → à calculer', M.simulerVolumes(cInc, 5, P, 60).every(x => x.coutRevient === null && x.prixConseille === null && x.resultatMensuel === null));
+t('alerte : coût inconnu', M.alerteTarif(null, 5, 60).statut === 'a_calculer');
+t('alerte : ne couvre pas', M.alerteTarif(2.32, 2, 60).statut === 'ne_couvre_pas');
+t('alerte : sous la marge cible + prix cible', (() => { const a = M.alerteTarif(2.32, 5, 60); return a.statut === 'sous_marge_cible' && a.prixCible === 5.8 && a.ecartPrix === 0.8; })());
+t('alerte : ok', M.alerteTarif(2.32, 6, 60).statut === 'ok');
+t('alerte : tarif absent', M.alerteTarif(2.32, null, 60).statut === 'prix_absent');
+t('univers depuis étiquettes', M.universDeTags(['pole:vildor', 'x']).join() === 'vildor');
+}
+
 console.log(`t_rentabilite : ${ok}/${ok + ko}`); if (ko) process.exit(1);

@@ -275,7 +275,7 @@ Remarque : le premier lancement de la répétition (run 51799419276) a échoué 
 - **P4 — fiches.** Les 8 produits vendus portent l'étiquette `pilotage:priorite`. Aucun prix d'achat en base (`stock_global`, `food_stocks` et `food_consommables` sont vides) : coûts « manquants ».
 - **P5 — propositions.** Brouillons sous réserve dans `docs/food/FINALISATION_COMMERCIALE_2026-12-28.md` ; rien n'est créé ni publié.
 - **Prochaine action.**
-  - Déployer 806f233 (code seul).
+  - Fait : code en production (d6f8edb servie le 28/12 18:12 UTC ; retour arrière d05fa18). À faire : contrôle sur iPhone physique.
   - La fondatrice fournit les prix d'achat et l'origine de la gélatine, puis arbitre les propositions P3.
 
 ## 29/12 — Rentabilité et mise en exploitation (lot F-RENTABILITE)
@@ -287,4 +287,15 @@ Remarque : le premier lancement de la répétition (run 51799419276) a échoué 
   - Fôh : étiquettes `attente_validation_fondatrice`, `allergenes_a_confirmer`, `hors_vente:allergenes` ; aucun produit, menu ni offre du jour lié.
   - 5 versions de référence Masséna (`originale`, brouillon) : Pâte à choux, Éclair, Paris-Brest, Crème pâtissière, Cookies ; fiches rattachées avec trace dans `historique`. Recettes actives inchangées ; 96 produits publics.
 - **Dossier.** `docs/food/RENTABILITE_EXPLOITATION_2026-12-29.md` : liste consolidée (19 ingrédients), manques par recette, remises réelles des lots (8,3 % et 18,75 %), checklist unique en 10 points.
-- **Prochaine action.** Mise en production du code (code seul), puis la fondatrice renseigne les paramètres et colle ses tickets.
+- **Production.** Code en production : c2b4e02, servie le 29/12 11:52 UTC (retour arrière d6f8edb). Non vérifié sur iPhone physique.
+- **Prochaine action.** La fondatrice renseigne les paramètres et colle ses tickets (checklist § 7 du dossier).
+
+## 29/12 (après-midi) — Paramètres prévisionnels et coûts non renseignés (lot F-RENTA-PARAM)
+- **Fichiers.**
+  - Nouveaux : `src/lib/couts.ts` (règles communes), `tests/unit/t_couts.js`, `tests/iphone/t_couts_affichage.js`.
+  - Modifiés : `food/rentabilite.ts` (répartition, marges cibles, simulations, alertes), `food/Rentabilite.tsx` (onglet Tarifs & alertes, paramètres complets, simulations), `foodUtils.ts`, `foodTypes.ts`, `FoodCalculateur.tsx`, `FoodAssistant.tsx`, `FoodRecettes.tsx`, `FoodVersions.tsx`, `FoodPredictif.tsx`, `FoodPertes.tsx`, `prestations.ts`, `Prestations.tsx`, `ideesVeille.ts`, `IdeesVeille.tsx`, `core/ProductConfigurator.tsx`, `core/coreTypes.ts`.
+- **Données.** PARAM-RENTA créé (prévisionnel : 20 €/h, 300 €, 250 portions, 60 %). Sauvegarde privée f8a36b3. Tarifs et catalogue inchangés (96 produits publics).
+- **Tests.** tsc 0 ; 112/112 fichiers unitaires ; simulateur iPhone 13 : Rentabilité 37/37, coûts 9/9, Prestations 16/16, Food 24/24, Pilotage 19/19.
+- **Constat.** À 250 portions, 10 tarifs visibles sont sous 3,00 € et ne peuvent pas atteindre 60 % de marge (charges seules : 1,20 € par portion).
+- **Prochaine action.** La fondatrice confirme les paramètres et la TVA, fixe des cibles par catégorie, puis colle ses tickets.
+

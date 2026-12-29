@@ -199,11 +199,11 @@ export default function FoodCalculateur() {
             </div>
             <div style={{ display:"flex", justifyContent:"space-between", padding:"4px 0" }}>
               <span style={{ fontSize:11, color:"rgba(255,255,255,0.5)" }}>Taux de marge réel</span>
-              <span style={{ fontSize:13, fontWeight:700, color: prixInsuffisant ? "#f87171" : FC.vertL }}>{tauxMargeReel}% du prix</span>
+              <span style={{ fontSize:13, fontWeight:700, color: prixInsuffisant ? "#f87171" : FC.vertL }}>{tauxMargeReel?.toLocaleString("fr-FR")} % du prix</span>
             </div>
             <div style={{ display:"flex", justifyContent:"space-between", padding:"4px 0" }}>
               <span style={{ fontSize:11, color:"rgba(255,255,255,0.5)" }}>Taux de majoration du coût</span>
-              <span style={{ fontSize:13, fontWeight:700, color: prixInsuffisant ? "#f87171" : FC.vertL }}>{tauxMajorationReel}%</span>
+              <span style={{ fontSize:13, fontWeight:700, color: prixInsuffisant ? "#f87171" : FC.vertL }}>{tauxMajorationReel?.toLocaleString("fr-FR")} %</span>
             </div>
             {prixInsuffisant && (
               <div style={{ marginTop:8, padding:"8px 10px", borderRadius:8, background:"rgba(239,68,68,0.15)", color:"#f87171", fontSize:11, fontWeight:700 }}>
@@ -238,8 +238,8 @@ export default function FoodCalculateur() {
           {label:"Prix premium (+30%)",    val:v(prixPremium),                       col:FC.vertL},
           prixParPortion ? {label:"Prix par portion",       val:v(prixParPortion),                  col:FC.creamD} : null,
           {label:"Marge brute",            val:v(res.margeBrute),                    col:FC.vertL},
-          {label:"Taux de marge (sur prix de vente)", val:res.complet ? res.tauxMarge+" %" : A_CALCULER, col:FC.vertL},
-          {label:"Taux de majoration (sur coût)", val:res.complet ? res.tauxMajoration+" %" : A_CALCULER, col:FC.vertL},
+          {label:"Taux de marge (sur prix de vente)", val:res.complet ? res.tauxMarge.toLocaleString("fr-FR")+" %" : A_CALCULER, col:FC.vertL},
+          {label:"Taux de majoration (sur coût)", val:res.complet ? res.tauxMajoration.toLocaleString("fr-FR")+" %" : A_CALCULER, col:FC.vertL},
           {label:"Coefficient (prix ÷ coût)", val:res.complet ? "× "+String(res.coefficient).replace(".", ",") : A_CALCULER, col:FC.vertL},
           {label:"Acompte ("+form.acomptePct+"%)", val:v(res.acompte),               col:"rgba(255,200,100,0.8)"},
           {label:"Solde",                  val:v(res.solde),                         col:"rgba(255,255,255,0.5)"},
