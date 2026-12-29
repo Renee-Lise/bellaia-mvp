@@ -1,0 +1,293 @@
+// ═══════════════════════════════════════════════════════════
+// Bella'Food — Moteur de rentabilité (règles pures, sans réseau, sans IA).
+// Principes : aucun prix fictif ; un calcul n'est produit que si toutes ses données existent,
+// sinon la liste exacte des informations manquantes est rendue. Les remises ne sont jamais
+// « validées » ici : leur impact est calculé, la décision reste à la fondatrice.
+// Stockage (sans migration) : référentiel = stock_global (FOOD) ; achats = food_achats ;
+// fiche de coût par recette = food_versions_recettes (type_version « fiche_cout ») ;
+// paramètres = ligne stock_global inactive « PARAM-RENTA » (notes JSON).
+// ═══════════════════════════════════════════════════════════
+
+export type UniteRef = "kg" | "L" | "unité";
+export const CATEGORIES_MATIERE = { ingredient: "Ingrédient", emballage: "Emballage", consommable: "Consommable" } as const;
+
+export const norm = (s: string) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/œ/gi, "oe").replace(/æ/gi, "ae").toLowerCase().replace(/[’']/g, " ").replace(/\s+/g, " ").trim();
+/** Clé de rapprochement d'un ingrédient : minuscules, sans accents, singulier simple. */
+export const cleIngredient = (s: string) => norm(s).replace(/[^a-z0-9 ]/g, " ").split(" ").filter(Boolean).map(m => m.length > 3 ? m.replace(/(s|x)$/, "") : m).join(" ");
+const nombre = (s: string) => Number(String(s).replace(/\s/g, "").replace(",", "."));
+const arrondi = (n: number, d = 2) => Math.round(n * 10 ** d) / 10 ** d;
+
+/** Conversion d'une unité de recette ou d'achat vers l'unité de référence. null = conversion à renseigner (cuillère, sachet, pincée…). */
+export function versUniteRef(unite: string | null | undefined): { ref: UniteRef; facteur: number } | null {
+  const u = norm(unite || "").replace(/\.$/, "");
+  if (/^(kg|kilo|kilos|kilogrammes?)$/.test(u)) return { ref: "kg", facteur: 1 };
+  if (/^(g|gr|grammes?)$/.test(u)) return { ref: "kg", facteur: 0.001 };
+  if (/^(mg)$/.test(u)) return { ref: "kg", facteur: 0.000001 };
+  if (/^(l|litres?)$/.test(u)) return { ref: "L", facteur: 1 };
+  if (/^(dl)$/.test(u)) return { ref: "L", facteur: 0.1 };
+  if (/^(cl)$/.test(u)) return { ref: "L", facteur: 0.01 };
+  if (/^(ml)$/.test(u)) return { ref: "L", facteur: 0.001 };
+  if (/^(unite|unites|u|pc|pcs|piece|pieces|p|x)$/.test(u)) return { ref: "unité", facteur: 1 };
+  return null;
+}
+
+export type Conditionnement = { qte: number; unite: UniteRef };
+/** Lit le conditionnement dans un libellé d'achat (« FARINE T45 1KG », « LAIT 6X1L », « OEUFS X12 », « BEURRE 250G »). */
+export function lireConditionnement(libelle: string): Conditionnement | null {
+  const t = norm(libelle).replace(/,/g, ".");
+  let m = t.match(/(\d+)\s*x\s*(\d+(?:\.\d+)?)\s*(kg|g|cl|ml|l)\b/);
+  if (m) { const c = versUniteRef(m[3])!; return { qte: arrondi(Number(m[1]) * Number(m[2]) * c.facteur, 6), unite: c.ref }; }
+  m = t.match(/(\d+(?:\.\d+)?)\s*(kg|g|cl|ml|l)\b/);
+  if (m) { const c = versUniteRef(m[2])!; return { qte: arrondi(Number(m[1]) * c.facteur, 6), unite: c.ref }; }
+  m = t.match(/\bx\s*(\d+)\b/) || t.match(/\b(\d+)\s*(?:oeufs?|pieces?|pcs|unites?)\b/);
+  if (m) return { qte: Number(m[1]), unite: "unité" };
+  return null;
+}
+
+/** Prix par unité de référence à partir d'un prix de conditionnement. */
+export function prixReference(prixConditionnement: number, cond: Conditionnement | null): { prix: number; unite: UniteRef } | null {
+  if (!cond || !(cond.qte > 0) || !(prixConditionnement > 0)) return null;
+  return { prix: arrondi(prixConditionnement / cond.qte, 4), unite: cond.unite };
+}
+
+// ── Lecture gratuite d'un ticket ou d'une facture (texte collé depuis Texte en direct, ou texte d'un PDF) ──
+export type LigneTicket = { libelle: string; quantite: number; prixLigne: number; prixUnitaire: number; conditionnement: Conditionnement | null };
+const EXCLUS = /(sous[- ]?total|total|tva|t\.v\.a|carte|cb\b|especes|rendu|monnaie|merci|ticket|caisse|siret|tel\b|avoir|remise fidel|points?\b|solde|paiement|net a payer|a payer|montant)/;
+export function analyserTicket(texte: string): { lignes: LigneTicket[]; totalLu: number | null; sommeLignes: number; ecart: number | null } {
+  const brut = String(texte || "").split(/\r?\n/).map(l => l.replace(/\s+/g, " ").trim()).filter(Boolean);
+  let totalLu: number | null = null; const lignes: LigneTicket[] = []; let qtePendante: { q: number; pu: number } | null = null;
+  for (const l of brut) {
+    const n = norm(l);
+    const tot = n.match(/^(?:total|net a payer|a payer|montant)\s*(?:ttc|eur|€)?\s*:?\s*(\d+[.,]\d{2})/);
+    if (tot && totalLu == null) { totalLu = nombre(tot[1]); continue; }
+    const seuleQte = n.match(/^(\d+(?:[.,]\d+)?)\s*[x*]\s*(\d+[.,]\d{2})\s*(?:€|eur)?$/);
+    if (seuleQte) { qtePendante = { q: nombre(seuleQte[1]), pu: nombre(seuleQte[2]) }; continue; }
+    if (EXCLUS.test(n)) continue;
+    const m = l.match(/^(.*?[A-Za-zÀ-ÿ].*?)\s+(-?\d+[.,]\d{2})\s*(?:€|EUR)?\s*[A-Z0-9]?$/);
+    if (!m) continue;
+    let libelle = m[1].trim(); const prixLigne = nombre(m[2]);
+    if (!(prixLigne > 0)) continue;
+    let quantite = 1, prixUnitaire = prixLigne;
+    const q = libelle.match(/^(\d+(?:[.,]\d+)?)\s*[x*]\s*(\d+[.,]\d{2})\s+(.*)$/i) || libelle.match(/^(.*?)\s+(\d+(?:[.,]\d+)?)\s*[x*]\s*(\d+[.,]\d{2})$/i);
+    if (q) {
+      if (/^\d/.test(q[1])) { quantite = nombre(q[1]); prixUnitaire = nombre(q[2]); libelle = q[3]; } else { libelle = q[1]; quantite = nombre(q[2]); prixUnitaire = nombre(q[3]); }
+    } else if (qtePendante && Math.abs(qtePendante.q * qtePendante.pu - prixLigne) < 0.011) { quantite = qtePendante.q; prixUnitaire = qtePendante.pu; }
+    qtePendante = null;
+    lignes.push({ libelle, quantite, prixLigne, prixUnitaire, conditionnement: lireConditionnement(libelle) });
+  }
+  const sommeLignes = arrondi(lignes.reduce((s, x) => s + x.prixLigne, 0));
+  return { lignes, totalLu, sommeLignes, ecart: totalLu == null ? null : arrondi(totalLu - sommeLignes) };
+}
+
+// ── Référentiel, liens et fiches de coût ──
+export type Matiere = { id: string; nom: string; categorie: string; unite: string; prixRef: number | null; fournisseur?: string | null };
+/** Lien d'un ingrédient de recette vers une matière (ou une sous-recette), réutilisable dans toutes les recettes. */
+export type Lien = { stockItemId?: string; recetteId?: string; conversions?: Record<string, number>; pertePct?: number };
+export type Parametres = {
+  coutHoraire: number | null; chargesFixesMensuelles: number | null; volumeMensuelPortions: number | null;
+  margeCiblePct: number | null; tvaVentePct: number | null; prixAchat: "TTC" | "HT" | null;
+  alias: Record<string, Lien>;
+};
+export const PARAMETRES_VIDES: Parametres = { coutHoraire: null, chargesFixesMensuelles: null, volumeMensuelPortions: null, margeCiblePct: null, tvaVentePct: null, prixAchat: null, alias: {} };
+export type FicheCout = {
+  portions: number | null; poidsFourneeG: number | null; tempsActifMin: number | null; perteInvendusPct: number | null;
+  emballages: { stockItemId: string; qte: number }[]; sansEmballage?: boolean; liens: Record<string, Lien>;
+  conservation?: string | null; allergenesConfirmes?: string[] | null;
+};
+export const FICHE_VIDE: FicheCout = { portions: null, poidsFourneeG: null, tempsActifMin: null, perteInvendusPct: null, emballages: [], liens: {} };
+export type RecetteCout = { id: string; nom: string; nb_parts?: number | null; ingredients?: any[] | null };
+
+export type StatutLigne = "ok" | "quantite_manquante" | "lien_manquant" | "prix_manquant" | "conversion_manquante" | "sous_recette_incomplete";
+export type LigneCout = { nom: string; quantite: number | null; unite: string; statut: StatutLigne; cout: number | null; detail: string; cle: string; matiere?: Matiere; sousRecette?: string };
+export type ResultatCout = {
+  lignes: LigneCout[]; portions: number | null; coutMatiereFournee: number | null;
+  coutMatiere: number | null; coutEmballage: number | null; coutMainOeuvre: number | null; quotePart: number | null; coutRevient: number | null;
+  coutParKg: number | null; manques: string[]; complet: boolean;
+};
+
+function quantiteRef(q: number, unite: string, lien: Lien | undefined, refCible: UniteRef): number | null {
+  const c = versUniteRef(unite);
+  if (c && c.ref === refCible) return q * c.facteur;
+  const conv = lien?.conversions?.[norm(unite)];
+  if (typeof conv === "number" && conv > 0) return q * conv;
+  return null;
+}
+
+/** Coût d'une recette par portion, avec la liste des manques. sousRecettes : profondeur limitée à 3. */
+export function coutRecette(r: RecetteCout, fiche: FicheCout | null, matieres: Matiere[], params: Parametres, toutes: { recette: RecetteCout; fiche: FicheCout | null }[] = [], profondeur = 0): ResultatCout {
+  const f = { ...FICHE_VIDE, ...(fiche || {}) };
+  const manques: string[] = [];
+  const parId = new Map(matieres.map(m => [m.id, m]));
+  const lignes: LigneCout[] = (Array.isArray(r.ingredients) ? r.ingredients : []).map((i: any) => {
+    const nom = typeof i === "object" ? String(i?.nom || "") : String(i || "");
+    const cle = cleIngredient(nom); const unite = typeof i === "object" ? String(i?.unite || "") : "";
+    const quantite = typeof i === "object" && i?.quantite !== "" && i?.quantite != null && isFinite(Number(i.quantite)) ? Number(i.quantite) : null;
+    const lien: Lien | undefined = f.liens[cle] || params.alias[cle];
+    const base = { nom, quantite, unite, cle };
+    if (quantite == null) return { ...base, statut: "quantite_manquante" as const, cout: null, detail: "quantité à renseigner" };
+    // Sous-recette (lien explicite, ou nom identique à une autre recette)
+    const sousId = lien?.recetteId || (!lien?.stockItemId ? toutes.find(t => t.recette.id !== r.id && cleIngredient(t.recette.nom) === cle)?.recette.id : undefined);
+    if (sousId && profondeur < 3) {
+      const t = toutes.find(x => x.recette.id === sousId);
+      if (!t) return { ...base, statut: "sous_recette_incomplete" as const, cout: null, detail: "sous-recette introuvable" };
+      const sr = coutRecette(t.recette, t.fiche, matieres, { ...params }, toutes, profondeur + 1);
+      const c = versUniteRef(unite);
+      let cout: number | null = null;
+      if (c?.ref === "unité" && sr.coutMatiere != null) cout = quantite * c.facteur * (sr.coutMatiere + (sr.coutEmballage ?? 0));
+      else if (c?.ref === "kg" && sr.coutParKg != null) cout = quantite * c.facteur * sr.coutParKg;
+      else { const conv = lien?.conversions?.[norm(unite)]; if (conv && sr.coutParKg != null) cout = quantite * conv * sr.coutParKg; }
+      if (cout == null) return { ...base, statut: "sous_recette_incomplete" as const, cout: null, detail: `sous-recette « ${t.recette.nom} » : ${sr.complet ? "poids de fournée ou conversion à renseigner" : "coût incomplet"}`, sousRecette: t.recette.nom };
+      return { ...base, statut: "ok" as const, cout: arrondi(cout, 4), detail: `${quantite} × « ${t.recette.nom} »`, sousRecette: t.recette.nom };
+    }
+    const m = lien?.stockItemId ? parId.get(lien.stockItemId) : undefined;
+    if (!m) return { ...base, statut: "lien_manquant" as const, cout: null, detail: "à relier à une matière première" };
+    if (m.prixRef == null || !(m.prixRef > 0)) return { ...base, statut: "prix_manquant" as const, cout: null, detail: `prix d'achat de « ${m.nom} » à saisir`, matiere: m };
+    const ref = (versUniteRef(m.unite)?.ref) || "unité";
+    const qRef = quantiteRef(quantite, unite, lien, ref);
+    if (qRef == null) return { ...base, statut: "conversion_manquante" as const, cout: null, detail: `conversion « ${unite || "sans unité"} » → ${ref} à renseigner pour « ${m.nom} »`, matiere: m };
+    const perte = lien?.pertePct && lien.pertePct > 0 && lien.pertePct < 100 ? lien.pertePct : 0;
+    const cout = (qRef / (1 - perte / 100)) * m.prixRef;
+    return { ...base, statut: "ok" as const, cout: arrondi(cout, 4), detail: `${arrondi(qRef, 4)} ${ref} × ${m.prixRef} €${perte ? ` (perte ${perte} %)` : ""}`, matiere: m };
+  });
+  if (!lignes.length) manques.push("ingrédients de la recette");
+  for (const l of lignes) if (l.statut !== "ok") manques.push(`${l.nom || "ingrédient"} : ${l.detail}`);
+  const portions = f.portions && f.portions > 0 ? f.portions : null;
+  if (!portions) manques.push("nombre de portions par fournée");
+  const matOk = lignes.length > 0 && lignes.every(l => l.statut === "ok");
+  const coutMatiereFournee = matOk ? arrondi(lignes.reduce((s, l) => s + (l.cout || 0), 0), 4) : null;
+  const coutMatiere = coutMatiereFournee != null && portions ? arrondi(coutMatiereFournee / portions, 4) : null;
+  // Emballage (par portion vendue)
+  let coutEmballage: number | null = 0;
+  if (!f.emballages.length && !f.sansEmballage) { coutEmballage = null; manques.push("emballage utilisé (ou « aucun »)"); }
+  else for (const e of f.emballages) { const m = parId.get(e.stockItemId); if (!m || m.prixRef == null) { coutEmballage = null; manques.push(`prix de l'emballage « ${m?.nom || "inconnu"} »`); break; } coutEmballage += (e.qte || 0) * m.prixRef; }
+  if (coutEmballage != null) coutEmballage = arrondi(coutEmballage, 4);
+  // Main-d'œuvre
+  let coutMainOeuvre: number | null = null;
+  if (f.tempsActifMin == null) manques.push("temps de travail actif par fournée");
+  if (params.coutHoraire == null) manques.push("coût horaire de production");
+  if (f.tempsActifMin != null && params.coutHoraire != null && portions) coutMainOeuvre = arrondi(f.tempsActifMin / 60 * params.coutHoraire / portions, 4);
+  // Quote-part des charges
+  let quotePart: number | null = null;
+  if (params.chargesFixesMensuelles == null) manques.push("charges fixes mensuelles");
+  if (params.volumeMensuelPortions == null || !(params.volumeMensuelPortions > 0)) manques.push("volume mensuel estimé (portions)");
+  if (params.chargesFixesMensuelles != null && params.volumeMensuelPortions && params.volumeMensuelPortions > 0) quotePart = arrondi(params.chargesFixesMensuelles / params.volumeMensuelPortions, 4);
+  const perteV = f.perteInvendusPct && f.perteInvendusPct > 0 && f.perteInvendusPct < 100 ? f.perteInvendusPct : 0;
+  const coutRevient = [coutMatiere, coutEmballage, coutMainOeuvre, quotePart].every(x => x != null) ? arrondi((coutMatiere! + coutEmballage! + coutMainOeuvre! + quotePart!) / (1 - perteV / 100), 4) : null;
+  const coutParKg = coutMatiereFournee != null && f.poidsFourneeG && f.poidsFourneeG > 0 ? arrondi(coutMatiereFournee / (f.poidsFourneeG / 1000), 4) : null;
+  return { lignes, portions, coutMatiereFournee, coutMatiere, coutEmballage, coutMainOeuvre, quotePart, coutRevient, coutParKg, manques, complet: coutRevient != null };
+}
+
+export type AnalyseVente = {
+  prixAffiche: number | null; prixHT: number | null; tvaConfirmee: boolean;
+  margeBrute: number | null; tauxMargeBrute: number | null; margeNette: number | null; tauxMargeNette: number | null;
+  prixConseille: number | null; prixConseilleTTC: number | null; seuilRentabilite: number | null; manques: string[];
+};
+/** Marge brute = prix HT − (matière + emballage) ; marge nette = prix HT − coût de revient ;
+ *  seuil de rentabilité (portions / mois) = charges fixes ÷ (prix HT − coûts variables par portion) ;
+ *  prix conseillé HT = coût de revient ÷ (1 − marge cible). */
+export function analyseVente(c: ResultatCout, prixAffiche: number | null, p: Parametres): AnalyseVente {
+  const manques: string[] = [];
+  const tvaConfirmee = p.tvaVentePct != null;
+  const prixHT = prixAffiche != null && prixAffiche > 0 ? arrondi(tvaConfirmee ? prixAffiche / (1 + p.tvaVentePct! / 100) : prixAffiche, 4) : null;
+  if (prixAffiche == null) manques.push("prix de vente");
+  if (!tvaConfirmee) manques.push("taux de TVA de vente (à confirmer avec la comptable) — calcul sur le prix affiché en attendant");
+  const variable = c.coutMatiere != null && c.coutEmballage != null ? c.coutMatiere + c.coutEmballage : null;
+  const margeBrute = prixHT != null && variable != null ? arrondi(prixHT - variable, 4) : null;
+  const margeNette = prixHT != null && c.coutRevient != null ? arrondi(prixHT - c.coutRevient, 4) : null;
+  const variableComplet = variable != null && c.coutMainOeuvre != null ? variable + c.coutMainOeuvre : null;
+  const contribution = prixHT != null && variableComplet != null ? prixHT - variableComplet : null;
+  const seuilRentabilite = contribution != null && contribution > 0 && p.chargesFixesMensuelles != null ? Math.ceil(p.chargesFixesMensuelles / contribution) : null;
+  if (p.margeCiblePct == null) manques.push("marge cible souhaitée (%)");
+  const prixConseille = c.coutRevient != null && p.margeCiblePct != null && p.margeCiblePct < 100 ? arrondi(c.coutRevient / (1 - p.margeCiblePct / 100), 2) : null;
+  return {
+    prixAffiche, prixHT, tvaConfirmee, margeBrute, tauxMargeBrute: margeBrute != null && prixHT ? arrondi(margeBrute / prixHT * 100, 1) : null,
+    margeNette, tauxMargeNette: margeNette != null && prixHT ? arrondi(margeNette / prixHT * 100, 1) : null,
+    prixConseille, prixConseilleTTC: prixConseille != null && tvaConfirmee ? arrondi(prixConseille * (1 + p.tvaVentePct! / 100), 2) : null,
+    seuilRentabilite, manques,
+  };
+}
+
+export type AnalyseLot = {
+  n: number; prixLot: number; prixSansRemise: number; remiseEuros: number; remisePct: number;
+  coutLot: number | null; margeLot: number | null; margeUnitaireEquivalente: number | null; margeSiVenteUnitaire: number | null; margePerdue: number | null;
+  alerte: "vente_a_perte" | "sous_marge_cible" | null; statut: "impact_calcule_a_valider" | "donnees_manquantes";
+};
+/** Impact réel d'un lot ou d'une promotion par rapport à la vente à l'unité. Jamais validé automatiquement. */
+export function analyseLot(n: number, prixLot: number, prixUnitaire: number, coutRevientUnitaire: number | null, coutEmballageLotSupp = 0, margeCiblePct: number | null = null, tvaVentePct: number | null = null): AnalyseLot {
+  const ht = (x: number) => (tvaVentePct != null ? x / (1 + tvaVentePct / 100) : x);
+  const prixSansRemise = arrondi(n * prixUnitaire);
+  const remiseEuros = arrondi(prixSansRemise - prixLot);
+  const remisePct = prixSansRemise > 0 ? arrondi(remiseEuros / prixSansRemise * 100, 1) : 0;
+  if (coutRevientUnitaire == null) return { n, prixLot, prixSansRemise, remiseEuros, remisePct, coutLot: null, margeLot: null, margeUnitaireEquivalente: null, margeSiVenteUnitaire: null, margePerdue: null, alerte: null, statut: "donnees_manquantes" };
+  const coutLot = arrondi(n * coutRevientUnitaire + coutEmballageLotSupp, 4);
+  const margeLot = arrondi(ht(prixLot) - coutLot, 4);
+  const margeSiVenteUnitaire = arrondi(n * (ht(prixUnitaire) - coutRevientUnitaire), 4);
+  const alerte = margeLot < 0 ? "vente_a_perte" : margeCiblePct != null && ht(prixLot) > 0 && margeLot / ht(prixLot) * 100 < margeCiblePct ? "sous_marge_cible" : null;
+  return { n, prixLot, prixSansRemise, remiseEuros, remisePct, coutLot, margeLot, margeUnitaireEquivalente: arrondi(margeLot / n, 4), margeSiVenteUnitaire, margePerdue: arrondi(margeSiVenteUnitaire - margeLot, 4), alerte, statut: "impact_calcule_a_valider" };
+}
+
+/** Liste consolidée des ingrédients d'un ensemble de recettes (sous-recettes exclues), avec les recettes qui les utilisent. */
+export function ingredientsConsolides(recettes: RecetteCout[]): { cle: string; nom: string; recettes: string[]; unites: string[]; sansQuantite: number; conversionARenseigner: boolean }[] {
+  const noms = new Set(recettes.map(r => cleIngredient(r.nom)));
+  const m = new Map<string, { cle: string; nom: string; recettes: string[]; unites: string[]; sansQuantite: number; conversionARenseigner: boolean }>();
+  for (const r of recettes) for (const i of Array.isArray(r.ingredients) ? r.ingredients : []) {
+    const nom = typeof i === "object" ? String(i?.nom || "").trim() : String(i || "").trim(); const cle = cleIngredient(nom);
+    if (!cle || noms.has(cle)) continue;
+    const u = typeof i === "object" ? String(i?.unite || "") : "";
+    const x = m.get(cle) || { cle, nom, recettes: [], unites: [], sansQuantite: 0, conversionARenseigner: false };
+    if (!x.recettes.includes(r.nom)) x.recettes.push(r.nom);
+    if (u && !x.unites.includes(u)) x.unites.push(u);
+    if (typeof i !== "object" || i?.quantite == null || i?.quantite === "") x.sansQuantite++;
+    if (u && !versUniteRef(u)) x.conversionARenseigner = true;
+    m.set(cle, x);
+  }
+  return Array.from(m.values()).sort((a, b) => a.nom.localeCompare(b.nom, "fr"));
+}
+
+/** Informations à transmettre pour une recette (checklist). */
+export function aCompleter(r: RecetteCout & { allergenes?: string[] | null; conservation?: string | null }, fiche: FicheCout | null, c: ResultatCout): string[] {
+  const f = { ...FICHE_VIDE, ...(fiche || {}) }; const out: string[] = [];
+  if (!f.poidsFourneeG) out.push("poids d'une fournée (g)");
+  if (!f.portions) out.push("nombre de portions par fournée");
+  if (f.tempsActifMin == null) out.push("temps de travail actif par fournée (min)");
+  const sansQ = c.lignes.filter(l => l.statut === "quantite_manquante").map(l => l.nom);
+  if (sansQ.length) out.push(`quantités : ${sansQ.join(", ")}`);
+  const prix = Array.from(new Set(c.lignes.filter(l => l.statut === "lien_manquant" || l.statut === "prix_manquant").map(l => l.matiere?.nom || l.nom)));
+  if (prix.length) out.push(`prix d'achat : ${prix.join(", ")}`);
+  const conv = c.lignes.filter(l => l.statut === "conversion_manquante").map(l => `${l.nom} (${l.unite})`);
+  if (conv.length) out.push(`poids ou volume de : ${conv.join(", ")}`);
+  if (!(f.allergenesConfirmes?.length || r.allergenes?.length)) out.push("allergènes confirmés (étiquettes des produits utilisés)");
+  if (!(f.conservation || r.conservation)) out.push("conservation : durée et température");
+  if (!f.emballages.length && !f.sansEmballage) out.push("emballage utilisé (ou « aucun »)");
+  return out;
+}
+
+// ── Persistance sans migration ──
+export const REF_PARAMETRES = "PARAM-RENTA";
+export const TYPE_FICHE_COUT = "fiche_cout";
+const MARQUEUR = "⟦données⟧";
+/** Notes lisibles par un humain, suivies des données structurées. */
+export const ecrireNotes = (titre: string, donnees: unknown) => `${titre}\n${MARQUEUR}${JSON.stringify(donnees)}`;
+export function lireNotes<T extends object>(notes: string | null | undefined, defaut: T): T {
+  const s = String(notes || ""); const i = s.indexOf(MARQUEUR);
+  if (i < 0) return { ...defaut };
+  try { const o = JSON.parse(s.slice(i + MARQUEUR.length)); return o && typeof o === "object" ? { ...defaut, ...o } : { ...defaut }; } catch { return { ...defaut }; }
+}
+export const TYPES_MATIERE = ["ingredient", "emballage", "consommable"] as const;
+/** Ligne stock_global (FOOD) → matière du référentiel. Un prix nul ou absent reste « à saisir ». */
+export function matiereDepuisStock(r: any): Matiere {
+  const type = (TYPES_MATIERE as readonly string[]).includes(r?.sous_categorie) ? r.sous_categorie : "ingredient";
+  const p = Number(r?.prix_achat);
+  return { id: r.id, nom: r.nom, categorie: type, unite: r.unite || "unité", prixRef: isFinite(p) && p > 0 ? p : null, fournisseur: r.fournisseur_nom ?? null };
+}
+/** Détection d'un lot : « Lot de 4 crêpes Nutella » → { n: 4, base: « crêpes nutella » }. */
+export function lireLot(nom: string): { n: number; base: string } | null {
+  const m = norm(nom).match(/^lot de (\d+)\s+(.*)$/);
+  return m ? { n: Number(m[1]), base: m[2] } : null;
+}
+/** Historique des prix d'une matière à partir des achats enregistrés (plus récent d'abord). */
+export function historiquePrix(achats: { date: string; fournisseur_nom?: string; lignes?: any[] }[], stockItemId: string): { date: string; fournisseur: string; prixUnitaire: number; quantite: number; produit: string }[] {
+  const out: { date: string; fournisseur: string; prixUnitaire: number; quantite: number; produit: string }[] = [];
+  for (const a of achats || []) for (const l of Array.isArray(a.lignes) ? a.lignes : []) if (l?.stockItemId === stockItemId) out.push({ date: a.date, fournisseur: a.fournisseur_nom || "", prixUnitaire: Number(l.prixUnitaire), quantite: Number(l.quantite), produit: String(l.produit || "") });
+  return out.sort((x, y) => (x.date < y.date ? 1 : -1));
+}

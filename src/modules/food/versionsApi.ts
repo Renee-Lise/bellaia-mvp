@@ -46,7 +46,7 @@ function mapVersionToDb(v: Partial<VersionRecette>): Record<string, any> {
 export async function getVersionsFoodAvecDiagnostic(): Promise<{ versions: VersionRecette[]; diagnostic: string | null }> {
   const SB_URL = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
   if (!SB_URL) return { versions: [], diagnostic: "Configuration manquante : NEXT_PUBLIC_SUPABASE_URL absente sur ce déploiement." };
-  const rows = await sbFoodGet<any>("food_versions_recettes", "order=date_creation.desc&limit=300");
+  const rows = await sbFoodGet<any>("food_versions_recettes", "type_version=neq.fiche_cout&order=date_creation.desc&limit=300");
   return { versions: rows.map(mapVersionFromDb), diagnostic: null };
 }
 
