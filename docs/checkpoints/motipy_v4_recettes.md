@@ -289,3 +289,13 @@ Remarque : le premier lancement de la répétition (run 51799419276) a échoué 
 - **Dossier.** `docs/food/RENTABILITE_EXPLOITATION_2026-12-29.md` : liste consolidée (19 ingrédients), manques par recette, remises réelles des lots (8,3 % et 18,75 %), checklist unique en 10 points.
 - **Production.** Code en production : c2b4e02, servie le 29/12 11:52 UTC (retour arrière d6f8edb). Non vérifié sur iPhone physique.
 - **Prochaine action.** La fondatrice renseigne les paramètres et colle ses tickets (checklist § 7 du dossier).
+
+## 29/12 (après-midi) — Paramètres prévisionnels et coûts non renseignés (lot F-RENTA-PARAM)
+- **Fichiers.**
+  - Nouveaux : `src/lib/couts.ts` (règles communes), `tests/unit/t_couts.js`, `tests/iphone/t_couts_affichage.js`.
+  - Modifiés : `food/rentabilite.ts` (répartition, marges cibles, simulations, alertes), `food/Rentabilite.tsx` (onglet Tarifs & alertes, paramètres complets, simulations), `foodUtils.ts`, `foodTypes.ts`, `FoodCalculateur.tsx`, `FoodAssistant.tsx`, `FoodRecettes.tsx`, `FoodVersions.tsx`, `FoodPredictif.tsx`, `FoodPertes.tsx`, `prestations.ts`, `Prestations.tsx`, `ideesVeille.ts`, `IdeesVeille.tsx`, `core/ProductConfigurator.tsx`, `core/coreTypes.ts`.
+- **Données.** PARAM-RENTA créé (prévisionnel : 20 €/h, 300 €, 250 portions, 60 %). Sauvegarde privée f8a36b3. Tarifs et catalogue inchangés (96 produits publics).
+- **Tests.** tsc 0 ; 112/112 fichiers unitaires ; simulateur iPhone 13 : Rentabilité 37/37, coûts 9/9, Prestations 16/16, Food 24/24, Pilotage 19/19.
+- **Constat.** À 250 portions, 10 tarifs visibles sont sous 3,00 € et ne peuvent pas atteindre 60 % de marge (charges seules : 1,20 € par portion).
+- **Prochaine action.** La fondatrice confirme les paramètres et la TVA, fixe des cibles par catégorie, puis colle ses tickets.
+

@@ -10,23 +10,35 @@ import { sbFoodGetStrict, sbFoodPatch, sbFoodPost } from "./foodApi";
 import {
   analyserTicket, lireConditionnement, prixReference, versUniteRef, cleIngredient, coutRecette, analyseVente, analyseLot, aCompleter,
   ingredientsConsolides, lireNotes, ecrireNotes, matiereDepuisStock, lireLot, historiquePrix, norm,
-  PARAMETRES_VIDES, FICHE_VIDE, REF_PARAMETRES, TYPE_FICHE_COUT, TYPES_MATIERE, CATEGORIES_MATIERE,
-  type Matiere, type Parametres, type FicheCout, type RecetteCout, type LigneTicket, type UniteRef, type Lien,
+  margeCibleEffective, equivalencesMarge, simulerVolumes, chargesParPortion, quotePartPrestation, chargesReparties, alerteTarif, universDeTags,
+  PARAMETRES_VIDES, FICHE_VIDE, REF_PARAMETRES, TYPE_FICHE_COUT, TYPES_MATIERE, CATEGORIES_MATIERE, REPARTITION_DEFAUT, MARGES_VIDES, VOLUMES_SIMULATION,
+  type Matiere, type Parametres, type FicheCout, type RecetteCout, type LigneTicket, type UniteRef, type Lien, type CibleMarge,
 } from "./rentabilite";
+import { UNIVERS } from "./finalisationFiches";
+import { A_CALCULER, NON_RENSEIGNE } from "@/lib/couts";
 
 const SA = "system-ui, -apple-system, sans-serif";
 const C = { card: "rgba(255,255,255,0.05)", ligne: "rgba(255,255,255,0.12)", texte: "#f1ece0", doux: "rgba(241,236,224,0.62)", or: "#c9a96e", ok: "#4ade80", rouge: "#f87171", orange: "#fb923c" };
 const bouton = (fort = false, c = C.or): React.CSSProperties => ({ minHeight: 44, padding: "8px 12px", borderRadius: 12, border: `1px solid ${fort ? c : C.ligne}`, background: fort ? `${c}22` : C.card, color: fort ? c : C.texte, fontSize: 14, fontWeight: 700, fontFamily: SA, cursor: "pointer" });
 const champ: React.CSSProperties = { minHeight: 44, padding: "6px 8px", borderRadius: 10, border: `1px solid ${C.ligne}`, background: "rgba(0,0,0,0.25)", color: C.texte, fontSize: 16, fontFamily: SA, width: "100%", boxSizing: "border-box" };
 const carte: React.CSSProperties = { background: C.card, border: `1px solid ${C.ligne}`, borderRadius: 14, padding: 12 };
-const eur = (n: number | null | undefined, d = 2) => (n == null ? "—" : n.toLocaleString("fr-FR", { style: "currency", currency: "EUR", minimumFractionDigits: d, maximumFractionDigits: Math.max(d, 2) }));
-const pct = (n: number | null | undefined) => (n == null ? "—" : `${n.toLocaleString("fr-FR")} %`);
+// Un coût inconnu n'est jamais affiché « 0 € » ni « — » : « À calculer ». Un prix absent : « Non renseigné ».
+const eur = (n: number | null | undefined, d = 2) => (n == null ? A_CALCULER : n.toLocaleString("fr-FR", { style: "currency", currency: "EUR", minimumFractionDigits: d, maximumFractionDigits: Math.max(d, 2) }));
+const pct = (n: number | null | undefined) => (n == null ? A_CALCULER : `${n.toLocaleString("fr-FR")} %`);
+const prixTxt = (n: number | null | undefined) => (n == null ? NON_RENSEIGNE : eur(n));
+const SOURCE_CIBLE: Record<CibleMarge["source"], string> = { produit: "cible du produit", categorie: "cible de la catégorie", univers: "cible de l'univers", generale: "cible générale", aucune: "aucune cible" };
+const STATUT_TARIF: Record<string, { l: string; c: string }> = { a_calculer: { l: A_CALCULER, c: "#fb923c" }, ne_couvre_pas: { l: "Ne couvre pas les coûts", c: "#f87171" }, sous_marge_cible: { l: "Sous la marge cible", c: "#fb923c" }, ok: { l: "Marge cible atteinte", c: "#4ade80" }, prix_absent: { l: "Tarif non renseigné", c: "rgba(241,236,224,0.62)" } };
+/** Produit de catalogue lié à une recette et marge cible applicable (produit > catégorie > univers > générale). */
+function cibleRecette(d: Donnees, params: Parametres, r: { id: string; tags?: string[] }): { produit: any | null; cible: CibleMarge } {
+  const produit = d.catalogue.find(p => p.recette_id === r.id && typeof p.prix === "number") || d.catalogue.find(p => p.recette_id === r.id) || null;
+  return { produit, cible: margeCibleEffective(params, { produitId: produit?.id, categorie: produit?.categorie_slug, univers: universDeTags(r.tags) }) };
+}
 const num = (s: string): number | null => { const v = Number(String(s).replace(",", ".")); return s.trim() === "" || !isFinite(v) ? null : v; };
 const CLE_CACHE = "bellaia:rentabilite:v1";
 const COLS_RECETTE = "id,nom,nb_parts,ingredients,allergenes,conservation,tags";
 
 type Donnees = { stocks: any[]; param: any | null; recettes: (RecetteCout & { allergenes?: string[]; conservation?: string; tags?: string[] })[]; fiches: any[]; catalogue: any[]; achats: any[]; le: string };
-type Onglet = "recettes" | "matieres" | "ticket" | "parametres";
+type Onglet = "recettes" | "tarifs" | "matieres" | "ticket" | "parametres";
 
 export default function Rentabilite() {
   const [d, setD] = useState<Donnees | null>(() => { try { const c = localStorage.getItem(CLE_CACHE); return c ? JSON.parse(c) : null; } catch { return null; } });
@@ -39,20 +51,23 @@ export default function Rentabilite() {
   async function charger(ajout: string[] = extra) {
     setChargement(true); setErreur(null);
     try {
-      const filtreRec = ajout.length ? `or=(tags.cs.{pilotage:priorite},id.in.(${ajout.join(",")}))` : "tags=cs.{pilotage:priorite}";
-      const [s, p, r, f, a] = await Promise.all([
+      const [s, p, f, a, c] = await Promise.all([
         sbFoodGetStrict("stock_global", "business_unit=eq.FOOD&actif=eq.true&order=nom.asc&limit=1000"),
         sbFoodGetStrict("stock_global", `business_unit=eq.FOOD&reference=eq.${REF_PARAMETRES}&limit=1`),
-        sbFoodGetStrict("food_recettes", `select=${COLS_RECETTE}&${filtreRec}&order=nom.asc&limit=200`),
         sbFoodGetStrict("food_versions_recettes", `type_version=eq.${TYPE_FICHE_COUT}&select=id,recette_id,notes,updated_at&limit=500`),
         sbFoodGetStrict("food_achats", "select=id,reference,date,fournisseur_nom,lignes,total_ttc,total_ht,observations&order=date.desc&limit=300"),
+        sbFoodGetStrict("catalogue_produits", "business_unit=eq.FOOD&select=id,recette_id,nom,prix,visible_client,categorie_slug,statut&order=nom.asc&limit=500"),
       ]);
-      const ko = [s, p, r, f, a].find(x => !x.ok);
+      const ko = [s, p, f, a].find(x => !x.ok);
       if (ko) { setErreur(`Données indisponibles (code ${ko.statut || "réseau"}). Les dernières données connues restent affichées ; rien n'a été modifié.`); return; }
-      const ids = r.lignes.map((x: any) => x.id);
-      const c = ids.length ? await sbFoodGetStrict("catalogue_produits", `select=recette_id,nom,prix,visible_client&recette_id=in.(${ids.join(",")})`) : { ok: true, lignes: [], statut: 200 };
-      if (!c.ok) { setErreur("Catalogue indisponible : prix de vente non affichés (aucun « 0 » supposé)."); }
-      const n: Donnees = { stocks: s.lignes, param: p.lignes[0] || null, recettes: r.lignes as any, fiches: f.lignes, catalogue: c.lignes, achats: a.lignes, le: new Date().toISOString() };
+      if (!c.ok) { setErreur("Catalogue indisponible : tarifs non affichés (aucun « 0 » supposé)."); }
+      // Recettes : prioritaires + ajoutées + toutes celles qui ont déjà une fiche de coût (alertes de tarif).
+      const avecFiche = Array.from(new Set(f.lignes.map((x: any) => x.recette_id).filter(Boolean)));
+      const autres = Array.from(new Set([...ajout, ...avecFiche]));
+      const filtreRec = autres.length ? `or=(tags.cs.{pilotage:priorite},id.in.(${autres.join(",")}))` : "tags=cs.{pilotage:priorite}";
+      const r = await sbFoodGetStrict("food_recettes", `select=${COLS_RECETTE}&${filtreRec}&order=nom.asc&limit=300`);
+      if (!r.ok) { setErreur(`Recettes indisponibles (code ${r.statut || "réseau"}). Les dernières données connues restent affichées.`); return; }
+      const n: Donnees = { stocks: s.lignes, param: p.lignes[0] || null, recettes: r.lignes as any, fiches: f.lignes, catalogue: c.ok ? c.lignes : (d?.catalogue || []), achats: a.lignes, le: new Date().toISOString() };
       setD(n); try { localStorage.setItem(CLE_CACHE, JSON.stringify(n)); } catch { /* stockage plein */ }
     } catch { setErreur("Serveur injoignable : les dernières données connues restent affichées."); }
     finally { setChargement(false); }
@@ -60,23 +75,24 @@ export default function Rentabilite() {
   useEffect(() => { charger(); }, []);
 
   const matieres = useMemo(() => (d?.stocks || []).map(matiereDepuisStock), [d]);
-  const params: Parametres = useMemo(() => lireNotes(d?.param?.notes, PARAMETRES_VIDES), [d]);
+  const params: Parametres = useMemo(() => { const p = lireNotes(d?.param?.notes, PARAMETRES_VIDES); return { ...p, repartition: { ...REPARTITION_DEFAUT, ...(p.repartition || {}) }, margesCibles: { ...MARGES_VIDES, ...(p.margesCibles || {}) } }; }, [d]);
   const fiches = useMemo(() => { const m = new Map<string, { id: string; fiche: FicheCout }>(); for (const f of d?.fiches || []) m.set(f.recette_id, { id: f.id, fiche: lireNotes(f.notes, FICHE_VIDE) }); return m; }, [d]);
   const toutes = useMemo(() => (d?.recettes || []).map(r => ({ recette: r, fiche: fiches.get(r.id)?.fiche || null })), [d, fiches]);
 
   async function enregistrerParametres(p: Parametres): Promise<boolean> {
-    const notes = ecrireNotes("Paramètres de rentabilité Food (écran Rentabilité). Ne pas supprimer.", p);
+    const notes = ecrireNotes(`Paramètres de rentabilité Food (écran Rentabilité) — ${p.statut === "valide" ? "validés" : "PRÉVISIONNELS, modifiables"}. Ne pas supprimer.`, { ...p, misAJourLe: new Date().toISOString() });
     const res = d?.param ? await sbFoodPatch("stock_global", d.param.id, { notes })
       : await sbFoodPost("stock_global", { business_unit: "FOOD", reference: REF_PARAMETRES, nom: "Paramètres de rentabilité (technique)", categorie: "parametres", unite: "piece", actif: false, notes } as any);
     if (!res.ok) { setMessage("Échec de l'enregistrement des paramètres : rien n'a été modifié."); return false; }
     await charger(); return true;
   }
 
-  const onglets: [Onglet, string][] = [["recettes", "Fiches de coût"], ["matieres", "Matières & prix"], ["ticket", "Ticket / facture"], ["parametres", "Paramètres"]];
+  const onglets: [Onglet, string][] = [["recettes", "Fiches de coût"], ["tarifs", "Tarifs & alertes"], ["matieres", "Matières & prix"], ["ticket", "Ticket / facture"], ["parametres", "Paramètres"]];
   return (
     <div style={{ fontFamily: SA, color: C.texte, display: "grid", gap: 12 }} data-testid="rentabilite">
       <div style={{ ...carte, fontSize: 13, color: C.doux }}>
-        Calculs uniquement sur des données réelles : aucun prix n'est inventé, aucune remise n'est validée, rien n'est publié.
+        Calculs uniquement sur des données réelles : aucun prix n'est inventé, aucune remise n'est validée, aucun tarif n'est modifié, rien n'est publié.
+        {params.statut !== "valide" && params.chargesFixesMensuelles != null && <b data-testid="renta-previsionnel" style={{ color: C.orange }}> Paramètres prévisionnels.</b>}
         {d && <> Données du {new Date(d.le).toLocaleString("fr-FR")}.</>} {chargement && " Chargement…"}
       </div>
       {erreur && <div role="alert" data-testid="renta-erreur" style={{ ...carte, borderColor: C.rouge, color: C.rouge }}>{erreur}</div>}
@@ -88,9 +104,10 @@ export default function Rentabilite() {
       {d && onglet === "recettes" && <OngletRecettes d={d} matieres={matieres} params={params} fiches={fiches} toutes={toutes}
         onAjout={async ids => { const n = Array.from(new Set([...extra, ...ids])); setExtra(n); await charger(n); }}
         onParams={enregistrerParametres} onMessage={setMessage} onRecharger={() => charger()} />}
+      {d && onglet === "tarifs" && <OngletTarifs d={d} matieres={matieres} params={params} fiches={fiches} toutes={toutes} onSave={enregistrerParametres} />}
       {d && onglet === "matieres" && <OngletMatieres d={d} matieres={matieres} onMessage={setMessage} onRecharger={() => charger()} />}
       {d && onglet === "ticket" && <OngletTicket matieres={matieres} params={params} onMessage={setMessage} onRecharger={() => charger()} />}
-      {d && onglet === "parametres" && <OngletParametres params={params} onSave={enregistrerParametres} />}
+      {d && onglet === "parametres" && <OngletParametres d={d} params={params} onSave={enregistrerParametres} />}
     </div>
   );
 }
@@ -133,15 +150,16 @@ function OngletRecettes({ d, matieres, params, fiches, toutes, onAjout, onParams
       {vue === "fiches" && d.recettes.map(r => {
         const f = fiches.get(r.id)?.fiche || null;
         const c = coutRecette(r, f, matieres, params, toutes);
-        const prix = d.catalogue.find(p => p.recette_id === r.id && typeof p.prix === "number")?.prix ?? null;
-        const v = analyseVente(c, prix, params);
+        const { produit, cible } = cibleRecette(d, params, r as any);
+        const prix = typeof produit?.prix === "number" ? produit.prix : null;
+        const v = analyseVente(c, prix, params, cible);
         const ac = aCompleter(r, f, c);
         return (
           <div key={r.id} style={carte} data-testid="renta-recette">
             <button style={{ all: "unset", cursor: "pointer", display: "block", width: "100%" }} onClick={() => setOuvert(ouvert === r.id ? null : r.id)}>
               <div style={{ fontWeight: 700 }}>{r.nom}</div>
               <div style={{ fontSize: 13, color: c.complet ? C.ok : C.orange }} data-testid="renta-resume">
-                {c.complet ? `Coût de revient ${eur(c.coutRevient)} · prix ${eur(prix)} · marge ${pct(v.tauxMargeNette)}` : `${ac.length} information(s) à compléter`}
+                {c.complet ? `Coût de revient ${eur(c.coutRevient)} · tarif ${prixTxt(prix)} · marge ${pct(v.tauxMargeNette)} du prix` : `Coût de revient : ${A_CALCULER} · ${ac.length} information(s) à compléter`}
               </div>
             </button>
             {ouvert === r.id && <EditeurFiche r={r} f={f} ficheId={fiches.get(r.id)?.id || null} matieres={matieres} params={params} toutes={toutes} prix={prix} d={d} onParams={onParams} onMessage={onMessage} onRecharger={onRecharger} />}
@@ -161,7 +179,11 @@ function EditeurFiche({ r, f, ficheId, matieres, params, toutes, prix, d, onPara
   const [promo, setPromo] = useState({ n: "", prix: "" });
   const p2 = { ...params, alias };
   const c = coutRecette(r, fi, matieres, p2, toutes);
-  const v = analyseVente(c, prix, p2);
+  const { cible } = cibleRecette(d, p2, r as any);
+  const v = analyseVente(c, prix, p2, cible);
+  const eq = equivalencesMarge(cible.pct);
+  const al = alerteTarif(c.coutRevient, v.prixHT, cible.pct);
+  const sim = simulerVolumes(c, v.prixHT, p2, cible.pct);
   const ac = aCompleter(r, fi, c);
   const lot = lireLot(r.nom);
   const base = lot ? d.recettes.find(x => x.id !== r.id && norm(x.nom).replace(/s\b/g, "") === lot.base.replace(/s\b/g, "")) : null;
@@ -182,7 +204,7 @@ function EditeurFiche({ r, f, ficheId, matieres, params, toutes, prix, d, onPara
     onMessage(res.ok ? `Fiche de coût de « ${r.nom} » enregistrée (brouillon).` : "Échec de l'enregistrement : rien n'a été modifié.");
     if (res.ok) onRecharger();
   }
-  const pa = promo.n && promo.prix ? analyseLot(Number(promo.n), num(promo.prix) || 0, prix ?? 0, c.coutRevient, 0, params.margeCiblePct, params.tvaVentePct) : null;
+  const pa = promo.n && promo.prix ? analyseLot(Number(promo.n), num(promo.prix) || 0, prix ?? 0, c.coutRevient, 0, cible.pct, params.tvaVentePct) : null;
   return (
     <div style={{ display: "grid", gap: 10, marginTop: 10 }} data-testid="renta-editeur">
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
@@ -216,10 +238,21 @@ function EditeurFiche({ r, f, ficheId, matieres, params, toutes, prix, d, onPara
         <div>Coût matière / portion : <b>{eur(c.coutMatiere, 3)}</b></div>
         <div>Emballage : <b>{eur(c.coutEmballage, 3)}</b> · Main-d'œuvre : <b>{eur(c.coutMainOeuvre, 3)}</b> · Charges : <b>{eur(c.quotePart, 3)}</b></div>
         <div>Coût de revient / portion : <b data-testid="renta-revient">{eur(c.coutRevient, 3)}</b></div>
-        <div>Prix de vente actuel : <b>{eur(prix)}</b>{v.tvaConfirmee ? ` (HT ${eur(v.prixHT)})` : " (TVA à confirmer : calcul sur le prix affiché)"}</div>
-        <div>Marge brute : <b>{eur(v.margeBrute)}</b> ({pct(v.tauxMargeBrute)}) · Marge nette : <b>{eur(v.margeNette)}</b> ({pct(v.tauxMargeNette)})</div>
-        <div>Seuil de rentabilité : <b>{v.seuilRentabilite != null ? `${v.seuilRentabilite} portions / mois` : "—"}</b></div>
-        <div>Prix conseillé (proposition) : <b data-testid="renta-conseille">{eur(v.prixConseille)}</b>{v.prixConseilleTTC != null ? ` HT · ${eur(v.prixConseilleTTC)} TTC` : ""}</div>
+        <div>Tarif actuel (conservé) : <b>{prixTxt(prix)}</b>{v.tvaConfirmee ? ` (HT ${eur(v.prixHT)})` : " (TVA à confirmer : calcul sur le prix affiché)"}</div>
+        <div>Marge brute : <b>{eur(v.margeBrute)}</b> ({pct(v.tauxMargeBrute)} du prix) · Marge nette : <b>{eur(v.margeNette)}</b> ({pct(v.tauxMargeNette)} du prix)</div>
+        <div data-testid="renta-majoration">Taux de majoration du coût : <b>{pct(v.tauxMajoration)}</b> · coefficient : <b>{v.coefficient != null ? `× ${v.coefficient.toLocaleString("fr-FR")}` : A_CALCULER}</b></div>
+        <div>Seuil de rentabilité : <b>{v.seuilRentabilite != null ? `${v.seuilRentabilite} portions / mois` : A_CALCULER}</b></div>
+        <div data-testid="renta-cible">Marge cible : <b>{cible.pct != null ? `${cible.pct} % du prix` : NON_RENSEIGNE}</b> ({SOURCE_CIBLE[cible.source]}){eq ? ` = majoration de ${eq.majorationPct.toLocaleString("fr-FR")} % du coût = coefficient × ${eq.coefficient.toLocaleString("fr-FR")}` : ""}</div>
+        <div>Prix conseillé (proposition, jamais appliqué) : <b data-testid="renta-conseille">{eur(v.prixConseille)}</b>{v.prixConseilleTTC != null ? ` HT · ${eur(v.prixConseilleTTC)} TTC` : ""}</div>
+        <div data-testid="renta-alerte-tarif" style={{ color: STATUT_TARIF[al.statut].c, fontWeight: 700 }}>{STATUT_TARIF[al.statut].l}{al.statut === "sous_marge_cible" || al.statut === "ne_couvre_pas" ? ` — tarif pour la cible : ${eur(al.prixCible)} (écart ${eur(al.ecartPrix)})` : ""}</div>
+      </div>
+      <div style={carte} data-testid="renta-simulations">
+        <div style={{ fontWeight: 700, fontSize: 14 }}>Simulations selon le volume mensuel</div>
+        <div style={{ fontSize: 12, color: C.doux }}>Seule la quote-part des charges fixes varie{p2.repartition?.cle === "temps" ? " (répartition au temps : quote-part identique quel que soit le volume)" : ""}. Rien n'est appliqué.</div>
+        <div style={{ display: "grid", gridTemplateColumns: "auto 1fr 1fr 1fr 1fr", gap: "2px 8px", fontSize: 12, marginTop: 6 }}>
+          <b>Portions</b><b>Charges / portion</b><b>Coût de revient</b><b>Prix conseillé</b><b>Résultat / mois</b>
+          {sim.map(x => <React.Fragment key={x.volume}><span data-testid="renta-sim-volume">{x.volume}</span><span>{eur(x.quotePart)}</span><span>{eur(x.coutRevient)}</span><span>{eur(x.prixConseille)}</span><span style={{ color: x.resultatMensuel == null ? C.orange : x.resultatMensuel < 0 ? C.rouge : C.ok }}>{x.resultatMensuel == null ? (prix == null ? "tarif non renseigné" : A_CALCULER) : eur(x.resultatMensuel)}</span></React.Fragment>)}
+        </div>
       </div>
       {lot && <div style={carte} data-testid="renta-lot">
         <div style={{ fontWeight: 700 }}>Lot de {lot.n} — impact réel de la remise</div>
@@ -377,20 +410,101 @@ function OngletTicket({ matieres, params, onMessage, onRecharger }: { matieres: 
   );
 }
 
+// ── Tarifs existants : alertes (aucun tarif n'est modifié) ──
+function OngletTarifs({ d, matieres, params, fiches, toutes, onSave }: {
+  d: Donnees; matieres: Matiere[]; params: Parametres; fiches: Map<string, { id: string; fiche: FicheCout }>; toutes: { recette: RecetteCout; fiche: FicheCout | null }[]; onSave: (p: Parametres) => Promise<boolean>;
+}) {
+  const [filtre, setFiltre] = useState<"alertes" | "tous" | "a_calculer">("alertes");
+  const [cibles, setCibles] = useState<Record<string, string>>({});
+  const lignes = useMemo(() => d.catalogue.map(p => {
+    const r = d.recettes.find(x => x.id === p.recette_id) || null;
+    const f = r ? fiches.get(r.id)?.fiche || null : null;
+    const c = r && f ? coutRecette(r, f, matieres, params, toutes) : null;
+    const univers = universDeTags((r as any)?.tags);
+    const cible = margeCibleEffective(params, { produitId: p.id, categorie: p.categorie_slug, univers });
+    const prix = typeof p.prix === "number" && p.prix > 0 ? p.prix : null;
+    const prixHT = prix != null ? (params.tvaVentePct != null ? prix / (1 + params.tvaVentePct / 100) : prix) : null;
+    const al = alerteTarif(c?.coutRevient ?? null, prixHT, cible.pct);
+    return { p, r, c, univers, cible, prix, al, majoration: al.margeNette != null && c?.coutRevient ? Math.round(al.margeNette / c.coutRevient * 1000) / 10 : null };
+  }), [d, fiches, matieres, params, toutes]);
+  const compte = (k: string) => lignes.filter(l => l.al.statut === k).length;
+  const vues = lignes.filter(l => filtre === "tous" ? true : filtre === "alertes" ? (l.al.statut === "ne_couvre_pas" || l.al.statut === "sous_marge_cible") : l.al.statut === "a_calculer");
+  async function enregistrerCible(id: string) {
+    const v = num(cibles[id] ?? ""); const m = { ...(params.margesCibles || MARGES_VIDES), produit: { ...(params.margesCibles?.produit || {}) } };
+    if (v == null) delete m.produit[id]; else if (v >= 0 && v < 100) m.produit[id] = v; else return;
+    if (window.confirm(v == null ? "Retirer la marge cible spécifique de ce produit ?" : `Marge cible de ce produit : ${v} % du prix de vente ? Le tarif n'est pas modifié.`)) await onSave({ ...params, margesCibles: m });
+  }
+  return (
+    <div style={{ display: "grid", gap: 10 }} data-testid="renta-tarifs">
+      <div style={{ ...carte, fontSize: 13 }}>
+        <div data-testid="renta-tarifs-resume"><b style={{ color: C.rouge }}>{compte("ne_couvre_pas")}</b> tarif(s) ne couvrent pas les coûts · <b style={{ color: C.orange }}>{compte("sous_marge_cible")}</b> sous la marge cible · <b style={{ color: C.ok }}>{compte("ok")}</b> conformes · <b style={{ color: C.orange }}>{compte("a_calculer")}</b> coût à calculer · {compte("prix_absent")} sans tarif.</div>
+        <div style={{ color: C.doux, marginTop: 4 }}>Vos tarifs actuels sont conservés : rien n'est modifié ni publié. Le coût de revient vient uniquement des fiches de coût (tickets, factures, grammages, temps réels).</div>
+      </div>
+      <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+        {([["alertes", "Alertes"], ["a_calculer", A_CALCULER], ["tous", "Tous"]] as const).map(([k, l]) => <button key={k} data-testid={`renta-tarifs-${k}`} style={bouton(filtre === k)} onClick={() => setFiltre(k)}>{l}</button>)}
+      </div>
+      {!vues.length && <div style={{ ...carte, color: C.doux }}>{filtre === "alertes" ? "Aucune alerte calculable : les coûts de revient sont encore à calculer." : "Aucun produit."}</div>}
+      {vues.map(({ p, r, c, univers, cible, prix, al, majoration }) => (
+        <div key={p.id} style={carte} data-testid="renta-tarif">
+          <div style={{ display: "flex", justifyContent: "space-between", gap: 6 }}><b>{p.nom}</b><span style={{ fontSize: 12, color: STATUT_TARIF[al.statut].c, fontWeight: 700 }} data-testid="renta-tarif-statut">{STATUT_TARIF[al.statut].l}</span></div>
+          <div style={{ fontSize: 12, color: C.doux }}>{p.categorie_slug || "catégorie non renseignée"}{univers.length ? ` · ${univers.map(u => (UNIVERS as any)[u] || u).join(", ")}` : ""}{p.visible_client ? "" : " · masqué"}{!r ? " · recette non liée" : !c ? " · fiche de coût à créer" : ""}</div>
+          <div style={{ fontSize: 13 }}>Tarif : <b>{prixTxt(prix)}</b> · coût de revient : <b>{eur(c?.coutRevient ?? null)}</b> · marge : <b>{pct(al.tauxMargeNette)}</b> du prix · majoration : <b>{pct(majoration)}</b> du coût</div>
+          <div style={{ fontSize: 12 }}>Cible : {cible.pct != null ? `${cible.pct} %` : NON_RENSEIGNE} ({SOURCE_CIBLE[cible.source]}){al.prixCible != null && al.statut !== "ok" ? ` · tarif pour la cible : ${eur(al.prixCible)} (proposition)` : ""}</div>
+          <div style={{ display: "flex", gap: 4, marginTop: 4 }}>
+            <input data-testid="renta-tarif-cible" style={{ ...champ, maxWidth: 150 }} inputMode="decimal" placeholder="cible produit %" defaultValue={params.margesCibles?.produit?.[p.id] ?? ""} onChange={e => setCibles({ ...cibles, [p.id]: e.target.value })} />
+            <button style={bouton()} onClick={() => enregistrerCible(p.id)}>Enregistrer la cible</button>
+          </div>
+        </div>))}
+    </div>
+  );
+}
+
 // ── Paramètres ──
-function OngletParametres({ params, onSave }: { params: Parametres; onSave: (p: Parametres) => Promise<boolean> }) {
-  const [p, setP] = useState(params); const [ok, setOk] = useState<string | null>(null);
+function OngletParametres({ d, params, onSave }: { d: Donnees; params: Parametres; onSave: (p: Parametres) => Promise<boolean> }) {
+  const [p, setP] = useState<Parametres>(params); const [ok, setOk] = useState<string | null>(null);
+  const rep = { ...REPARTITION_DEFAUT, ...(p.repartition || {}) }; const mc = { ...MARGES_VIDES, ...(p.margesCibles || {}) };
   const ch = (k: keyof Parametres, label: string, aide: string) => (
     <label style={{ fontSize: 13, display: "grid", gap: 2 }}>{label}<input data-testid={`renta-p-${k}`} style={champ} inputMode="decimal" defaultValue={(p as any)[k] ?? ""} onChange={e => setP({ ...p, [k]: num(e.target.value) })} /><span style={{ fontSize: 11, color: C.doux }}>{aide}</span></label>);
+  const chR = (k: keyof typeof rep, label: string, aide: string) => (
+    <label style={{ fontSize: 13, display: "grid", gap: 2 }}>{label}<input data-testid={`renta-r-${k}`} style={champ} inputMode="decimal" defaultValue={(rep as any)[k] ?? ""} onChange={e => setP({ ...p, repartition: { ...rep, [k]: num(e.target.value) } })} /><span style={{ fontSize: 11, color: C.doux }}>{aide}</span></label>);
+  const setCible = (zone: "univers" | "categorie", cle: string, v: string) => { const n = { ...mc, [zone]: { ...mc[zone] } }; const x = num(v); if (x == null) delete (n[zone] as any)[cle]; else (n[zone] as any)[cle] = x; setP({ ...p, margesCibles: n }); };
+  const eq = equivalencesMarge(p.margeCiblePct); const cr = chargesReparties(p); const qpp = quotePartPrestation(p); const cpp = chargesParPortion(p);
+  const categories = Array.from(new Set(d.catalogue.map(x => x.categorie_slug).filter(Boolean))).sort() as string[];
   return (
-    <div style={{ ...carte, display: "grid", gap: 8 }} data-testid="renta-parametres">
-      {ch("coutHoraire", "Coût horaire de production (€ / h)", "Votre rémunération horaire visée, ou le coût horaire d'une aide.")}
-      {ch("chargesFixesMensuelles", "Charges fixes mensuelles (€)", "Loyer, énergie, assurances, abonnements, cotisations fixes…")}
-      {ch("volumeMensuelPortions", "Volume mensuel estimé (portions)", "Sert à répartir les charges fixes sur chaque portion.")}
-      {ch("margeCiblePct", "Marge nette cible (%)", "Sert au prix conseillé et aux alertes sur les lots.")}
-      {ch("tvaVentePct", "Taux de TVA de vente (%)", "À confirmer avec votre comptable. Laisser vide tant que ce n'est pas confirmé.")}
-      <label style={{ fontSize: 13 }}>Prix d'achat saisis<select style={champ} value={p.prixAchat || ""} onChange={e => setP({ ...p, prixAchat: (e.target.value || null) as any })}><option value="">non précisé (tickets = TTC)</option><option value="TTC">TTC (tels que payés)</option><option value="HT">HT (TVA récupérée)</option></select></label>
-      <button data-testid="renta-p-enregistrer" style={bouton(true)} onClick={async () => { if (window.confirm("Enregistrer ces paramètres ?")) setOk((await onSave(p)) ? "Paramètres enregistrés." : null); }}>Enregistrer</button>
+    <div style={{ display: "grid", gap: 10 }} data-testid="renta-parametres">
+      <div style={{ ...carte, display: "grid", gap: 8 }}>
+        <label style={{ fontSize: 13 }}>Statut des paramètres<select data-testid="renta-p-statut" style={champ} value={p.statut || "previsionnel"} onChange={e => setP({ ...p, statut: e.target.value as any })}><option value="previsionnel">Prévisionnels (modifiables, à confirmer par les données réelles)</option><option value="valide">Validés par la fondatrice</option></select></label>
+        {params.misAJourLe && <div style={{ fontSize: 11, color: C.doux }}>Dernière mise à jour : {new Date(params.misAJourLe).toLocaleString("fr-FR")}</div>}
+        {ch("coutHoraire", "Coût horaire de production (€ / h)", "Votre rémunération horaire visée, ou le coût horaire d'une aide.")}
+        {ch("chargesFixesMensuelles", "Charges fixes mensuelles (€)", "Loyer, énergie, assurances, abonnements, cotisations fixes…")}
+        {ch("volumeMensuelPortions", "Objectif mensuel (portions vendues)", "Sert à répartir les charges fixes sur chaque portion.")}
+        {ch("margeCiblePct", "Marge cible générale (% du prix de vente)", "Marge sur prix de vente, à ne pas confondre avec la majoration du coût.")}
+        <div data-testid="renta-p-equivalence" style={{ fontSize: 12, color: eq ? C.ok : C.doux }}>{eq ? `${eq.margePct} % du prix de vente = majoration de ${eq.majorationPct.toLocaleString("fr-FR")} % du coût = coefficient × ${eq.coefficient.toLocaleString("fr-FR")} (ex. coût 1,00 € → prix ${eur(eq.coefficient)} HT).` : "Marge cible à renseigner."}</div>
+        {ch("tvaVentePct", "Taux de TVA de vente (%)", "À confirmer avec votre comptable. Laisser vide tant que ce n'est pas confirmé.")}
+        <label style={{ fontSize: 13 }}>Prix d'achat saisis<select style={champ} value={p.prixAchat || ""} onChange={e => setP({ ...p, prixAchat: (e.target.value || null) as any })}><option value="">non précisé (tickets = TTC)</option><option value="TTC">TTC (tels que payés)</option><option value="HT">HT (TVA récupérée)</option></select></label>
+      </div>
+      <div style={{ ...carte, display: "grid", gap: 8 }} data-testid="renta-repartition">
+        <div style={{ fontWeight: 700 }}>Répartition des charges fixes</div>
+        <label style={{ fontSize: 13 }}>Ventes à la portion : répartir<select data-testid="renta-r-cle" style={champ} value={rep.cle} onChange={e => setP({ ...p, repartition: { ...rep, cle: e.target.value as any } })}><option value="portions">à parts égales par portion (charges ÷ objectif mensuel)</option><option value="temps">selon le temps de production de chaque produit</option></select></label>
+        {rep.cle === "temps" && chR("heuresProductionMensuelles", "Heures de production par mois", "Un produit qui demande plus de temps absorbe plus de charges.")}
+        {chR("partPrestationsPct", "Part des charges réservée aux prestations (%)", "Traiteur, buffets, coffrets. Vide = toutes les charges sur les portions.")}
+        {chR("prestationsMensuelles", "Prestations par mois (estimation)", "Sert à calculer la quote-part de charges d'une prestation.")}
+        <div style={{ fontSize: 13 }} data-testid="renta-r-resume">Charges sur les portions : <b>{eur(cr.produits)}</b> / mois · sur les prestations : <b>{cr.prestations == null ? "aucune part réservée" : eur(cr.prestations)}</b>{cr.prestations != null ? <> · par prestation : <b>{qpp == null ? A_CALCULER : eur(qpp)}</b> (à ajouter aux frais d'une prestation)</> : null}</div>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "2px 8px", fontSize: 12 }} data-testid="renta-charges-volumes">
+          <b>Portions / mois</b><b>Charges par portion</b>
+          {cpp.map(x => <React.Fragment key={x.volume}><span>{x.volume}{x.volume === p.volumeMensuelPortions ? " (objectif)" : ""}</span><span>{eur(x.valeur)}</span></React.Fragment>)}
+        </div>
+        {p.volumeMensuelPortions != null && !VOLUMES_SIMULATION.includes(p.volumeMensuelPortions) && <div style={{ fontSize: 12 }}>Objectif {p.volumeMensuelPortions} portions : {eur(cr.produits != null && p.volumeMensuelPortions > 0 ? cr.produits / p.volumeMensuelPortions : null)} par portion.</div>}
+      </div>
+      <div style={{ ...carte, display: "grid", gap: 6 }} data-testid="renta-marges-cibles">
+        <div style={{ fontWeight: 700 }}>Marges cibles personnalisées (% du prix de vente)</div>
+        <div style={{ fontSize: 12, color: C.doux }}>Vide = la cible générale s'applique. Priorité : produit (onglet Tarifs) &gt; catégorie &gt; univers &gt; générale.</div>
+        <div style={{ fontSize: 13, fontWeight: 700 }}>Par univers</div>
+        {(Object.keys(UNIVERS) as string[]).map(u => <label key={u} style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 13 }}><span style={{ flex: 1 }}>{(UNIVERS as any)[u]}</span><input data-testid={`renta-c-univers-${u}`} style={{ ...champ, maxWidth: 110 }} inputMode="decimal" defaultValue={mc.univers[u] ?? ""} onChange={e => setCible("univers", u, e.target.value)} /></label>)}
+        <div style={{ fontSize: 13, fontWeight: 700 }}>Par catégorie</div>
+        {categories.map(k => <label key={k} style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 13 }}><span style={{ flex: 1 }}>{k}</span><input data-testid={`renta-c-categorie-${k}`} style={{ ...champ, maxWidth: 110 }} inputMode="decimal" defaultValue={mc.categorie[k] ?? ""} onChange={e => setCible("categorie", k, e.target.value)} /></label>)}
+      </div>
+      <button data-testid="renta-p-enregistrer" style={bouton(true)} onClick={async () => { if (window.confirm(`Enregistrer ces paramètres (${p.statut === "valide" ? "validés" : "prévisionnels"}) ? Aucun tarif n'est modifié.`)) setOk((await onSave(p)) ? "Paramètres enregistrés." : null); }}>Enregistrer</button>
       {ok && <div style={{ color: C.ok, fontSize: 13 }}>{ok}</div>}
     </div>
   );
