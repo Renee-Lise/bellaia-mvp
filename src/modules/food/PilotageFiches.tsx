@@ -8,7 +8,7 @@ import { sbFoodGetStrict, sbFoodPatch } from "./foodApi";
 import { analyserRecette, ALLERGENES } from "../../lib/allergenes";
 import {
   resumeDepuisDb, diagnostic, rubriquesDe, validationsNecessaires, potentielCommercial, rentabilite, tagsApres, csvPilotage, normaliser,
-  ETATS, UNIVERS, RUBRIQUES, POTENTIELS, ETIQUETTES_PILOTAGE,
+  ETATS, UNIVERS, RUBRIQUES, POTENTIELS, ETIQUETTES_PILOTAGE, ALTERNATIVES_GELATINE, contientGelatine,
   type LigneRecetteDb, type LigneCatalogueDb, type Etat, type Univers, type Potentiel, type EtiquettePilotage,
 } from "./finalisationFiches";
 
@@ -134,6 +134,7 @@ export default function PilotageFiches() {
             <div><b>Validations nécessaires :</b><ol style={{ margin: "4px 0 0 18px", padding: 0 }}>{validationsNecessaires(l.g).map(v => <li key={v}>{v}</li>)}</ol></div>
             {l.g.restrictions.length > 0 && <div style={{ color: C.orange }}><b>Restrictions :</b> {l.g.restrictions.map(x => x.motif).join(" ; ")}</div>}
             {l.g.risque && <div><b>Point sanitaire :</b> {l.g.risque}</div>}
+            {contientGelatine(l.r.texte) && <div data-testid="pilotage-gelatine"><b>Alternatives à la gélatine (à tester, aucun remplacement automatique) :</b><ul style={{ margin: "4px 0 0 18px", padding: 0 }}>{ALTERNATIVES_GELATINE.map(a => <li key={a.nom}>{a.nom} — {a.usage} ; {a.attention}</li>)}</ul></div>}
             <div><b>Potentiel commercial :</b> {POTENTIELS[l.pot.niveau]} — {l.pot.raison}</div>
             <div><b>Coût et rentabilité :</b> coût/portion {eur(l.rent.coutPortion)} · prix {eur(l.rent.prixVente)} · {l.rent.margePct == null ? `non calculable (${l.rent.raison})` : `marge ${pct(l.rent.margePct)} (${l.rent.raison})`}</div>
             <div><b>Allergènes enregistrés :</b> {(l.row.allergenes || []).join(", ") || "aucun confirmé"} · <b>suspectés d'après les noms d'ingrédients (à confirmer) :</b> {allergenesSuspectes(l.row).join(", ") || "aucun repéré — ce n'est pas une absence vérifiée"}</div>

@@ -49,4 +49,6 @@ const csv = M.csvPilotage(L);
 t('en-tête CSV', csv.split('\n')[0].startsWith('Recette;Univers'));
 t('guillemets échappés', M.csvPilotage([{ ...L[0], nom: 'Tarte "maison"' }]).includes('"Tarte ""maison"""'));
 t('une ligne par recette', csv.split('\n').length === 2);
+t('alternatives gélatine proposées (5), dont poisson avec allergène', M.ALTERNATIVES_GELATINE.length === 5 && M.ALTERNATIVES_GELATINE.some(a => /poissons/.test(a.attention)));
+t('détection gélatine', M.contientGelatine('Feuilles de GÉLATINE') && !M.contientGelatine('agar-agar'));
 console.log(`${ok}/${ok + ko}`); if (ko) process.exit(1);

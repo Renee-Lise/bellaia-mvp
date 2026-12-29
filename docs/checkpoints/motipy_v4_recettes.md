@@ -277,3 +277,14 @@ Remarque : le premier lancement de la répétition (run 51799419276) a échoué 
 - **Prochaine action.**
   - Déployer 806f233 (code seul).
   - La fondatrice fournit les prix d'achat et l'origine de la gélatine, puis arbitre les propositions P3.
+
+## 29/12 — Rentabilité et mise en exploitation (lot F-RENTABILITE)
+
+- **Code.** `food/rentabilite.ts` (moteur pur), `food/Rentabilite.tsx` (Food › Production › Rentabilité), alternatives gélatine dans `finalisationFiches.ts` + Pilotage, filtre `fiche_cout` dans `versionsApi.ts`.
+  - Sans migration : matières dans `stock_global` (FOOD, type dans `sous_categorie`, prix de référence dans `prix_achat`), achats dans `food_achats`, fiches de coût dans `food_versions_recettes` (`type_version = fiche_cout`, données après le marqueur `⟦données⟧` des notes), paramètres dans une ligne `stock_global` inactive `PARAM-RENTA`.
+  - Tests : `tests/unit/t_rentabilite.js` 71/71, `t_pilotage_fiches` 35/35 ; `tests/iphone/t_rentabilite.js` 26/26 (simulateur), non-régression Pilotage, Food, Prestations.
+- **Données (29/12).** Sauvegarde privée 6a0a801 (SQL de retour arrière, lot `V-REF-2026-12-29`).
+  - Fôh : étiquettes `attente_validation_fondatrice`, `allergenes_a_confirmer`, `hors_vente:allergenes` ; aucun produit, menu ni offre du jour lié.
+  - 5 versions de référence Masséna (`originale`, brouillon) : Pâte à choux, Éclair, Paris-Brest, Crème pâtissière, Cookies ; fiches rattachées avec trace dans `historique`. Recettes actives inchangées ; 96 produits publics.
+- **Dossier.** `docs/food/RENTABILITE_EXPLOITATION_2026-12-29.md` : liste consolidée (19 ingrédients), manques par recette, remises réelles des lots (8,3 % et 18,75 %), checklist unique en 10 points.
+- **Prochaine action.** Mise en production du code (code seul), puis la fondatrice renseigne les paramètres et colle ses tickets.

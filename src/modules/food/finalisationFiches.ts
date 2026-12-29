@@ -232,3 +232,13 @@ export function csvPilotage(lignes: (LignePilotage & { potentiel?: string; marge
   const tete = ["Recette", "Univers", "Rubriques", "État", "Priorité", "Potentiel", "Manques", "Validations", "Marge"];
   return [tete.join(";"), ...lignes.map(l => [l.nom, l.univers.map(u => UNIVERS[u]).join(", "), l.rubriques.join(", "), ETATS[l.etat], l.priorite, l.potentiel || "", l.manques.join(", "), validationsNecessaires(l).join(" | "), l.marge || ""].map(esc).join(";"))].join("\n");
 }
+
+/** Alternatives à la gélatine : propositions à tester, jamais appliquées automatiquement. Dosages à établir en cuisine. */
+export const ALTERNATIVES_GELATINE: { nom: string; usage: string; attention: string }[] = [
+  { nom: "Gélatine bovine certifiée halal", usage: "même usage que la gélatine actuelle", attention: "certificat et origine à conserver ; la gélatine porcine est exclue" },
+  { nom: "Gélatine de poisson", usage: "mousses, bavarois, glaçages", attention: "ajoute l'allergène « poissons » à déclarer" },
+  { nom: "Agar-agar", usage: "gélifiés, inserts, nappages fermes", attention: "texture plus cassante, doit bouillir ; ne supporte pas la congélation de la même façon" },
+  { nom: "Pectine NH", usage: "nappages et inserts aux fruits", attention: "réversible à la chaleur, demande un apport de calcium" },
+  { nom: "Carraghénane", usage: "crémeux, panna cotta, glaçages", attention: "tenue différente selon la base lactée ; à tester" },
+];
+export const contientGelatine = (texte: string) => /\bgelatine\b/.test(normaliser(texte));
