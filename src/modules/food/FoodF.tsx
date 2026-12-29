@@ -53,6 +53,7 @@ function SectionAllergenes() {
 }
 import BibliothequeFiches from "./BibliothequeFiches";
 import PilotageFiches from "./PilotageFiches";
+import Rentabilite from "./Rentabilite";
 
 type Section =
   | "dashboard" | "catalogue" | "recettes" | "recherche"
@@ -61,7 +62,7 @@ type Section =
   | "calculateur" | "import" | "courses" | "assistant"
   | "fournisseurs" | "achats"
   | "inventaire" | "production" | "haccp" | "alertes"
-  | "versions" | "pertes" | "etiquettes" | "predictif" | "exports" | "revente" | "allergenes" | "bibliotheque" | "pilotage_fiches";
+  | "versions" | "pertes" | "etiquettes" | "predictif" | "exports" | "revente" | "allergenes" | "bibliotheque" | "pilotage_fiches" | "rentabilite";
 
 const NAV = [
   {groupe:"PILOTAGE",   items:[
@@ -91,6 +92,7 @@ const NAV = [
     {id:"allergenes"  as Section, ico:"⚠️", label:"Allergènes"},
     {id:"bibliotheque" as Section, ico:"📚", label:"Bibliothèque"},
     {id:"pilotage_fiches" as Section, ico:"🧭", label:"Pilotage des fiches"},
+    {id:"rentabilite" as Section, ico:"📈", label:"Rentabilité"},
   ]},
   {groupe:"ACHATS",     items:[
     {id:"achats"       as Section, ico:"🛒", label:"Achats"},
@@ -124,7 +126,7 @@ export default function FoodF({ user }: { user?: any }) {
 
   const titres: Record<Section, string> = {
     dashboard:"Dashboard", catalogue:"Catalogue", recettes:"Recettes",
-    recherche:"Rechercher", pilotage_fiches:"Pilotage des fiches techniques (état, manques, validations, rentabilité)", commandes:"Commandes", revente:"Collection saisonnière (revente)", allergenes:"Allergènes — suivi des fiches", horaires:"Horaires & quotas", devis:"Devis",
+    recherche:"Rechercher", pilotage_fiches:"Pilotage des fiches techniques (état, manques, validations, rentabilité)", rentabilite:"Rentabilité : matières, tickets, fiches de coût, lots", commandes:"Commandes", revente:"Collection saisonnière (revente)", allergenes:"Allergènes — suivi des fiches", horaires:"Horaires & quotas", devis:"Devis",
     pilotage:"Offre du jour, catégories, sauces, tarifs, conformité", menus:"Menus", prestations:"Atelier prestations : menus, buffets, coffrets (Bella'Food, Vil'Dor, Bella'Events)", menu_jour:"Menu du jour et lieux de vente", planning:"Planning", stocks:"Stocks",
     materiel:"Matériel", consommables:"Consommables",
     calculateur:"Calculateur", import:"Import recette",
@@ -214,6 +216,7 @@ export default function FoodF({ user }: { user?: any }) {
         {section==="allergenes"    && <SectionAllergenes/>}
         {section==="bibliotheque"  && <BibliothequeFiches/>}
         {section==="pilotage_fiches" && <PilotageFiches/>}
+        {section==="rentabilite" && <Rentabilite/>}
         {section==="horaires" && <FoodHoraires/>}
         {section==="devis"         && <FoodDevis/>}
         {section==="menus"         && <FoodMenus/>}
