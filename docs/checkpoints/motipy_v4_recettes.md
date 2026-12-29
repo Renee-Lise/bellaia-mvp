@@ -287,4 +287,5 @@ Remarque : le premier lancement de la répétition (run 51799419276) a échoué 
   - Fôh : étiquettes `attente_validation_fondatrice`, `allergenes_a_confirmer`, `hors_vente:allergenes` ; aucun produit, menu ni offre du jour lié.
   - 5 versions de référence Masséna (`originale`, brouillon) : Pâte à choux, Éclair, Paris-Brest, Crème pâtissière, Cookies ; fiches rattachées avec trace dans `historique`. Recettes actives inchangées ; 96 produits publics.
 - **Dossier.** `docs/food/RENTABILITE_EXPLOITATION_2026-12-29.md` : liste consolidée (19 ingrédients), manques par recette, remises réelles des lots (8,3 % et 18,75 %), checklist unique en 10 points.
-- **Prochaine action.** Mise en production du code (code seul), puis la fondatrice renseigne les paramètres et colle ses tickets.
+- **Production.** Code en production : c2b4e02, servie le 29/12 11:52 UTC (retour arrière d6f8edb). Non vérifié sur iPhone physique.
+- **Prochaine action.** La fondatrice renseigne les paramètres et colle ses tickets (checklist § 7 du dossier).
