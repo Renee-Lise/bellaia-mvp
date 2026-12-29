@@ -299,3 +299,4 @@ Remarque : le premier lancement de la répétition (run 51799419276) a échoué 
 - **Constat.** À 250 portions, 10 tarifs visibles sont sous 3,00 € et ne peuvent pas atteindre 60 % de marge (charges seules : 1,20 € par portion).
 - **Prochaine action.** La fondatrice confirme les paramètres et la TVA, fixe des cibles par catégorie, puis colle ses tickets.
 
+- **Production.** 4d2ecfb servie le 29/12 à 14:41 UTC (/api/version vérifiée). Code seul ; retour arrière c2b4e02. Contrôles sur l'arbre de déploiement : tsc 0, unitaires, build, simulateur 37/37, 9/9, 16/16, 24/24, 19/19. Non vérifié sur iPhone physique.
