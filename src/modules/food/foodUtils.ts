@@ -20,8 +20,11 @@ import { FOOD_CATALOGUE } from "./foodConsts";
 // ═══════════════════════════════════════════════════════════
 
 // ── Calculateur de coût et prix ────────────────────────────
+// Règles (29/12) : un coût matière absent ou à 0 n'est jamais supposé nul — le résultat reste « À calculer »
+// (complet = false). La marge souhaitée est une marge SUR LE PRIX DE VENTE : prix = coût ÷ (1 − marge).
+// Le taux de majoration du coût et le coefficient sont donnés à part (marge 60 % = majoration 150 % = ×2,5).
 export function calculerPrix(params: {
-  coutMatiere: number;
+  coutMatiere: number | null;
   coutConsommables?: number;
   coutEmballage?: number;
   coutDecoration?: number;
@@ -33,37 +36,43 @@ export function calculerPrix(params: {
   remise?: number;
   acomptePct?: number;
 }): ResultatCalculateur {
-  const cm  = params.coutMatiere         || 0;
+  const cm  = params.coutMatiere != null && params.coutMatiere > 0 ? params.coutMatiere : 0;
+  const complet = params.coutMatiere != null && params.coutMatiere > 0;
   const cc  = params.coutConsommables    || 0;
   const ce  = params.coutEmballage       || 0;
   const cd  = params.coutDecoration      || 0;
   const cmo = params.coutMainOeuvre      || 0;
   const cl  = params.coutLivraison       || 0;
   const cch = params.coutCharges         || 0;
-  const mg  = params.margeSouhaitee ?? 40;
+  const mg  = Math.min(Math.max(params.margeSouhaitee ?? 40, 0), 95);
   const sup = params.supplement          || 0;
   const rem = params.remise              || 0;
   const apc = params.acomptePct         ?? 30;
 
+  const r2 = (n: number) => Math.round(n * 100) / 100;
   const coutTotal  = cm + cc + ce + cd + cmo + cl + cch;
-  const prixMin    = coutTotal * (1 + mg / 100);
+  const prixMin    = coutTotal / (1 - mg / 100);
   const prixVente  = prixMin + sup - rem;
   const margeBrute = prixVente - coutTotal;
-  const tauxMarge  = coutTotal > 0 ? Math.round((margeBrute / prixVente) * 100) : 0;
-  const acompte    = Math.round(prixVente * (apc / 100) * 100) / 100;
+  const tauxMarge  = complet && prixVente > 0 ? Math.round((margeBrute / prixVente) * 1000) / 10 : 0;
+  const tauxMajoration = complet && coutTotal > 0 ? Math.round((margeBrute / coutTotal) * 1000) / 10 : 0;
+  const acompte    = r2(prixVente * (apc / 100));
 
   return {
     coutMatiere: cm, coutConsommables: cc, coutEmballage: ce,
     coutDecoration: cd, coutMainOeuvre: cmo, coutLivraison: cl, coutCharges: cch,
-    coutTotal:          Math.round(coutTotal  * 100) / 100,
+    coutTotal:          r2(coutTotal),
     margeSouhaitee: mg, supplement: sup, remise: rem,
-    prixMinConseille:   Math.round(prixMin    * 100) / 100,
-    prixVenteConseille: Math.round(prixVente  * 100) / 100,
-    margeBrute:         Math.round(margeBrute * 100) / 100,
+    prixMinConseille:   r2(prixMin),
+    prixVenteConseille: r2(prixVente),
+    margeBrute:         r2(margeBrute),
     tauxMarge,
-    beneficeEstime:     Math.round(margeBrute * 100) / 100,
+    tauxMajoration,
+    coefficient: complet && coutTotal > 0 ? r2(prixVente / coutTotal) : 0,
+    complet,
+    beneficeEstime:     r2(margeBrute),
     acompte,
-    solde: Math.round((prixVente - acompte) * 100) / 100,
+    solde: r2(prixVente - acompte),
   };
 }
 
@@ -74,6 +83,13 @@ export function calculerCoutRecette(ingredients: Ingredient[]): number {
       (t, i) => t + (i.coutUnitaire ? i.quantite * i.coutUnitaire : 0), 0
     ) * 100
   ) / 100;
+}
+
+/** Coût matière seulement si CHAQUE ingrédient a une quantité et un coût unitaire connus ; sinon null (« À calculer »). */
+export function calculerCoutRecetteConnu(ingredients: Ingredient[]): number | null {
+  if (!ingredients?.length) return null;
+  if (ingredients.some(i => !(i.coutUnitaire > 0) || !(i.quantite > 0))) return null;
+  return calculerCoutRecette(ingredients);
 }
 
 // ── Temps total d'une recette ──────────────────────────────

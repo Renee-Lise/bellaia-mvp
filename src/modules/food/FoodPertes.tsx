@@ -6,6 +6,7 @@
 import React, { useState, useMemo, useEffect } from "react";
 import { FOOD_COLORS as FC } from "./foodConsts";
 import { fmtPrix } from "./foodUtils";
+import { fmtCout, NON_RENSEIGNE } from "@/lib/couts";
 import { getRecettesFoodAvecDiagnostic } from "./foodApi";
 import { getPertesFoodAvecDiagnostic, creerPerteFood, majStatutPerteFood } from "./pertesApi";
 import type { Perte, TypePerte, Recette } from "./foodTypes";
@@ -70,7 +71,9 @@ export default function FoodPertes() {
     const coutMois   = pertes
       .filter(p => p.date.startsWith(moisActuel))
       .reduce((s,p) => s + p.coutEstime, 0);
-    return { coutTotal, coutMois, parCause, parRecette, nb:pertes.length };
+    // Pertes sans coût renseigné : comptées à part, jamais additionnées comme « 0 € ».
+    const nonChiffrees = pertes.filter(p => !(p.coutEstime > 0)).length;
+    return { coutTotal, coutMois, parCause, parRecette, nb:pertes.length, nonChiffrees };
   }, [pertes]);
 
   const enregistrer = async () => {
@@ -118,8 +121,8 @@ export default function FoodPertes() {
       {/* KPIs */}
       <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr", gap:8 }}>
         {[
-          {l:"Coût total pertes",  v:fmtPrix(stats.coutTotal), col:"#f87171"},
-          {l:"Ce mois-ci",         v:fmtPrix(stats.coutMois),  col:"#fb923c"},
+          {l:"Coût total pertes",  v:(stats.nb && stats.nonChiffrees === stats.nb) ? NON_RENSEIGNE : fmtPrix(stats.coutTotal) + (stats.nonChiffrees ? ` (+${stats.nonChiffrees} non chiffrée${stats.nonChiffrees>1?"s":""})` : ""), col:"#f87171"},
+          {l:"Ce mois-ci",         v:(stats.nb && stats.nonChiffrees === stats.nb) ? NON_RENSEIGNE : fmtPrix(stats.coutMois),  col:"#fb923c"},
           {l:"Nb de pertes",       v:String(stats.nb),         col:FC.creamD},
         ].map(s => (
           <div key={s.l} style={{ background:FC.card, border:`1px solid ${FC.line}`,
@@ -191,7 +194,7 @@ export default function FoodPertes() {
                 </div>
               </div>
               <div style={{ textAlign:"right" }}>
-                <div style={{ fontSize:13, fontWeight:700, color:"#f87171" }}>{fmtPrix(p.coutEstime)}</div>
+                <div style={{ fontSize:13, fontWeight:700, color: p.coutEstime > 0 ? "#f87171" : "#fb923c" }}>{fmtCout(p.coutEstime, NON_RENSEIGNE, x => fmtPrix(x))}</div>
                 <span style={{ fontSize:9, background:STATUT_COL[p.statut], color:STATUT_TXT[p.statut],
                   borderRadius:4, padding:"1px 6px", fontWeight:700 }}>{p.statut}</span>
               </div>

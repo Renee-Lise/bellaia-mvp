@@ -135,12 +135,13 @@ export function rentabilite(p: Prestation, recettes: Recette[]): Rentabilite {
   const partiel = manquants.length > 0;
   const unites = p.convives > 0 ? p.convives : null;
   const prix = p.prixVenteCentimes;
-  const marge = prix != null ? prix - total : null;
-  const tauxPct = prix != null && prix > 0 ? Math.round(((prix - total) / prix) * 1000) / 10 : null;
-  const coefficient = prix != null && total > 0 ? Math.round((prix / total) * 100) / 100 : null;
+  // Règle du 29/12 : aucune marge ni aucun repère de prix sur un coût partiel (coûts inconnus exclus, jamais comptés 0 €).
+  const marge = prix != null && !partiel ? prix - total : null;
+  const tauxPct = prix != null && prix > 0 && !partiel ? Math.round(((prix - total) / prix) * 1000) / 10 : null;
+  const coefficient = prix != null && total > 0 && !partiel ? Math.round((prix / total) * 100) / 100 : null;
   if (prix != null && prix < total) alertes.push("Prix proposé inférieur au coût calculé");
-  if (partiel && prix != null) alertes.push("Coût partiel : la marge affichée est surestimée");
-  const propositions = total > 0 && unites ? COEFFICIENTS.map(k => { const tot = Math.round(total * k / 10) * 10; return { coefficient: k, total: tot, parUnite: Math.round(tot / unites) }; }) : [];
+  if (partiel && prix != null) alertes.push("Coût partiel : marge à calculer quand tous les coûts seront renseignés");
+  const propositions = total > 0 && unites && !partiel ? COEFFICIENTS.map(k => { const tot = Math.round(total * k / 10) * 10; return { coefficient: k, total: tot, parUnite: Math.round(tot / unites) }; }) : [];
   return { matiere: matiereConnue ? matiere : null, emballage, personnel, transport, location, autres, total, partiel, manquants, prixCentimes: prix, prixParUnite: prix != null && unites ? Math.round(prix / unites) : null, marge, tauxPct, coefficient, propositions, alertes };
 }
 

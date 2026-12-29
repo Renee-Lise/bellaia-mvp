@@ -86,7 +86,7 @@ export default function Prestations({ onNavigue }: { onNavigue?: (section: strin
             <input type="checkbox" aria-label="Choisir pour la liste de courses" checked={!!p.id && choix.includes(p.id)} onChange={e => setChoix(c => e.target.checked ? [...c, p.id!] : c.filter(x => x !== p.id))} style={{ width: 22, height: 22 }} />
             <button onClick={() => setEdit(p)} style={{ flex: 1, textAlign: "left", background: "none", border: "none", color: C.texte, fontFamily: SA, cursor: "pointer", padding: 0 }}>
               <div style={{ fontWeight: 800, fontSize: 15 }}>{TYPES[p.type]} · {p.nom}</div>
-              <div style={{ fontSize: 12, color: C.doux }}>{p.univers.map(u => UNIVERS[u]).join(", ") || "univers à choisir"} · {p.convives} {p.type === "coffret" ? "coffret(s)" : "convive(s)"}{p.date ? ` · ${p.date}` : ""} · coût {euros(r.total)}{r.partiel ? " (partiel)" : ""}{p.statut === "brouillon" ? " · brouillon" : ""}</div>
+              <div style={{ fontSize: 12, color: C.doux }}>{p.univers.map(u => UNIVERS[u]).join(", ") || "univers à choisir"} · {p.convives} {p.type === "coffret" ? "coffret(s)" : "convive(s)"}{p.date ? ` · ${p.date}` : ""} · coût {r.partiel ? `à calculer (partiel : ${euros(r.total)} connus)` : euros(r.total)}{p.statut === "brouillon" ? " · brouillon" : ""}</div>
             </button>
           </div>);
       })}
@@ -215,8 +215,9 @@ function Editeur({ p: depart, recettes, onFermer, onNavigue }: { p: Prestation; 
         <div style={{ ...carte, fontSize: 14, display: "flex", flexDirection: "column", gap: 4 }}>
           <div>Matière : <b>{euros(r.matiere)}</b> · Emballage : {euros(r.emballage)} · Personnel : {euros(r.personnel)}</div>
           <div>Transport, location, autres : {euros(r.transport + r.location + r.autres)}</div>
-          <div data-testid="presta-cout">Coût total : <b>{euros(r.total)}</b>{r.partiel ? <span style={{ color: C.orange }}> (partiel)</span> : ""}{p.convives > 0 ? ` · ${euros(Math.round(r.total / p.convives))} / ${unite}` : ""}</div>
-          {r.prixCentimes != null && <div data-testid="presta-marge">Prix proposé {euros(r.prixCentimes)} ({euros(r.prixParUnite)} / {unite}) · marge {euros(r.marge)} · {r.tauxPct ?? "—"} % · coefficient {r.coefficient ?? "—"}</div>}
+          <div data-testid="presta-cout">Coût total : <b>{r.partiel ? "À calculer" : euros(r.total)}</b>{r.partiel ? <span style={{ color: C.orange }}> (partiel : {euros(r.total)} connus)</span> : ""}{!r.partiel && p.convives > 0 ? ` · ${euros(Math.round(r.total / p.convives))} / ${unite}` : ""}</div>
+          {r.prixCentimes != null && r.partiel && <div data-testid="presta-marge">Prix proposé {euros(r.prixCentimes)} · marge : À calculer (coûts incomplets)</div>}
+          {r.prixCentimes != null && !r.partiel && <div data-testid="presta-marge">Prix proposé {euros(r.prixCentimes)} ({euros(r.prixParUnite)} / {unite}) · marge {euros(r.marge)} · {r.tauxPct ?? "—"} % · coefficient {r.coefficient ?? "—"}</div>}
           {r.propositions.length > 0 && <div style={{ color: C.doux }}>Repères (non validés) : {r.propositions.map(x => `×${String(x.coefficient).replace(".", ",")} = ${euros(x.parUnite)} / ${unite}`).join(" · ")}</div>}
           {r.manquants.length > 0 && <div style={{ color: C.orange }}>Manque : {r.manquants.join(" ; ")}</div>}
           {r.alertes.map(a => <div key={a} style={{ color: C.orange }}>⚠️ {a}</div>)}

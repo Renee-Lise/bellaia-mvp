@@ -53,8 +53,11 @@ const base = { nom: "Briochette vanille", rendement: 10, etapes: ["Pétrir.", "C
 const e = V.evaluerFiche(base);
 t("coût total exact", e.coutTotal === 180);              // 0,5 kg × 1,20 + 4 × 0,30
 t("coût par portion", e.coutPortion === 18);
-t("marge et taux", e.margeCentimes === 232 && e.tauxPct === 92.8);
-t("coefficient", e.coefficient === 13.89);
+// Règle du 29/12 : coût partiel (emballage et production non renseignés) → marge « à calculer », jamais sur 0 €.
+t("coût partiel : marge non calculée", e.partiel && e.margeCentimes === null && e.tauxPct === null && e.coefficient === null);
+const eC = V.evaluerFiche({ ...base, emballageCentimesParPortion: 0, productionMinutes: 0, tauxHoraireCentimes: 2000 });
+t("marge et taux", !eC.partiel && eC.margeCentimes === 232 && eC.tauxPct === 92.8);
+t("coefficient", eC.coefficient === 13.89);
 t("fiche complète", e.complete);
 const manque = V.evaluerFiche({ ...base, rendement: null, allergenesVerifies: false, prixVenteCentimes: null, lignes: [{ nom: "Farine", quantite: null, unite: "g", prix: null }] });
 t("rendement manquant", manque.motifs.includes("Rendement (nombre de portions) manquant"));
@@ -71,7 +74,9 @@ t("allergène inconnu refusé", V.evaluerFiche({ ...base, allergenes: ["xyz"] })
 const r = V.ficheDepuisIdee(i.idees[0], base);
 t("fiche créée", r.ok && r.recette.statut === "brouillon");
 t("tags idée + à valider + prix proposé", ["idee:I-1", "fiche_technique", "a_valider", "prix_propose_non_valide", "pole:vildor", "pole:bellaevents"].every(x => r.recette.tags.includes(x)));
-t("coûts en euros", r.recette.coutMatiere === 1.8 && r.recette.prixRevient === 0.18 && r.recette.prixConseille === 2.5 && r.recette.margeEstimee === 92.8);
+t("coûts en euros (marge non enregistrée sur coût partiel)", r.recette.coutMatiere === 1.8 && r.recette.prixRevient === 0.18 && r.recette.prixConseille === 2.5 && r.recette.margeEstimee === undefined);
+const rC = V.ficheDepuisIdee(i.idees[0], { ...base, emballageCentimesParPortion: 0, productionMinutes: 0, tauxHoraireCentimes: 2000 });
+t("marge enregistrée sur coût complet", rC.ok && rC.recette.margeEstimee === 92.8);
 t("allergènes en libellés", r.recette.allergenes.includes("Œufs"));
 t("prix marqué proposition", /PROPOSITION non validée/.test(r.recette.notes));
 t("source non revendiquée", /non revendiquée/.test(r.recette.source));

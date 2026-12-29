@@ -6,6 +6,9 @@
 import React, { useState, useMemo, useEffect } from "react";
 import { FOOD_COLORS as FC } from "./foodConsts";
 import { fmtPrix, fmtDuree } from "./foodUtils";
+import { fmtCout, ratios, sommeCouts, NON_RENSEIGNE, A_CALCULER } from "@/lib/couts";
+// Coûts : 0 en base = non renseigné (colonnes obligatoires) → « Non renseigné », jamais « 0 € ».
+const fc = (n: number | null | undefined) => fmtCout(n, NON_RENSEIGNE, x => fmtPrix(x));
 import { getRecettesFoodAvecDiagnostic } from "./foodApi";
 import { getVersionsFoodAvecDiagnostic, creerVersionFood } from "./versionsApi";
 import type { VersionRecette, TypeVersion, Recette } from "./foodTypes";
@@ -114,9 +117,9 @@ export default function FoodVersions() {
   const versionsSelectionnees = versions.filter(v => selection.has(v.id));
 
   const margeCalc = (v: VersionRecette) => {
-    if (!v.prixConseille) return null;
-    const cout = v.coutMatiere + v.coutConsommables;
-    return Math.round((v.prixConseille - cout) / v.prixConseille * 100);
+    // Marge calculée seulement sur un coût matière réellement renseigné (consommables facultatifs).
+    const r = ratios(v.prixConseille, sommeCouts([v.coutMatiere], [v.coutConsommables]));
+    return r ? Math.round(r.tauxMargePct) : null;
   };
 
   const Field = ({ label, k, type="text", ph="" }: { label:string; k:keyof VersionRecette; type?:string; ph?:string }) => (
@@ -160,12 +163,12 @@ export default function FoodVersions() {
                 </div>
               </div>
               {[
-                {l:"Coût matière",     v:fmtPrix(v.coutMatiere),     col:"#f87171"},
-                {l:"Consommables",     v:fmtPrix(v.coutConsommables), col:"#fb923c"},
-                {l:"Coût total",       v:fmtPrix(v.coutMatiere+v.coutConsommables), col:"rgba(255,255,255,0.7)"},
-                {l:"Prix conseillé",   v:fmtPrix(v.prixConseille),   col:FC.or},
-                {l:"Prix premium",     v:fmtPrix(v.prixPremium),     col:"#a78bfa"},
-                {l:"Marge estimée",    v:marge != null ? marge+"%" : "—", col:"#22c55e"},
+                {l:"Coût matière",     v:fc(v.coutMatiere),     col:"#f87171"},
+                {l:"Consommables",     v:fc(v.coutConsommables), col:"#fb923c"},
+                {l:"Coût total",       v:fmtCout(sommeCouts([v.coutMatiere], [v.coutConsommables]), A_CALCULER, x => fmtPrix(x)), col:"rgba(255,255,255,0.7)"},
+                {l:"Prix conseillé",   v:v.prixConseille != null ? fmtPrix(v.prixConseille) : NON_RENSEIGNE,   col:FC.or},
+                {l:"Prix premium",     v:v.prixPremium != null ? fmtPrix(v.prixPremium) : NON_RENSEIGNE,     col:"#a78bfa"},
+                {l:"Marge estimée",    v:marge != null ? marge+"% du prix" : A_CALCULER, col:"#22c55e"},
                 {l:"Temps production", v:fmtDuree(v.tempsProduction), col:FC.creamD},
               ].map(r => (
                 <div key={r.l} style={{ display:"flex", justifyContent:"space-between",
@@ -218,11 +221,11 @@ export default function FoodVersions() {
             </div>
           </div>
           {[
-            {l:"Coût matière",      v:fmtPrix(detail.coutMatiere),     col:"#f87171"},
-            {l:"Consommables",      v:fmtPrix(detail.coutConsommables), col:"#fb923c"},
-            {l:"Prix conseillé",    v:fmtPrix(detail.prixConseille),   col:FC.or, big:true},
-            {l:"Prix premium",      v:fmtPrix(detail.prixPremium),     col:"#a78bfa"},
-            {l:"Marge estimée",     v:marge != null ? marge+"%" : "—", col:"#22c55e"},
+            {l:"Coût matière",      v:fc(detail.coutMatiere),     col:"#f87171"},
+            {l:"Consommables",      v:fc(detail.coutConsommables), col:"#fb923c"},
+            {l:"Prix conseillé",    v:detail.prixConseille != null ? fmtPrix(detail.prixConseille) : NON_RENSEIGNE,   col:FC.or, big:true},
+            {l:"Prix premium",      v:detail.prixPremium != null ? fmtPrix(detail.prixPremium) : NON_RENSEIGNE,     col:"#a78bfa"},
+            {l:"Marge estimée",     v:marge != null ? marge+"% du prix" : A_CALCULER, col:"#22c55e"},
             {l:"Temps production",  v:fmtDuree(detail.tempsProduction), col:FC.creamD},
           ].map(r => (
             <div key={r.l} style={{ display:"flex", justifyContent:"space-between",

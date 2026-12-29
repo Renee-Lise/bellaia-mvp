@@ -165,11 +165,13 @@ export function evaluerFiche(s: SaisieFiche): EvaluationFiche {
   const partiel = emb == null || prod == null;
   const coutPortion = coutMatierePortion == null ? null : coutMatierePortion + (emb || 0) + (prod || 0);
   if (s.prixVenteCentimes == null || s.prixVenteCentimes <= 0) motifs.push("Prix de vente proposé manquant");
-  const m = marge(s.prixVenteCentimes, coutPortion);
-  if (m.margeCentimes != null && m.margeCentimes < 0) motifs.push("Prix de vente inférieur au coût de revient");
+  // Coût de revient partiel (emballage ou production inconnus) : marge « à calculer », jamais calculée sur 0 €.
+  const m = partiel ? { margeCentimes: null, tauxPct: null } : marge(s.prixVenteCentimes, coutPortion);
+  // Vente à perte certaine même sur coût partiel : les seuls coûts connus dépassent déjà le prix.
+  if ((m.margeCentimes != null && m.margeCentimes < 0) || (partiel && coutPortion != null && s.prixVenteCentimes != null && s.prixVenteCentimes > 0 && s.prixVenteCentimes < coutPortion)) motifs.push("Prix de vente inférieur au coût de revient");
   return { coutTotal: c.centimes, coutMatierePortion, coutEmballagePortion: emb, coutProductionPortion: prod, coutPortion, partiel,
     margeCentimes: m.margeCentimes, tauxPct: m.tauxPct,
-    coefficient: coutPortion && s.prixVenteCentimes ? Math.round(s.prixVenteCentimes / coutPortion * 100) / 100 : null,
+    coefficient: !partiel && coutPortion && s.prixVenteCentimes ? Math.round(s.prixVenteCentimes / coutPortion * 100) / 100 : null,
     motifs: Array.from(new Set(motifs)), avertissements, complete: motifs.length === 0 };
 }
 

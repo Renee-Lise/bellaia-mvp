@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { FOOD_COLORS as FC } from "./foodConsts";
-import { rechercherProduitsFood, getAlerteStock, fmtPrix, calculerPrix } from "./foodUtils";
+import { rechercherProduitsFood, getAlerteStock, fmtPrix } from "./foodUtils";
+import { A_CALCULER } from "@/lib/couts";
 import { getStockGlobalFood } from "./foodApi";
 import { getCatalogueFoodAvecDiagnostic } from "./catalogueApi";
 import type { StockItem, Produit } from "./foodTypes";
@@ -32,8 +33,9 @@ export default function FoodAssistant() {
       setResultat({ type:"devis", produit: p.nom, msg:"Ce produit est sur devis. Utilisez le calculateur pour estimer." });
       return;
     }
-    const res = calculerPrix({ coutMatiere: p.prix * 0.4, coutConsommables: p.prix * 0.1, margeSouhaitee: 40 });
-    setResultat({ type:"prix", produit: p.nom, prix: p.prix, prixConseille: res.prixVenteConseille, marge: res.tauxMarge });
+    // Plus aucun coût supposé (l'ancien calcul prenait 40 % du prix comme coût matière) :
+    // la marge n'est calculable qu'à partir d'un coût de revient réel (Food › Production › Rentabilité).
+    setResultat({ type:"prix", produit: p.nom, prix: p.prix, marge: null });
   };
 
   const checkStock = () => {
@@ -141,8 +143,11 @@ export default function FoodAssistant() {
                 <span style={{ fontSize:14, fontWeight:700, color: FC.or }}>{fmtPrix(resultat.prix)}</span>
               </div>
               <div style={{ display:"flex", justifyContent:"space-between" }}>
-                <span style={{ fontSize:12, color:"rgba(255,255,255,0.5)" }}>Marge estimée</span>
-                <span style={{ fontSize:14, fontWeight:700, color: FC.vertL }}>{resultat.marge}%</span>
+                <span style={{ fontSize:12, color:"rgba(255,255,255,0.5)" }}>Coût de revient et marge</span>
+                <span data-testid="assistant-marge" style={{ fontSize:13, fontWeight:700, color: "#fb923c" }}>{A_CALCULER}</span>
+              </div>
+              <div style={{ fontSize:10, color:"rgba(255,255,255,0.45)", marginTop:4 }}>
+                Calcul à partir de vos tickets et fiches de coût : Food › Production › Rentabilité.
               </div>
             </>
           )}
