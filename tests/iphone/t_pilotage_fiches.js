@@ -48,6 +48,7 @@ const CATALOGUE = [{ recette_id: 'r1', visible_client: true, prix: 1.2, metadata
   ok('filtre par état (tuile)', (await p.getByTestId('pilotage-ligne').count()) === 1 && /Bavarois/.test(await p.getByTestId('pilotage-ligne').first().innerText()));
   await p.getByTestId('pilotage-ligne').first().locator('button').first().tap(); await p.waitForTimeout(200);
   ok('gélatine : validation alimentaire demandée', /gélatine/i.test(await txt('pilotage-detail')));
+  ok('gélatine : alternatives proposées sans remplacement', /Agar-agar/.test(await txt('pilotage-gelatine')) && /aucun remplacement automatique/.test(await txt('pilotage-gelatine')));
   await p.getByTestId('pilotage-etat-attente_validation_alimentaire').tap(); await p.waitForTimeout(200);
   await p.getByTestId('pilotage-recherche').fill('crêpe'); await p.waitForTimeout(200);
   ok('produit masqué signalé (réversible)', /masquée/.test(await p.getByTestId('pilotage-ligne').first().innerText()));
