@@ -318,4 +318,6 @@ Remarque : le premier lancement de la répétition (run 51799419276) a échoué 
 - Tests : unitaires 112/112 (rentabilité 133/133), tsc 0, build OK. iPhone 13 simulé : Rentabilité 43/43, coûts 11/11, Prestations 17/17, Food Pilotage 24/24, Pilotage 19/19, Food 17/17 (cliente) et 19/19 (fondatrice), offre serveur 10/10.
 - Checklist iPhone : `docs/food/RECETTE_IPHONE_RENTABILITE.md`.
 - Prochaine étape : mise en production (code seul), puis recette iPhone par la fondatrice. Développements suspendus jusqu'à la recette iPhone et aux premiers achats réels.
+- PROD : 8d7681b servi (/api/version, 30/12 00:46 UTC), aucune erreur d'exécution. Persistance vérifiée après déploiement : paramètres et 13 cibles, catalogue public 91 (0 sans prix), 5 indisponibles, somme des prix 898,45, 118 prix conseillés. Retour arrière : déploiement Vercel 4d2ecfb.
+- ÉTAT : développements suspendus jusqu'à la recette sur iPhone physique et aux premiers achats réels.
 
