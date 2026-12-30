@@ -300,3 +300,13 @@ Remarque : le premier lancement de la répétition (run 51799419276) a échoué 
 - **Prochaine action.** La fondatrice confirme les paramètres et la TVA, fixe des cibles par catégorie, puis colle ses tickets.
 
 - **Production.** 4d2ecfb servie le 29/12 à 14:41 UTC (/api/version vérifiée). Code seul ; retour arrière c2b4e02. Contrôles sur l'arbre de déploiement : tsc 0, unitaires, build, simulateur 37/37, 9/9, 16/16, 24/24, 19/19. Non vérifié sur iPhone physique.
+
+## 30/12 — Cibles par famille, répartition au temps si renseignée, alertes distinctes, saisie iPhone (lot F-RENTA-CIBLES)
+- **Fichiers.**
+  - Moteur : `food/rentabilite.ts` (FAMILLES_MARGE, familleDe, PROPOSITIONS_FAMILLES_2026_12_29, répartition « auto », coutMinimalConnu, alertes, parcoursSaisie).
+  - Écrans : `food/Rentabilite.tsx` (onglet Saisie pas à pas, filtres d'alertes, familles dans Paramètres), `food/Prestations.tsx` (cible de famille en lecture, alertes), `FoodRecettes.tsx`, `FoodCalculateur.tsx`, `FoodPredictif.tsx` (mention « non vérifié »), `lib/couts.ts` (NON_VERIFIE).
+  - Tests : `tests/unit/t_rentabilite.js` (+29), `tests/iphone/t_rentabilite.js`, `tests/iphone/t_prestations.js`.
+- **Données.** PARAM-RENTA : répartition auto et 10 cibles de famille. Sauvegarde 9f9ecba. Tarifs inchangés (96 / 91 / 118).
+- **Tests.** tsc 0 ; unitaires 130/130 ; simulateur iPhone 13 : 43/43, 17/17, 9/9, 24/24, 19/19.
+- **Prochaine action.** Vérification sur l'iPhone de la fondatrice, puis saisie des premières données réelles. Aucun nouveau chantier majeur avant cela.
+

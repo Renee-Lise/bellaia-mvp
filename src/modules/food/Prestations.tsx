@@ -13,6 +13,7 @@ import {
   ROLES, TYPES, UNIVERS, nouvellePrestation, besoins, coursesConsolidees, affichageQuantite, rentabilite, planning, libelleJour,
   versMenu, depuisMenu, estPrestation, controles, versDevis, carteMenuHtml, ficheProduitHtml,
 } from "./prestations";
+import { lireNotes, margeCibleEffective, PARAMETRES_VIDES, REF_PARAMETRES, type Parametres } from "./rentabilite";
 
 const SA = "system-ui, -apple-system, sans-serif";
 const C = { card: "rgba(255,255,255,0.05)", ligne: "rgba(255,255,255,0.12)", texte: "#f1ece0", doux: "rgba(241,236,224,0.62)", or: "#c9a96e", ok: "#4ade80", rouge: "#f87171", orange: "#fb923c" };
@@ -126,6 +127,14 @@ function Editeur({ p: depart, recettes, onFermer, onNavigue }: { p: Prestation; 
   const bs = besoins(p, recettes);
   const r = rentabilite(p, recettes);
   const unite = p.type === "coffret" ? "coffret" : "convive";
+  // Marge cible de la famille (Food › Rentabilité › Paramètres) : lecture seule ; indisponible ≠ 0.
+  const [paramsRenta, setParamsRenta] = useState<Parametres | null | "indisponible">(null);
+  useEffect(() => { sbFoodGetStrict<any>("stock_global", `business_unit=eq.FOOD&reference=eq.${REF_PARAMETRES}&limit=1`).then(x => setParamsRenta(x.ok ? lireNotes(x.lignes[0]?.notes, PARAMETRES_VIDES) : "indisponible")).catch(() => setParamsRenta("indisponible")); }, []);
+  const cibleP = paramsRenta && paramsRenta !== "indisponible" ? margeCibleEffective(paramsRenta, { prestation: p.type }) : null;
+  const alerteP = r.partiel || r.prixCentimes == null ? { l: "Données manquantes", c: "#93c5fd", m: r.prixCentimes == null ? "prix proposé non renseigné" : "coûts incomplets : marge à calculer" }
+    : (r.marge ?? 0) < 0 ? { l: "Vente à perte", c: C.rouge, m: "le prix proposé ne couvre pas le coût" }
+    : cibleP?.pct != null && r.tauxPct != null && r.tauxPct < cibleP.pct ? { l: "Marge insuffisante", c: C.orange, m: `${r.tauxPct.toLocaleString("fr-FR")} % < cible ${cibleP.pct} %` }
+    : cibleP?.pct != null ? { l: "Marge cible atteinte", c: C.ok, m: `${(r.tauxPct ?? 0).toLocaleString("fr-FR")} % ≥ ${cibleP.pct} %` } : null;
 
   async function enregistrer(extra?: Partial<Prestation>): Promise<string | null> {
     const q = { ...p, ...(extra || {}) };
@@ -218,6 +227,8 @@ function Editeur({ p: depart, recettes, onFermer, onNavigue }: { p: Prestation; 
           <div data-testid="presta-cout">Coût total : <b>{r.partiel ? "À calculer" : euros(r.total)}</b>{r.partiel ? <span style={{ color: C.orange }}> (partiel : {euros(r.total)} connus)</span> : ""}{!r.partiel && p.convives > 0 ? ` · ${euros(Math.round(r.total / p.convives))} / ${unite}` : ""}</div>
           {r.prixCentimes != null && r.partiel && <div data-testid="presta-marge">Prix proposé {euros(r.prixCentimes)} · marge : À calculer (coûts incomplets)</div>}
           {r.prixCentimes != null && !r.partiel && <div data-testid="presta-marge">Prix proposé {euros(r.prixCentimes)} ({euros(r.prixParUnite)} / {unite}) · marge {euros(r.marge)} · {r.tauxPct ?? "—"} % · coefficient {r.coefficient ?? "—"}</div>}
+          <div data-testid="presta-cible" style={{ fontSize: 13 }}>Marge cible : {paramsRenta === "indisponible" ? "indisponible (réseau)" : cibleP?.pct != null ? `${cibleP.pct} % du prix (${cibleP.source === "famille" ? `proposition « ${cibleP.famille} »` : "cible générale"})` : "Non renseignée"}</div>
+          {alerteP && <div data-testid="presta-alerte" style={{ color: alerteP.c, fontWeight: 700, fontSize: 13 }}>{alerteP.l} : {alerteP.m}</div>}
           {r.propositions.length > 0 && <div style={{ color: C.doux }}>Repères (non validés) : {r.propositions.map(x => `×${String(x.coefficient).replace(".", ",")} = ${euros(x.parUnite)} / ${unite}`).join(" · ")}</div>}
           {r.manquants.length > 0 && <div style={{ color: C.orange }}>Manque : {r.manquants.join(" ; ")}</div>}
           {r.alertes.map(a => <div key={a} style={{ color: C.orange }}>⚠️ {a}</div>)}

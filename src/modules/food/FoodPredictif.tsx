@@ -7,7 +7,7 @@
 import React, { useState, useMemo, useEffect } from "react";
 import { FOOD_COLORS as FC } from "./foodConsts";
 import { genererAlertesStock, fmtPrix, fmtDuree } from "./foodUtils";
-import { sommeCouts, fmtCout, A_CALCULER } from "@/lib/couts";
+import { sommeCouts, fmtCout, A_CALCULER, NON_VERIFIE } from "@/lib/couts";
 import { getRecettesFoodAvecDiagnostic, getStockGlobalFood } from "./foodApi";
 import { getCatalogueFoodAvecDiagnostic } from "./catalogueApi";
 import type { Recette, StockItem, Produit } from "./foodTypes";
@@ -51,7 +51,7 @@ function analyserLocal(
         <div>
           <p style={{ color:"#fff", fontWeight:700 }}>{r.nom}</p>
           <p style={{ color:FC.creamD, fontSize:12 }}>
-            Coût total estimé : <strong style={{ color:"#f87171" }}>{fmtCout(cout, A_CALCULER, x => fmtPrix(x))}</strong><br/>
+            Coût total estimé : <strong style={{ color:"#f87171" }}>{fmtCout(cout, A_CALCULER, x => fmtPrix(x))}</strong>{cout != null ? <span data-testid="predictif-non-verifie"> ({NON_VERIFIE})</span> : null}<br/>
             Prix conseillé : <strong style={{ color:FC.or }}>{fmtPrix(r.prixConseille)}</strong><br/>
             Marge : <strong style={{ color:"#22c55e" }}>{cout != null && r.prixConseille ? fmtPrix(Math.round((r.prixConseille - cout) * 100) / 100) : A_CALCULER}</strong><br/>
             Prix premium (+30%) : <strong style={{ color:"#a78bfa" }}>{fmtPrix(r.prixConseille ? Math.round(r.prixConseille * 1.3 * 100)/100 : null)}</strong>

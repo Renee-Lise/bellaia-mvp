@@ -17,7 +17,7 @@ const STOCKS = [
   { id: 'm2', business_unit: 'FOOD', nom: 'Lait', unite: 'L', prix_achat: 1, sous_categorie: 'ingredient', actif: true },
   { id: 'm3', business_unit: 'FOOD', nom: 'Oeufs', unite: 'unité', prix_achat: 0.25, sous_categorie: 'ingredient', actif: true },
 ];
-const PARAM = { id: 'pp', reference: 'PARAM-RENTA', actif: false, notes: 'Paramètres\n' + MARQ + JSON.stringify({ coutHoraire: 12, chargesFixesMensuelles: 300, volumeMensuelPortions: 600, margeCiblePct: 60, tvaVentePct: null, prixAchat: null, alias: { farine: { stockItemId: 'm1' }, lait: { stockItemId: 'm2' }, oeuf: { stockItemId: 'm3' } } }) };
+const PARAM = { id: 'pp', reference: 'PARAM-RENTA', actif: false, notes: 'Paramètres\n' + MARQ + JSON.stringify({ repartition: { cle: 'auto', partPrestationsPct: null, prestationsMensuelles: null, heuresProductionMensuelles: null }, margesCibles: { univers: {}, categorie: {}, produit: {}, famille: { boissons_maison: 65 } }, coutHoraire: 12, chargesFixesMensuelles: 300, volumeMensuelPortions: 600, margeCiblePct: 60, tvaVentePct: null, prixAchat: null, alias: { farine: { stockItemId: 'm1' }, lait: { stockItemId: 'm2' }, oeuf: { stockItemId: 'm3' } } }) };
 const CATALOGUE = [{ id: 'p1', recette_id: 'rc1', nom: 'Crêpe test', prix: 2, visible_client: true, categorie_slug: 'crepe' }, { id: 'p2', recette_id: 'rc2', nom: 'Lot', prix: 7, visible_client: true, categorie_slug: 'crepe' }, { id: 'p3', recette_id: null, nom: 'Jus test', prix: 3, visible_client: true, categorie_slug: 'jus' }];
 const FICHES = []; const ACHATS = [];
 (async () => {
@@ -55,7 +55,7 @@ const FICHES = []; const ACHATS = [];
   ok('TVA non confirmée signalée', /TVA à confirmer/.test(await txt('renta-resultats')));
   ok('marge sur prix (37,5 %) distincte de la majoration du coût (60 %), coefficient × 1,6', /37,5 % du prix/.test(await txt('renta-resultats')) && /majoration du coût : 60 %/.test(await txt('renta-majoration')) && /× 1,6/.test(await txt('renta-majoration')));
   ok('marge cible 60 % = majoration 150 % = × 2,5 (cible générale)', /60 % du prix/.test(await txt('renta-cible')) && /150 %/.test(await txt('renta-cible')) && /2,5/.test(await txt('renta-cible')) && /générale/.test(await txt('renta-cible')));
-  ok('alerte : tarif actuel sous la marge cible, tarif pour la cible 3,13 € (proposition)', /Sous la marge cible/.test(await txt('renta-alerte-tarif')) && /3,13/.test(await txt('renta-alerte-tarif')));
+  ok('alerte « Marge insuffisante » (distincte de vente à perte), tarif actuel sous la cible, tarif pour la cible 3,13 € (proposition)', /Marge insuffisante/.test(await txt('renta-alerte-tarif')) && /3,13/.test(await txt('renta-alerte-tarif')));
   const simT = (await txt('renta-simulations')).replace(/\u202f|\u00a0/g, ' ');
   ok('simulations 100/250/500/1000 portions (charges 3,00 / 1,20 / 0,60 / 0,30)', (await p.getByTestId('renta-sim-volume').count()) === 4 && /3,00 €/.test(simT) && /1,20 €/.test(simT) && /0,60 €/.test(simT) && /0,30 €/.test(simT));
   await p.getByTestId('renta-promo-n').fill('4'); await p.getByTestId('renta-promo-prix').fill('6'); await p.waitForTimeout(150);
@@ -104,8 +104,19 @@ const FICHES = []; const ACHATS = [];
   await p.getByTestId('renta-tarifs-tous').tap();
   const tt = await txt('renta-tarifs');
   ok('tarifs : 3 produits, tarifs conservés', (await p.getByTestId('renta-tarif').count()) === 3 && /Tarif : 2,00/.test(tt.replace(/\u202f|\u00a0/g, ' ')));
-  ok('produit sans fiche : « À calculer » (jamais 0 €)', (await p.getByTestId('renta-tarif-statut').allInnerTexts()).filter(x => x === 'À calculer').length === 2 && !/0,00 €/.test(tt.replace(/\u202f|\u00a0/g, ' ')));
+  ok('produit sans fiche : « Données manquantes » (jamais 0 €)', (await p.getByTestId('renta-tarif-statut').allInnerTexts()).filter(x => x === 'Données manquantes').length === 2 && !/0,00 €/.test(tt.replace(/\u202f|\u00a0/g, ' ')));
   ok('cible de catégorie appliquée (50 %) : crêpe sous la marge cible', /Cible : 50 % \(cible de la catégorie\)/.test(tt));
+  ok('jus : proposition de famille « Boissons maison » 65 %', /Cible : 65 % \(proposition « Boissons maison »\)/.test(tt));
+  await p.getByTestId('renta-tarifs-ne_couvre_pas').tap();
+  ok('filtre vente à perte : aucun produit (coûts non connus)', (await p.getByTestId('renta-tarif').count()) === 0);
+  await p.getByTestId('renta-tarifs-a_calculer').tap();
+  ok('filtre données manquantes : 2 produits', (await p.getByTestId('renta-tarif').count()) === 2);
+  // Saisie pas à pas
+  await p.getByTestId('renta-onglet-saisie').tap(); await p.waitForSelector('[data-testid=renta-saisie]');
+  ok('parcours : 5 étapes dont heures (répartition auto)', (await p.locator('[data-testid^=renta-etape-]').count()) === 5 && (await p.getByTestId('renta-etape-heures').count()) === 1);
+  ok('parcours : le lot reste à compléter (rendement)', /Lot de 4 crêpes test/.test(await txt('renta-etape-rendements')));
+  await p.getByTestId('renta-etape-rendements').getByTestId('renta-saisie-recette').first().tap(); await p.waitForSelector('[data-testid=renta-editeur]', { timeout: 15000 });
+  ok('parcours → fiche de la recette ouverte directement', (await p.getByTestId('renta-editeur').count()) === 1);
   // Panne
   await p.getByTestId('renta-onglet-recettes').tap(); panne = true; await p.getByRole('button', { name: 'Actualiser' }).tap(); await p.waitForSelector('[data-testid=renta-erreur]', { timeout: 15000 });
   ok('panne réseau : message + dernières données conservées (pas 0)', (await p.getByTestId('renta-recette').count()) === 2);
