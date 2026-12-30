@@ -310,3 +310,12 @@ Remarque : le premier lancement de la répétition (run 51799419276) a échoué 
 - **Tests.** tsc 0 ; unitaires 130/130 ; simulateur iPhone 13 : 43/43, 17/17, 9/9, 24/24, 19/19.
 - **Prochaine action.** Vérification sur l'iPhone de la fondatrice, puis saisie des premières données réelles. Aucun nouveau chantier majeur avant cela.
 
+## 30/12 (suite) : validation F-RENTA-VALID
+- Décisions commerciales intégrées : familles quiches_tartes 50, gateaux_classiques 60, boissons_revendues 60, et gateaux_perso (nom ou étiquette « personnalisé »). `CIBLES_FAMILLES_2026_12_30` (13 cibles). PARAM-RENTA mis à jour.
+- 5 produits sans prix rendus indisponibles (`disponible = false`). Sauvegarde privée 95a2d94 avec la commande de retour arrière. Catalogue public : 91 produits, tous avec un prix.
+- Route de commande : un produit indisponible bloque aussi le menu qui le contient.
+- Prix et marges historiques étiquetés comme tels (Recettes, Versions, Exports). Le Prédictif ne calcule plus de marge ni de classement sur des coûts non vérifiés.
+- Tests : unitaires 112/112 (rentabilité 133/133), tsc 0, build OK. iPhone 13 simulé : Rentabilité 43/43, coûts 11/11, Prestations 17/17, Food Pilotage 24/24, Pilotage 19/19, Food 17/17 (cliente) et 19/19 (fondatrice), offre serveur 10/10.
+- Checklist iPhone : `docs/food/RECETTE_IPHONE_RENTABILITE.md`.
+- Prochaine étape : mise en production (code seul), puis recette iPhone par la fondatrice. Développements suspendus jusqu'à la recette iPhone et aux premiers achats réels.
+

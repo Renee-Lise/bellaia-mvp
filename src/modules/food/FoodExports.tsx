@@ -41,7 +41,7 @@ function telechargerCSV(content: string, filename: string) {
 
 // ── Générateurs par type ───────────────────────────────────
 function exportRecettesCSV(recettes: Recette[]) {
-  const headers = ["Nom","Catégorie","Statut","Difficulté","Nb parts","Prépa (min)","Cuisson (min)","Coût matière €","Prix conseillé €","Marge €","Allergènes"];
+  const headers = ["Nom","Catégorie","Statut","Difficulté","Nb parts","Prépa (min)","Cuisson (min)","Coût matière € (saisi, non vérifié)","Prix conseillé € (historique)","Marge € (historique, non vérifiée)","Allergènes"];
   const rows = recettes.map(r => [
     r.nom, r.categorie, r.statut, String(r.difficulte),
     String(r.nbParts), String(r.tempsPrepa), String(r.tempsCuisson),
@@ -90,7 +90,7 @@ function genRapportHTML(recettes: Recette[], stocks: StockItem[]): string {
     return `<tr>
       <td>${i+1}. ${r.nom}</td>
       <td style='text-align:right'>${r.prixConseille ? r.prixConseille+"€" : "—"}</td>
-      <td style='text-align:right;color:#16a34a;font-weight:700'>${marge}%</td>
+      <td style='text-align:right;color:#92400e'>${marge}% (coût saisi, non vérifié)</td>
     </tr>`;
   }).join("");
 

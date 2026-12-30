@@ -94,27 +94,36 @@ export type MargesCibles = { univers: Record<string, number>; categorie: Record<
   famille?: Record<string, number> };
 /** Familles de marge : regroupent catégories du catalogue, règles de nom et types de prestation.
  *  La première famille qui correspond s'applique ; l'ordre compte (un « Supplément frites » est un supplément, pas un plat). */
-export type FamilleMarge = { cle: string; libelle: string; categories?: string[]; nom?: RegExp; nomExclus?: RegExp; tag?: RegExp; prestations?: string[] };
+/** nomEt : condition de nom exigée EN PLUS de la catégorie (ex. quiches entières parmi les entrées). */
+export type FamilleMarge = { cle: string; libelle: string; categories?: string[]; nom?: RegExp; nomEt?: RegExp; nomExclus?: RegExp; tag?: RegExp; prestations?: string[] };
 export const FAMILLES_MARGE: FamilleMarge[] = [
   { cle: "supplements", libelle: "Suppléments et sauces", categories: ["sauce"], nom: /^suppl[ée]ment/i },
   { cle: "cake_design", libelle: "Cake design", tag: /cake[ _-]?design/i },
+  { cle: "gateaux_perso", libelle: "Gâteaux personnalisés", nom: /personnalis/i, tag: /personnalis/i },
+  // Décision du 30/12 : quiches entières (nom « Quiche(s) » / « Tarte(s) » en entrée, hors « Mini ») = quiches et tartes salées.
+  { cle: "quiches_tartes", libelle: "Quiches et tartes salées", categories: ["entree"], nomEt: /^(quiches?|tartes?)\b/i },
   { cle: "crepes_snacks", libelle: "Crêpes et snacks", categories: ["crepe", "street_food", "burger", "entree"] },
   { cle: "plats", libelle: "Plats cuisinés", categories: ["pates", "poulet", "riz", "soupe", "accompagnement"] },
   { cle: "menus", libelle: "Menus complets", prestations: ["menu"] },
+  // Décision du 30/12 : boissons revendues = famille distincte (catégorie boisson, nom « sans alcool »).
+  { cle: "boissons_revendues", libelle: "Boissons revendues", categories: ["boisson"], nomEt: /sans alcool/i },
   { cle: "boissons_maison", libelle: "Boissons maison", categories: ["jus", "the_glace", "milkshake", "smoothie", "cocktail", "boisson"], nomExclus: /sans alcool/i },
   { cle: "patisseries_indiv", libelle: "Pâtisseries individuelles", categories: ["cupcake", "dessert", "patisserie", "entremet"] },
-  { cle: "gateaux_perso", libelle: "Gâteaux personnalisés", categories: ["cake"] },
+  { cle: "gateaux_classiques", libelle: "Gâteaux entiers classiques (pâtisserie)", categories: ["cake"] },
   { cle: "coffrets", libelle: "Coffrets gourmands", prestations: ["coffret"] },
   { cle: "buffets", libelle: "Buffets et réceptions", prestations: ["buffet"] },
 ];
 /** Cibles proposées par la fondatrice le 29/12/2026 (% du prix de vente), propositions modifiables. */
 export const PROPOSITIONS_FAMILLES_2026_12_29: Record<string, number> = { supplements: 40, crepes_snacks: 45, plats: 50, menus: 55, boissons_maison: 65, patisseries_indiv: 60, gateaux_perso: 60, cake_design: 65, coffrets: 60, buffets: 60 };
+/** Décisions commerciales du 30/12/2026 (propositions validées par la fondatrice, prévisionnelles et modifiables). */
+export const CIBLES_FAMILLES_2026_12_30: Record<string, number> = { ...PROPOSITIONS_FAMILLES_2026_12_29, quiches_tartes: 50, gateaux_classiques: 60, boissons_revendues: 60 };
 /** Famille d'un produit (catégorie, nom, étiquettes) ou d'une prestation (type). null = aucune famille (cible générale). */
 export function familleDe(o: { categorie?: string | null; nom?: string | null; tags?: string[] | null; prestation?: string | null }): FamilleMarge | null {
   const nom = o.nom || ""; const tags = (o.tags || []).join(" ");
   for (const f of FAMILLES_MARGE) {
     if (o.prestation) { if (f.prestations?.includes(o.prestation)) return f; continue; }
     if (f.nomExclus && f.nomExclus.test(nom)) continue;
+    if (f.nomEt) { if (o.categorie && f.categories?.includes(o.categorie) && f.nomEt.test(nom)) return f; continue; }
     if (f.nom && f.nom.test(nom)) return f;
     if (f.tag && f.tag.test(tags)) return f;
     if (o.categorie && f.categories?.includes(o.categorie)) return f;

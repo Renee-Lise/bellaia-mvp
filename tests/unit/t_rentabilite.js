@@ -182,17 +182,20 @@ t('famille : sauce = suppléments', F({ categorie: 'sauce', nom: 'Sauce maison' 
 t('famille : accompagnement ordinaire = plats', F({ categorie: 'accompagnement', nom: 'Haricots rouges' }) === 'plats');
 t('famille : crêpe, street food, burger = crêpes et snacks', ['crepe', 'street_food', 'burger', 'entree'].every(c => F({ categorie: c, nom: 'x' }) === 'crepes_snacks'));
 t('famille : milkshake (catégorie boisson) = boissons maison', F({ categorie: 'boisson', nom: 'Milkshake vanille' }) === 'boissons_maison');
-t('famille : boisson revendue « sans alcool » = aucune (cible générale)', F({ categorie: 'boisson', nom: 'Pétillant sans alcool' }) === null);
-t('famille : étiquette cake design', F({ categorie: 'cake', nom: 'Gâteau', tags: ['cake design'] }) === 'cake_design' && F({ categorie: 'cake', nom: 'Gâteau' }) === 'gateaux_perso');
+t('famille : boisson revendue « sans alcool » = boissons revendues', F({ categorie: 'boisson', nom: 'Pétillant sans alcool' }) === 'boissons_revendues');
+t('famille : étiquette cake design', F({ categorie: 'cake', nom: 'Gâteau', tags: ['cake design'] }) === 'cake_design' && F({ categorie: 'cake', nom: 'Gâteau' }) === 'gateaux_classiques');
+t('famille : quiches entières = quiches et tartes salées ; mini quiche et tartelette = snacks', F({ categorie: 'entree', nom: 'Quiches' }) === 'quiches_tartes' && F({ categorie: 'entree', nom: 'Mini quiche' }) === 'crepes_snacks' && F({ categorie: 'entree', nom: 'Tartelette' }) === 'crepes_snacks' && F({ categorie: 'entree', nom: 'Mini pizza' }) === 'crepes_snacks');
+t('famille : gâteau personnalisé (nom ou étiquette)', F({ categorie: 'cake', nom: 'Gâteau personnalisé anniversaire' }) === 'gateaux_perso' && F({ categorie: 'cake', nom: 'Layer', tags: ['personnalisé'] }) === 'gateaux_perso');
+t('décisions du 30/12 : 13 cibles', Object.keys(M.CIBLES_FAMILLES_2026_12_30).length === 13 && M.CIBLES_FAMILLES_2026_12_30.quiches_tartes === 50 && M.CIBLES_FAMILLES_2026_12_30.boissons_revendues === 60 && M.CIBLES_FAMILLES_2026_12_30.gateaux_classiques === 60 && M.CIBLES_FAMILLES_2026_12_30.cake_design === 65 && M.CIBLES_FAMILLES_2026_12_30.boissons_maison === 65 && M.FAMILLES_MARGE.every(f => typeof M.CIBLES_FAMILLES_2026_12_30[f.cle] === 'number'));
 t('famille : prestations menu / buffet / coffret', F({ prestation: 'menu' }) === 'menus' && F({ prestation: 'buffet' }) === 'buffets' && F({ prestation: 'coffret' }) === 'coffrets');
-t('10 propositions de la fondatrice', Object.keys(M.PROPOSITIONS_FAMILLES_2026_12_29).length === 10 && M.FAMILLES_MARGE.every(f => typeof M.PROPOSITIONS_FAMILLES_2026_12_29[f.cle] === 'number'));
+t('10 propositions de la fondatrice (29/12)', Object.keys(M.PROPOSITIONS_FAMILLES_2026_12_29).length === 10);
 const PF = { ...M.PARAMETRES_VIDES, margeCiblePct: 60, margesCibles: { univers: { vildor: 70 }, categorie: { crepe: 50 }, produit: { px: 30 }, famille: M.PROPOSITIONS_FAMILLES_2026_12_29 } };
 const cb = (o) => M.margeCibleEffective(PF, o);
 t('cible famille : supplément 40 %', cb({ categorie: 'sauce', nom: 'Supplément sauce' }).pct === 40 && cb({ categorie: 'sauce', nom: 'Supplément sauce' }).source === 'famille');
 t('cible : catégorie explicite > famille', cb({ categorie: 'crepe', nom: 'Crêpe' }).pct === 50);
 t('cible : produit > tout', cb({ produitId: 'px', categorie: 'crepe' }).pct === 30);
 t('cible : famille > univers', cb({ categorie: 'dessert', univers: ['vildor'] }).pct === 60);
-t('cible : sans famille → univers puis générale', cb({ categorie: 'boisson', nom: 'X sans alcool', univers: ['vildor'] }).pct === 70 && cb({ categorie: 'boisson', nom: 'X sans alcool' }).pct === 60);
+t('cible : sans famille → univers puis générale', cb({ categorie: 'soda', nom: 'X', univers: ['vildor'] }).pct === 70 && cb({ categorie: 'soda', nom: 'X' }).pct === 60);
 t('cible prestation buffet 60 %, menu 55 %', cb({ prestation: 'buffet' }).pct === 60 && cb({ prestation: 'menu' }).pct === 55);
 // Répartition auto : au temps si heures ET temps connus, sinon par portion (rien d'inventé)
 const PA = { ...M.PARAMETRES_VIDES, coutHoraire: 20, chargesFixesMensuelles: 300, volumeMensuelPortions: 250, margeCiblePct: 60, repartition: { ...M.REPARTITION_DEFAUT, cle: 'auto' } };

@@ -52,12 +52,12 @@ function analyserLocal(
           <p style={{ color:"#fff", fontWeight:700 }}>{r.nom}</p>
           <p style={{ color:FC.creamD, fontSize:12 }}>
             Coût total estimé : <strong style={{ color:"#f87171" }}>{fmtCout(cout, A_CALCULER, x => fmtPrix(x))}</strong>{cout != null ? <span data-testid="predictif-non-verifie"> ({NON_VERIFIE})</span> : null}<br/>
-            Prix conseillé : <strong style={{ color:FC.or }}>{fmtPrix(r.prixConseille)}</strong><br/>
-            Marge : <strong style={{ color:"#22c55e" }}>{cout != null && r.prixConseille ? fmtPrix(Math.round((r.prixConseille - cout) * 100) / 100) : A_CALCULER}</strong><br/>
+            Prix conseillé historique (saisi, non calculé sur des coûts réels) : <strong style={{ color:FC.or }}>{fmtPrix(r.prixConseille)}</strong><br/>
+            Marge : <strong style={{ color:"#22c55e" }}>{A_CALCULER}</strong> (aucune marge calculée sur un coût non vérifié : voir Production › Rentabilité)<br/>
             Prix premium (+30%) : <strong style={{ color:"#a78bfa" }}>{fmtPrix(r.prixConseille ? Math.round(r.prixConseille * 1.3 * 100)/100 : null)}</strong>
           </p>
           <p style={{ color:"rgba(255,255,255,0.4)", fontSize:10 }}>
-            Seuil à ne pas descendre : <strong>{cout != null ? fmtPrix(Math.round(cout / 0.9 * 100) / 100) : A_CALCULER}</strong> (marge min. 10 % du prix)
+            Seuil à ne pas descendre : <strong>{A_CALCULER}</strong> (calculé dans Rentabilité à partir des coûts réels)
           </p>
         </div>
       );
@@ -68,20 +68,20 @@ function analyserLocal(
         r.prixConseille && r.coutMatiere &&
         ((r.coutMatiere + (r.coutConsommables||0)) / r.prixConseille) > 0.6
       );
-      if (!problematiques.length) return <p style={{ color:"#22c55e" }}>✅ Toutes les marges sont correctes (&gt; 40%).</p>;
+      // Les coûts saisis sur les recettes ne sont pas vérifiés : aucune marge n'en est déduite (ni bonne ni mauvaise).
+      if (!problematiques.length) return <p style={{ color:FC.creamD }}>Marges : {A_CALCULER}. Elles sont calculées dans Production › Rentabilité à partir des coûts réels (tickets, grammages, temps).</p>;
       return (
         <div>
-          <p style={{ color:"#f87171", fontWeight:700 }}>⚠ {problematiques.length} recette{problematiques.length>1?"s":""} avec marge faible (&lt; 40%) :</p>
+          <p style={{ color:"#fb923c", fontWeight:700 }}>{problematiques.length} recette{problematiques.length>1?"s":""} avec un coût saisi élevé, non vérifié (aucune marge calculée) :</p>
           {problematiques.map(r => {
             const cout = (r.coutMatiere||0) + (r.coutConsommables||0);
-            const marge = r.prixConseille ? Math.round((1 - cout/r.prixConseille)*100) : 0;
             return (
               <div key={r.id} style={{ marginBottom:8, padding:"6px 10px",
                 background:"rgba(248,113,113,0.08)", borderRadius:8 }}>
                 <strong style={{ color:"#fff", fontSize:12 }}>{r.nom}</strong>
-                <span style={{ color:"#f87171", marginLeft:8, fontSize:11 }}>Marge : {marge}%</span>
+                <span style={{ color:"#fb923c", marginLeft:8, fontSize:11 }}>Coût saisi : {fmtPrix(cout)} ({NON_VERIFIE})</span>
                 <p style={{ color:FC.creamD, fontSize:11, margin:"3px 0 0" }}>
-                  → Prix conseillé minimum : {fmtPrix(Math.ceil(cout * 1.4 * 100)/100)} (marge 40%)
+                  → À contrôler avec vos tickets dans Production › Rentabilité, avant toute décision de prix.
                 </p>
               </div>
             );
@@ -116,33 +116,13 @@ function analyserLocal(
     }
 
     case "recettes_rentables": {
-      const classees = [...recettes]
-        .filter(r => r.prixConseille && r.coutMatiere)
-        .sort((a,b) => {
-          const ma = a.prixConseille ? (1 - ((a.coutMatiere||0)+(a.coutConsommables||0))/a.prixConseille) : 0;
-          const mb = b.prixConseille ? (1 - ((b.coutMatiere||0)+(b.coutConsommables||0))/b.prixConseille) : 0;
-          return mb - ma;
-        })
-        .slice(0, 5);
+      // Aucun classement par marge tant que les coûts ne sont pas vérifiés (pas de marge fictive).
       return (
-        <div>
-          <p style={{ color:FC.or, fontWeight:700 }}>🏆 Top 5 recettes les plus rentables :</p>
-          {classees.map((r,i) => {
-            const cout  = (r.coutMatiere||0) + (r.coutConsommables||0);
-            const marge = r.prixConseille ? Math.round((1 - cout/r.prixConseille)*100) : 0;
-            return (
-              <div key={r.id} style={{ display:"flex", justifyContent:"space-between",
-                padding:"5px 0", borderBottom:"1px solid rgba(255,255,255,0.06)" }}>
-                <div style={{ display:"flex", gap:8 }}>
-                  <span style={{ color:i===0?FC.or:"rgba(255,255,255,0.4)", fontWeight:700 }}>{i+1}.</span>
-                  <span style={{ color:"#fff", fontSize:12 }}>{r.nom}</span>
-                </div>
-                <span style={{ color:"#22c55e", fontWeight:700, fontSize:12 }}>{marge}%</span>
-              </div>
-            );
-          })}
-          <p style={{ fontSize:10, color:FC.creamD, marginTop:8 }}>
-            Mettez ces recettes en avant dans vos offres et vos menus.
+        <div data-testid="predictif-rentables">
+          <p style={{ color:FC.or, fontWeight:700 }}>Recettes les plus rentables : {A_CALCULER}</p>
+          <p style={{ fontSize:11, color:FC.creamD, lineHeight:1.5 }}>
+            Les coûts saisis sur les recettes ne sont pas vérifiés : aucun classement n'est calculé.
+            Le classement réel se fera dans Production › Rentabilité à partir de vos tickets, grammages et temps.
           </p>
         </div>
       );
@@ -244,10 +224,7 @@ function analyserLocal(
       const alertes  = genererAlertesStock(stocks);
       const items: string[] = [];
       if (alertes.some(a => a.niveau === "critique")) items.push("🚨 Passez une commande de matières premières en urgence.");
-      const topRentable = [...recettes]
-        .filter(r => r.margeEstimee && r.prixConseille)
-        .sort((a,b) => (b.margeEstimee||0)-(a.margeEstimee||0))[0];
-      if (topRentable) items.push(`⭐ Mettez en avant "${topRentable.nom}" — meilleure marge estimée.`);
+      items.push("🧾 Saisissez vos premiers tickets d'achat dans Production › Rentabilité › Saisie pas à pas : les marges restent « à calculer » d'ici là.");
       items.push("💡 Pensez à compléter les prix manquants (affichés \"Sur devis\") dans le catalogue.");
       items.push("📋 Vérifiez les devis en attente dans l'onglet Devis.");
       items.push("📦 Faites un inventaire si le dernier date de plus de 2 semaines.");

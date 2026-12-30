@@ -27,6 +27,11 @@ const eur = (n: number | null | undefined, d = 2) => (n == null ? A_CALCULER : n
 const pct = (n: number | null | undefined) => (n == null ? A_CALCULER : `${n.toLocaleString("fr-FR")} %`);
 const prixTxt = (n: number | null | undefined) => (n == null ? NON_RENSEIGNE : eur(n));
 const SOURCE_CIBLE: Record<CibleMarge["source"], string> = { produit: "cible du produit", categorie: "cible de la catégorie", famille: "proposition de la famille", univers: "cible de l'univers", generale: "cible générale", aucune: "aucune cible" };
+const descFamille = (f: { cle: string; categories?: string[]; prestations?: string[] }) => ({
+  supplements: "catégorie sauce + noms « Supplément… »", cake_design: "étiquette « cake design »", gateaux_perso: "nom ou étiquette « personnalisé »",
+  quiches_tartes: "entrées nommées « Quiche(s) » ou « Tarte(s) » (quiches entières)", boissons_revendues: "boissons « sans alcool » (revente)",
+  boissons_maison: "jus, thés glacés, milkshakes, sirops (hors revente)", gateaux_classiques: "catégorie cake (gâteaux entiers)",
+} as Record<string, string>)[f.cle] || [f.categories?.length ? `catégories : ${f.categories.join(", ")}` : "", f.prestations?.length ? `prestations : ${f.prestations.join(", ")}` : ""].filter(Boolean).join(" · ");
 const srcTxt = (c: CibleMarge) => c.source === "famille" && c.famille ? `proposition « ${c.famille} »` : SOURCE_CIBLE[c.source];
 // Trois alertes distinctes : vente à perte (rouge), marge insuffisante (orange), données manquantes (gris-bleu).
 const STATUT_TARIF: Record<string, { l: string; c: string }> = { a_calculer: { l: "Données manquantes", c: "#93c5fd" }, ne_couvre_pas: { l: "Vente à perte", c: "#f87171" }, sous_marge_cible: { l: "Marge insuffisante", c: "#fb923c" }, ok: { l: "Marge cible atteinte", c: "#4ade80" }, prix_absent: { l: "Tarif non renseigné", c: "rgba(241,236,224,0.62)" } };
@@ -279,7 +284,7 @@ function EditeurFiche({ r, f, ficheId, matieres, params, toutes, prix, d, onPara
         <div data-testid="renta-majoration">Taux de majoration du coût : <b>{pct(v.tauxMajoration)}</b> · coefficient : <b>{v.coefficient != null ? `× ${v.coefficient.toLocaleString("fr-FR")}` : A_CALCULER}</b></div>
         <div>Seuil de rentabilité : <b>{v.seuilRentabilite != null ? `${v.seuilRentabilite} portions / mois` : A_CALCULER}</b></div>
         <div data-testid="renta-cible">Marge cible : <b>{cible.pct != null ? `${cible.pct} % du prix` : NON_RENSEIGNE}</b> ({srcTxt(cible)}){eq ? ` = majoration de ${eq.majorationPct.toLocaleString("fr-FR")} % du coût = coefficient × ${eq.coefficient.toLocaleString("fr-FR")}` : ""}</div>
-        <div>Prix conseillé (proposition, jamais appliqué) : <b data-testid="renta-conseille">{eur(v.prixConseille)}</b>{v.prixConseilleTTC != null ? ` HT · ${eur(v.prixConseilleTTC)} TTC` : ""}</div>
+        <div>Prix calculé sur coûts réels (proposition, jamais appliqué) : <b data-testid="renta-conseille">{eur(v.prixConseille)}</b>{v.prixConseilleTTC != null ? ` HT · ${eur(v.prixConseilleTTC)} TTC` : ""}</div>
         <div data-testid="renta-alerte-tarif" style={{ color: STATUT_TARIF[al.statut].c, fontWeight: 700 }}>{STATUT_TARIF[al.statut].l} : {al.motif}{(al.statut === "sous_marge_cible" || al.statut === "ne_couvre_pas") && al.prixCible != null ? ` — tarif pour la cible : ${eur(al.prixCible)} (écart ${eur(al.ecartPrix)})` : ""}</div>
       </div>
       <div style={carte} data-testid="renta-simulations">
@@ -537,7 +542,7 @@ function OngletParametres({ d, params, onSave }: { d: Donnees; params: Parametre
         <div style={{ fontWeight: 700 }}>Marges cibles personnalisées (% du prix de vente)</div>
         <div style={{ fontSize: 12, color: C.doux }}>Vide = la cible générale s'applique. Priorité : produit (onglet Tarifs) &gt; catégorie &gt; famille &gt; univers &gt; générale.</div>
         <div style={{ fontSize: 13, fontWeight: 700 }}>Par famille (propositions modifiables)</div>
-        {FAMILLES_MARGE.map(f => <label key={f.cle} style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 13 }}><span style={{ flex: 1 }}>{f.libelle}<span style={{ display: "block", fontSize: 11, color: C.doux }}>{[f.categories?.length ? `catégories : ${f.categories.join(", ")}` : "", f.nom ? "noms « Supplément… »" : "", f.nomExclus ? "hors boissons revendues (« sans alcool »)" : "", f.tag ? "étiquette « cake design »" : "", f.prestations?.length ? `prestations : ${f.prestations.join(", ")}` : ""].filter(Boolean).join(" · ")}</span></span><input data-testid={`renta-c-famille-${f.cle}`} style={{ ...champ, maxWidth: 110 }} inputMode="decimal" defaultValue={mc.famille?.[f.cle] ?? ""} onChange={e => setCible("famille", f.cle, e.target.value)} /></label>)}
+        {FAMILLES_MARGE.map(f => <label key={f.cle} style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 13 }}><span style={{ flex: 1 }}>{f.libelle}<span style={{ display: "block", fontSize: 11, color: C.doux }}>{descFamille(f)}</span></span><input data-testid={`renta-c-famille-${f.cle}`} style={{ ...champ, maxWidth: 110 }} inputMode="decimal" defaultValue={mc.famille?.[f.cle] ?? ""} onChange={e => setCible("famille", f.cle, e.target.value)} /></label>)}
         <div style={{ fontSize: 13, fontWeight: 700 }}>Par univers</div>
         {(Object.keys(UNIVERS) as string[]).map(u => <label key={u} style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 13 }}><span style={{ flex: 1 }}>{(UNIVERS as any)[u]}</span><input data-testid={`renta-c-univers-${u}`} style={{ ...champ, maxWidth: 110 }} inputMode="decimal" defaultValue={mc.univers[u] ?? ""} onChange={e => setCible("univers", u, e.target.value)} /></label>)}
         <div style={{ fontSize: 13, fontWeight: 700 }}>Par catégorie</div>

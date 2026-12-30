@@ -1,6 +1,7 @@
 // Coûts non renseignés — iPhone 13 SIMULÉ (Chromium), PAS un iPhone réel. Données synthétiques.
 // Vérifie : calculateur (« À calculer » tant que le coût matière manque, marge sur prix ≠ majoration,
-// l'enregistrement n'écrit jamais le prix de vente), versions (0 en base → « Non renseigné », marge non calculée).
+// l'enregistrement n'écrit jamais le prix de vente), versions (0 en base → « Non renseigné », marge non calculée),
+// prédictif (aucune marge ni classement calculés sur un coût non vérifié).
 // Prérequis : mockapp.js (:54337) + next start -p 3160. Usage : node tests/iphone/t_couts_affichage.js <sorties>
 const { chromium, devices } = require('playwright');
 const F = '00000000-0000-0000-0000-0000000000f0';
@@ -42,6 +43,13 @@ const VERSIONS = [{ id: 'v1', recette_id: 'r1', recette_nom: 'Recette test', typ
   const tv = await page();
   ok('version à 0 en base : « Non renseigné », pas 0,00 €', /Coût matière\s*Non renseigné/.test(tv) && !/Coût matière\s*0,00/.test(tv));
   ok('marge non calculée sur un coût non renseigné', /Marge estimée\s*À calculer/.test(tv));
+  // Prédictif : aucune marge calculée sur un coût saisi non vérifié (décision du 30/12)
+  await p.getByRole('button', { name: /Prédictif/ }).first().tap(); await p.waitForTimeout(1500);
+  await p.getByRole('button', { name: /Ma marge est-elle correcte/ }).first().tap(); await p.waitForTimeout(400);
+  const tm = await page();
+  ok('prédictif marge : « À calculer », aucun pourcentage de marge ni « correctes »', /Marges : À calculer/.test(tm) && !/Toutes les marges sont correctes/.test(tm) && !/Marge : \d+%/.test(tm));
+  await p.getByRole('button', { name: /Recettes les plus rentables/ }).first().tap(); await p.waitForTimeout(400);
+  ok('prédictif rentables : aucun classement par marge', /Recettes les plus rentables : À calculer/.test(await p.getByTestId('predictif-rentables').innerText()));
   ok('aucune erreur JavaScript', err.length === 0);
   await b.close(); console.log(R.join('\n')); const echecs = R.filter(x => /ÉCHEC/.test(x)).length; console.log(`${n - echecs}/${n}`); if (echecs) { console.log(err.join('\n')); process.exit(1); }
 })().catch(e => { console.error(e); process.exit(1); });

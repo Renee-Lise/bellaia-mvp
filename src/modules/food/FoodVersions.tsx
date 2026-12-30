@@ -223,7 +223,7 @@ export default function FoodVersions() {
           {[
             {l:"Coût matière",      v:fc(detail.coutMatiere),     col:"#f87171"},
             {l:"Consommables",      v:fc(detail.coutConsommables), col:"#fb923c"},
-            {l:"Prix conseillé",    v:detail.prixConseille != null ? fmtPrix(detail.prixConseille) : NON_RENSEIGNE,   col:FC.or, big:true},
+            {l:"Prix conseillé (saisi)",    v:detail.prixConseille != null ? fmtPrix(detail.prixConseille) : NON_RENSEIGNE,   col:FC.or, big:true},
             {l:"Prix premium",      v:detail.prixPremium != null ? fmtPrix(detail.prixPremium) : NON_RENSEIGNE,     col:"#a78bfa"},
             {l:"Marge estimée",     v:marge != null ? marge+"% du prix" : A_CALCULER, col:"#22c55e"},
             {l:"Temps production",  v:fmtDuree(detail.tempsProduction), col:FC.creamD},

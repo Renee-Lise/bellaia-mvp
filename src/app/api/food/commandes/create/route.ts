@@ -168,8 +168,9 @@ export async function POST(req: NextRequest) {
       if (!(typeof dec.prix === "number" && dec.prix > 0)) return NextResponse.json({ error: `Menu « ${dec.element.nom} » sans prix : non commandable.` }, { status: 409 });
       let alM: string[] = [];
       for (const c of dec.element.composition || []) {
-        const { data: pc } = await SB.from("catalogue_produits").select("id, nom, statut, allergenes, recette_id").eq("id", c.produit_id).eq("business_unit", "FOOD").single();
-        if (!pc || pc.statut !== "actif") return NextResponse.json({ error: `Menu « ${dec.element.nom} » : un élément n'est plus disponible.` }, { status: 409 });
+        const { data: pc } = await SB.from("catalogue_produits").select("id, nom, statut, disponible, allergenes, recette_id").eq("id", c.produit_id).eq("business_unit", "FOOD").single();
+        // Un produit rendu indisponible (disponible = false) bloque aussi le menu qui le contient.
+        if (!pc || pc.statut !== "actif" || pc.disponible === false) return NextResponse.json({ error: `Menu « ${dec.element.nom} » : un élément n'est plus disponible.` }, { status: 409 });
         const a = await allergenesDe(pc); if ("erreur" in a) return NextResponse.json({ error: a.erreur, code: "ALLERGENES_MANQUANTS" }, { status: 409 });
         alM = [...alM, ...a.allergenes];
       }

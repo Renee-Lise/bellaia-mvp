@@ -709,12 +709,12 @@ export default function FoodRecettes() {
       {detail.prixConseille && (
         <div style={{ background: "rgba(21,128,61,0.08)", border: `1px solid ${FC.line}`, borderRadius: 12, padding: "14px", display: "flex", justifyContent: "space-between" }}>
           <div>
-            <div style={{ fontSize: 11, color: "rgba(255,255,255,0.5)" }}>Prix conseillé</div>
+            <div style={{ fontSize: 11, color: "rgba(255,255,255,0.5)" }} data-testid="recette-prix-historique">Prix conseillé historique (saisi, non calculé sur des coûts réels)</div>
             <div style={{ fontSize: 18, fontWeight: 700, color: FC.or }}>{fmtPrix(detail.prixConseille)}</div>
           </div>
           {detail.margeEstimee && (
             <div style={{ textAlign: "right" }}>
-              <div style={{ fontSize: 11, color: "rgba(255,255,255,0.5)" }}>Marge estimée</div>
+              <div style={{ fontSize: 11, color: "rgba(255,255,255,0.5)" }}>Marge estimée historique (non vérifiée)</div>
               <div style={{ fontSize: 16, fontWeight: 700, color: FC.vertL }}>{fmtPrix(detail.margeEstimee)}</div>
             </div>
           )}
