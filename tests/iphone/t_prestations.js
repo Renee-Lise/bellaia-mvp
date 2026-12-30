@@ -27,6 +27,7 @@ const RECETTES = [
     if (m === 'PATCH') { const id = (url.match(/id=eq\.([^&]+)/) || [])[1]; const row = menus.find(x => x.id === id); if (row) Object.assign(row, d); ecritures.push('menus PATCH'); return r.fulfill({ status: 204, body: '' }); }
     ecritures.push('menus ' + m); return r.fulfill({ status: 405, body: '' });
   });
+  await ctx.route(/\/rest\/v1\/stock_global/, r => { if (r.request().method() !== 'GET') { ecritures.push('interdit stock ' + r.request().method()); return r.fulfill({ status: 405, body: '' }); } return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ id: 'pp', reference: 'PARAM-RENTA', notes: 'P\n⟦données⟧' + JSON.stringify({ margeCiblePct: 60, margesCibles: { univers: {}, categorie: {}, produit: {}, famille: { buffets: 60, menus: 55, coffrets: 60 } } }) }]) }); });
   await ctx.route(/\/rest\/v1\/food_devis/, async r => {
     const m = r.request().method();
     if (m === 'GET') return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(devis) });
@@ -58,6 +59,8 @@ const RECETTES = [
   await champ('Emballage').fill('0,50'); await champ('Temps de travail').fill('240'); await champ('Taux horaire').fill('15'); await champ('Transport').fill('20'); await p.fill('[data-testid=presta-prix]', '500');
   await p.waitForTimeout(200); const rt = await p.locator('[data-testid=presta-rentabilite]').innerText();
   ok('05 coût complet 200 € (matière 100 + emballage 20 + personnel 60 + transport 20) et marge 300 €', /Coût total : 200,00/.test(rt.replace(/\u202f|\u00a0/g, ' ')) && /marge 300,00/.test(rt.replace(/\u202f|\u00a0/g, ' ')) && !/partiel/.test(await p.locator('[data-testid=presta-cout]').innerText()));
+  { const tc = await p.locator('[data-testid=presta-cible]').innerText(); const ta = await p.locator('[data-testid=presta-alerte]').innerText();
+    ok('05b cible de la famille lue (lecture seule) et alerte distincte affichée', /% du prix \(proposition « (Buffets et réceptions|Menus complets|Coffrets gourmands) »\)/.test(tc) && /^(Marge cible atteinte|Marge insuffisante|Vente à perte|Données manquantes) :/.test(ta)); }
   await p.screenshot({ path: `${out}/presta_2_rentabilite.png` });
   await p.click('[data-testid=onglet-courses]'); const co = await p.locator('[data-testid=liste-courses]').innerText();
   ok('06 courses : poulet 8 kg, riz 4 kg, oignons regroupés (17)', /Poulet[\s\S]*8 kg/.test(co) && /Riz[\s\S]*4 kg/.test(co) && /17 pièce/.test(co));

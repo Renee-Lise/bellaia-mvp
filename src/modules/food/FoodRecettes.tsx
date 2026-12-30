@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { FOOD_CATEGORIES, FOOD_COLORS as FC, SERVICES_EVENEMENT } from "./foodConsts";
 import { fmtDuree, fmtPrix, calculerCoutRecetteConnu } from "./foodUtils";
-import { fmtCout, A_CALCULER } from "@/lib/couts";
+import { fmtCout, A_CALCULER, NON_VERIFIE } from "@/lib/couts";
 import { getRecettesFoodAvecDiagnostic, creerRecette, majRecette, uploadMediaRecette, getStockGlobalFood } from "./foodApi";
 import { creerProduitCatalogue, getProduitCatalogueParRecette } from "./catalogueApi";
 import type { Recette, Ingredient, StatutRecette, UniteMesure, StockItem, Produit } from "./foodTypes";
@@ -682,7 +682,7 @@ export default function FoodRecettes() {
           </div>
           );
         })}
-        <div data-testid="recette-cout-matiere" style={{ marginTop: 8, fontSize: 11, color: "rgba(255,255,255,0.4)" }}>Coût matière : {fmtCout(detail.coutMatiere, A_CALCULER, n => fmtPrix(n))}{detail.coutMatiere ? " (saisi, à confirmer par vos tickets)" : ""}</div>
+        <div data-testid="recette-cout-matiere" style={{ marginTop: 8, fontSize: 11, color: "rgba(255,255,255,0.4)" }}>Coût matière : {fmtCout(detail.coutMatiere, A_CALCULER, n => fmtPrix(n))}{detail.coutMatiere ? ` (${NON_VERIFIE})` : ""}</div>
       </div>
 
       {detail.allergenes && detail.allergenes.length > 0 && (

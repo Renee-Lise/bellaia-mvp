@@ -7,6 +7,8 @@
 
 export const A_CALCULER = "À calculer";
 export const NON_RENSEIGNE = "Non renseigné";
+/** Coût saisi à la main sur une recette, sans ticket ni fiche de coût : affiché mais toujours signalé. */
+export const NON_VERIFIE = "saisi, non vérifié : à confirmer par vos tickets";
 
 /** Coût réellement connu (> 0), sinon null. 0, vide, NaN, négatif = inconnu. */
 export function coutConnu(v: unknown): number | null {

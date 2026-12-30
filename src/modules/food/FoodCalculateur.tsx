@@ -6,7 +6,7 @@
 import React, { useState, useMemo, useEffect } from "react";
 import { FOOD_COLORS as FC } from "./foodConsts";
 import { calculerPrix, fmtPrix } from "./foodUtils";
-import { A_CALCULER, NON_RENSEIGNE, coutConnu } from "@/lib/couts";
+import { A_CALCULER, NON_RENSEIGNE, NON_VERIFIE, coutConnu } from "@/lib/couts";
 import { getRecettesFoodAvecDiagnostic, majRecette } from "./foodApi";
 import type { Recette } from "./foodTypes";
 
@@ -150,7 +150,7 @@ export default function FoodCalculateur() {
               <option key={r.id} value={r.id}>{r.nom}</option>
             ))}
           </select>
-          {recetteId && <div style={{ fontSize:10, color:FC.creamD }}>Coûts pré-remplis depuis la recette. Ajustez si nécessaire.</div>}
+          {recetteId && <div data-testid="calc-non-verifie" style={{ fontSize:10, color:FC.creamD }}>Coûts pré-remplis depuis la recette{coutConnu(recettes.find(x => x.id === recetteId)?.coutMatiere) != null ? ` : coût matière ${NON_VERIFIE}` : ""}. Ajustez si nécessaire.</div>}
         </div>
       )}
 

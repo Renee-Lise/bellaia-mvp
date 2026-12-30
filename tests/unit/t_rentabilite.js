@@ -173,4 +173,54 @@ t('alerte : tarif absent', M.alerteTarif(2.32, null, 60).statut === 'prix_absent
 t('univers depuis étiquettes', M.universDeTags(['pole:vildor', 'x']).join() === 'vildor');
 }
 
+
+// ── Familles de marge, répartition « auto », alertes distinctes, parcours de saisie (30/12) ──
+{
+const F = (o) => (M.familleDe(o) || {}).cle || null;
+t('famille : « Supplément frites » (accompagnement) = suppléments', F({ categorie: 'accompagnement', nom: 'Supplément frites nature' }) === 'supplements');
+t('famille : sauce = suppléments', F({ categorie: 'sauce', nom: 'Sauce maison' }) === 'supplements');
+t('famille : accompagnement ordinaire = plats', F({ categorie: 'accompagnement', nom: 'Haricots rouges' }) === 'plats');
+t('famille : crêpe, street food, burger = crêpes et snacks', ['crepe', 'street_food', 'burger', 'entree'].every(c => F({ categorie: c, nom: 'x' }) === 'crepes_snacks'));
+t('famille : milkshake (catégorie boisson) = boissons maison', F({ categorie: 'boisson', nom: 'Milkshake vanille' }) === 'boissons_maison');
+t('famille : boisson revendue « sans alcool » = aucune (cible générale)', F({ categorie: 'boisson', nom: 'Pétillant sans alcool' }) === null);
+t('famille : étiquette cake design', F({ categorie: 'cake', nom: 'Gâteau', tags: ['cake design'] }) === 'cake_design' && F({ categorie: 'cake', nom: 'Gâteau' }) === 'gateaux_perso');
+t('famille : prestations menu / buffet / coffret', F({ prestation: 'menu' }) === 'menus' && F({ prestation: 'buffet' }) === 'buffets' && F({ prestation: 'coffret' }) === 'coffrets');
+t('10 propositions de la fondatrice', Object.keys(M.PROPOSITIONS_FAMILLES_2026_12_29).length === 10 && M.FAMILLES_MARGE.every(f => typeof M.PROPOSITIONS_FAMILLES_2026_12_29[f.cle] === 'number'));
+const PF = { ...M.PARAMETRES_VIDES, margeCiblePct: 60, margesCibles: { univers: { vildor: 70 }, categorie: { crepe: 50 }, produit: { px: 30 }, famille: M.PROPOSITIONS_FAMILLES_2026_12_29 } };
+const cb = (o) => M.margeCibleEffective(PF, o);
+t('cible famille : supplément 40 %', cb({ categorie: 'sauce', nom: 'Supplément sauce' }).pct === 40 && cb({ categorie: 'sauce', nom: 'Supplément sauce' }).source === 'famille');
+t('cible : catégorie explicite > famille', cb({ categorie: 'crepe', nom: 'Crêpe' }).pct === 50);
+t('cible : produit > tout', cb({ produitId: 'px', categorie: 'crepe' }).pct === 30);
+t('cible : famille > univers', cb({ categorie: 'dessert', univers: ['vildor'] }).pct === 60);
+t('cible : sans famille → univers puis générale', cb({ categorie: 'boisson', nom: 'X sans alcool', univers: ['vildor'] }).pct === 70 && cb({ categorie: 'boisson', nom: 'X sans alcool' }).pct === 60);
+t('cible prestation buffet 60 %, menu 55 %', cb({ prestation: 'buffet' }).pct === 60 && cb({ prestation: 'menu' }).pct === 55);
+// Répartition auto : au temps si heures ET temps connus, sinon par portion (rien d'inventé)
+const PA = { ...M.PARAMETRES_VIDES, coutHoraire: 20, chargesFixesMensuelles: 300, volumeMensuelPortions: 250, margeCiblePct: 60, repartition: { ...M.REPARTITION_DEFAUT, cle: 'auto' } };
+const qa = M.quotePartCharges(PA, 6);
+t('auto sans heures : par portion 1,20 et explication', qa.valeur === 1.2 && qa.mode === 'portions' && /heures de production/.test(qa.info) && !qa.manques.some(m => /heures/.test(m)));
+const PA2 = { ...PA, repartition: { ...PA.repartition, heuresProductionMensuelles: 60 } };
+t('auto avec heures et temps : au temps 0,50', M.quotePartCharges(PA2, 6).valeur === 0.5 && M.quotePartCharges(PA2, 6).mode === 'temps');
+t('auto avec heures mais temps inconnu : par portion (temps jamais supposé)', M.quotePartCharges(PA2, null).valeur === 1.2 && /temps de production/.test(M.quotePartCharges(PA2, null).info));
+const matA = [{ id: 'f', nom: 'Farine', categorie: 'ingredient', unite: 'kg', prixRef: 1.2 }];
+const recA = { id: 'r', nom: 'Test', ingredients: [{ nom: 'Farine', quantite: 1, unite: 'kg' }] };
+const ficA = { ...M.FICHE_VIDE, portions: 10, tempsActifMin: 30, sansEmballage: true, liens: { farine: { stockItemId: 'f' } } };
+const cA = M.coutRecette(recA, ficA, matA, PA2);
+t('auto appliqué au temps (3 min/portion) : charges 0,25, revient 1,37', cA.modeRepartition === 'temps' && proche(cA.quotePart, 0.25) && proche(cA.coutRevient, 1.37));
+t('simulation au temps : quote-part identique à tous les volumes', M.simulerVolumes(cA, 5, PA2, 60).every(x => proche(x.quotePart, 0.25)));
+// Alertes distinctes et perte certaine
+const recB = { id: 'r2', nom: 'B', ingredients: [{ nom: 'Farine', quantite: 1, unite: 'kg' }, { nom: 'Vanille', quantite: 1, unite: 'g' }] };
+const cB = M.coutRecette(recB, { ...ficA, portions: 1 }, matA, PA);
+t('coût incomplet : plancher des seuls coûts connus', cB.coutRevient === null && proche(cB.coutMinimalConnu, 1.2 + 10 + 1.2));
+t('perte certaine : coûts connus > tarif → vente à perte (partielle)', (() => { const a = M.alerteTarif(null, 5, 60, cB.coutMinimalConnu); return a.statut === 'ne_couvre_pas' && a.partiel === true && /perte certaine/.test(a.motif); })());
+t('coûts connus < tarif → données manquantes', M.alerteTarif(null, 50, 60, cB.coutMinimalConnu).statut === 'a_calculer' && /Données manquantes/.test(M.alerteTarif(null, 50, 60, cB.coutMinimalConnu).motif));
+t('libellés : vente à perte / marge insuffisante', /Vente à perte/.test(M.alerteTarif(2.32, 2, 60).motif) && /Marge insuffisante/.test(M.alerteTarif(2.32, 5, 60).motif));
+// Parcours de saisie
+const ps = M.parcoursSaisie([{ recette: recA, fiche: ficA, cout: cA }, { recette: recB, fiche: null, cout: M.coutRecette(recB, M.FICHE_VIDE, matA, PA2) }], matA, PA2);
+t('parcours : 5 étapes (heures incluses en auto)', ps.map(e => e.cle).join() === 'achats,rendements,temps,emballages,heures');
+t('parcours : rendement, temps, emballage manquants pour B', ['rendements', 'temps', 'emballages'].every(k => ps.find(e => e.cle === k).aFaire.join() === 'B'));
+t('parcours : vanille sans prix listée', ps[0].aFaire.includes('Vanille'));
+t('parcours : heures renseignées', ps[4].faits === 1);
+t('parcours sans répartition au temps : 4 étapes', M.parcoursSaisie([], matA, PA).length === 5 && M.parcoursSaisie([], matA, { ...PA, repartition: M.REPARTITION_DEFAUT }).length === 4);
+}
+
 console.log(`t_rentabilite : ${ok}/${ok + ko}`); if (ko) process.exit(1);

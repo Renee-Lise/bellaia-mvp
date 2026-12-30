@@ -85,9 +85,42 @@ export type Matiere = { id: string; nom: string; categorie: string; unite: strin
 export type Lien = { stockItemId?: string; recetteId?: string; conversions?: Record<string, number>; pertePct?: number };
 /** Répartition des charges fixes : par portion (défaut), ou selon le temps de production de chaque produit ;
  *  une part peut être réservée aux prestations (traiteur, buffets, coffrets), répartie par prestation. */
-export type Repartition = { cle: "portions" | "temps"; partPrestationsPct: number | null; prestationsMensuelles: number | null; heuresProductionMensuelles: number | null };
+/** cle « auto » : au temps de production dès que les heures mensuelles ET le temps de la portion sont renseignés,
+ *  sinon par portion (aucun temps n'est jamais supposé). */
+export type Repartition = { cle: "portions" | "temps" | "auto"; partPrestationsPct: number | null; prestationsMensuelles: number | null; heuresProductionMensuelles: number | null };
 /** Marges cibles personnalisées (% du prix de vente). Priorité : produit > catégorie > univers > marge générale. */
-export type MargesCibles = { univers: Record<string, number>; categorie: Record<string, number>; produit: Record<string, number> };
+export type MargesCibles = { univers: Record<string, number>; categorie: Record<string, number>; produit: Record<string, number>;
+  /** Cibles par famille de produits/prestations (propositions modifiables). Priorité : produit > catégorie > famille > univers > générale. */
+  famille?: Record<string, number> };
+/** Familles de marge : regroupent catégories du catalogue, règles de nom et types de prestation.
+ *  La première famille qui correspond s'applique ; l'ordre compte (un « Supplément frites » est un supplément, pas un plat). */
+export type FamilleMarge = { cle: string; libelle: string; categories?: string[]; nom?: RegExp; nomExclus?: RegExp; tag?: RegExp; prestations?: string[] };
+export const FAMILLES_MARGE: FamilleMarge[] = [
+  { cle: "supplements", libelle: "Suppléments et sauces", categories: ["sauce"], nom: /^suppl[ée]ment/i },
+  { cle: "cake_design", libelle: "Cake design", tag: /cake[ _-]?design/i },
+  { cle: "crepes_snacks", libelle: "Crêpes et snacks", categories: ["crepe", "street_food", "burger", "entree"] },
+  { cle: "plats", libelle: "Plats cuisinés", categories: ["pates", "poulet", "riz", "soupe", "accompagnement"] },
+  { cle: "menus", libelle: "Menus complets", prestations: ["menu"] },
+  { cle: "boissons_maison", libelle: "Boissons maison", categories: ["jus", "the_glace", "milkshake", "smoothie", "cocktail", "boisson"], nomExclus: /sans alcool/i },
+  { cle: "patisseries_indiv", libelle: "Pâtisseries individuelles", categories: ["cupcake", "dessert", "patisserie", "entremet"] },
+  { cle: "gateaux_perso", libelle: "Gâteaux personnalisés", categories: ["cake"] },
+  { cle: "coffrets", libelle: "Coffrets gourmands", prestations: ["coffret"] },
+  { cle: "buffets", libelle: "Buffets et réceptions", prestations: ["buffet"] },
+];
+/** Cibles proposées par la fondatrice le 29/12/2026 (% du prix de vente), propositions modifiables. */
+export const PROPOSITIONS_FAMILLES_2026_12_29: Record<string, number> = { supplements: 40, crepes_snacks: 45, plats: 50, menus: 55, boissons_maison: 65, patisseries_indiv: 60, gateaux_perso: 60, cake_design: 65, coffrets: 60, buffets: 60 };
+/** Famille d'un produit (catégorie, nom, étiquettes) ou d'une prestation (type). null = aucune famille (cible générale). */
+export function familleDe(o: { categorie?: string | null; nom?: string | null; tags?: string[] | null; prestation?: string | null }): FamilleMarge | null {
+  const nom = o.nom || ""; const tags = (o.tags || []).join(" ");
+  for (const f of FAMILLES_MARGE) {
+    if (o.prestation) { if (f.prestations?.includes(o.prestation)) return f; continue; }
+    if (f.nomExclus && f.nomExclus.test(nom)) continue;
+    if (f.nom && f.nom.test(nom)) return f;
+    if (f.tag && f.tag.test(tags)) return f;
+    if (o.categorie && f.categories?.includes(o.categorie)) return f;
+  }
+  return null;
+}
 export type Parametres = {
   coutHoraire: number | null; chargesFixesMensuelles: number | null; volumeMensuelPortions: number | null;
   /** Marge cible générale, en % DU PRIX DE VENTE (60 % = prix = coût × 2,5 = majoration de 150 %). */
@@ -118,6 +151,10 @@ export type ResultatCout = {
   coutParKg: number | null; manques: string[]; complet: boolean;
   /** Matière + emballage + main-d'œuvre par portion (sans charges), null si l'un manque. */
   coutVariable: number | null; pertePct: number; tempsParPortionMin: number | null;
+  /** Mode de répartition réellement appliqué, et explication (cle « auto »). */
+  modeRepartition?: "portions" | "temps"; infoRepartition?: string;
+  /** Somme des seuls coûts déjà connus par portion (plancher), quand des données manquent ; null si non estimable. */
+  coutMinimalConnu?: number | null;
 };
 
 // ── Répartition des charges fixes ──
@@ -131,20 +168,26 @@ export function chargesReparties(p: Parametres): { produits: number | null; pres
 }
 /** Quote-part de charges fixes d'UNE portion. Clé « portions » : charges ÷ volume mensuel ;
  *  clé « temps » : charges ÷ heures de production mensuelles × temps de la portion (un produit long absorbe plus). */
-export function quotePartCharges(p: Parametres, tempsParPortionMin: number | null, volume: number | null = p.volumeMensuelPortions): { valeur: number | null; manques: string[] } {
+export function quotePartCharges(p: Parametres, tempsParPortionMin: number | null, volume: number | null = p.volumeMensuelPortions): { valeur: number | null; manques: string[]; mode?: "portions" | "temps"; info?: string } {
   const manques: string[] = [];
   const ch = chargesReparties(p).produits;
   if (p.chargesFixesMensuelles == null) manques.push("charges fixes mensuelles");
   const r = p.repartition || REPARTITION_DEFAUT;
+  const auto = r.cle === "auto";
+  if (auto) {
+    const tempsOk = !!(r.heuresProductionMensuelles && r.heuresProductionMensuelles > 0) && tempsParPortionMin != null;
+    const sous = quotePartCharges({ ...p, repartition: { ...r, cle: tempsOk ? "temps" : "portions" } }, tempsParPortionMin, volume);
+    return { ...sous, mode: tempsOk ? "temps" : "portions", info: tempsOk ? "répartie au temps de production" : `répartie par portion : ${!(r.heuresProductionMensuelles && r.heuresProductionMensuelles > 0) ? "heures de production mensuelles" : "temps de production de la portion"} non renseigné(es)` };
+  }
   if (r.cle === "temps") {
     if (!(r.heuresProductionMensuelles && r.heuresProductionMensuelles > 0)) manques.push("heures de production mensuelles (répartition au temps)");
     if (tempsParPortionMin == null) manques.push("temps de travail par portion (répartition au temps)");
     if (ch == null || !(r.heuresProductionMensuelles! > 0) || tempsParPortionMin == null) return { valeur: null, manques };
-    return { valeur: arrondi(ch / r.heuresProductionMensuelles! * (tempsParPortionMin / 60), 4), manques };
+    return { valeur: arrondi(ch / r.heuresProductionMensuelles! * (tempsParPortionMin / 60), 4), manques, mode: "temps" };
   }
   if (!(volume && volume > 0)) manques.push("volume mensuel estimé (portions)");
   if (ch == null || !(volume && volume > 0)) return { valeur: null, manques };
-  return { valeur: arrondi(ch / volume, 4), manques };
+  return { valeur: arrondi(ch / volume, 4), manques, mode: "portions" };
 }
 /** Quote-part de charges fixes d'UNE prestation (part réservée aux prestations ÷ nombre de prestations par mois). */
 export function quotePartPrestation(p: Parametres): number | null {
@@ -153,11 +196,13 @@ export function quotePartPrestation(p: Parametres): number | null {
 }
 
 // ── Marge cible personnalisée ──
-export type CibleMarge = { pct: number | null; source: "produit" | "categorie" | "univers" | "generale" | "aucune" };
-export function margeCibleEffective(p: Parametres, o: { produitId?: string | null; categorie?: string | null; univers?: (string | null)[] | null }): CibleMarge {
+export type CibleMarge = { pct: number | null; source: "produit" | "categorie" | "famille" | "univers" | "generale" | "aucune"; famille?: string };
+export function margeCibleEffective(p: Parametres, o: { produitId?: string | null; categorie?: string | null; univers?: (string | null)[] | null; nom?: string | null; tags?: string[] | null; prestation?: string | null }): CibleMarge {
   const m = p.margesCibles || MARGES_VIDES; const ok = (x: unknown): x is number => typeof x === "number" && x >= 0 && x < 100;
   if (o.produitId && ok(m.produit[o.produitId])) return { pct: m.produit[o.produitId], source: "produit" };
   if (o.categorie && ok(m.categorie[o.categorie])) return { pct: m.categorie[o.categorie], source: "categorie" };
+  const fam = familleDe(o);
+  if (fam && ok(m.famille?.[fam.cle])) return { pct: m.famille![fam.cle], source: "famille", famille: fam.libelle };
   const us = (o.univers || []).filter(Boolean).map(u => m.univers[u as string]).filter(ok);
   if (us.length) return { pct: Math.max(...us), source: "univers" }; // plusieurs univers : la cible la plus exigeante
   if (ok(p.margeCiblePct)) return { pct: p.margeCiblePct, source: "generale" };
@@ -239,7 +284,10 @@ export function coutRecette(r: RecetteCout, fiche: FicheCout | null, matieres: M
   const coutVariable = [coutMatiere, coutEmballage, coutMainOeuvre].every(x => x != null) ? arrondi(coutMatiere! + coutEmballage! + coutMainOeuvre!, 4) : null;
   const coutRevient = coutVariable != null && quotePart != null ? arrondi((coutVariable + quotePart) / (1 - perteV / 100), 4) : null;
   const coutParKg = coutMatiereFournee != null && f.poidsFourneeG && f.poidsFourneeG > 0 ? arrondi(coutMatiereFournee / (f.poidsFourneeG / 1000), 4) : null;
-  return { lignes, portions, coutMatiereFournee, coutMatiere, coutEmballage, coutMainOeuvre, quotePart, coutRevient, coutParKg, manques, complet: coutRevient != null, coutVariable, pertePct: perteV, tempsParPortionMin };
+  // Plancher : uniquement les coûts déjà connus (jamais d'estimation des manquants), pour détecter une perte certaine.
+  const matConnue = portions ? arrondi(lignes.reduce((s, l) => s + (l.statut === "ok" ? (l.cout || 0) : 0), 0) / portions, 4) : null;
+  const coutMinimalConnu = coutRevient != null ? coutRevient : matConnue != null ? arrondi(matConnue + (coutEmballage || 0) + (coutMainOeuvre || 0) + (quotePart || 0), 4) : null;
+  return { lignes, portions, coutMatiereFournee, coutMatiere, coutEmballage, coutMainOeuvre, quotePart, coutRevient, coutParKg, manques, complet: coutRevient != null, coutVariable, pertePct: perteV, tempsParPortionMin, modeRepartition: qp.mode, infoRepartition: qp.info, coutMinimalConnu };
 }
 
 export type AnalyseVente = {
@@ -370,7 +418,7 @@ export type LigneSimulation = { volume: number; quotePart: number | null; coutRe
  *  pas du volume vendu, elle est reprise telle quelle. */
 export function simulerVolumes(c: ResultatCout, prixHT: number | null, p: Parametres, cible: number | null = p.margeCiblePct, volumes: number[] = VOLUMES_SIMULATION): LigneSimulation[] {
   return volumes.map(volume => {
-    const qp = (p.repartition?.cle === "temps") ? c.quotePart : quotePartCharges({ ...p, repartition: { ...(p.repartition || REPARTITION_DEFAUT), cle: "portions" } }, null, volume).valeur;
+    const qp = (c.modeRepartition === "temps" || (c.modeRepartition == null && p.repartition?.cle === "temps")) ? c.quotePart : quotePartCharges({ ...p, repartition: { ...(p.repartition || REPARTITION_DEFAUT), cle: "portions" } }, null, volume).valeur;
     const coutRevient = c.coutVariable != null && qp != null ? arrondi((c.coutVariable + qp) / (1 - c.pertePct / 100), 4) : null;
     const prixConseille = coutRevient != null && cible != null && cible < 100 ? arrondi(coutRevient / (1 - cible / 100), 2) : null;
     const margeNette = coutRevient != null && prixHT != null ? arrondi(prixHT - coutRevient, 4) : null;
@@ -381,19 +429,43 @@ export function simulerVolumes(c: ResultatCout, prixHT: number | null, p: Parame
 export const chargesParPortion = (p: Parametres, volumes: number[] = VOLUMES_SIMULATION) => volumes.map(v => ({ volume: v, valeur: quotePartCharges({ ...p, repartition: { ...(p.repartition || REPARTITION_DEFAUT), cle: "portions" } }, null, v).valeur }));
 
 // ── Alerte sur un tarif existant (le tarif n'est jamais modifié) ──
-export type AlerteTarif = { statut: "a_calculer" | "ne_couvre_pas" | "sous_marge_cible" | "ok" | "prix_absent"; margeNette: number | null; tauxMargeNette: number | null; prixCible: number | null; ecartPrix: number | null; motif: string };
-export function alerteTarif(coutRevient: number | null, prixHT: number | null, margeCiblePct: number | null): AlerteTarif {
+/** Trois alertes distinctes : « vente à perte » (ne_couvre_pas), « marge insuffisante » (sous_marge_cible),
+ *  « données manquantes » (a_calculer). Une perte est « certaine » quand les seuls coûts connus dépassent déjà le tarif. */
+export type AlerteTarif = { statut: "a_calculer" | "ne_couvre_pas" | "sous_marge_cible" | "ok" | "prix_absent"; margeNette: number | null; tauxMargeNette: number | null; prixCible: number | null; ecartPrix: number | null; motif: string; partiel?: boolean };
+export function alerteTarif(coutRevient: number | null, prixHT: number | null, margeCiblePct: number | null, coutMinimalConnu: number | null = null): AlerteTarif {
   const vide = { margeNette: null, tauxMargeNette: null, prixCible: null, ecartPrix: null };
   if (prixHT == null || !(prixHT > 0)) return { statut: "prix_absent", ...vide, motif: "Tarif non renseigné" };
-  if (coutRevient == null || !(coutRevient > 0)) return { statut: "a_calculer", ...vide, motif: "Coût de revient à calculer (données réelles manquantes)" };
+  if (coutRevient == null || !(coutRevient > 0)) {
+    if (coutMinimalConnu != null && coutMinimalConnu > prixHT) return { statut: "ne_couvre_pas", ...vide, partiel: true, margeNette: null, motif: `Vente à perte certaine : les seuls coûts déjà connus (${coutMinimalConnu.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} €) dépassent le tarif ; d'autres données manquent encore` };
+    return { statut: "a_calculer", ...vide, motif: "Données manquantes : coût de revient à calculer" };
+  }
   const margeNette = arrondi(prixHT - coutRevient, 4); const taux = arrondi(margeNette / prixHT * 100, 1);
   const prixCible = margeCiblePct != null && margeCiblePct < 100 ? arrondi(coutRevient / (1 - margeCiblePct / 100), 2) : null;
   const ecartPrix = prixCible != null ? arrondi(prixCible - prixHT, 2) : null;
-  if (margeNette < 0) return { statut: "ne_couvre_pas", margeNette, tauxMargeNette: taux, prixCible, ecartPrix, motif: "Le tarif ne couvre pas le coût de revient" };
-  if (margeCiblePct != null && taux < margeCiblePct) return { statut: "sous_marge_cible", margeNette, tauxMargeNette: taux, prixCible, ecartPrix, motif: `Marge ${taux} % < cible ${margeCiblePct} %` };
+  if (margeNette < 0) return { statut: "ne_couvre_pas", margeNette, tauxMargeNette: taux, prixCible, ecartPrix, motif: "Vente à perte : le tarif ne couvre pas le coût de revient" };
+  if (margeCiblePct != null && taux < margeCiblePct) return { statut: "sous_marge_cible", margeNette, tauxMargeNette: taux, prixCible, ecartPrix, motif: `Marge insuffisante : ${taux.toLocaleString("fr-FR")} % < cible ${margeCiblePct} %` };
   return { statut: "ok", margeNette, tauxMargeNette: taux, prixCible, ecartPrix, motif: margeCiblePct != null ? "Marge cible atteinte" : "Coûts couverts (aucune marge cible définie)" };
 }
 /** Univers d'une recette d'après ses étiquettes « pole:… » (jamais deviné). */
 export const universDeTags = (tags: string[] | null | undefined) => (tags || []).filter(t => t.startsWith("pole:")).map(t => t.slice(5));
 /** Paramètres prévisionnels de la fondatrice du 29/12/2026 (modifiables ; TVA et prix d'achat non précisés). */
+/** Saisie depuis l'iPhone : ce qui manque, par étape, pour une liste de recettes (aucune valeur supposée). */
+export type EtapeSaisie = { cle: "achats" | "rendements" | "temps" | "emballages" | "heures"; libelle: string; faits: number; total: number; aFaire: string[] };
+export function parcoursSaisie(recettes: { recette: RecetteCout; fiche: FicheCout | null; cout: ResultatCout | null }[], matieres: Matiere[], p: Parametres): EtapeSaisie[] {
+  const n = recettes.length;
+  const sansPrix = new Set<string>(); let lignesOk = 0, lignesTot = 0;
+  for (const x of recettes) for (const l of x.cout?.lignes || []) { lignesTot++; if (l.statut === "ok") lignesOk++; else if (l.statut === "prix_manquant" || l.statut === "lien_manquant") sansPrix.add(l.nom); }
+  const rendOk = recettes.filter(x => x.fiche?.portions && x.fiche.portions > 0);
+  const tempsOk = recettes.filter(x => x.fiche?.tempsActifMin != null);
+  const embOk = recettes.filter(x => x.fiche && (x.fiche.sansEmballage || x.fiche.emballages.length > 0));
+  const auTemps = p.repartition?.cle === "temps" || p.repartition?.cle === "auto";
+  const etapes: EtapeSaisie[] = [
+    { cle: "achats", libelle: "Achats (tickets, factures) et prix des matières", faits: lignesOk, total: lignesTot, aFaire: Array.from(sansPrix).slice(0, 12) },
+    { cle: "rendements", libelle: "Rendements (portions et poids par fournée)", faits: rendOk.length, total: n, aFaire: recettes.filter(x => !rendOk.includes(x)).map(x => x.recette.nom) },
+    { cle: "temps", libelle: "Temps de production actif par fournée", faits: tempsOk.length, total: n, aFaire: recettes.filter(x => !tempsOk.includes(x)).map(x => x.recette.nom) },
+    { cle: "emballages", libelle: "Emballages (ou « aucun »)", faits: embOk.length, total: n, aFaire: recettes.filter(x => !embOk.includes(x)).map(x => x.recette.nom) },
+  ];
+  if (auTemps) etapes.push({ cle: "heures", libelle: "Heures de production par mois (répartition au temps)", faits: p.repartition?.heuresProductionMensuelles ? 1 : 0, total: 1, aFaire: p.repartition?.heuresProductionMensuelles ? [] : ["heures de production mensuelles"] });
+  return etapes;
+}
 export const PARAMETRES_PREVISIONNELS_2026_12_29 = { coutHoraire: 20, chargesFixesMensuelles: 300, volumeMensuelPortions: 250, margeCiblePct: 60 } as const;
