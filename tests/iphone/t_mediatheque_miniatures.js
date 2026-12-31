@@ -40,7 +40,7 @@ const N = 45, SANS_MINI = 3; // 45 images lourdes ; l'image n°3 n'a pas de mini
   await p.waitForTimeout(1500);
   const nbImgs = () => p.locator('img[alt$=".png"]').count();
   ok('galerie : 20 visuels seulement affichés au départ (sur 45)', (await nbImgs()) === 20);
-  ok('galerie : seules les miniatures sont téléchargées au départ (l'original n'est lu que pour l'image sans miniature)', vus.orig.every(o => o === 'dos/img3.png') && vus.mini.length + vus.mini404.length <= 20);
+  ok('galerie : seules les miniatures sont téléchargées au départ (original lu seulement pour l’image sans miniature)', vus.orig.every(o => o === 'dos/img3.png') && vus.mini.length + vus.mini404.length <= 20);
   for (let i = 0; i < 4; i++) { await p.getByTestId('galerie-fin').evaluate(e => e.scrollIntoView()); await p.waitForTimeout(900); }
   const apres = await nbImgs();
   ok('défilement : le groupe suivant se charge par 20 (40 ou 45 visuels)', apres === 40 || apres === 45);
