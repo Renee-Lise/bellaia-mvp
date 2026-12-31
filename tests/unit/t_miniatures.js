@@ -27,4 +27,28 @@ t('URL de calque -> miniature', M.urlMiniatureDepuisUrl(u) === B + '/storage/v1/
 t('URL externe inchangée', M.urlMiniatureDepuisUrl('https://autre.com/a.png') === 'https://autre.com/a.png');
 t('URL déjà miniature inchangée', M.urlMiniatureDepuisUrl(B + '/storage/v1/object/public/events-medias/_min/a.webp') === B + '/storage/v1/object/public/events-medias/_min/a.webp');
 t('URL pdf inchangée', M.urlMiniatureDepuisUrl(B + '/storage/v1/object/public/events-medias/a.pdf') === B + '/storage/v1/object/public/events-medias/a.pdf');
+
+// ── Suivi de l'optimisation ──
+const R0 = M.resumeOptimisation(liste, new Set());
+t('résumé : PDF exclus du total (45 images)', R0.total === 45 && R0.faits === 0 && R0.restants === 45 && R0.pourcent === 0);
+t('résumé : volume à descendre = 45 x 300 Ko', R0.octetsADescendre === 45 * 300000);
+t('résumé : miniatures ≈ 10 % du volume', R0.octetsAEnvoyer === Math.round(45 * 300000 * 0.1));
+const R1 = M.resumeOptimisation(liste, new Set(['m1', 'm2', 'm3']));
+t('résumé : 3 faits / 42 restants', R1.faits === 3 && R1.restants === 42 && R1.pourcent === 7);
+t('résumé : un id fait ne compte plus dans le volume', R1.octetsADescendre === 42 * 300000);
+t('résumé : tout fait = 100 %', M.resumeOptimisation(liste, new Set(liste.map(m => m.id))).pourcent === 100);
+t('résumé : liste vide = 100 %', M.resumeOptimisation([], new Set()).pourcent === 100);
+M.oublierManquantes();
+t('manquante : inconnue au départ', !M.estManquante('x'));
+M.marquerManquante('x');
+t('manquante : mémorisée (plus de requête répétée)', M.estManquante('x') && !M.estManquante('y'));
+t('rapport : aucune erreur', M.rapportErreurs([]) === 'Aucune erreur.');
+const rap = M.rapportErreurs([{ id: 'a', nom: 'f.png', message: 'HTTP 403' }]);
+t('rapport : détail par fichier', rap.includes('1 erreur(s)') && rap.includes('f.png') && rap.includes('HTTP 403'));
+const mem = {}; const st = { getItem: k => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = v; } };
+t('faits : vide au départ', M.lireFaits(st).size === 0);
+M.ecrireFaits(st, new Set(['a', 'b']));
+t('faits : relus après écriture', M.lireFaits(st).has('a') && M.lireFaits(st).size === 2);
+t('faits : stockage corrompu ignoré', M.lireFaits({ getItem: () => '{pas du json' }).size === 0);
+t('faits : stockage absent toléré', M.lireFaits(null).size === 0);
 console.log(`${ok}/${n} réussis`); process.exit(ok === n ? 0 : 1);

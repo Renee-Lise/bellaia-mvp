@@ -12,7 +12,7 @@
 // ═══════════════════════════════════════════════════════════
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { sbSelect, sbInsert, sbDelete, sbUpdate, sbUpdateIds, uploadStorage, supprimerStorage, compresserImage, creerMiniature, slug, fmtOctets, SB_URL } from "./eventsAtelierLib";
-import { PAGE_GALERIE, cheminMiniature, urlMiniature, prochainLot, aUneMiniature } from "./miniatures";
+import { PAGE_GALERIE, cheminMiniature, urlMiniature, prochainLot, aUneMiniature, resumeOptimisation, marquerManquante, estManquante, rapportErreurs, lireFaits, ecrireFaits, type ErreurOptim } from "./miniatures";
 import { SUPPORTS, THEMES, COULEURS, classerParNom, couleursImage, supportDe, themeDe } from "./classement";
 
 const C = { card: "rgba(255,255,255,0.04)", border: "rgba(255,255,255,0.09)", cream: "#e8e3d5", muted: "rgba(255,255,255,0.45)", gold: "#c9a84c", vert: "#065f46", rose: "#b5838d", rouge: "#f87171", ok: "#4ade80" };
@@ -63,8 +63,12 @@ export default function EventsMediatheque({ mode = "gerer", onChoisir }: { mode?
   const [recherche, setRecherche] = useState("");
   const [limite, setLimite] = useState(PAGE_GALERIE);
   const sentinelle = useRef<HTMLDivElement>(null);
-  const [optim, setOptim] = useState<{ actif: boolean; faits: number; octets: number; msg: string }>({ actif: false, faits: 0, octets: 0, msg: "" });
+  const [optim, setOptim] = useState<{ actif: boolean; pause: boolean; groupe: number; groupeFait: number; octets: number; msg: string }>({ actif: false, pause: false, groupe: 0, groupeFait: 0, octets: 0, msg: "" });
+  const [erreursOptim, setErreursOptim] = useState<ErreurOptim[]>([]);
+  const pauseOptim = useRef(false);
   const miniFaites = useRef<Set<string>>(new Set());
+  const [versionFaits, setVersionFaits] = useState(0);
+  useEffect(() => { miniFaites.current = lireFaits(typeof localStorage !== "undefined" ? localStorage : null); setVersionFaits(v => v + 1); }, []);
   const [file_, setFile] = useState<Entree[]>([]);
   const [etat, setEtat] = useState<"repos" | "envoi" | "pause">("repos");
   const [stats, setStats] = useState({ total: 0, faits: 0, ignores: 0, erreurs: 0, gagne: 0 });
@@ -97,25 +101,38 @@ export default function EventsMediatheque({ mode = "gerer", onChoisir }: { mode?
     const o = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) setLimite(l => l + PAGE_GALERIE); }, { rootMargin: "200px" });
     o.observe(el); return () => o.disconnect();
   }, [charge, dossier, recherche]);
-  // Optimisation des visuels existants, par groupes de 20, à la demande (jamais automatique)
+  // Optimisation des visuels existants : par groupes de 20, à la demande, avec pause / reprise.
+  // Un visuel déjà optimisé (mémorisé, ou miniature déjà présente sur le serveur) n'est jamais retraité.
+  const resume = useMemo(() => resumeOptimisation(medias, miniFaites.current), [medias, versionFaits]);
+  const memoriser = (id: string) => { miniFaites.current.add(id); ecrireFaits(typeof localStorage !== "undefined" ? localStorage : null, miniFaites.current); setVersionFaits(v => v + 1); };
   const optimiserLot = async () => {
-    setOptim(o => ({ ...o, actif: true, msg: "" }));
+    pauseOptim.current = false;
     const lot = prochainLot(medias, miniFaites.current, PAGE_GALERIE);
-    let faits = 0, octets = 0;
+    if (!lot.length) { setOptim(o => ({ ...o, msg: "Tous les visuels sont déjà optimisés." })); return; }
+    setOptim(o => ({ ...o, actif: true, pause: false, groupe: lot.length, groupeFait: 0, msg: "" }));
+    let traites = 0, octets = 0;
     for (const m of lot) {
-      miniFaites.current.add(m.id);
+      if (pauseOptim.current) break;
       try {
         const cm = cheminMiniature(m.chemin_storage);
         const existe = await fetch(`${SB_URL}/storage/v1/object/public/events-medias/${cm}`, { method: "HEAD" });
-        if (existe.ok) continue;
-        const r = await fetch(m.url, { cache: "force-cache" }); if (!r.ok) continue;
-        const mini = await creerMiniature(await r.blob()); if (!mini) continue;
-        await uploadStorage(cm, mini, "image/webp"); faits++; octets += mini.size;
-      } catch {}
+        if (!existe.ok) {
+          const r = await fetch(m.url, { cache: "force-cache" });
+          if (!r.ok) throw new Error(`original illisible (HTTP ${r.status})`);
+          const mini = await creerMiniature(await r.blob());
+          if (!mini) throw new Error("image non décodable : l'original reste utilisé");
+          await uploadStorage(cm, mini, "image/webp"); octets += mini.size;
+        }
+        memoriser(m.id);
+      } catch (e: any) { setErreursOptim(x => [...x, { id: m.id, nom: m.nom_fichier, message: String(e?.message || e) }]); miniFaites.current.add(m.id); setVersionFaits(v => v + 1); } // en erreur : écarté pour cette session seulement (non mémorisé), réessayable plus tard
+      traites++;
+      setOptim(o => ({ ...o, groupeFait: traites }));
     }
-    const reste = prochainLot(medias, miniFaites.current, 100000).length;
-    setOptim(o => ({ actif: false, faits: o.faits + faits, octets: o.octets + octets, msg: reste ? `${reste} visuel(s) restent à optimiser.` : "Tous les visuels sont optimisés." }));
+    const fini = !pauseOptim.current;
+    setOptim(o => ({ ...o, actif: false, pause: !fini, octets: o.octets + octets, msg: fini ? (prochainLot(medias, miniFaites.current, 1).length ? "Groupe terminé. Touche à nouveau pour les 20 suivants." : "Tous les visuels sont optimisés.") : "En pause. Touche « Reprendre » pour continuer." }));
   };
+  const mettreEnPause = () => { pauseOptim.current = true; };
+
   useEffect(() => {
     const avant = (e: BeforeUnloadEvent) => { if (etat === "envoi") { e.preventDefault(); e.returnValue = ""; } };
     window.addEventListener("beforeunload", avant);
@@ -251,7 +268,7 @@ export default function EventsMediatheque({ mode = "gerer", onChoisir }: { mode?
 
   const supprimer = async (m: Media) => {
     if (!confirm(`Supprimer « ${m.nom_fichier} » de la médiathèque ?`)) return;
-    try { await supprimerStorage(m.chemin_storage); await sbDelete("events_medias", m.id); setMedias(x => x.filter(y => y.id !== m.id)); }
+    try { await supprimerStorage(m.chemin_storage); if (aUneMiniature(m)) { try { await supprimerStorage(cheminMiniature(m.chemin_storage)); } catch {} } await sbDelete("events_medias", m.id); setMedias(x => x.filter(y => y.id !== m.id)); }
     catch (e: any) { alert("Suppression impossible : " + (e.message || e)); }
   };
 
@@ -352,14 +369,30 @@ export default function EventsMediatheque({ mode = "gerer", onChoisir }: { mode?
                   onClick={() => { if (mode === "choisir") return onChoisir?.(m); if (selection) return setSelection(s => { const n = new Set(s); n.has(m.id) ? n.delete(m.id) : n.add(m.id); return n; }); setEdition(m); }} title={`${m.dossier}/${m.nom_fichier}`}>
                   {m.type_mime === "application/pdf"
                     ? <div style={{ aspectRatio: "1", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 28 }}>📄</div>
-                    : <img src={urlMiniature(m, SB_URL)} alt={m.nom_fichier} loading="lazy" decoding="async" onError={ev => { const i = ev.currentTarget; if (i.src !== m.url) i.src = m.url; }} style={{ width: "100%", aspectRatio: "1", objectFit: "contain", display: "block" }} />}
+                    : <img src={estManquante(m.id) ? m.url : urlMiniature(m, SB_URL)} alt={m.nom_fichier} loading="lazy" decoding="async" onError={ev => { const i = ev.currentTarget; if (i.dataset.repli === "1" || i.src === m.url) return; i.dataset.repli = "1"; marquerManquante(m.id); i.src = m.url; }} style={{ width: "100%", aspectRatio: "1", objectFit: "contain", display: "block" }} />}
                   <div style={{ fontSize: 9, color: C.muted, padding: "3px 5px", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", background: "rgba(0,0,0,0.5)", display: "flex", gap: 3, alignItems: "center" }}>{(m.couleurs || []).slice(0, 3).map(c => <Pastille key={c} id={c} taille={8} />)}<span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{supportDe(m.type_support)?.ico} {m.nom_fichier}</span></div>
-                  {mode === "gerer" && !selection && <button onClick={ev => { ev.stopPropagation(); supprimer(m); }} style={{ position: "absolute", top: 4, right: 4, border: "none", borderRadius: 99, width: 22, height: 22, background: "rgba(0,0,0,0.6)", color: "#fff", cursor: "pointer", fontSize: 11 }}>✕</button>}
+                  {mode === "gerer" && !selection && <button data-testid="media-supprimer" onClick={ev => { ev.stopPropagation(); supprimer(m); }} style={{ position: "absolute", top: 4, right: 4, border: "none", borderRadius: 99, width: 22, height: 22, background: "rgba(0,0,0,0.6)", color: "#fff", cursor: "pointer", fontSize: 11 }}>✕</button>}
                 </div>
               ))}
             </div>
           )}
-      {mode === "gerer" && <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", fontSize: 11, color: C.muted }}><button style={btn()} disabled={optim.actif} onClick={optimiserLot}>{optim.actif ? "Optimisation…" : "Optimiser 20 visuels"}</button><span>{optim.faits ? `${optim.faits} miniature(s) créée(s) (${fmtOctets(optim.octets)}). ` : ""}{optim.msg}</span></div>}
+      {mode === "gerer" && resume.total > 0 && (
+        <div data-testid="optim-panneau" style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 12, padding: 10, display: "grid", gap: 6, fontSize: 11, color: C.muted }}>
+          <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+            <span><b style={{ color: C.cream }}>{resume.faits}</b> traités{erreursOptim.length ? ` (dont ${erreursOptim.length} en erreur)` : ""} · <b style={{ color: C.cream }}>{resume.restants}</b> restants (sur {resume.total})</span>
+            <span>{resume.pourcent} %</span>
+          </div>
+          <div data-testid="optim-barre" role="progressbar" aria-valuenow={resume.pourcent} style={{ height: 6, background: "rgba(255,255,255,0.08)", borderRadius: 99, overflow: "hidden" }}><div style={{ width: `${resume.pourcent}%`, height: "100%", background: C.gold }} /></div>
+          {resume.restants > 0 && <div>Volume restant à transférer : ≈ {fmtOctets(resume.octetsADescendre)} à télécharger (une seule fois) + ≈ {fmtOctets(resume.octetsAEnvoyer)} de miniatures envoyées. Par groupe de {PAGE_GALERIE} : ≈ {fmtOctets(Math.round(resume.octetsADescendre / Math.max(1, resume.restants) * Math.min(PAGE_GALERIE, resume.restants)))}.</div>}
+          {optim.actif && <div>Groupe en cours : {optim.groupeFait} / {optim.groupe}</div>}
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            {!optim.actif && resume.restants > 0 && <button data-testid="optim-lancer" style={btn()} onClick={optimiserLot}>{optim.pause ? "Reprendre" : `Optimiser ${Math.min(PAGE_GALERIE, resume.restants)} visuels`}</button>}
+            {optim.actif && <button data-testid="optim-pause" style={btn()} onClick={mettreEnPause}>Mettre en pause</button>}
+            {erreursOptim.length > 0 && <button style={btn()} onClick={() => { try { navigator.clipboard?.writeText(rapportErreurs(erreursOptim)); } catch {} setOptim(o => ({ ...o, msg: rapportErreurs(erreursOptim).split("\n")[0] + " — rapport copié." })); }}>Copier le rapport d'erreurs ({erreursOptim.length})</button>}
+          </div>
+          {(optim.msg || optim.octets > 0) && <div>{optim.octets > 0 ? `Miniatures envoyées cette session : ${fmtOctets(optim.octets)}. ` : ""}{optim.msg}</div>}
+        </div>
+      )}
       {visibles.length > limite && <button style={btn()} onClick={() => setLimite(l => l + PAGE_GALERIE)}>Afficher {Math.min(PAGE_GALERIE, visibles.length - limite)} de plus ({visibles.length - limite} restants)</button>}
       <div ref={sentinelle} style={{ height: 1 }} />
       {edition && (

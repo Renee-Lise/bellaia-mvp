@@ -52,3 +52,40 @@ export function urlMiniatureDepuisUrl(url: string, bucket = "events-medias"): st
   if (!/\.(jpe?g|png|webp)$/i.test(chemin) || chemin.startsWith(MINIATURE_PREFIXE)) return url;
   return `${url.slice(0, i)}${marque}${cheminMiniature(chemin)}?v=${VERSION_MINIATURE}`;
 }
+
+// ── Suivi de l'optimisation des visuels existants ──────────────────────────
+export const RATIO_MINIATURE = 0.1; // une miniature pèse ≈ 10 % de l'original (mesuré : 34 Ko pour 822 Ko)
+
+export type Resume = { total: number; faits: number; restants: number; octetsADescendre: number; octetsAEnvoyer: number; pourcent: number };
+
+/** Compte les visuels à optimiser, ceux déjà faits, et le volume à transférer (originaux descendus + miniatures envoyées). */
+export function resumeOptimisation<T extends MediaMin & { id: string }>(medias: T[], faits: Set<string>): Resume {
+  let total = 0, f = 0, desc = 0;
+  for (const m of medias) {
+    if (!aUneMiniature(m)) continue;
+    total++;
+    if (faits.has(m.id)) f++; else desc += Number(m.taille_stockee) || 0;
+  }
+  const restants = total - f;
+  return { total, faits: f, restants, octetsADescendre: desc, octetsAEnvoyer: Math.round(desc * RATIO_MINIATURE), pourcent: total ? Math.round((f / total) * 100) : 100 };
+}
+
+/** Mémoire de session : une miniature absente n'est réclamée qu'une fois, puis l'original est servi directement (pas de 404 répétés). */
+const manquantes = new Set<string>();
+export const marquerManquante = (id: string) => { manquantes.add(id); };
+export const estManquante = (id: string) => manquantes.has(id);
+export const oublierManquantes = () => manquantes.clear();
+
+export type ErreurOptim = { id: string; nom: string; message: string };
+export function rapportErreurs(erreurs: ErreurOptim[]): string {
+  if (!erreurs.length) return "Aucune erreur.";
+  return [`${erreurs.length} erreur(s) :`, ...erreurs.map(e => `- ${e.nom} (${e.id}) : ${e.message}`)].join("\n");
+}
+
+const CLE_FAITS = "bellaia-miniatures-faites";
+export function lireFaits(stockage: Pick<Storage, "getItem"> | null): Set<string> {
+  try { const v = stockage?.getItem(CLE_FAITS); const a = v ? JSON.parse(v) : []; return new Set(Array.isArray(a) ? a.filter((x: any) => typeof x === "string") : []); } catch { return new Set(); }
+}
+export function ecrireFaits(stockage: Pick<Storage, "setItem"> | null, faits: Set<string>) {
+  try { stockage?.setItem(CLE_FAITS, JSON.stringify([...faits])); } catch {}
+}

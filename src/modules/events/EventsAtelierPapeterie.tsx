@@ -465,7 +465,7 @@ function AssistantPack({ etat, setEtat, patrons, onPreparer }: { etat: any; setE
           </div>
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
             {([["Fond", prop.fond], ["Personnage / image", prop.personnage]] as const).map(([l, m]) => <div key={l} style={{ display: "flex", gap: 6, alignItems: "center" }}>
-              {m ? <img src={urlMiniature(m, SB_URL)} alt="" onError={ev => { if (ev.currentTarget.src !== m.url) ev.currentTarget.src = m.url; }} style={{ width: 48, height: 48, objectFit: "contain", background: "#fff", borderRadius: 6 }} /> : <span style={{ width: 48, height: 48, borderRadius: 6, border: `1px dashed ${C.border}`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 10, color: C.muted }}>{l === "Fond" ? "décor" : "—"}</span>}
+              {m ? <img src={urlMiniature(m, SB_URL)} alt="" onError={ev => { const i = ev.currentTarget; if (i.dataset.repli === "1" || i.src === m.url) return; i.dataset.repli = "1"; i.src = m.url; }} style={{ width: 48, height: 48, objectFit: "contain", background: "#fff", borderRadius: 6 }} /> : <span style={{ width: 48, height: 48, borderRadius: 6, border: `1px dashed ${C.border}`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 10, color: C.muted }}>{l === "Fond" ? "décor" : "—"}</span>}
               <span style={{ fontSize: 11, color: C.muted }}>{l}{!m && l === "Fond" ? " : décor généré" : ""}</span>
             </div>)}
           </div>
@@ -500,7 +500,7 @@ function ZonesARemplir({ doc, majCalque, choisirImage }: { doc: ContenuPapeterie
           </div>;
         }
         if (k.type === "image") return <div key={k.id} style={{ display: "flex", gap: 8, alignItems: "center" }}>
-          {k.image?.url ? <img src={urlMiniatureDepuisUrl(k.image.url)} alt="" onError={ev => { if (ev.currentTarget.src !== k.image.url) ev.currentTarget.src = k.image.url; }} style={{ width: 44, height: 44, objectFit: "contain", background: "#fff", borderRadius: 6 }} /> : <span style={{ width: 44, height: 44, borderRadius: 6, border: `1px dashed ${C.border}` }} />}
+          {k.image?.url ? <img src={urlMiniatureDepuisUrl(k.image.url)} alt="" onError={ev => { const i = ev.currentTarget; if (i.dataset.repli === "1" || i.src === k.image.url) return; i.dataset.repli = "1"; i.src = k.image.url; }} style={{ width: 44, height: 44, objectFit: "contain", background: "#fff", borderRadius: 6 }} /> : <span style={{ width: 44, height: 44, borderRadius: 6, border: `1px dashed ${C.border}` }} />}
           <span style={{ ...lbl, flex: 1 }}>{k.zone}</span>
           <button style={bouton()} onClick={() => choisirImage(k.id)}>{k.image?.url ? "Changer l'image" : "Choisir l'image"}</button>
         </div>;

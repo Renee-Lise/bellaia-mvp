@@ -1,0 +1,50 @@
+name: Vérification médiathèque (TypeScript + tests)
+
+# Lecture seule : aucune donnée réelle, aucun secret, aucune écriture. Base et stockage SIMULÉS (mockapp.js).
+on:
+  push:
+    branches: [claude/optimisation-egress-medias]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verifier:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Dépendances
+        run: npm ci
+      - name: TypeScript complet (0 erreur attendue)
+        run: npx tsc --noEmit -p .
+      - name: Tests unitaires miniatures
+        run: node tests/unit/t_miniatures.js
+      - name: Navigateur de test
+        run: |
+          npm i --no-save playwright@1.51.1
+          npx playwright install --with-deps chromium
+      - name: Application + base simulée
+        run: |
+          node tests/iphone/mockapp.js &
+          NEXT_PUBLIC_SUPABASE_URL=http://localhost:54337 NEXT_PUBLIC_SUPABASE_ANON_KEY=cle-anon-locale npx next dev -p 3160 > /tmp/next.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://localhost:3160/ -o /dev/null && break; sleep 3; done
+          mkdir -p /tmp/sorties
+          set +e
+          node tests/iphone/t_mediatheque_miniatures.js /tmp/sorties | tee /tmp/sorties/miniatures.txt; A=${PIPESTATUS[0]}
+          node tests/iphone/t_mediatheque_import.js /tmp/sorties | tee /tmp/sorties/import.txt; B=${PIPESTATUS[0]}
+          node tests/iphone/t_boutons.js fondatrice /tmp/sorties | tee /tmp/sorties/boutons.txt | tail -3; C=${PIPESTATUS[0]}
+          echo "miniatures=$A import=$B boutons=$C"
+          tail -30 /tmp/next.log
+          [ "$A$B$C" = "000" ]
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: resultats-tests
+          path: /tmp/sorties
+          retention-days: 7
