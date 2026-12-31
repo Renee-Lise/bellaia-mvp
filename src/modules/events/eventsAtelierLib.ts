@@ -73,11 +73,25 @@ export async function uploadStorage(chemin: string, blob: Blob, contentType: str
   const t = await jeton();
   const r = await fetch(`${SB_URL}/storage/v1/object/${bucket}/${chemin}`, {
     method: "POST",
-    headers: { apikey: SB_KEY, Authorization: `Bearer ${t}`, "Content-Type": contentType, "x-upsert": "true" },
+    headers: { apikey: SB_KEY, Authorization: `Bearer ${t}`, "Content-Type": contentType, "x-upsert": "true", "cache-control": "max-age=31536000" },
     body: blob,
   });
   if (!r.ok) throw new Error(await lireErreur(r));
   return `${SB_URL}/storage/v1/object/public/${bucket}/${chemin}`;
+}
+
+/** Miniature WebP (côté navigateur). Retourne null si l'image ne se décode pas : l'original reste alors utilisé. */
+export async function creerMiniature(src: Blob, cote = 320): Promise<Blob | null> {
+  const url = URL.createObjectURL(src);
+  try {
+    const img = await chargerImage(url);
+    const e = Math.min(1, cote / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement("canvas");
+    c.width = Math.max(1, Math.round(img.naturalWidth * e)); c.height = Math.max(1, Math.round(img.naturalHeight * e));
+    c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height);
+    const b = await versBlob(c, "image/webp", 0.8);
+    return b && b.type === "image/webp" ? b : null;
+  } catch { return null; } finally { URL.revokeObjectURL(url); }
 }
 
 export async function supprimerStorage(chemin: string, bucket: string = BUCKET_MEDIAS) {

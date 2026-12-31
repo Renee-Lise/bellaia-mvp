@@ -6598,7 +6598,7 @@ function BSHF({produits,setProduits,commandes,setCommandes,clientes,setClientes,
       const chemin = `${Date.now()}-${file.name.replace(/[^a-zA-Z0-9.\-_]/g,"_")}`;
       const r = await fetch(`${SB_URL_local}/storage/v1/object/stocks-images/${chemin}`, {
         method: "POST",
-        headers: { apikey: SB_KEY, Authorization: "Bearer "+token, "Content-Type": file.type || "application/octet-stream" },
+        headers: { apikey: SB_KEY, Authorization: "Bearer "+token, "Content-Type": file.type || "application/octet-stream", "cache-control": "max-age=31536000" },
         body: file,
       });
       if (r.ok) {
@@ -10823,7 +10823,7 @@ function EventsProgrammeF({ user }: any) {
         const chemin = `decoration/analyse-${Date.now()}.${(mediaType.split("/")[1]||"jpg")}`;
         const upload = await fetch(`${SB_URL}/storage/v1/object/stocks-images/${chemin}`, {
           method: "POST",
-          headers: { apikey: SB_KEY, Authorization: "Bearer "+token, "Content-Type": mediaType },
+          headers: { apikey: SB_KEY, Authorization: "Bearer "+token, "Content-Type": mediaType, "cache-control": "max-age=31536000" },
           body: Uint8Array.from(atob(b64), c => c.charCodeAt(0)),
         });
         if (upload.ok) {
@@ -10868,7 +10868,7 @@ function EventsProgrammeF({ user }: any) {
       const chemin = `decoration/${Date.now()}-${file.name.replace(/[^a-zA-Z0-9.\-_]/g,"_")}`;
       const r = await fetch(`${SB_URL}/storage/v1/object/stocks-images/${chemin}`, {
         method: "POST",
-        headers: { apikey: SB_KEY, Authorization: "Bearer "+token, "Content-Type": file.type || "application/octet-stream" },
+        headers: { apikey: SB_KEY, Authorization: "Bearer "+token, "Content-Type": file.type || "application/octet-stream", "cache-control": "max-age=31536000" },
         body: file,
       });
       if (!r.ok) { alert("Échec de l'envoi de la photo."); setVisuelUpload(false); return; }
@@ -14078,7 +14078,7 @@ function StocksF({ user }: any) {
       const chemin = `${Date.now()}-${file.name.replace(/[^a-zA-Z0-9.\-_]/g,"_")}`;
       const r = await fetch(`${SB_URL_local}/storage/v1/object/stocks-images/${chemin}`, {
         method: "POST",
-        headers: { apikey: SB_KEY, Authorization: "Bearer "+token, "Content-Type": file.type || "application/octet-stream" },
+        headers: { apikey: SB_KEY, Authorization: "Bearer "+token, "Content-Type": file.type || "application/octet-stream", "cache-control": "max-age=31536000" },
         body: file,
       });
       if (r.ok) {

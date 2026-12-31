@@ -11,7 +11,8 @@
 // Mode "choisir" : utilisé par l'Atelier papeterie pour insérer une image.
 // ═══════════════════════════════════════════════════════════
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { sbSelect, sbInsert, sbDelete, sbUpdate, sbUpdateIds, uploadStorage, supprimerStorage, compresserImage, slug, fmtOctets } from "./eventsAtelierLib";
+import { sbSelect, sbInsert, sbDelete, sbUpdate, sbUpdateIds, uploadStorage, supprimerStorage, compresserImage, creerMiniature, slug, fmtOctets, SB_URL } from "./eventsAtelierLib";
+import { PAGE_GALERIE, cheminMiniature, urlMiniature, prochainLot, aUneMiniature } from "./miniatures";
 import { SUPPORTS, THEMES, COULEURS, classerParNom, couleursImage, supportDe, themeDe } from "./classement";
 
 const C = { card: "rgba(255,255,255,0.04)", border: "rgba(255,255,255,0.09)", cream: "#e8e3d5", muted: "rgba(255,255,255,0.45)", gold: "#c9a84c", vert: "#065f46", rose: "#b5838d", rouge: "#f87171", ok: "#4ade80" };
@@ -60,7 +61,10 @@ export default function EventsMediatheque({ mode = "gerer", onChoisir }: { mode?
   const [edition, setEdition] = useState<Media | null>(null);
   const [classement, setClassement] = useState<{ fait: number; total: number } | null>(null);
   const [recherche, setRecherche] = useState("");
-  const [limite, setLimite] = useState(120);
+  const [limite, setLimite] = useState(PAGE_GALERIE);
+  const sentinelle = useRef<HTMLDivElement>(null);
+  const [optim, setOptim] = useState<{ actif: boolean; faits: number; octets: number; msg: string }>({ actif: false, faits: 0, octets: 0, msg: "" });
+  const miniFaites = useRef<Set<string>>(new Set());
   const [file_, setFile] = useState<Entree[]>([]);
   const [etat, setEtat] = useState<"repos" | "envoi" | "pause">("repos");
   const [stats, setStats] = useState({ total: 0, faits: 0, ignores: 0, erreurs: 0, gagne: 0 });
@@ -87,6 +91,31 @@ export default function EventsMediatheque({ mode = "gerer", onChoisir }: { mode?
     setCharge(false);
   };
   useEffect(() => { charger(); }, []);
+  // Chargement progressif : 20 visuels de plus quand on arrive en bas de la grille
+  useEffect(() => {
+    const el = sentinelle.current; if (!el || typeof IntersectionObserver === "undefined") return;
+    const o = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) setLimite(l => l + PAGE_GALERIE); }, { rootMargin: "200px" });
+    o.observe(el); return () => o.disconnect();
+  }, [charge, dossier, recherche]);
+  // Optimisation des visuels existants, par groupes de 20, à la demande (jamais automatique)
+  const optimiserLot = async () => {
+    setOptim(o => ({ ...o, actif: true, msg: "" }));
+    const lot = prochainLot(medias, miniFaites.current, PAGE_GALERIE);
+    let faits = 0, octets = 0;
+    for (const m of lot) {
+      miniFaites.current.add(m.id);
+      try {
+        const cm = cheminMiniature(m.chemin_storage);
+        const existe = await fetch(`${SB_URL}/storage/v1/object/public/events-medias/${cm}`, { method: "HEAD" });
+        if (existe.ok) continue;
+        const r = await fetch(m.url, { cache: "force-cache" }); if (!r.ok) continue;
+        const mini = await creerMiniature(await r.blob()); if (!mini) continue;
+        await uploadStorage(cm, mini, "image/webp"); faits++; octets += mini.size;
+      } catch {}
+    }
+    const reste = prochainLot(medias, miniFaites.current, 100000).length;
+    setOptim(o => ({ actif: false, faits: o.faits + faits, octets: o.octets + octets, msg: reste ? `${reste} visuel(s) restent à optimiser.` : "Tous les visuels sont optimisés." }));
+  };
   useEffect(() => {
     const avant = (e: BeforeUnloadEvent) => { if (etat === "envoi") { e.preventDefault(); e.returnValue = ""; } };
     window.addEventListener("beforeunload", avant);
@@ -197,6 +226,7 @@ export default function EventsMediatheque({ mode = "gerer", onChoisir }: { mode?
           const base = e.file.name.replace(/\.[^.]+$/, "");
           const chemin = `${slug(e.dossier).slice(0, 60) || "divers"}/${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}-${slug(base)}.${c.ext}`;
           const url = await uploadStorage(chemin, c.blob, c.type);
+          if (aUneMiniature({ chemin_storage: chemin, type_mime: c.type, taille_stockee: c.blob.size })) { try { const mini = await creerMiniature(c.blob); if (mini) await uploadStorage(cheminMiniature(chemin), mini, "image/webp"); } catch {} }
           const parNom = classerParNom(e.file.name, e.dossier);
           let couleurs = parNom.couleurs;
           if (!couleurs.length && /^image\//.test(c.type) && c.type !== "image/svg+xml") { const u = URL.createObjectURL(c.blob); try { couleurs = await couleursImage(u); } catch {} URL.revokeObjectURL(u); }
@@ -286,11 +316,11 @@ export default function EventsMediatheque({ mode = "gerer", onChoisir }: { mode?
         </div>
       )}
 
-      <Niveau titre="1 · Support" valeur={fSupport} onChange={v => { setFSupport(v); setFTheme("__tous"); setFCouleur("__tous"); setLimite(120); }}
+      <Niveau titre="1 · Support" valeur={fSupport} onChange={v => { setFSupport(v); setFTheme("__tous"); setFCouleur("__tous"); setLimite(PAGE_GALERIE); }}
         options={[...cSupports.keys()].sort((a, b) => (cSupports.get(b) || 0) - (cSupports.get(a) || 0)).map(k => [k, k === "__aucun" ? "Non classé" : `${supportDe(k)?.ico || ""} ${supportDe(k)?.libelle || k}`, cSupports.get(k) || 0])} total={nivSupport.length} />
-      <Niveau titre="2 · Thème" valeur={fTheme} onChange={v => { setFTheme(v); setFCouleur("__tous"); setLimite(120); }}
+      <Niveau titre="2 · Thème" valeur={fTheme} onChange={v => { setFTheme(v); setFCouleur("__tous"); setLimite(PAGE_GALERIE); }}
         options={[...cThemes.keys()].sort((a, b) => (cThemes.get(b) || 0) - (cThemes.get(a) || 0)).map(k => [k, k === "__aucun" ? "Sans thème" : themeDe(k)?.libelle || k, cThemes.get(k) || 0])} total={nivTheme.length} />
-      <Niveau titre="3 · Couleur" valeur={fCouleur} onChange={v => { setFCouleur(v); setLimite(120); }}
+      <Niveau titre="3 · Couleur" valeur={fCouleur} onChange={v => { setFCouleur(v); setLimite(PAGE_GALERIE); }}
         options={[...cCouleurs.keys()].sort((a, b) => (cCouleurs.get(b) || 0) - (cCouleurs.get(a) || 0)).map(k => [k, k === "__aucun" ? "Sans couleur" : coul(k)?.libelle || k, cCouleurs.get(k) || 0, k])} total={nivCouleur.length} />
       {mode === "gerer" && <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
         {nonClasses > 0 && <button style={btn(true)} onClick={classerTout} disabled={!!classement}>{classement ? `⏳ Classement… ${classement.fait}/${classement.total}` : `✨ Classer automatiquement (${nonClasses})`}</button>}
@@ -306,7 +336,7 @@ export default function EventsMediatheque({ mode = "gerer", onChoisir }: { mode?
         </div>
       )}
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-        <select value={dossier} onChange={e => { setDossier(e.target.value); setLimite(120); }} style={{ ...btn(), flex: "1 1 160px" }}>
+        <select value={dossier} onChange={e => { setDossier(e.target.value); setLimite(PAGE_GALERIE); }} style={{ ...btn(), flex: "1 1 160px" }}>
           <option value="__tous">Tous les dossiers ({medias.length})</option>
           {dossiers.map(([d, n]) => <option key={d} value={d}>{d} ({n})</option>)}
         </select>
@@ -322,14 +352,16 @@ export default function EventsMediatheque({ mode = "gerer", onChoisir }: { mode?
                   onClick={() => { if (mode === "choisir") return onChoisir?.(m); if (selection) return setSelection(s => { const n = new Set(s); n.has(m.id) ? n.delete(m.id) : n.add(m.id); return n; }); setEdition(m); }} title={`${m.dossier}/${m.nom_fichier}`}>
                   {m.type_mime === "application/pdf"
                     ? <div style={{ aspectRatio: "1", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 28 }}>📄</div>
-                    : <img src={m.url} alt={m.nom_fichier} loading="lazy" style={{ width: "100%", aspectRatio: "1", objectFit: "contain", display: "block" }} />}
+                    : <img src={urlMiniature(m, SB_URL)} alt={m.nom_fichier} loading="lazy" decoding="async" onError={ev => { const i = ev.currentTarget; if (i.src !== m.url) i.src = m.url; }} style={{ width: "100%", aspectRatio: "1", objectFit: "contain", display: "block" }} />}
                   <div style={{ fontSize: 9, color: C.muted, padding: "3px 5px", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", background: "rgba(0,0,0,0.5)", display: "flex", gap: 3, alignItems: "center" }}>{(m.couleurs || []).slice(0, 3).map(c => <Pastille key={c} id={c} taille={8} />)}<span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{supportDe(m.type_support)?.ico} {m.nom_fichier}</span></div>
                   {mode === "gerer" && !selection && <button onClick={ev => { ev.stopPropagation(); supprimer(m); }} style={{ position: "absolute", top: 4, right: 4, border: "none", borderRadius: 99, width: 22, height: 22, background: "rgba(0,0,0,0.6)", color: "#fff", cursor: "pointer", fontSize: 11 }}>✕</button>}
                 </div>
               ))}
             </div>
           )}
-      {visibles.length > limite && <button style={btn()} onClick={() => setLimite(l => l + 120)}>Afficher plus ({visibles.length - limite} restants)</button>}
+      {mode === "gerer" && <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", fontSize: 11, color: C.muted }}><button style={btn()} disabled={optim.actif} onClick={optimiserLot}>{optim.actif ? "Optimisation…" : "Optimiser 20 visuels"}</button><span>{optim.faits ? `${optim.faits} miniature(s) créée(s) (${fmtOctets(optim.octets)}). ` : ""}{optim.msg}</span></div>}
+      {visibles.length > limite && <button style={btn()} onClick={() => setLimite(l => l + PAGE_GALERIE)}>Afficher {Math.min(PAGE_GALERIE, visibles.length - limite)} de plus ({visibles.length - limite} restants)</button>}
+      <div ref={sentinelle} style={{ height: 1 }} />
       {edition && (
         <div onClick={() => setEdition(null)} style={{ position: "fixed", paddingTop:"env(safe-area-inset-top, 0px)", paddingBottom:"env(safe-area-inset-bottom, 0px)", boxSizing:"border-box", inset: 0, background: "rgba(0,0,0,0.65)", zIndex: 1200, display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
           <div onClick={e => e.stopPropagation()} style={{ background: "#16131c", border: `1px solid ${C.border}`, borderRadius: "16px 16px 0 0", padding: 16, width: "100%", maxWidth: 560, display: "flex", flexDirection: "column", gap: 8, maxHeight: "88vh", overflowY: "auto" }}>
