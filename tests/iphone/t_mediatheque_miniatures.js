@@ -45,6 +45,7 @@ const N = 45, SANS_MINI = 3; // 45 images lourdes ; l'image n°3 n'a pas de mini
   const apres = await nbImgs();
   ok('défilement : le groupe suivant se charge par 20 (40 ou 45 visuels)', apres === 40 || apres === 45);
   ok('repli : la miniature absente (img3) n\'est réclamée qu\'une seule fois, puis l\'original une seule fois', vus.mini404.length === 1 && vus.orig.filter(o => o === 'dos/img3.png').length === 1);
+  console.log('DIAG04 mini404='+vus.mini404.length+' orig3='+vus.orig.filter(o => o === 'dos/img3.png').length+' orig='+JSON.stringify(vus.orig));
   const avant404 = vus.mini404.length, avantOrig = vus.orig.length;
   await p.locator('select').first().selectOption({ index: 0 }); await p.waitForTimeout(800);
   await p.getByPlaceholder('Rechercher un fichier…').fill('img3'); await p.waitForTimeout(600); await p.getByPlaceholder('Rechercher un fichier…').fill(''); await p.waitForTimeout(800);
