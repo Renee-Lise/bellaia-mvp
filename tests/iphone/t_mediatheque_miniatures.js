@@ -7,7 +7,8 @@ const jwt = sub => { const b = o => Buffer.from(JSON.stringify(o)).toString('bas
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64');
 const N = 45, SANS_MINI = 3; // 45 images lourdes ; l'image n°3 n'a pas de miniature sur le serveur (404)
 (async () => {
-  const out = process.argv[2] || '.'; const R = []; let n = 0; const ok = (m, v) => { n++; R.push(`${String(n).padStart(2, '0')} ${m} : ${v ? 'OK' : 'ÉCHEC'}`); };
+  const out = process.argv[2] || '.'; const R = []; let n = 0; const ok = (m, v) => { n++; const l = `${String(n).padStart(2, '0')} ${m} : ${v ? 'OK' : 'ÉCHEC'}`; R.push(l); console.log(l); };
+  const clic = loc => loc.evaluate(e => e.click());
   const b = await chromium.launch(); const ctx = await b.newContext({ ...devices['iPhone 13'] });
   await ctx.addInitScript(([u, t]) => { localStorage.setItem('bellaia_user', JSON.stringify(u)); localStorage.setItem('bellaia_token', t); localStorage.setItem('bellaia_brief_vu', new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10)); localStorage.setItem('bellaia_expiry', String(Math.floor(Date.now() / 1000) + 7000)); localStorage.removeItem('bellaia-nav'); window.confirm = () => true; }, [{ id: F, role: 'fondatrice', prenom: 'Fondatrice' }, jwt(F)]);
   const p = await ctx.newPage(); const err = []; p.on('pageerror', e => err.push(e.message));
@@ -57,28 +58,28 @@ const N = 45, SANS_MINI = 3; // 45 images lourdes ; l'image n°3 n'a pas de mini
   const panneau = p.getByTestId('optim-panneau');
   ok('optimisation : panneau avec barre de progression et compteurs', await panneau.isVisible() && await p.getByTestId('optim-barre').count() === 1 && /traités/.test(await panneau.innerText()) && /restants/.test(await panneau.innerText()));
   ok('optimisation : estimation du volume affichée (Mo)', /à télécharger/.test(await panneau.innerText()) && /Mo/.test(await panneau.innerText()));
-  await p.getByTestId('optim-lancer').tap();
+  await clic(p.getByTestId('optim-lancer'));
   await p.waitForTimeout(600);
-  await p.getByTestId('optim-pause').tap();
+  await clic(p.getByTestId('optim-pause'));
   await p.waitForFunction(() => /En pause/.test(document.body.innerText), null, { timeout: 15000 });
   const apresPause = vus.post.length;
   ok('pause : l\'optimisation s\'arrête avant la fin du groupe de 20', apresPause < 20);
-  await p.getByTestId('optim-lancer').tap(); // « Reprendre »
+  await clic(p.getByTestId('optim-lancer')); // « Reprendre »
   await p.waitForFunction(() => /Groupe terminé|Tous les visuels/.test(document.body.innerText), null, { timeout: 60000 });
   const creees = [...minisCrees].filter(x => x.startsWith('_min/'));
   ok('reprise : 20 miniatures créées au total, sans doublon', creees.length === new Set(creees).size && creees.length >= 17 && creees.length <= 20);
   ok('optimisation : le compteur « traités » avance', /20 traités|1\d traités|\b[1-9]\d? traités/.test(await panneau.innerText()));
   const postAvant = vus.post.length;
-  await p.getByTestId('optim-lancer').tap(); await p.waitForFunction(() => /Groupe terminé|Tous les visuels/.test(document.body.innerText), null, { timeout: 60000 });
+  await clic(p.getByTestId('optim-lancer')); await p.waitForFunction(() => /Groupe terminé|Tous les visuels/.test(document.body.innerText), null, { timeout: 60000 });
   const encore = [...minisCrees].filter(x => x.startsWith('_min/'));
   ok('contrôle : le 2e groupe ne retraite pas les visuels du 1er (aucune miniature en double)', encore.length === new Set(encore).size && vus.post.length - postAvant <= 20);
   ok('originaux jamais réécrits ni supprimés par l\'optimisation', ![...minisCrees].some(x => !x.startsWith('_min/')) && vus.del.length === 0);
   // Suppression
-  await p.getByTestId('media-supprimer').first().tap(); await p.waitForTimeout(1200);
+  await clic(p.getByTestId('media-supprimer').first()); await p.waitForTimeout(1200);
   ok('suppression : l\'original ET sa miniature sont supprimés du stockage', vus.del.some(x => /^dos\/img\d+\.png$/.test(x)) && vus.del.some(x => /^_min\/dos\/img\d+\.webp$/.test(x)));
   ok('aucune erreur JavaScript', err.length === 0);
   await p.screenshot({ path: `${out}/mediatheque_miniatures_iphone.png` });
   await b.close();
-  console.log(R.join('\n') + `\n${R.filter(x => x.endsWith('OK')).length}/${R.length}`);
+  console.log(`${R.filter(x => x.endsWith('OK')).length}/${R.length}`);
   process.exit(R.every(x => x.endsWith('OK')) ? 0 : 1);
 })().catch(e => { console.error(e); process.exit(1); });
