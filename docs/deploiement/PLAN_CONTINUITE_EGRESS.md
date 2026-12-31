@@ -14,8 +14,16 @@ Principe : Supabase renvoie des erreurs HTTP 402 sur les projets de l'organisati
 - Aucun nouvel import massif de visuels avant la fin de la période.
 - Si le 402 survient : les données restent intactes. Le déblocage passe par la baisse de l'usage au prochain cycle ou, seulement avec l'accord écrit de la fondatrice, par un forfait payant d'un mois (Pro, 25 $ ; plafond de dépense activé) puis retour au gratuit.
 
-## À confirmer
-- La date de début/fin de la période de facturation : le quota se remet à zéro à chaque période, pas à la date de grâce.
+## Période de facturation (confirmée par la fondatrice le 31/12)
+Cycle du 28/12/2026 au 28/01/2027 ; fin de la grâce le 14/01/2027. Le quota se remet à zéro le 28/01.
+POINT CRITIQUE : si le cached egress du cycle en cours dépasse déjà 5 Go, baisser la consommation ne ramène pas le total sous le quota avant le 28/01 ; le risque de 402 entre le 14 et le 28/01 reste alors entier malgré les optimisations. À trancher à partir de la page Usage (valeur actuelle du cycle).
+
+## Sauvegardes : trafic évité (constat du 31/12)
+- Sauvegarde quotidienne : base seule, ≈ 3,3 Mo, aucun fichier téléchargé. Verdict du 31/12 09:25 UTC : COMPLET.
+- Sauvegarde complète (le dimanche, ou lancée à la main) : télécharge les fichiers du stockage — 733 fichiers publics ≈ 235 Mo (comptés en cached egress) et, avec la clé de service, 102 PDF privés ≈ 258 Mo. Archive : ≈ 456 Mo.
+- Le 27/12 (dimanche), la complète a été lancée 3 fois (échecs répétés sur les fichiers privés) : ≈ 3 × 235 Mo de trafic public. Le 25/12 : 2 lancements manuels.
+- Prochaine complète automatique : dimanche 03/01/2027, puis 10, 17 et 24/01 (jusqu'à 3 tentatives par dimanche en cas d'échec). Estimation si rien ne change : 4 à 12 × 235 Mo = 0,9 à 2,8 Go de cached egress dans la période critique.
+- Recommandation : suspendre la complète du dimanche jusqu'au 28/01 (la base reste sauvegardée chaque jour ; aucun fichier existant n'est modifié par les optimisations), puis passer à une complète mensuelle ou incrémentale (ne télécharger que les fichiers nouveaux, comparés au manifeste).
 
 ## Étude Cloudflare R2 (aucune migration)
 - Gratuit : 10 Go de stockage, 1 million d'opérations d'écriture et 10 millions de lectures par mois, sortie de données gratuite.
