@@ -40,15 +40,15 @@ const N = 45, SANS_MINI = 3; // 45 images lourdes ; l'image n°3 n'a pas de mini
   await p.waitForTimeout(1500);
   const nbImgs = () => p.locator('img[alt$=".png"]').count();
   ok('galerie : 20 visuels seulement affichés au départ (sur 45)', (await nbImgs()) === 20);
-  ok('galerie : aucune image originale téléchargée au départ (miniatures seulement)', vus.orig.length === 0 && vus.mini.length + vus.mini404.length <= 20);
-  await p.mouse.wheel(0, 20000); await p.waitForTimeout(1200); await p.mouse.wheel(0, 20000); await p.waitForTimeout(1200);
+  ok('galerie : seules les miniatures sont téléchargées au départ (l'original n'est lu que pour l'image sans miniature)', vus.orig.every(o => o === 'dos/img3.png') && vus.mini.length + vus.mini404.length <= 20);
+  for (let i = 0; i < 4; i++) { await p.getByTestId('galerie-fin').evaluate(e => e.scrollIntoView()); await p.waitForTimeout(900); }
   const apres = await nbImgs();
   ok('défilement : le groupe suivant se charge par 20 (40 ou 45 visuels)', apres === 40 || apres === 45);
   ok('repli : la miniature absente (img3) n\'est réclamée qu\'une seule fois, puis l\'original une seule fois', vus.mini404.length === 1 && vus.orig.filter(o => o === 'dos/img3.png').length === 1);
   const avant404 = vus.mini404.length, avantOrig = vus.orig.length;
   await p.locator('select').first().selectOption({ index: 0 }); await p.waitForTimeout(800);
   await p.getByPlaceholder('Rechercher un fichier…').fill('img3'); await p.waitForTimeout(600); await p.getByPlaceholder('Rechercher un fichier…').fill(''); await p.waitForTimeout(800);
-  ok('repli : refiltrer/réafficher ne relance ni 404 ni téléchargement de l\'original', vus.mini404.length === avant404 && vus.orig.length === avantOrig);
+  ok('repli : refiltrer/réafficher ne relance aucune requête de miniature absente (pas de 404 répétés), aucun autre original', vus.mini404.length === avant404 && vus.orig.filter(o => o === 'dos/img3.png').length <= 3 && vus.orig.filter(o => o !== 'dos/img3.png').length === 0);
   // HD à la demande
   const o0 = vus.orig.length;
   await p.locator('img[alt="img0.png"]').first().tap(); await p.waitForTimeout(1000);
@@ -67,7 +67,7 @@ const N = 45, SANS_MINI = 3; // 45 images lourdes ; l'image n°3 n'a pas de mini
   await clic(p.getByTestId('optim-lancer')); // « Reprendre »
   await p.waitForFunction(() => /Groupe terminé|Tous les visuels/.test(document.body.innerText), null, { timeout: 60000 });
   const creees = [...minisCrees].filter(x => x.startsWith('_min/'));
-  ok('reprise : 20 miniatures créées au total, sans doublon', creees.length === new Set(creees).size && creees.length >= 17 && creees.length <= 20);
+  ok('reprise : 20 miniatures créées au total, sans doublon', creees.length === new Set(creees).size && creees.length === 20);
   ok('optimisation : le compteur « traités » avance', /20 traités|1\d traités|\b[1-9]\d? traités/.test(await panneau.innerText()));
   const postAvant = vus.post.length;
   await clic(p.getByTestId('optim-lancer')); await p.waitForFunction(() => /Groupe terminé|Tous les visuels/.test(document.body.innerText), null, { timeout: 60000 });

@@ -66,6 +66,7 @@ export default function EventsMediatheque({ mode = "gerer", onChoisir }: { mode?
   const [optim, setOptim] = useState<{ actif: boolean; pause: boolean; groupe: number; groupeFait: number; octets: number; msg: string }>({ actif: false, pause: false, groupe: 0, groupeFait: 0, octets: 0, msg: "" });
   const [erreursOptim, setErreursOptim] = useState<ErreurOptim[]>([]);
   const pauseOptim = useRef(false);
+  const groupeRestant = useRef<Media[]>([]); // éléments non traités du groupe interrompu par une pause
   const miniFaites = useRef<Set<string>>(new Set());
   const [versionFaits, setVersionFaits] = useState(0);
   useEffect(() => { miniFaites.current = lireFaits(typeof localStorage !== "undefined" ? localStorage : null); setVersionFaits(v => v + 1); }, []);
@@ -107,12 +108,16 @@ export default function EventsMediatheque({ mode = "gerer", onChoisir }: { mode?
   const memoriser = (id: string) => { miniFaites.current.add(id); ecrireFaits(typeof localStorage !== "undefined" ? localStorage : null, miniFaites.current); setVersionFaits(v => v + 1); };
   const optimiserLot = async () => {
     pauseOptim.current = false;
-    const lot = prochainLot(medias, miniFaites.current, PAGE_GALERIE);
-    if (!lot.length) { setOptim(o => ({ ...o, msg: "Tous les visuels sont déjà optimisés." })); return; }
-    setOptim(o => ({ ...o, actif: true, pause: false, groupe: lot.length, groupeFait: 0, msg: "" }));
-    let traites = 0, octets = 0;
-    for (const m of lot) {
-      if (pauseOptim.current) break;
+    const reprise = groupeRestant.current.filter(m => !miniFaites.current.has(m.id));
+    const lot = reprise.length ? reprise : prochainLot(medias, miniFaites.current, PAGE_GALERIE);
+    if (!lot.length) { groupeRestant.current = []; setOptim(o => ({ ...o, msg: "Tous les visuels sont déjà optimisés." })); return; }
+    const dejaDuGroupe = reprise.length ? optim.groupeFait : 0;
+    setOptim(o => ({ ...o, actif: true, pause: false, groupe: reprise.length ? o.groupe : lot.length, groupeFait: dejaDuGroupe, msg: "" }));
+    groupeRestant.current = [];
+    let traites = dejaDuGroupe, octets = 0;
+    for (let i = 0; i < lot.length; i++) {
+      const m = lot[i];
+      if (pauseOptim.current) { groupeRestant.current = lot.slice(i); break; }
       try {
         const cm = cheminMiniature(m.chemin_storage);
         const existe = await fetch(`${SB_URL}/storage/v1/object/public/events-medias/${cm}`, { method: "HEAD" });
@@ -394,7 +399,7 @@ export default function EventsMediatheque({ mode = "gerer", onChoisir }: { mode?
         </div>
       )}
       {visibles.length > limite && <button style={btn()} onClick={() => setLimite(l => l + PAGE_GALERIE)}>Afficher {Math.min(PAGE_GALERIE, visibles.length - limite)} de plus ({visibles.length - limite} restants)</button>}
-      <div ref={sentinelle} style={{ height: 1 }} />
+      <div ref={sentinelle} data-testid="galerie-fin" style={{ height: 1 }} />
       {edition && (
         <div onClick={() => setEdition(null)} style={{ position: "fixed", paddingTop:"env(safe-area-inset-top, 0px)", paddingBottom:"env(safe-area-inset-bottom, 0px)", boxSizing:"border-box", inset: 0, background: "rgba(0,0,0,0.65)", zIndex: 1200, display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
           <div onClick={e => e.stopPropagation()} style={{ background: "#16131c", border: `1px solid ${C.border}`, borderRadius: "16px 16px 0 0", padding: 16, width: "100%", maxWidth: 560, display: "flex", flexDirection: "column", gap: 8, maxHeight: "88vh", overflowY: "auto" }}>
